@@ -6,12 +6,12 @@ import os, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(HERE, '_frame.py')).read())
 OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-GREEN = (46, 204, 113, 255)
+STREET = (46, 204, 113, 255)   # Main Street (not GREEN: that name is the frame's border marker)
 P.update({'q': (255, 230, 0), 'Q': (160, 140, 0), 'v': (36, 52, 92), 'V': (60, 84, 140), 'm': (90, 96, 110), 'f': (232, 182, 132), 'F': (176, 126, 92),
           'j': (110, 190, 255), 'J': (60, 120, 200), 'z': (30, 32, 38), 'Z': (60, 62, 70), 'a': (46, 204, 113), 'A': (24, 130, 70), 'i': (255, 250, 220)})
 
 class C:
-    def __init__(s, border=GREEN):
+    def __init__(s, border=STREET):
         global BORDER
         BORDER = border
         s.im = frame()

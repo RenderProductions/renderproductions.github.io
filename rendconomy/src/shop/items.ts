@@ -1,6 +1,7 @@
 // Marquez's shop: the catalog, the shelves, and Marquez himself.
 // `ready: false` keeps an item off the shelf until the system it belongs to is ported (fishing, casino...).
 import { CROPS } from '../farming/farming';
+import { emojiOr } from '../discord/emoji';
 import { polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
 
@@ -113,19 +114,21 @@ export const PARTY_ITEMS: Record<string, Item> = Object.fromEntries([
 export const PARTY_COLLECTIBLES: Record<string, Item> = Object.fromEntries(Object.entries(PARTY_ITEMS).filter(([id]) => id.startsWith('col_')));
 export const COLLECTIBLES: Record<string, Item> = { ...ROTATING, ...HOLIDAY_COLLECTIBLES, ...PARTY_COLLECTIBLES };
 
-export const SHELVES: Record<Shelf, { label: string; emoji: string }> = {
-  work: { label: 'Work', emoji: '💼' },
-  market: { label: 'Market', emoji: '📈' },
-  casino: { label: 'Rend-Sino', emoji: '🎰' },
-  fun: { label: 'Odds & Ends', emoji: '🎀' },
-  tackle: { label: 'Bait & Tackle', emoji: '🎣' },
-  garden: { label: 'Garden', emoji: '🌾' },
-  style: { label: 'Profile', emoji: '🎨' },
-  chess: { label: 'Iso-Chess', emoji: '♟️' },
-  rare: { label: 'Collectible', emoji: '🗃️' },
-  holiday: { label: 'Holiday', emoji: '🎄' },
-  party: { label: 'Party', emoji: '🎉' }
+export const SHELVES: Record<Shelf, { label: string; emoji: string; icon: string }> = {
+  work: { label: 'Work', emoji: '💼', icon: 'work' },
+  market: { label: 'Market', emoji: '📈', icon: 'stonks' },
+  casino: { label: 'Rend-Sino', emoji: '🎰', icon: 'slots' },
+  fun: { label: 'Odds & Ends', emoji: '🎀', icon: 'shelf_fun' },
+  tackle: { label: 'Bait & Tackle', emoji: '🎣', icon: 'fishing' },
+  garden: { label: 'Garden', emoji: '🌾', icon: 'farm' },
+  style: { label: 'Profile', emoji: '🎨', icon: 'shelf_style' },
+  chess: { label: 'Iso-Chess', emoji: '♟️', icon: 'shelf_chess' },
+  rare: { label: 'Collectible', emoji: '🗃️', icon: 'shelf_rare' },
+  holiday: { label: 'Holiday', emoji: '🎄', icon: 'holiday' },
+  party: { label: 'Party', emoji: '🎉', icon: 'birthday' }
 };
+/** A shelf's pixel sign (the plain emoji stands in until it's uploaded, and in embed titles). */
+export const shelfE = (s: Shelf): string => emojiOr(SHELVES[s].icon, SHELVES[s].emoji);
 
 export const anyItem = (id: string): Item | undefined => ITEMS[id] ?? COLLECTIBLES[id] ?? PARTY_ITEMS[id];
 export const isCollectible = (id: string): boolean => id.startsWith('col_');

@@ -2,7 +2,7 @@
 // Friday every Friday, his loyalty card and back room), Chuck Alfrey's Bait & Tackle, and player stores in Corner
 // Shops. The hub, every view and the r!shop words live here; the engines are in src/shop/.
 import { itemE } from '../discord/icons';
-import { emojiOr } from '../discord/emoji';
+import { emoji, emojiOr } from '../discord/emoji';
 import { nameOf, receipt } from '../social/receipts';
 import { GameError } from '../core/errors';
 import { format, parseAmount, parseCount, type Cents } from '../core/money';
@@ -11,11 +11,11 @@ import * as sessions from '../core/sessions';
 import { embed } from '../discord/style';
 import { balance, wallet } from '../core/ledger';
 import { count, items as invItems, takeItem } from '../shop/inventory';
-import { COLLECTIBLES, HOLIDAY_COLLECTIBLES, ITEMS, PARTY_ITEMS, ROTATION, SHELVES, anyItem, findItem, isCollectible, marquez, type Item, type Shelf } from '../shop/items';
+import { COLLECTIBLES, HOLIDAY_COLLECTIBLES, ITEMS, PARTY_ITEMS, ROTATION, SHELVES, shelfE, anyItem, findItem, isCollectible, marquez, type Item, type Shelf } from '../shop/items';
 import { isParty, onPartyShelf } from '../birthday/birthday';
 import { isHoliday } from '../holidays/holidays';
 import { SELL_BACK, SHOP_RULES, ShopError, backOf, buy, collectibleOfWeek, priceOf, quote, restock, sellBack, sellBackPrice, stockOf, type Bought, type Quote } from '../shop/shop';
-import { LOYALTY, STREET, dailyDeal, featuredShelf, isFriday, levelIndex, levelOf, nextDelivery, nextLevel, onWishlist, regular, saleLabel, spentWith, unwish, wish, wishlist } from '../shop/street';
+import { LOYALTY, levelE, STREET, dailyDeal, featuredShelf, isFriday, levelIndex, levelOf, nextDelivery, nextLevel, onWishlist, regular, saleLabel, spentWith, unwish, wish, wishlist } from '../shop/street';
 import { STORES, buyFrom, isOpen, listings, slotsOf, stock as stockShelf, storesOf, sweepStores, unstock as unstockShelf, type Listing } from '../shop/stores';
 import { shopTax } from '../city/state';
 import { CHUCK, CHUCK_LINES, CHUCK_RANKS, buyGear, chuckRank, pagesDone } from '../fishing/docks';
@@ -77,7 +77,7 @@ function dealLines(ctx: Ctx, g: string): string[] {
   const deal = ITEMS[dailyDeal(ctx.now)]!;
   return [
     `${emojiOr('deal', '🏷️')} Daily deal: ${itemE(deal.id, deal.emoji)} **${deal.name}** ${Math.round(STREET.dailyDeal * 100)}% off (${priceText(quote(ctx.db, g, deal.id, ctx.user.id, ctx.now))})`,
-    isFriday(ctx.now) ? `${emojiOr('black_friday', '🖤')} **Black Friday!** The ${SHELVES[featuredShelf(ctx.now)].emoji} ${SHELVES[featuredShelf(ctx.now)].label} shelf is ${Math.round(STREET.friday.featured * 100)}% off, everything else ${Math.round(STREET.friday.rest * 100)}%.` : null
+    isFriday(ctx.now) ? `${emojiOr('black_friday', '🖤')} **Black Friday!** The ${shelfE(featuredShelf(ctx.now))} ${SHELVES[featuredShelf(ctx.now)].label} shelf is ${Math.round(STREET.friday.featured * 100)}% off, everything else ${Math.round(STREET.friday.rest * 100)}%.` : null
   ].filter((x): x is string => !!x);
 }
 
@@ -93,7 +93,7 @@ function bought(ctx: Ctx, g: string, r: Bought): string {
   return [
     `${emojiOr('marquez', '🏪')} *${marquez('thanks', ctx.rng)}*`,
     `${r.qty} × ${itemE(r.item.id, r.item.emoji)} ${r.item.name}: ${format(r.cost)}${r.tax ? ` (with ${format(r.tax)} tax)` : ''}${r.quote.sale ? ` · ${saleLabel(r.quote.sale, ctx.now)}` : ''}${r.fromBack ? ` · ${r.fromBack} from the back room` : ''}`,
-    r.level ? `${r.level.emoji} Marquez punches your card: you're **${r.level.name}** now (${Math.round(r.level.off * 100)}% off${r.level.perk && r.level.off ? `, and ${r.level.perk}` : ''}).` : null,
+    r.level ? `${levelE(r.level)} Marquez punches your card: you're **${r.level.name}** now (${Math.round(r.level.off * 100)}% off${r.level.perk && r.level.off ? `, and ${r.level.perk}` : ''}).` : null,
     r.wished ? '-# It was on your wishlist, so it\'s off it now.' : null,
     `Balance: ${format(r.cash)}`,
     r.item.passive ? '-# This item works on its own while it is in your inventory.' : ITEMS[r.item.id] ? `-# Use it with \`${P}use ${r.item.name.toLowerCase()}\`.` : null
@@ -169,7 +169,7 @@ function shelfView(ctx: Ctx, g: string, sid: string, shelf: Shelf, line?: string
       peek ? `\n🔮 Next week's collectible, a day early (you're a regular): ${itemE(peek.id, peek.emoji)} **${peek.name}**` : null
     ], { footer: { text: 'Pick an item to buy it. The delivery truck comes at 8 AM, 2 PM and 8 PM Eastern.' } })],
     buttons: [
-      pick(sid, 'shelf', 'Pick a shelf', shelves(ctx.now).map((s) => ({ label: SHELVES[s].label, value: s, emoji: SHELVES[s].emoji, default: s === shelf, ...(isFriday(ctx.now) && s === featuredShelf(ctx.now) ? { description: `Black Friday: ${Math.round(STREET.friday.featured * 100)}% off` } : {}) }))),
+      pick(sid, 'shelf', 'Pick a shelf', shelves(ctx.now).map((s) => ({ label: SHELVES[s].label, value: s, emoji: shelfE(s), default: s === shelf, ...(isFriday(ctx.now) && s === featuredShelf(ctx.now) ? { description: `Black Friday: ${Math.round(STREET.friday.featured * 100)}% off` } : {}) }))),
       pick(sid, 'look', 'Pick something to buy…', list.map((i) => ({ label: i.name, value: i.id, emoji: itemE(i.id, i.emoji), description: `${format(quote(ctx.db, g, i.id, ctx.user.id, ctx.now).each)} · ${stockOf(ctx.db, g, i.id) ? `${stockOf(ctx.db, g, i.id)} in stock` : 'sold out'}` }))),
       navRow(sid, 'shelf')
     ].filter((r) => r.length)
@@ -185,7 +185,7 @@ function itemView(ctx: Ctx, g: string, sid: string, shelf: Shelf, id: string, fr
   if (CHUCK.gear.includes(id)) {   // Chuck's gear: one each, yours for good
     const have = count(ctx.db, g, ctx.user.id, id) > 0;
     return {
-      embeds: [embed('wallet', `${itemE(id, it.emoji)} ${it.name}`, [line ?? keeper, '', it.desc, '', `**Price:** ${format(it.price!)}`, `**Stock:** ${have ? 'you have one ✅' : 'one each, yours for good'}`])],
+      embeds: [embed('wallet', `${itemE(id, it.emoji)} ${it.name}`, [line ?? keeper, '', it.desc, '', `**Price:** ${format(it.price!)}`, `**Stock:** ${have ? `you have one ${emoji('yes')}` : 'one each, yours for good'}`])],
       buttons: [[{ label: have ? 'You have one' : 'Buy it', emoji: itemE(id, it.emoji), id: sessions.buttonId(sid, `gear:${id}`), style: 'success', disabled: have }, backBtn]]
     };
   }
@@ -236,7 +236,7 @@ function chuckView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject
       line ?? ownerLine(ctx, '⚓', `"${chuckSays(ctx, g)}"`),
       `-# Chuck calls you **${r.name}**: ${d.done} of ${d.of} Fishdex pages done${next ? ` (${next.pages === Infinity ? 'all of them' : next.pages} for ${next.name})` : ''}.`, '',
       ...tackle.map((i) => row(itemE(i.id, i.emoji), i.name, priceText(quote(ctx.db, g, i.id, ctx.user.id, ctx.now)), stockText(stockOf(ctx.db, g, i.id)), i.desc)),
-      ...CHUCK.gear.map((id) => row(itemE(id, ITEMS[id]!.emoji), ITEMS[id]!.name, format(ITEMS[id]!.price!), owned(id) ? 'you have one ✅' : 'one each', ITEMS[id]!.desc))
+      ...CHUCK.gear.map((id) => row(itemE(id, ITEMS[id]!.emoji), ITEMS[id]!.name, format(ITEMS[id]!.price!), owned(id) ? `you have one ${emoji('yes')}` : 'one each', ITEMS[id]!.desc))
     ], { footer: { text: `Pick something to buy it, or ${P}fish buy <gear>. Worms come from composting junk: ${P}farm compost.` } })],
     buttons: [
       pick(sid, 'clook', 'Pick something to buy…', [
@@ -255,9 +255,9 @@ function cardView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject 
   return {
     embeds: [embed('wallet', `🪪 Marquez's loyalty card · ${ctx.user.name}`, [
       line ?? null,
-      `**${lvl.emoji} ${lvl.name}**${lvl.off ? ` · ${Math.round(lvl.off * 100)}% off everything` : ''}`,
+      `**${levelE(lvl)} ${lvl.name}**${lvl.off ? ` · ${Math.round(lvl.off * 100)}% off everything` : ''}`,
       `Spent here: ${format(spent)}${next ? ` · ${format(next.spent - spent)} to **${next.name}**` : ' · as far as it goes'}`, '',
-      ...LOYALTY.map((l) => `${spent >= l.spent ? '✅' : '▫️'} ${l.emoji} **${l.name}** (${format(l.spent)})${l.perk ? `: ${l.perk}` : ''}`), '',
+      ...LOYALTY.map((l) => `${spent >= l.spent ? emoji('yes') : emojiOr('unchecked', '▫️')} ${levelE(l)} **${l.name}** (${format(l.spent)})${l.perk ? `: ${l.perk}` : ''}`), '',
       `${emojiOr('wishlist', '⭐')} **Wishlist** (${wl.length}/${STREET.wishMax}): ${wl.length ? wl.map((id) => `${itemE(id, anyItem(id)?.emoji ?? '📦')} ${anyItem(id)?.name ?? id}`).join(', ') : `empty. Add with \`${ctx.config.prefix}shop want <item>\`.`}`,
       '-# Only what you spend at Marquez\'s counts. Collectibles, the Mystery box and the Title are never discounted.'
     ])],
@@ -396,7 +396,7 @@ export function truckEmbed(db: Ctx['db'], g: string, now: number, prefix: string
     `*${['Marquez props the door open with a crate. Boxes everywhere.', 'The truck backs up to the curb, beeping. Marquez signs for it without looking.', 'Fresh stock, still smelling of cardboard. Marquez starts stacking shelves.'][Math.floor(now / 60_000) % 3]}*`, '',
     'Every shelf is full again.',
     `${emojiOr('deal', '🏷️')} Today's deal: ${itemE(deal.id, deal.emoji)} **${deal.name}** ${Math.round(STREET.dailyDeal * 100)}% off`,
-    isFriday(now) ? `${emojiOr('black_friday', '🖤')} **Black Friday:** ${SHELVES[featuredShelf(now)].emoji} ${SHELVES[featuredShelf(now)].label} ${Math.round(STREET.friday.featured * 100)}% off, everything else ${Math.round(STREET.friday.rest * 100)}%` : null,
+    isFriday(now) ? `${emojiOr('black_friday', '🖤')} **Black Friday:** ${shelfE(featuredShelf(now))} ${SHELVES[featuredShelf(now)].label} ${Math.round(STREET.friday.featured * 100)}% off, everything else ${Math.round(STREET.friday.rest * 100)}%` : null,
     up ? `${emojiOr('up', '▲')} ${up.i.name} is in demand (×${up.q.factor.toFixed(2)})` : null,
     down ? `${emojiOr('down', '▼')} ${down.i.name} is going cheap (×${down.q.factor.toFixed(2)})` : null,
     '', `-# \`${prefix}shop\` · next delivery ${discordTime(nextDelivery(now))}`

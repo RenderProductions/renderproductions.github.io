@@ -1,6 +1,7 @@
 // Main Street: when Marquez's delivery truck comes, what things cost today (demand, the daily deal, Black
 // Friday every Friday, your loyalty card), wishlists, and the truck's announcement in chat.
 import type { Db } from '../core/db';
+import { emojiOr } from '../discord/emoji';
 import { DAY, MINUTE, dayKey, easternAt, previousDay, nextDay } from '../core/time';
 import type { Cents } from '../core/money';
 import { ITEMS, SHELVES, type Item, type Shelf } from './items';
@@ -28,14 +29,15 @@ export const STREET = {
 /** Tests switch moving prices off (demand, sales, loyalty) so old price checks stay exact. */
 export const TUNING = { prices: true };
 
-export interface Level { id: string; name: string; spent: Cents; off: number; perk: string; emoji: string }
+export interface Level { id: string; name: string; spent: Cents; off: number; perk: string; emoji: string; icon: string }
 export const LOYALTY: Level[] = [
-  { id: 'stranger', name: 'Stranger', spent: 0, off: 0, perk: '', emoji: '🪪' },
-  { id: 'familiar', name: 'Familiar Face', spent: 500_000, off: 0.02, perk: '2% off everything', emoji: '🙂' },
-  { id: 'regular', name: 'Regular', spent: 2_500_000, off: 0.04, perk: 'see next week\'s collectible a day early', emoji: '☕' },
-  { id: 'friend', name: 'Good Friend', spent: 10_000_000, off: 0.06, perk: `hear about your wishlist ${STREET.headStartMs / MINUTE} minutes before everyone else`, emoji: '🤝' },
-  { id: 'family', name: 'Family', spent: 50_000_000, off: 0.08, perk: 'the back room: extra stock of the rare items', emoji: '🏠' }
+  { id: 'stranger', name: 'Stranger', spent: 0, off: 0, perk: '', emoji: '🪪', icon: 'loyalty_card' },
+  { id: 'familiar', name: 'Familiar Face', spent: 500_000, off: 0.02, perk: '2% off everything', emoji: '🙂', icon: 'familiar' },
+  { id: 'regular', name: 'Regular', spent: 2_500_000, off: 0.04, perk: 'see next week\'s collectible a day early', emoji: '☕', icon: 'coffee' },
+  { id: 'friend', name: 'Good Friend', spent: 10_000_000, off: 0.06, perk: `hear about your wishlist ${STREET.headStartMs / MINUTE} minutes before everyone else`, emoji: '🤝', icon: 'handshake' },
+  { id: 'family', name: 'Family', spent: 50_000_000, off: 0.08, perk: 'the back room: extra stock of the rare items', emoji: '🏠', icon: 'family' }
 ];
+export const levelE = (l: Level): string => emojiOr(l.icon, l.emoji);
 
 // ---------------------------------------------------------------- the truck's schedule
 

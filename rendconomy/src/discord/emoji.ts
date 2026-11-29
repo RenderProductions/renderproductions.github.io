@@ -56,13 +56,24 @@ export function setCustomEmojis(list: { name: string | null; id: string; animate
 }
 
 /**
- * Uploads every rc_*.png in bot/emojis/ that the application doesn't have yet, one at a time
+ * Uploads every rc_*.png in bot/emojis/ that the application doesn't have yet (or has an older drawing of, per
+ * bot/emojis/redrawn.json), one at a time
  * (discord.js waits out rate limits), then reloads. Returns how many were added.
  */
 export async function syncAppEmojis(client: Client<true>, dir = EMOJI_DIR, log: (m: string) => void = console.log): Promise<number> {
   let files: string[];
   try { files = fs.readdirSync(dir).filter((f) => /^rc_[a-z0-9_]{1,29}\.png$/.test(f)); } catch { return 0; }
-  const have = new Set((await client.application.emojis.fetch()).map((e) => e.name));
+  const current = await client.application.emojis.fetch();
+  // redrawn art: bot/emojis/redrawn.json says when each was redrawn; Discord's copy is replaced once if it's older
+  let redrawn: Record<string, string> = {};
+  try { redrawn = JSON.parse(fs.readFileSync(path.join(dir, 'redrawn.json'), 'utf8')) as Record<string, string>; } catch { /* none */ }
+  for (const e of current.values()) {
+    const at = e.name ? Date.parse(redrawn[e.name] ?? '') : NaN;
+    if (!e.name || Number.isNaN(at) || e.createdTimestamp >= at || !files.includes(`${e.name}.png`)) continue;
+    try { await e.delete(); current.delete(e.id); log(`[emoji] replacing redrawn ${e.name}`); }
+    catch (err) { log(`[emoji] could not replace ${e.name}: ${(err as Error).message}`); }
+  }
+  const have = new Set(current.map((e) => e.name));
   const missing = files.filter((f) => !have.has(f.slice(0, -4)));
   if (!missing.length) return 0;
   log(`[emoji] uploading ${missing.length} new emojis...`);
