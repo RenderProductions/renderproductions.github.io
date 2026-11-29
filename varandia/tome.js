@@ -74,7 +74,8 @@
       if (!r.ok) throw new Error('spells.json: ' + r.status);
       return r.json();
     }).then(function (s) {
-      s.all = s.evil.map(function (e) { var x = Object.assign({}, e); x.element = 'evil'; x.own = true; return x; }).concat(s.srd);
+      s.all = s.evil.map(function (e) { var x = Object.assign({}, e); x.element = 'evil'; x.own = true; return x; })
+        .concat((s.varandia || []).map(function (e) { var x = Object.assign({}, e); x.varandia = true; x.element = x.element || 'tbd'; return x; }), s.srd);
       s.byKey = {}; s.all.forEach(function (x) { s.byKey[x.key] = x; });
       return s;
     });
@@ -82,21 +83,40 @@
   };
   /** What a spell costs in Varandia: { stamina, blood, need, fail, chaotic, favored }. Evil spells carry their own numbers.
       With a character c, the Need is theirs: Chaotic spells get easier with level, and spells on their class's list are easier. */
-  Tome.spellCost = function (sp, d, c) {
+  Tome.spellCost = function (sp, d, c, castAt) {
     var out;
     if (sp.own) out = { stamina: sp.stamina, blood: sp.blood, need: sp.need, fail: sp.fail };
     else {
       var r = d.spells, lv = sp.level, ch = sp.element === 'chaotic';
       var need = r.needBase + lv;
       if (ch) need = r.chaotic.needBase + lv - (c ? Math.floor(Math.max(0, (c.level || 1) - 1) / (r.chaotic.easierEvery || 1)) * r.chaotic.easierPerLevel : 0);
+      // cast at a higher level: more Stamina for each level above the spell's own, no harder to cast
+      var at = lv > 0 ? Math.max(lv, Math.min(castAt || lv, Tome.maxCastLevel(c, sp))) : 0;
       out = {
-        stamina: lv === 0 ? r.cantripStamina : r.staminaPerLevel * lv, blood: 0,
+        stamina: (sp.stamina != null ? sp.stamina : lv === 0 ? r.cantripStamina : r.staminaPerLevel * lv) + (at - lv) * (r.upcastStamina || 2), blood: 0,
         need: Math.max(r.needBase + lv, need), chaotic: ch,
-        fail: lv === 0 ? r.failCantrip : lv + r.failDie
+        fail: sp.fail || (lv === 0 ? r.failCantrip : lv + r.failDie),
+        at: at, dice: Tome.spellDice(sp, at)
       };
     }
     if (c && c.cls && sp.classes && sp.classes.indexOf(c.cls) >= 0) { out.need -= (d.classRules || {}).classListNeed || 0; out.favored = true; }
     return out;
+  };
+  /** The highest level a spell can be cast at: the caster's own level (at least the spell's). */
+  Tome.maxCastLevel = function (c, sp) { return sp.level > 0 ? Math.max(sp.level, Math.min(20, (c && c.level) || sp.level)) : 0; };
+  /** A spell's dice at a cast level: { expr: "4d6", what: "Fire", heal: false } (null if it has none we can read).
+      The dice added per level come from "scale", or D&D's "increases by 1d6 for each spell slot level above 1". */
+  Tome.spellDice = function (sp, at) {
+    var src = sp.heal || sp.damage, m = src && String(src).match(/^(\d+)d(\d+)\s*([+-]\s*\d+)?\s*(.*)$/);
+    if (!m) return null;
+    var n = +m[1], sides = +m[2], mod = (m[3] || '').replace(/\s/g, ''), what = sp.heal ? (sp.healWhat || 'Health') : m[4];
+    var per = sp.scale || ((String(sp.higher || '').match(/increases by (\d+d\d+) for each (?:spell slot )?level above/i) || [])[1]), extra = '';
+    var up = Math.max(0, (at || sp.level) - sp.level);
+    if (per && up) {
+      var p = per.match(/^(\d+)d(\d+)$/);
+      if (p && +p[2] === sides) n += +p[1] * up; else if (p) extra = '+' + (+p[1] * up) + 'd' + p[2];
+    }
+    return { expr: n + 'd' + sides + extra + mod, what: what, heal: !!sp.heal };
   };
   Tome.cls = function (d, key) { return (d.classes || []).filter(function (x) { return x.key === key; })[0] || null; };
   /** Proficiency bonus for a character level (D&D's table: +2 at 1, +3 at 5, ... +6 at 17). */

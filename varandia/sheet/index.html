@@ -108,6 +108,10 @@
   .sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
     .dice { display: inline-flex; gap: 6px; }
     .dice .btn { padding: 0 11px; min-width: 46px; }
+      .bundle { display: inline-flex; gap: 6px; }
+    .bundle input { width: 120px; font: inherit; font-size: 17px; padding: 0 10px; border: 1.5px solid var(--ink, #2b2116); background: transparent; color: inherit; border-radius: 3px; }
+    .castat { display: inline-flex; align-items: center; gap: 6px; margin: 0 10px 10px 0; font-size: 16px; }
+    .castat select { font: inherit; font-size: 16px; background: transparent; color: inherit; border: 1.5px solid var(--ink, #2b2116); padding: 2px 6px; }
   </style>
 </head>
 <body class="tome">
@@ -225,6 +229,7 @@
           <span class="dice" role="group" aria-label="Roll a die">
             <button type="button" class="btn" data-die="20">d20</button><button type="button" class="btn" data-die="12">d12</button><button type="button" class="btn" data-die="8">d8</button><button type="button" class="btn" data-die="6">d6</button><button type="button" class="btn" data-die="4">d4</button>
           </span>
+          <form class="bundle" id="bundle" autocomplete="off"><input id="bundleIn" aria-label="Dice to roll, like 15d6 or 2d8+3" placeholder="15d6, 2d8+3…" maxlength="24" spellcheck="false"><button type="submit" class="btn">Roll</button></form>
           <button type="button" class="chip" id="profNext" aria-pressed="false">+ proficiency next roll</button>
         </div>
 
@@ -591,7 +596,7 @@
   }
 
   // ---------------------------------------------------------------- spells
-  var openSpell = null;
+  var openSpell = null, castAt = {}, onSelf = true;   // the level picked on the spell card, per spell
   function drawKnown() {
     if (!S) return;
     var list = c.known.map(function (k) { return S.byKey[k]; }).filter(Boolean);
@@ -615,16 +620,23 @@
     if (!S) return;
     var sp = openSpell && S.byKey[openSpell];
     if (!sp) { T.$('#spellCard').innerHTML = '<p class="pencil">tap a spell to read it</p>'; return; }
-    var cc = T.spellCost(sp, D, c), el = D.elements.filter(function (e) { return e.key === sp.element; })[0];
+    var cc = T.spellCost(sp, D, c, castAt[sp.key]), el = D.elements.filter(function (e) { return e.key === sp.element; })[0];
+    var top = T.maxCastLevel(c, sp), lvls = [];
+    for (var L = sp.level; L <= top; L++) lvls.push(L);
+    var picker = !sp.own && lvls.length > 1 ? '<label class="castat">Cast at <select id="castAt">' + lvls.map(function (L) { return '<option value="' + L + '"' + (L === cc.at ? ' selected' : '') + '>' + T.levelName(L) + '</option>'; }).join('') + '</select></label>' : '';
+    var self = cc.dice && cc.dice.heal ? '<label class="castat"><input type="checkbox" id="onSelf"' + (onSelf ? ' checked' : '') + '> on myself</label>' : '';
     T.$('#spellCard').innerHTML = '<div style="font:14px/1 var(--sc);letter-spacing:.12em;color:var(--faded)">' + (el ? (el.kind === 'chaotic' ? 'Chaotic magic' : T.esc(el.name)) : '') + (sp.own ? '' : ' · ' + T.levelName(sp.level)) + '</div>' +
       '<h2 style="font-style:normal;font-size:38px;margin:6px 0 10px">' + T.esc(sp.name) + '</h2>' +
       '<p style="margin:0 0 10px;font-size:16px"><b class="sc">' + cc.stamina + ' Stamina</b>' + (cc.blood ? ' + <b class="sc">' + cc.blood + ' health</b>' : '') + ' · Need <b>' + cc.need + '</b> · ' + (sp.own ? 'on a fail: ' : 'on a natural 1: ') + T.esc(cc.fail) + '</p>' +
-      (sp.own ? '' : '<p class="faded" style="margin:0 0 10px;font-size:15px">' + T.esc(sp.time) + ' · ' + T.esc(sp.range) + ' · ' + T.esc(sp.duration) + (sp.damage ? ' · ' + T.esc(sp.damage) : '') + '</p>') +
+      (sp.own ? '' : '<p class="faded" style="margin:0 0 10px;font-size:15px">' + T.esc(sp.time) + ' · ' + T.esc(sp.range) + ' · ' + T.esc(sp.duration) + (cc.dice ? ' · ' + (cc.dice.heal ? 'restores ' : '') + T.esc(cc.dice.expr + ' ' + cc.dice.what) : sp.damage ? ' · ' + T.esc(sp.damage) : '') + '</p>') +
+      (picker || self ? '<div>' + picker + self + '</div>' : '') +
       '<div class="spelltext" style="max-height:420px;overflow-y:auto;padding-right:6px">' + para(sp.text) + '</div>' +
-      '<button type="button" class="btn ink" data-cast="' + sp.key + '" style="margin-top:10px"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + '</button>';
+      '<button type="button" class="btn ink" data-cast="' + sp.key + '" data-at="' + cc.at + '" style="margin-top:10px"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : '') + ' (' + cc.stamina + ' Stamina)</button>';
+    var pick = T.$('#castAt'); if (pick) pick.onchange = function () { castAt[sp.key] = +pick.value; drawSpellCard(); };
+    var me = T.$('#onSelf'); if (me) me.onchange = function () { onSelf = me.checked; };
   }
-  function cast(key) {
-    var sp = S.byKey[key], cc = T.spellCost(sp, D, c), blood = cc.blood;
+  function cast(key, at) {
+    var sp = S.byKey[key], cc = T.spellCost(sp, D, c, at || castAt[key]), blood = cc.blood;
     if (blood === 'X') {
       var x = parseInt(prompt('How much health do you spend on ' + sp.name + '?', '5'), 10);
       if (!(x > 0)) return;
@@ -640,7 +652,24 @@
         if (m && T.dice(m[1]) != null) { var f2 = T.dice(m[1]) * (m[3] ? +m[3] : 1); lost += f2; extra = ', lost ' + f2 + ' health'; }
         else if (/exhaustion/i.test(cc.fail)) { c.exhaustion += 1; extra = ', +1 Exhaustion'; }
         else extra = ': ' + String(cc.fail).replace(/\.$/, '');
-      } else if (nat1) { var f1 = T.dice(cc.fail) || 0; lost += f1; extra = ', critical failure: lost ' + f1 + ' health'; }
+      } else if (nat1) {
+        var fm = String(cc.fail).match(/^(?:lose\s+)?([\dd+]+)(?:\s+(health|stamina))?/i), f1 = fm ? T.dice(fm[1]) || 0 : 0;
+        if (fm && /stamina/i.test(fm[2] || '')) { c.sta = Math.max(0, c.sta - f1); extra = ', critical failure: lost ' + f1 + ' Stamina'; }
+        else { lost += f1; extra = ', critical failure: lost ' + f1 + ' health'; }
+      }
+    }
+    // it worked: roll its dice (damage, or what it restores), bigger when cast at a higher level
+    var effect = '';
+    if (ok && cc.dice) {
+      var dr = T.rollExpr(cc.dice.expr);
+      if (dr) {
+        if (cc.dice.heal) {
+          var dvh = T.derive(c, D), self = onSelf;
+          if (self && /stamina/i.test(cc.dice.what)) c.sta = Math.min(dvh.stamina, c.sta + dr.total);
+          else if (self && /health|hit point/i.test(cc.dice.what)) c.hp = Math.min(dvh.hp, c.hp + dr.total);
+          effect = (self ? 'regains ' : 'restores ') + dr.total + ' ' + cc.dice.what + ' (' + dr.said + ')';
+        } else effect = dr.total + ' ' + cc.dice.what + ' damage (' + dr.said + ')';
+      }
     }
     if (sp.own) c.taint += 1;
     var surge = '', surgeInfo = null;
@@ -651,8 +680,9 @@
     }
     c.hp = Math.max(0, c.hp - lost);
     drawVitals(); drawConds(); drawKnown(); drawSpellCard();
-    logLine(lineFor(w.label, r) + ' vs ' + cc.need + (ok ? ' — cast!' : ' — fizzled' + extra) + (blood ? ' (' + blood + ' blood)' : '') + surge,
-      info('spell', sp.name, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && sp.damage ? String(sp.damage) : '', surge: surgeInfo }));
+    var title = sp.name + (cc.at > sp.level ? ' (' + T.levelName(cc.at) + ')' : '');
+    logLine(lineFor(w.label + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : ''), r) + ' vs ' + cc.need + (ok ? ' — cast!' + (effect ? ' ' + effect : '') : ' — fizzled' + extra) + (blood ? ' (' + blood + ' blood)' : '') + surge,
+      info('spell', title, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && !effect && sp.damage ? String(sp.damage) : '', effect: effect, surge: surgeInfo }));
   }
 
   // ---------------------------------------------------------------- lists
@@ -828,12 +858,12 @@
       if (p) { w.notes.unshift('proficient'); w.label = s.name + ' save (' + w.notes.join(', ') + ')'; }
       logLine(lineFor(w.label, w.r), info('save', s.name + ' save', w, { stat: s.name, what: 'save' }));
     });
-    T.$('#runeEls').innerHTML = D.elements.map(function (el) { return '<button type="button" class="chip" data-el="' + el.key + '" aria-pressed="false" style="--c:' + el.color + '"><span class="dot"></span>' + T.esc(el.name) + '</button>'; }).join('');
+    T.$('#runeEls').innerHTML = D.elements.filter(function (e) { return e.kind !== 'pending'; }).map(function (el) { return '<button type="button" class="chip" data-el="' + el.key + '" aria-pressed="false" style="--c:' + el.color + '"><span class="dot"></span>' + T.esc(el.name) + '</button>'; }).join('');
     T.$('#runePlus').innerHTML = [0, 1, 2, 3].map(function (n) { return '<button type="button" class="chip" data-plus="' + n + '" aria-pressed="false">' + (n ? '+' + n : 'none') + '</button>'; }).join('');
     T.$('#runeEls').addEventListener('click', function (e) { var b = e.target.closest('[data-el]'); if (!b || !runeOpen) return; runeOpen.el = b.dataset.el; paintRune(); });
     T.$('#runePlus').addEventListener('click', function (e) { var b = e.target.closest('[data-plus]'); if (!b || !runeOpen) return; runeOpen.plus = +b.dataset.plus; paintRune(); });
     T.$('#forgeDice').innerHTML = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'].map(function (d) { return '<button type="button" class="chip" data-dice="' + d + '" aria-pressed="false">' + d + '</button>'; }).join('');
-    T.$('#forgeType').innerHTML = ['Bludgeoning', 'Piercing', 'Slashing'].concat(D.elements.filter(function (e) { return e.key !== 'chaotic'; }).map(function (e) { return e.name; })).map(function (t) { return '<option>' + T.esc(t) + '</option>'; }).join('');
+    T.$('#forgeType').innerHTML = ['Bludgeoning', 'Piercing', 'Slashing'].concat(D.elements.filter(function (e) { return e.key !== 'chaotic' && e.kind !== 'pending'; }).map(function (e) { return e.name; })).map(function (t) { return '<option>' + T.esc(t) + '</option>'; }).join('');
     T.$('#forgeDice').addEventListener('click', function (e) { var b = e.target.closest('[data-dice]'); if (!b || !forgeOpen) return; forgeOpen.dice = b.dataset.dice; paintForge(); });
     T.$('#forgeStyle').addEventListener('click', function (e) { var b = e.target.closest('[data-style]'); if (!b || !forgeOpen) return; forgeOpen.style = b.dataset.style; paintForge(); });
     T.$('#forgePanel').addEventListener('submit', function (e) {
@@ -911,6 +941,13 @@
       logLine(lineFor(w.label, w.r), info('init', 'Initiative', w));
     };
     // plain dice: d20 posts like any d20 roll (naturals count), the rest post their size
+    T.$('#bundle').onsubmit = function (e) {
+      e.preventDefault();
+      var x = T.$('#bundleIn').value.trim(), r = T.rollExpr(x);
+      if (!r) { T.$('#status').textContent = 'can\u2019t read \u201c' + x + '\u201d (try 15d6 or 2d8+3)'; return; }
+      var sides = (x.match(/d(\d+)/i) || [])[1];
+      logLine(r.said + ' = ' + r.total, { kind: 'die', title: x, total: r.total, rolled: r.said, sides: sides ? +sides : null });
+    };
     document.querySelectorAll('[data-die]').forEach(function (b) {
       var n = +b.getAttribute('data-die');
       b.onclick = function () { var r = T.roll(0, n); logLine(lineFor('d' + n, r), n === 20 ? info('die', 'd20', { r: r }) : info('die', 'd' + n, { r: r }, { sides: n })); };
@@ -943,7 +980,7 @@
       if (f) { c.known = c.known.filter(function (k) { return k !== f.dataset.forget; }); if (openSpell === f.dataset.forget) openSpell = null; drawKnown(); drawSpellCard(); save(); return; }
       var o = e.target.closest('[data-open]');
       if (o) { openSpell = o.dataset.open; drawKnown(); drawSpellCard(); return; }
-      var b = e.target.closest('[data-cast]'); if (b) cast(b.dataset.cast);
+      var b = e.target.closest('[data-cast]'); if (b) cast(b.dataset.cast, b.dataset.at ? +b.dataset.at : undefined);
     });
 
     // satchel
