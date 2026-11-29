@@ -273,6 +273,10 @@
     T.$('#classes').addEventListener('click', function (e) { var b = e.target.closest('[data-key]'); if (!b) return; c.cls = b.dataset.key; drawClasses(); update(); T.$('#classes [aria-checked="true"]').focus(); });
     T.$('#next').addEventListener('click', function () { update(); if (!T.$('#next').disabled) step(2); });
     T.$('#back').addEventListener('click', function () { step(1); });
+    T.pager = {   // ← → between the two steps; → only once the first page is done
+      next: function () { if (atStep === 1) { var n = T.$('#next'); if (n && !n.disabled) n.click(); return true; } return true; },
+      prev: function () { if (atStep === 2) { step(1); return true; } return false; }
+    };
 
     T.$('#races').addEventListener('click', function (e) {
       var b = e.target.closest('[data-key]'); if (!b) return;

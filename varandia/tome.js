@@ -70,9 +70,43 @@
     if (!document.startViewTransition || !turnable()) { update(); return; }
     nameSpread(true); setTurn(back ? 'back' : 'fwd');
     var vt = document.startViewTransition(function () { nameSpread(false); update(); nameSpread(true); });
+    vt.ready.catch(function () {});
     vt.finished.then(function () { nameSpread(false); setTurn(null); }, function () { nameSpread(false); setTurn(null); });
   };
   // between pages: the old page names its spread, the new page decides which way the leaf turns
+  // ← → (and a swipe on phones) turn the pages. A page can handle the turn itself first:
+  // Tome.pager = { prev: fn, next: fn }, each returning true if it turned (the sheet's tabs, the builder's steps).
+  var CHAPTERS = ['/varandia/', '/varandia/races/', '/varandia/classes/', '/varandia/stats/', '/varandia/magic/', '/varandia/spells/', '/varandia/items/', '/varandia/characters/', '/varandia/builder/', '/varandia/campaigns/'];
+  function turnChapter(dir) {
+    if (Tome.pager && Tome.pager[dir] && Tome.pager[dir]()) return;
+    var here = location.pathname.replace(/index\.html$/, '');
+    if (here === '/varandia/sheet/') { if (dir === 'prev') location.href = '/varandia/characters/'; return; }   // a sheet belongs to Your characters
+    var i = CHAPTERS.indexOf(here); if (i < 0) return;
+    var j = i + (dir === 'next' ? 1 : -1);
+    if (j >= 0 && j < CHAPTERS.length) location.href = CHAPTERS[j];
+  }
+  function busy(t) {   // typing, picking, or arrow keys that already mean something there
+    return !t || !t.closest ? false : !!t.closest('input, textarea, select, [contenteditable], [role=radiogroup], [role=tablist], [role=listbox], [role=slider], dialog, details[open] summary');
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (busy(e.target)) return;
+    e.preventDefault();
+    turnChapter(e.key === 'ArrowRight' ? 'next' : 'prev');
+  });
+  var sw = null;
+  document.addEventListener('touchstart', function (e) {
+    sw = e.touches.length === 1 && !busy(e.target) && !(e.target.closest && e.target.closest('.party, .order, .chips, .tabs, table, pre')) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!sw || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - sw.x, dy = e.changedTouches[0].clientY - sw.y, fast = Date.now() - sw.t < 600;
+    sw = null;
+    if (fast && Math.abs(dx) > 90 && Math.abs(dy) < Math.abs(dx) * 0.4) turnChapter(dx < 0 ? 'next' : 'prev');
+  }, { passive: true });
+  Tome.turnChapter = turnChapter;
+
   window.addEventListener('pageswap', function (e) {
     if (!e.viewTransition) return;
     if (!turnable()) { e.viewTransition.skipTransition(); return; }

@@ -447,6 +447,11 @@
     T.flip(function () { tab(name, focus); }, to < from);
   }
   T.$('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) turnTo(b.id.slice(4)); });
+  // ← → turn through the four spreads; past the first, back to Your characters
+  T.pager = {
+    next: function () { var i = TABS.indexOf(location.hash.slice(1) || 'fight'); if (i >= TABS.length - 1) return true; turnTo(TABS[i + 1]); return true; },
+    prev: function () { var i = TABS.indexOf(location.hash.slice(1) || 'fight'); if (i <= 0) return false; turnTo(TABS[i - 1]); return true; }
+  };
   T.$('.tabs').addEventListener('keydown', function (e) {
     var i = TABS.indexOf(document.activeElement.id.slice(4)); if (i < 0) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { turnTo(TABS[(i + 1) % 4], true); e.preventDefault(); }
