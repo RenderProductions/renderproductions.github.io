@@ -120,7 +120,7 @@
   <a href="/">← Render Productions</a>
   <a href="/varandia/">Story of Varandia</a>
   <a href="/varandia/characters/">Your characters</a>
-  <span class="beta">saved in this browser</span>
+  <span class="beta" id="savedWhere">saved in this browser</span>
 </div>
 
 <main class="book sheet">
@@ -1119,12 +1119,22 @@
       WORDS.forEach(function (p) { var el = T.$('#' + p[0]); if (el && el !== document.activeElement) el.value = c[p[1]] || ''; });
       T.$('#postRolls').setAttribute('aria-pressed', String(!!c.postRolls));
     }
-    function typing() { var a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('.book'); }
+    var lastTyped = 0;
+    document.addEventListener('input', function () { lastTyped = Date.now(); });
+    function typing() { return Date.now() - lastTyped < 4000; }   // someone is mid-sentence: wait for them
     function catchUp() {
       if (document.hidden || typing() || saveT || T.cloud.pending(c.id)) return;   // never under someone's fingers or ahead of our own save
       T.cloud.pull(c).then(function (changed) { if (changed) { redrawAll(); T.$('#status').textContent = 'updated just now'; setTimeout(function () { if (T.$('#status').textContent === 'updated just now') T.$('#status').textContent = ''; }, 2500); } });
     }
-    T.cloud.ready.then(function () { if (T.cloud.token()) setInterval(catchUp, 6000); });
+    T.cloud.ready.then(function () { if (T.cloud.token()) setInterval(catchUp, 6000); savedWhere(); });
+    // where this sheet lives, said plainly at the top
+    function savedWhere(state) {
+      var el = T.$('#savedWhere'); if (!el) return;
+      if (!T.cloud.token()) { el.innerHTML = 'saved in this browser only · <a href="/varandia/characters/">log in</a> to share it with your GM'; return; }
+      el.textContent = state === 'fail' ? 'can\u2019t reach your account right now (saved here, will retry)' : state === 'saved' ? 'saved to your Discord account \u2713' : (c.foreign ? 'the player\u2019s sheet · changes save to their account' : 'saved to your Discord account');
+    }
+    document.addEventListener('tome-synced', function (e) { if (e.detail && e.detail.id === c.id) savedWhere('saved'); });
+    document.addEventListener('tome-sync-failed', function () { savedWhere('fail'); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) catchUp(); });
     document.addEventListener('tome-remote', function (e) { if (e.detail && e.detail.id === c.id) redrawAll(); });
     T.$('#bUp').onclick = function () { c.bodies = (c.bodies || 0) + 1; tally(); save(); };
