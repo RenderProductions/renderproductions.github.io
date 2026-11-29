@@ -44,7 +44,48 @@
       p.insertBefore(layer('crease', i % 2 ? 'tome-crease-b' : 'tome-crease-a'), p.firstChild);
       p.insertBefore(paper, p.firstChild);
     });
+    // a dog-eared corner on the outside of each page: hover lifts it, a click turns the page
+    document.querySelectorAll('.page.left, .page.right').forEach(function (p) {
+      if (p.querySelector(':scope > .dogear')) return;
+      var right = p.classList.contains('right'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'dogear'; b.tabIndex = -1;   // the ← → keys do this for keyboards
+      b.setAttribute('aria-label', right ? 'Turn to the next page' : 'Turn back a page');
+      b.title = right ? 'next page (→)' : 'previous page (←)';
+      b.addEventListener('click', function () { if (Tome.turnChapter) Tome.turnChapter(right ? 'next' : 'prev'); });
+      p.appendChild(b);
+    });
+    var bar = document.querySelector('.desk-bar');
+    if (bar && !bar.querySelector('.tome-sound')) {
+      var sb = document.createElement('button');
+      sb.type = 'button'; sb.className = 'tome-sound';
+      var paint = function () { var on = soundOn(); sb.setAttribute('aria-pressed', String(on)); sb.textContent = on ? '🔈 page sounds on' : '🔇 page sounds off'; };
+      sb.addEventListener('click', function () { try { localStorage.setItem('tome-sound', soundOn() ? '0' : '1'); } catch (e) {} paint(); if (soundOn()) rustle(); });
+      paint(); bar.appendChild(sb);
+    }
   }
+
+  // ---------------------------------------------------------------- the sound of paper (made on the spot, no files)
+  function soundOn() { try { return localStorage.getItem('tome-sound') === '1'; } catch (e) { return false; } }
+  var actx = null;
+  function rustle(delay) {
+    if (!soundOn()) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var t0 = actx.currentTime + (delay || 0);
+      [[0, 0.32, 1800, 4200, 0.22], [0.34, 0.24, 2600, 1500, 0.15]].forEach(function (s) {   // the lift, then the page settling
+        var len = Math.floor(actx.sampleRate * s[1]), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.random());
+        var src = actx.createBufferSource(); src.buffer = buf;
+        var bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+        bp.frequency.setValueAtTime(s[2], t0 + s[0]); bp.frequency.linearRampToValueAtTime(s[3], t0 + s[0] + s[1]);
+        var g = actx.createGain(); g.gain.setValueAtTime(0.0001, t0 + s[0]);
+        g.gain.exponentialRampToValueAtTime(s[4], t0 + s[0] + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t0 + s[0] + s[1]);
+        src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t0 + s[0]); src.stop(t0 + s[0] + s[1] + 0.02);
+      });
+    } catch (e) {}
+  }
+  Tome.rustle = rustle;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dress); else dress();
   Tome.dress = dress;
 
@@ -69,9 +110,11 @@
   Tome.flip = function (update, back) {
     if (!document.startViewTransition || !turnable()) { update(); return; }
     nameSpread(true); setTurn(back ? 'back' : 'fwd');
+    document.documentElement.dataset.pace = 'quick';   // turning within a page is quicker than between chapters
+    rustle();
     var vt = document.startViewTransition(function () { nameSpread(false); update(); nameSpread(true); });
     vt.ready.catch(function () {});
-    vt.finished.then(function () { nameSpread(false); setTurn(null); }, function () { nameSpread(false); setTurn(null); });
+    vt.finished.then(function () { nameSpread(false); setTurn(null); delete document.documentElement.dataset.pace; }, function () { nameSpread(false); setTurn(null); delete document.documentElement.dataset.pace; });
   };
   // between pages: the old page names its spread, the new page decides which way the leaf turns
   // ← → (and a swipe on phones) turn the pages. A page can handle the turn itself first:
@@ -120,7 +163,7 @@
     if (!turnable()) { e.viewTransition.skipTransition(); return; }
     var dir = 'fwd'; try { dir = sessionStorage.getItem('tome-turn') || 'fwd'; } catch (er) {}
     if (document.readyState === 'loading') dress();
-    setTurn(dir); nameSpread(true);
+    setTurn(dir); nameSpread(true); rustle();
     e.viewTransition.finished.then(function () { nameSpread(false); setTurn(null); }, function () { nameSpread(false); setTurn(null); });
   });
 

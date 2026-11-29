@@ -200,10 +200,13 @@ button.stat:hover, .stat.hot { background: rgba(110, 31, 23, 0.09); }
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-.ribbons { view-transition-name: tome-ribbons; }   /* the bookmarks stay put while the leaf turns */
+.ribbons { view-transition-name: tome-ribbons; }
+html[data-pace="quick"]::view-transition-old(tome-right), html[data-pace="quick"]::view-transition-old(tome-left) { animation-duration: 0.3s !important; }
+html[data-pace="quick"]::view-transition-new(tome-right), html[data-pace="quick"]::view-transition-new(tome-left) { animation-duration: 0.3s !important; animation-delay: 0.3s !important; }
+html[data-pace="quick"]::view-transition-group(tome-left), html[data-pace="quick"]::view-transition-group(tome-right) { animation-duration: 0.6s; }   /* the bookmarks stay put while the leaf turns */
 ::view-transition-group(tome-ribbons) { z-index: 3; }
 ::view-transition-group(tome-left), ::view-transition-group(tome-right) { animation-duration: 0.8s; }
-::view-transition-image-pair(tome-left), ::view-transition-image-pair(tome-right) { perspective: 2400px; }
+::view-transition-image-pair(tome-left), ::view-transition-image-pair(tome-right) { perspective: 5200px; }
 ::view-transition-old(tome-left), ::view-transition-new(tome-left),
 ::view-transition-old(tome-right), ::view-transition-new(tome-right) { mix-blend-mode: normal; animation: none; }
 /* forward: the right page lifts and folds over the spine, then the new left page lands */
@@ -213,16 +216,16 @@ html[data-turn="fwd"]::view-transition-new(tome-left) { z-index: 2; transform-or
 html[data-turn="back"]::view-transition-old(tome-left) { z-index: 2; transform-origin: right center; animation: tome-lift-l 0.4s cubic-bezier(0.5, 0, 0.75, 0.35) both; }
 html[data-turn="back"]::view-transition-new(tome-right) { z-index: 2; transform-origin: left center; animation: tome-land-r 0.4s cubic-bezier(0.25, 0.65, 0.45, 1) 0.4s both; }
 @keyframes tome-lift-r { 0% { transform: rotateY(0); clip-path: polygon(0% 0%, 100% 0.0%, 100% 8.3%, 100% 16.7%, 100% 25.0%, 100% 33.3%, 100% 41.7%, 100% 50.0%, 100% 58.3%, 100% 66.7%, 100% 75.0%, 100% 83.3%, 100% 91.7%, 100% 100.0%, 0% 100%); filter: brightness(1); }
-  45% { transform: rotateY(-38deg) skewY(-2.5deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.88); }
-  99% { opacity: 1; } 100% { opacity: 0;  transform: rotateY(-90deg) skewY(-5deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.6); } }
-@keyframes tome-land-l { 0% { opacity: 0;  transform: rotateY(90deg) skewY(5deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.6); }
-  1% { opacity: 1; } 55% { transform: rotateY(38deg) skewY(2.5deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.88); }
+  45% { transform: rotateY(-38deg) skewY(-1.5deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.88); }
+  99% { opacity: 1; } 100% { opacity: 0;  transform: rotateY(-90deg) skewY(-3deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.6); } }
+@keyframes tome-land-l { 0% { opacity: 0;  transform: rotateY(90deg) skewY(3deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.6); }
+  1% { opacity: 1; } 55% { transform: rotateY(38deg) skewY(1.5deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.88); }
   100% { transform: rotateY(0); clip-path: polygon(100% 0%, 0% 0.0%, 0% 8.3%, 0% 16.7%, 0% 25.0%, 0% 33.3%, 0% 41.7%, 0% 50.0%, 0% 58.3%, 0% 66.7%, 0% 75.0%, 0% 83.3%, 0% 91.7%, 0% 100.0%, 100% 100%); filter: brightness(1); } }
 @keyframes tome-lift-l { 0% { transform: rotateY(0); clip-path: polygon(100% 0%, 0% 0.0%, 0% 8.3%, 0% 16.7%, 0% 25.0%, 0% 33.3%, 0% 41.7%, 0% 50.0%, 0% 58.3%, 0% 66.7%, 0% 75.0%, 0% 83.3%, 0% 91.7%, 0% 100.0%, 100% 100%); filter: brightness(1); }
-  45% { transform: rotateY(38deg) skewY(2.5deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.88); }
-  99% { opacity: 1; } 100% { opacity: 0;  transform: rotateY(90deg) skewY(5deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.6); } }
-@keyframes tome-land-r { 0% { opacity: 0;  transform: rotateY(-90deg) skewY(-5deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.6); }
-  1% { opacity: 1; } 55% { transform: rotateY(-38deg) skewY(-2.5deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.88); }
+  45% { transform: rotateY(38deg) skewY(1.5deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.88); }
+  99% { opacity: 1; } 100% { opacity: 0;  transform: rotateY(90deg) skewY(3deg); clip-path: polygon(100% 0%, 0.0% 0.0%, 2.1% 8.3%, 3.9% 16.7%, 5.3% 25.0%, 6.4% 33.3%, 7.2% 41.7%, 7.8% 50.0%, 8.0% 58.3%, 8.0% 66.7%, 7.8% 75.0%, 7.4% 83.3%, 6.8% 91.7%, 6.0% 100.0%, 100% 100%); filter: brightness(0.6); } }
+@keyframes tome-land-r { 0% { opacity: 0;  transform: rotateY(-90deg) skewY(-3deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.6); }
+  1% { opacity: 1; } 55% { transform: rotateY(-38deg) skewY(-1.5deg); clip-path: polygon(0% 0%, 100.0% 0.0%, 97.9% 8.3%, 96.1% 16.7%, 94.7% 25.0%, 93.6% 33.3%, 92.8% 41.7%, 92.2% 50.0%, 92.0% 58.3%, 92.0% 66.7%, 92.2% 75.0%, 92.6% 83.3%, 93.2% 91.7%, 94.0% 100.0%, 0% 100%); filter: brightness(0.88); }
   100% { transform: rotateY(0); clip-path: polygon(0% 0%, 100% 0.0%, 100% 8.3%, 100% 16.7%, 100% 25.0%, 100% 33.3%, 100% 41.7%, 100% 50.0%, 100% 58.3%, 100% 66.7%, 100% 75.0%, 100% 83.3%, 100% 91.7%, 100% 100.0%, 0% 100%); filter: brightness(1); } }
 @media print {
   body.tome { background: #fff; padding: 0; }
@@ -230,3 +233,26 @@ html[data-turn="back"]::view-transition-new(tome-right) { z-index: 2; transform-
   .book { box-shadow: none; background: none; padding: 0; }
   .page > .paper { background: #fff; filter: none; box-shadow: none; }
 }
+
+
+/* ---------- dog-eared corners: hover lifts the corner, a click turns the page ---------- */
+.dogear { position: absolute; bottom: 6px; width: 76px; height: 76px; padding: 0; border: 0; background: none; cursor: pointer; z-index: 4; }
+.dogear::before { content: ""; position: absolute; inset: 0; transition: transform 0.18s ease, opacity 0.18s ease; opacity: 0.85; }
+.page.right > .dogear { right: 6px; }
+.page.left > .dogear { left: 6px; }
+.page.right > .dogear::before { transform-origin: 100% 100%; transform: scale(0.3);
+  background: linear-gradient(135deg, transparent 49%, rgba(60, 35, 12, 0.35) 50%, #d9c497 54%, #efe0bb 78%, #e2cfa2 100%);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%); filter: drop-shadow(-3px -3px 4px rgba(40, 20, 5, 0.35)); }
+.page.left > .dogear::before { transform-origin: 0 100%; transform: scale(0.3);
+  background: linear-gradient(225deg, transparent 49%, rgba(60, 35, 12, 0.35) 50%, #d9c497 54%, #efe0bb 78%, #e2cfa2 100%);
+  clip-path: polygon(0 0, 100% 100%, 0 100%); filter: drop-shadow(3px -3px 4px rgba(40, 20, 5, 0.35)); }
+.page.left > .dogear:hover::before, .page.right > .dogear:hover::before, .page.left > .dogear:focus-visible::before, .page.right > .dogear:focus-visible::before { opacity: 1; transform: scale(1); }
+.page.right > .dogear::before { background: linear-gradient(315deg, #f1e3bf 0%, #e3cfa1 40%, #cdb582 49%, transparent 50%); }
+.page.left > .dogear::before { background: linear-gradient(45deg, #f1e3bf 0%, #e3cfa1 40%, #cdb582 49%, transparent 50%); }
+.dogear[hidden] { display: none; }
+@media (max-width: 1020px) { .dogear { display: none; } }
+@media print { .dogear { display: none; } }
+.desk-bar .tome-sound { margin-left: auto; background: none; border: 1px solid #5a4630; border-radius: 999px; color: #b49f78; font: 13px/1 var(--sc); padding: 6px 12px; cursor: pointer; min-height: 32px; }
+.desk-bar .beta ~ .tome-sound { margin-left: 0; }
+.desk-bar .tome-sound:hover { color: #e8d7b2; border-color: #8a6f4a; }
+.desk-bar .tome-sound[aria-pressed="true"] { color: #e8d7b2; }
