@@ -154,7 +154,7 @@
     }
   },
   "spells": {
-    "_about": "How a D&D spell level turns into Varandia costs. Cantrips are level 0.",
+    "_about": "How a D&D spell level turns into Varandia costs. Cantrips are level 0. Casting at a higher level costs upcastStamina more per level, and is capped at the caster's level.",
     "stat": "int",
     "cantripStamina": 1,
     "staminaPerLevel": 2,
@@ -181,7 +181,8 @@
         "Lingering chaos: your next spell surges too."
       ],
       "easierEvery": 2
-    }
+    },
+    "upcastStamina": 2
   },
   "magicKinds": [
     {
@@ -279,6 +280,13 @@
       "kind": "chaotic",
       "color": "#7a3e8e",
       "text": "Raw magic with no element: the wild energy itself, cast before it's been trained into anything. Powerful and unpredictable."
+    },
+    {
+      "key": "tbd",
+      "name": "Type to be decided",
+      "color": "#6e6656",
+      "text": "Varandia's own spells still waiting to be given their type.",
+      "kind": "pending"
     }
   ],
   "classes": [

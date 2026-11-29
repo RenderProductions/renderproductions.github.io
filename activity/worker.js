@@ -393,9 +393,9 @@ function vEmbed(i, line, campName, pic) {
     const order = (Array.isArray(i.order) ? i.order : []).slice(0, 30).map((x) => (x && x.cur ? '▶ **' + vClean(x.name, 40) + '**' : '-# ' + vClean(x && x.name, 40)) + (vNum(x && x.init) != null ? ' · ' + vNum(x.init) : ''));
     return { color: 0x5e6f80, title: 'Initiative', description: '## ' + vSeal('init') + ' ' + (vClean(i.title, 80) || 'Initiative') + '\n' + (vClean(i.text, 200) ? vClean(i.text, 200) + '\n' : '') + order.join('\n'), footer: { text: campName }, timestamp: new Date().toISOString() };
   }
-  const el = kind === 'spell' ? (vClean(i.element, 12) in vIcon ? vClean(i.element, 12) : 'chaotic') : null;
+  const el = kind === 'spell' ? (vClean(i.element, 12) in vIcon ? vClean(i.element, 12) : vClean(i.element, 12) === 'tbd' ? 'tbd' : 'chaotic') : null;
   const die = vNum(i.die), bonus = vNum(i.bonus), total = vNum(i.total), nat20 = die === 20 && i.sides == null, nat1 = die === 1 && i.sides == null;
-  const color = el ? (el === 'chaotic' ? vHsl(Math.floor(Math.random() * 360)) : vCol[el]) : vCol[kind];
+  const color = el ? (el === 'chaotic' ? vHsl(Math.floor(Math.random() * 360)) : vCol[el] ?? 0x6e6656) : vCol[kind];
   // which seal leads the post
   const sides = vNum(i.sides);
   const sealKey = el ? el : kind === 'stat' || kind === 'save' ? (vStatKey[vClean(i.stat, 20)] || 'd20') : kind === 'die' ? ('d' + (sides || 20)) : kind === 'attack' ? 'd20' : kind === 'gm' ? (sides ? 'd' + sides : ((String(i.rolled || '').match(/^\d*d(\d+)/) || [])[1] ? 'd' + String(i.rolled).match(/^\d*d(\d+)/)[1] : 'd20'))
@@ -424,7 +424,7 @@ function vEmbed(i, line, campName, pic) {
   }
   if (kind === 'weapon' && i.rune && typeof i.rune === 'object') { const rk = vClean(i.rune.el, 12); e.fields.push({ name: (vClean(i.rune.name, 20) || 'A') + (i.rune.temp ? ' infusion' : ' rune'), value: (vSeal(rk) || vIcon[rk] || '✧') + ' ' + (vClean(i.rune.text, 120) || (rk === 'chaotic' ? 'Running wild.' : 'It hums with ' + rk + '.')), inline: true }); }
   if (kind === 'spell') {
-    e.fields.push(i.ok ? { name: 'Cast!', value: '✅ ' + (i.damage ? 'Damage: ' + vClean(i.damage, 40) : 'It works.'), inline: true }
+    e.fields.push(i.ok ? { name: 'Cast!', value: '✅ ' + (i.effect ? vClean(i.effect, 200) : i.damage ? 'Damage: ' + vClean(i.damage, 40) : 'It works.'), inline: true }
                        : { name: 'Fizzled', value: '💨 ' + (vClean(i.fail, 80) || 'The magic slips away.'), inline: true });
     e.fields.push({ name: 'Cost', value: vSeal('sta') + ' ' + (vNum(i.stamina) || 0) + ' Stamina' + (vNum(i.blood) ? '\n' + vSeal('blood') + ' ' + vNum(i.blood) + ' blood' : ''), inline: true });
     if (i.surge && typeof i.surge === 'object') { e.fields.push({ name: 'CHAOS SURGE (' + (vNum(i.surge.n) ?? '?') + ')', value: vSeal('surge') + ' ' + (vClean(i.surge.text, 200) || '…'), inline: false }); }
