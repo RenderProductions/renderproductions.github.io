@@ -44,9 +44,128 @@
       p.insertBefore(layer('crease', i % 2 ? 'tome-crease-b' : 'tome-crease-a'), p.firstChild);
       p.insertBefore(paper, p.firstChild);
     });
+    // a dog-eared corner on the outside of each page: hover lifts it, a click turns the page
+    document.querySelectorAll('.page.left, .page.right').forEach(function (p) {
+      if (p.querySelector(':scope > .dogear')) return;
+      var right = p.classList.contains('right'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'dogear'; b.tabIndex = -1;   // the ← → keys do this for keyboards
+      b.setAttribute('aria-label', right ? 'Turn to the next page' : 'Turn back a page');
+      b.title = right ? 'next page (→)' : 'previous page (←)';
+      b.addEventListener('click', function () { if (Tome.turnChapter) Tome.turnChapter(right ? 'next' : 'prev'); });
+      p.appendChild(b);
+    });
+    var bar = document.querySelector('.desk-bar');
+    if (bar && !bar.querySelector('.tome-sound')) {
+      var sb = document.createElement('button');
+      sb.type = 'button'; sb.className = 'tome-sound';
+      var paint = function () { var on = soundOn(); sb.setAttribute('aria-pressed', String(on)); sb.textContent = on ? '🔈 page sounds on' : '🔇 page sounds off'; };
+      sb.addEventListener('click', function () { try { localStorage.setItem('tome-sound', soundOn() ? '0' : '1'); } catch (e) {} paint(); if (soundOn()) rustle(); });
+      paint(); bar.appendChild(sb);
+    }
   }
+
+  // ---------------------------------------------------------------- the sound of paper (made on the spot, no files)
+  function soundOn() { try { return localStorage.getItem('tome-sound') === '1'; } catch (e) { return false; } }
+  var actx = null;
+  function rustle(delay) {
+    if (!soundOn()) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var t0 = actx.currentTime + (delay || 0);
+      [[0, 0.32, 1800, 4200, 0.22], [0.34, 0.24, 2600, 1500, 0.15]].forEach(function (s) {   // the lift, then the page settling
+        var len = Math.floor(actx.sampleRate * s[1]), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.random());
+        var src = actx.createBufferSource(); src.buffer = buf;
+        var bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+        bp.frequency.setValueAtTime(s[2], t0 + s[0]); bp.frequency.linearRampToValueAtTime(s[3], t0 + s[0] + s[1]);
+        var g = actx.createGain(); g.gain.setValueAtTime(0.0001, t0 + s[0]);
+        g.gain.exponentialRampToValueAtTime(s[4], t0 + s[0] + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t0 + s[0] + s[1]);
+        src.connect(bp); bp.connect(g); g.connect(actx.destination); src.start(t0 + s[0]); src.stop(t0 + s[0] + s[1] + 0.02);
+      });
+    } catch (e) {}
+  }
+  Tome.rustle = rustle;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dress); else dress();
   Tome.dress = dress;
+
+  // ---------------------------------------------------------------- page turns
+  // Going from chapter to chapter (and between spreads on one page) turns the page: the right-hand
+  // page lifts and folds over the spine, and the new left-hand page lands. Two-page layouts only;
+  // nothing moves for people who ask for less motion, or in browsers without view transitions.
+  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'sheet'];
+  function chapterOf(url) { var m = String(url || '').match(/\/varandia\/([^\/?#]*)/); return m ? ORDER.indexOf(m[1]) : -1; }
+  function turnable() { return window.matchMedia && matchMedia('(min-width: 1021px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function nameSpread(on) {
+    document.querySelectorAll('.page').forEach(function (p) { p.style.viewTransitionName = ''; });
+    if (!on) return;
+    var sp = Array.prototype.filter.call(document.querySelectorAll('.spread'), function (x) { return x.getClientRects().length; })[0];
+    if (!sp) return;
+    var l = sp.querySelector('.page.left'), r = sp.querySelector('.page.right');
+    if (l) l.style.viewTransitionName = 'tome-left';
+    if (r) r.style.viewTransitionName = 'tome-right';
+  }
+  function setTurn(dir) { if (dir) document.documentElement.dataset.turn = dir; else delete document.documentElement.dataset.turn; }
+  /** Turn the page while update() changes what's showing. back = turn towards the front of the book. */
+  Tome.flip = function (update, back) {
+    if (!document.startViewTransition || !turnable()) { update(); return; }
+    nameSpread(true); setTurn(back ? 'back' : 'fwd');
+    document.documentElement.dataset.pace = 'quick';   // turning within a page is quicker than between chapters
+    rustle();
+    var vt = document.startViewTransition(function () { nameSpread(false); update(); nameSpread(true); });
+    vt.ready.catch(function () {});
+    vt.finished.then(function () { nameSpread(false); setTurn(null); delete document.documentElement.dataset.pace; }, function () { nameSpread(false); setTurn(null); delete document.documentElement.dataset.pace; });
+  };
+  // between pages: the old page names its spread, the new page decides which way the leaf turns
+  // ← → (and a swipe on phones) turn the pages. A page can handle the turn itself first:
+  // Tome.pager = { prev: fn, next: fn }, each returning true if it turned (the sheet's tabs, the builder's steps).
+  var CHAPTERS = ['/varandia/', '/varandia/races/', '/varandia/classes/', '/varandia/stats/', '/varandia/magic/', '/varandia/spells/', '/varandia/items/', '/varandia/characters/', '/varandia/builder/', '/varandia/campaigns/'];
+  function turnChapter(dir) {
+    if (Tome.pager && Tome.pager[dir] && Tome.pager[dir]()) return;
+    var here = location.pathname.replace(/index\.html$/, '');
+    if (here === '/varandia/sheet/') { if (dir === 'prev') location.href = '/varandia/characters/'; return; }   // a sheet belongs to Your characters
+    var i = CHAPTERS.indexOf(here); if (i < 0) return;
+    var j = i + (dir === 'next' ? 1 : -1);
+    if (j >= 0 && j < CHAPTERS.length) location.href = CHAPTERS[j];
+  }
+  function busy(t) {   // typing, picking, or arrow keys that already mean something there
+    return !t || !t.closest ? false : !!t.closest('input, textarea, select, [contenteditable], [role=radiogroup], [role=tablist], [role=listbox], [role=slider], dialog, details[open] summary');
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (busy(e.target)) return;
+    e.preventDefault();
+    turnChapter(e.key === 'ArrowRight' ? 'next' : 'prev');
+  });
+  var sw = null;
+  document.addEventListener('touchstart', function (e) {
+    sw = e.touches.length === 1 && !busy(e.target) && !(e.target.closest && e.target.closest('.party, .order, .chips, .tabs, table, pre')) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!sw || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - sw.x, dy = e.changedTouches[0].clientY - sw.y, fast = Date.now() - sw.t < 600;
+    sw = null;
+    if (fast && Math.abs(dx) > 90 && Math.abs(dy) < Math.abs(dx) * 0.4) turnChapter(dx < 0 ? 'next' : 'prev');
+  }, { passive: true });
+  Tome.turnChapter = turnChapter;
+
+  window.addEventListener('pageswap', function (e) {
+    if (!e.viewTransition) return;
+    if (!turnable()) { e.viewTransition.skipTransition(); return; }
+    var to = e.activation && e.activation.entry ? e.activation.entry.url : '';
+    var back = e.activation && e.activation.navigationType === 'traverse' ? chapterOf(to) < chapterOf(location.href) : chapterOf(to) < chapterOf(location.href);
+    try { sessionStorage.setItem('tome-turn', back ? 'back' : 'fwd'); } catch (er) {}
+    nameSpread(true);
+  });
+  window.addEventListener('pagereveal', function (e) {
+    if (!e.viewTransition) return;
+    if (!turnable()) { e.viewTransition.skipTransition(); return; }
+    var dir = 'fwd'; try { dir = sessionStorage.getItem('tome-turn') || 'fwd'; } catch (er) {}
+    if (document.readyState === 'loading') dress();
+    setTurn(dir); nameSpread(true); rustle();
+    e.viewTransition.finished.then(function () { nameSpread(false); setTurn(null); }, function () { nameSpread(false); setTurn(null); });
+  });
 
   // ---------------------------------------------------------------- helpers
   Tome.esc = function (t) {
