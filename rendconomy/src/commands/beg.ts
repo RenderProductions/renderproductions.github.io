@@ -38,7 +38,7 @@ const NOBODY = [
 ];
 
 export const beg: Command = {
-  name: 'beg', aliases: ['panhandle', 'sparechange'], description: 'Ask around for spare change (once an hour). Being rich and caught begging is embarrassing', system: 'work', guildOnly: true,
+  name: 'beg', aliases: ['panhandle', 'sparechange'], description: 'Ask around for spare change (once an hour; getting caught while rich costs you)', system: 'work', guildOnly: true,
   run(ctx) {
     const { guildId, wallet } = me(ctx);
     const subject = `${guildId}:${ctx.user.id}`;

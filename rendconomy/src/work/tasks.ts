@@ -86,6 +86,14 @@ export interface TaskOptions {
   kind?: string;
 }
 
+/** Buttons for a number answer: the right one and three close ones (the usual slips), shuffled. */
+export function numberChoices(rng: Rng, ans: number, slips: number[]): Choice[] {
+  const set = new Set<number>([ans]);
+  for (const d of rng.shuffle(slips)) { if (set.size >= 4) break; if (ans + d >= 0) set.add(ans + d); }
+  for (let d = 2; set.size < 4; d++) set.add(ans + d);
+  return rng.shuffle([...set]).map((n) => ({ label: String(n), value: String(n) }));
+}
+
 export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task {
   const { rush = false, tier: t = 0 } = opts;
   const tier = Math.max(0, Math.min(3, t));
@@ -126,7 +134,18 @@ export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task 
       if (tier >= 2) parts.push(rng.pick(['extra chips', 'no onions', 'light salt', 'double guac']));
       if (tier >= 3) parts.splice(1, 0, `${rng.int(2, 6)} beans`);
       const ans = parts.join(' ');
-      return { kind, limitSec, grade: exact(ans), shown: ans, prompt: `🧀 ${head('**De Nacho, order up!**')}Type it back exactly:\n\`${ans}\`` };
+      // the tickets on the rail: the right one and some that are off by one thing
+      const tickets = new Set([ans]);
+      for (let tries = 0; tickets.size < 4 && tries < 40; tries++) {
+        const q = [...parts], i = rng.int(0, q.length - 1), m = /^(\d+) (.+)$/.exec(q[i]!);
+        if (m) q[i] = `${Math.max(1, Number(m[1]) + rng.pick([-1, 1, 2]))} ${m[2]}`;
+        else q[i] = rng.pick(['salsa', 'guac', 'beans', 'sour cream', 'extra chips', 'no onions', 'light salt', 'double guac'].filter((x) => x !== q[i]));
+        tickets.add(q.join(' '));
+      }
+      const list = rng.shuffle([...tickets]);
+      return { kind, limitSec, grade: { type: 'oneOf', values: [normalize(ans), String(list.indexOf(ans) + 1)] }, shown: ans,
+        prompt: `🧀 ${head('**De Nacho, order up!**')}The customer wants:\n\`${ans}\`\nWhich ticket matches it **exactly**?\n${list.map((t, i) => `**${i + 1}.** \`${t}\``).join('\n')}`,
+        choices: list.map((_, i) => ({ label: String(i + 1), value: String(i + 1) })) };
     }
     case 'memory': {
       const order = Array.from({ length: 3 + Math.min(tier, 2) }, () => rng.pick(NACH_ITEMS));
@@ -144,9 +163,10 @@ export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task 
         const side = `${b || 1} ${rng.pick(['guac', 'beans', 'chips'])}`;
         return [a, a ? `${a} ${item} ${side}` : side] as const;
       });
-      const total = String(orders.reduce((s, [a]) => s + a, 0));
+      const n = orders.reduce((s, [a]) => s + a, 0), total = String(n);
       return { kind, limitSec, grade: exact(total), shown: total,
-        prompt: `🧀 ${head('**De Nacho inventory check.**')}How many **${item}** are in these orders, in total?\n${orders.map(([, o]) => `• \`${o}\``).join('\n')}` };
+        prompt: `🧀 ${head('**De Nacho inventory check.**')}How many **${item}** are in these orders, in total?\n${orders.map(([, o]) => `• \`${o}\``).join('\n')}`,
+        choices: numberChoices(rng, n, [-1, 1, -2, 2, 3]) };
     }
     // ---------------- Builder's League United ----------------
     case 'steps': {
@@ -162,9 +182,10 @@ export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task 
     }
     case 'bricks': {
       const per = rng.int(4, 8 + tier * 4), rows = rng.int(3, 6 + tier * 3), extra = tier >= 2 ? rng.int(2, 9) : 0;
-      const ans = String(per * rows + extra);
+      const n = per * rows + extra, ans = String(n);
       return { kind, limitSec, grade: exact(ans), shown: ans,
-        prompt: `🧱 ${head('**BLU supply run.**')}A wall is **${rows}** rows of **${per}** bricks${extra ? `, plus **${extra}** spares` : ''}. How many bricks do you order?` };
+        prompt: `🧱 ${head('**BLU supply run.**')}A wall is **${rows}** rows of **${per}** bricks${extra ? `, plus **${extra}** spares` : ''}. How many bricks do you order?`,
+        choices: numberChoices(rng, n, [per, -per, rows, -rows, ...(extra ? [-extra] : [1, -1])]) };
     }
     case 'tool': {
       const opts = rng.shuffle(BLU_TOOLS).slice(0, 3 + tier);
@@ -183,9 +204,11 @@ export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task 
       else { x = rng.int(12, 15 + 10 * tier); y = rng.int(3, 6 + 2 * tier); ans = x * y; sign = '×'; }
       if (tier >= 3 && !rush) {
         const z = rng.int(5, 30);
-        return { kind, limitSec, grade: exact(String(ans + z)), shown: String(ans + z), prompt: `📊 **BNW needs these numbers, fast:** what is **${x} ${sign} ${y} + ${z}**?` };
+        return { kind, limitSec, grade: exact(String(ans + z)), shown: String(ans + z), prompt: `📊 **BNW needs these numbers, fast:** what is **${x} ${sign} ${y} + ${z}**?`,
+          choices: numberChoices(rng, ans + z, [-1, 1, 10, -10, -z, 2]) };
       }
-      return { kind, limitSec, grade: exact(String(ans)), shown: String(ans), prompt: `📊 ${head('**BNW needs these numbers, fast:**')}what is **${x} ${sign} ${y}**?` };
+      return { kind, limitSec, grade: exact(String(ans)), shown: String(ans), prompt: `📊 ${head('**BNW needs these numbers, fast:**')}what is **${x} ${sign} ${y}**?`,
+        choices: numberChoices(rng, ans, op === 'times' ? [x, -x, y, -y, 10] : [-1, 1, 10, -10, 2]) };
     }
     case 'sheet': {
       const n = tier >= 3 ? 5 : 4;
@@ -210,9 +233,13 @@ export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task 
         if (to === from) to = from + 1;
         who = `A stock went from ⬡${from.toFixed(2)} to ⬡${to.toFixed(2)}`;
       }
-      const pct = (to / from - 1) * 100;
-      return { kind, limitSec, grade: { type: 'near', value: pct, tolerance: tier >= 2 ? 0.5 : 1 }, shown: `about ${Math.round(pct)}%`,
-        prompt: `${emoji('stonks')} ${head('**BNW analyst desk.**')}${who}. By what **percent** did it change? (nearest whole number, use - for a drop)` };
+      const pct = (to / from - 1) * 100, r = Math.round(pct);
+      const picks = new Set([r]);
+      if (Math.abs(r) >= 2) picks.add(-r);   // the classic slip: the right size, the wrong direction
+      for (const d of rng.shuffle([3, -3, 5, -5, 8, -8])) if (picks.size < 4) picks.add(r + d);
+      return { kind, limitSec, grade: { type: 'near', value: pct, tolerance: tier >= 2 ? 0.5 : 1 }, shown: `about ${r}%`,
+        prompt: `${emoji('stonks')} ${head('**BNW analyst desk.**')}${who}. By about what **percent** did it change?`,
+        choices: rng.shuffle([...picks]).map((n) => ({ label: `${n > 0 ? '+' : ''}${n}%`, value: String(n) })) };
     }
     // ---------------- Bastardly Glory ----------------
     case 'tile': {

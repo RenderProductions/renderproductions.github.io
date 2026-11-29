@@ -471,7 +471,7 @@
     "cast",
     "fishing"
    ],
-   "description": "Fish: r!fish [place] [bait], or bag, sell, shop, dex, records, mount, tournament",
+   "description": "Go fishing (a place and bait if you like), or: bag, sell, shop, dex, records, mount, tournament",
    "section": "wallet",
    "slash": "/fish",
    "options": [
@@ -578,7 +578,7 @@
     "fertilise",
     "fert"
    ],
-   "description": "Put Fertilizer on every growing crop (or one plot): they grow 50% faster and come out Prime more often",
+   "description": "Fertilize every growing crop (or one plot): 50% faster, and Prime more often",
    "section": "farm",
    "slash": "/farm fertilize",
    "options": [
@@ -799,7 +799,7 @@
    "options": [
     {
      "name": "answer",
-     "description": "Your answer to the current job (you can also just type it in the channel)",
+     "description": "Your answer to the current job (or press one of its buttons)",
      "required": false
     }
    ]
@@ -1034,7 +1034,7 @@
     "panhandle",
     "sparechange"
    ],
-   "description": "Ask around for spare change (once an hour). Being rich and caught begging is embarrassing",
+   "description": "Ask around for spare change (once an hour; getting caught while rich costs you)",
    "section": "work",
    "slash": "/beg",
    "options": []

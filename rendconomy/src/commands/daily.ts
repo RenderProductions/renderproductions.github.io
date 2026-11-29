@@ -10,6 +10,7 @@ import { checkDaily, dayKey, discordTime } from '../core/time';
 import { embed } from '../discord/style';
 import { useEffect } from '../shop/inventory';
 import { me } from './shared';
+import { hint } from '../core/hints';
 import type { Command } from './types';
 import { decreeOn } from '../city/state';
 
@@ -37,6 +38,7 @@ export const daily: Command = {
       const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: economy.dailyAmount * (twice ? 2 : 1), reason: 'daily', guildId, actorId: ctx.user.id, now: ctx.now });
       const bday = isBash(ctx.now) ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: BIRTHDAY.bashDaily, reason: 'birthday.daily', guildId, actorId: ctx.user.id, now: ctx.now }) : 0;
       emit('daily.claimed', { guildId, userId: ctx.user.id, streak: check.streak, cents: paid });
+      hint(ctx, 'daily');
       return {
         embeds: [embed('wallet', '🌅 Daily allowance', [
           `*${line(ctx.rng, 'dailyHello')}* **${format(paid)}** has been deposited.`,

@@ -6,7 +6,7 @@ import { economy } from '../config';
 import { payFromReserve, payoutFactor } from '../core/economy';
 import { GameError } from '../core/errors';
 import { RESERVE, balance, transfer, wallet as walletOf } from '../core/ledger';
-import { format, polygons } from '../core/money';
+import { format, formatShort, polygons } from '../core/money';
 import { DAY, discordTime } from '../core/time';
 import { emoji, emojiOr } from '../discord/emoji';
 import { embed } from '../discord/style';
@@ -20,6 +20,7 @@ import { addItem, count, items, takeItem } from '../shop/inventory';
 import { marquez } from '../shop/items';
 import { dismiss, farmEnv, fertOf, giveFert, giveSeeds, handSettings, hasHand as handOn, hire, quietLog, runShift, setHandDm, shedOf, shedTotal, takeFert, takeLog, takeSeeds } from '../farming/farmhand';
 import { me } from './shared';
+import { hint } from '../core/hints';
 import type { Command, Ctx, ReplyObject } from './types';
 import { workBonus } from '../city/state';
 import { FISHING } from '../fishing/fishing';
@@ -272,6 +273,7 @@ export const plant: Command = {
       for (const slot of go) savePlot(ctx.db, newPlot(guildId, ctx.user.id, slot, id, ctx.now, ctx.rng, wet));
       const growing = new Set([...plots.filter((p) => !p.wilted).map((p) => p.crop), id]);
       if (CROP_ORDER.every((x) => growing.has(x))) awardHere('something_for_everyone');
+      hint(ctx, 'plant');
       const left = seeds - go.length;
       return farmView(ctx, guildId, [...n,
         `${cropE(id)} You plant ${go.length === 1 ? `a ${c.name}` : `${go.length} ${c.plural}`} in plot${go.length === 1 ? '' : 's'} ${go.map((s) => s + 1).join(', ')}.` +
@@ -358,7 +360,7 @@ export const sellcrops: Command = {
 };
 
 export const fertilize: Command = {
-  name: 'fertilize', aliases: ['fertilise', 'fert'], description: 'Put Fertilizer on every growing crop (or one plot): they grow 50% faster and come out Prime more often', system: 'farm', guildOnly: true,
+  name: 'fertilize', aliases: ['fertilise', 'fert'], description: 'Fertilize every growing crop (or one plot): 50% faster, and Prime more often', system: 'farm', guildOnly: true,
   options: [{ name: 'plot', type: 'string', description: 'A plot number (default: every growing crop, as far as your Fertilizer goes)' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
@@ -443,7 +445,7 @@ function cropAndAmount(words: string[]): { crop: string | null; n: number | 'all
 }
 
 export const farmhand: Command = {
-  name: 'farmhand', aliases: ['hand', 'farmhelp'], description: `Hire a Farmhand (${format(FARMING.farmhandWage)} a day): he waters, harvests and replants from a seed shed you stock`, system: 'farm', guildOnly: true,
+  name: 'farmhand', aliases: ['hand', 'farmhelp'], description: `Hire a Farmhand (${formatShort(FARMING.farmhandWage)} a day): he waters, harvests and replants from a seed shed you stock`, system: 'farm', guildOnly: true,
   options: [{ name: 'action', type: 'string', description: 'Blank to see, or: hire, fire, give <crop> [amount], take <crop> [amount], dms on|off' }],
   run(ctx, args) {
     const { guildId, wallet } = me(ctx);

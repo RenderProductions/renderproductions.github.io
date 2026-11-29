@@ -34,10 +34,12 @@ export const addChatBoost = (fn: (db: Db, guildId: string, now: number) => numbe
 const norm = (s: string) => String(s ?? '').toLowerCase().replace(/[^a-z0-9.]/g, '');
 
 /** Pays for one message if it counts. Returns the cents paid (0 if it didn't). */
-export function chatPay(ctx: Ctx, text: string): Cents {
+/** `text` is null when the bot can't read messages (no Message Content): then only the cooldown and the daily cap
+ *  guard it, which is what stops spam anyway. */
+export function chatPay(ctx: Ctx, text: string | null): Cents {
   const R = CHATTER.chat, g = ctx.guildId!;
-  const clean = text.trim();
-  if (clean.length < R.minLength) return 0;
+  const clean = text === null ? null : text.trim();
+  if (clean !== null && clean.length < R.minLength) return 0;
   const p = ctx.db.get<{ frozen: number }>('SELECT frozen FROM players WHERE guild_id = ? AND user_id = ?', g, ctx.user.id);
   if (!p || p.frozen) return 0;
   const today = dayKey(ctx.now);
@@ -46,8 +48,8 @@ export function chatPay(ctx: Ctx, text: string): Cents {
   const x = boosts.reduce((m, fn) => m * fn(ctx.db, g, ctx.now), chatMult(ctx.db));
   if (row && ctx.now - row.last_at < R.cooldownMs) return 0;
   // only a fingerprint of the last paid message is kept (to refuse repeats), never its text
-  const print = fingerprint(clean.toLowerCase());
-  if (row && row.last_text === print) return 0;
+  const print = clean === null ? null : fingerprint(clean.toLowerCase());
+  if (print && row && row.last_text === print) return 0;
   const room = R.perDay * x - paidToday;
   if (room <= 0) return 0;
   const want = Math.min(room, ctx.rng.int(R.min, R.max) * x);
@@ -64,66 +66,82 @@ export function chatPay(ctx: Ctx, text: string): Cents {
 const WORDS = ['polygon', 'dividend', 'reserve', 'broker', 'marquez', 'bailout', 'shareholder', 'conglomerate', 'jackpot', 'lottery', 'bankrupt',
   'blackjack', 'minesweeper', 'rocket', 'derby', 'paycheck', 'overtime', 'promotion', 'savings', 'interest', 'portfolio', 'collectible', 'achievement', 'leaderboard'];
 const PHRASES = ['todd is always watching', 'buy high sell low', 'the house always wins', 'i love my job', 'polygons please', 'stonks only go up', 'diamond hands', 'to the moon', 'marquez has the goods', 'pay me back'];
-const TRIVIA: [string, string[], string][] = [
-  ['Who runs the shop?', ['marquez'], 'Marquez'],
-  ['How many Polygons does a daily give? (just the number)', [String(economy.dailyAmount / 100)], String(economy.dailyAmount / 100)],
-  ['How many shares of one company can a broker manage at most?', ['25'], '25'],
-  ['What happens to the market when the Polygon Reserve hits zero?', ['crash', 'acrash'], 'A crash'],
-  ['What is the fee on a gift, in percent? (just the number)', ['5'], '5'],
-  ['Which Rend-Sino game has you guess red or black, then higher or lower, then inside or outside, then the suit?', ['ridethebus', 'bus'], 'Ride the Bus']
+// [question, typed answers that count, the answer shown, wrong answers for the buttons]
+type Trivia = [string, string[], string, string[]];
+const TRIVIA: Trivia[] = [
+  ['Who runs the shop?', ['marquez'], 'Marquez', ['Chuck', 'TODD', 'The Mayor']],
+  ['How many Polygons does a daily give?', [String(economy.dailyAmount / 100)], String(economy.dailyAmount / 100), [economy.dailyAmount / 200, economy.dailyAmount / 50, economy.dailyAmount / 100 + 50].map(String)],
+  ['How many shares of one company can a broker manage at most?', ['25'], '25', ['10', '50', '100']],
+  ['What happens to the market when the Polygon Reserve hits zero?', ['crash', 'acrash'], 'A crash', ['A boom', 'Nothing', 'A holiday']],
+  ['What is the fee on a gift, in percent?', ['5'], '5', ['0', '2', '10']],
+  ['Which Rend-Sino game has you guess red or black, then higher or lower, then inside or outside, then the suit?', ['ridethebus', 'bus'], 'Ride the Bus', ['Blackjack', 'Roulette', 'Higher or Lower']]
 ];
 
 /** Birthday drop-ins: about the bot itself on its birthday, about birthdays on Render Vision's. */
-const BOT_TRIVIA: [string, string[], string][] = [
-  ['Happy birthday, RendConomy! What day in November did it first come to The Render Room? (just the number)', ['9', '9th', 'ninth'], '9'],
-  ['What is the money in RendConomy called?', ['polygons', 'polygon'], 'Polygons'],
-  ['Who keeps the bait shop down at the docks?', ['chuck', 'chuckalfrey'], 'Chuck'],
-  ['What does the 🎂 replace on the Slots reels during Birthday Week?', ['cherry', 'cherries', 'thecherry'], 'The cherry'],
-  ['Who drops in to quiz everyone, just like now?', ['todd'], 'TODD'],
-  ['What do you call the hidden market that only opens at night?', ['theunderground', 'underground', 'blackmarket', 'theblackmarket'], 'The Underground'],
-  ['How old is RendConomy turning? (just the number)', [], '']
+const BOT_TRIVIA: Trivia[] = [
+  ['Happy birthday, RendConomy! What day in November did it first come to The Render Room?', ['9', '9th', 'ninth'], '9', ['1', '11', '19']],
+  ['What is the money in RendConomy called?', ['polygons', 'polygon'], 'Polygons', ['Rends', 'Coins', 'Hexes']],
+  ['Who keeps the bait shop down at the docks?', ['chuck', 'chuckalfrey'], 'Chuck', ['Marquez', 'TODD', 'Mr. Glaz']],
+  ['What does the 🎂 replace on the Slots reels during Birthday Week?', ['cherry', 'cherries', 'thecherry'], 'The cherry', ['The bell', 'The diamond', 'The lemon']],
+  ['Who drops in to quiz everyone, just like now?', ['todd'], 'TODD', ['Marquez', 'Chuck', 'The Mayor']],
+  ['What do you call the hidden market that only opens at night?', ['theunderground', 'underground', 'blackmarket', 'theblackmarket'], 'The Underground', ['The Rend-Sino', 'Main Street', 'The Docks']],
+  ['How old is RendConomy turning?', [], '', []]
 ];
-const PARTY_TRIVIA: [string, string[], string][] = [
-  ['What do you blow out on a birthday cake?', ['candles', 'candle', 'thecandles'], 'Candles'],
-  ['What do you make before you blow out the candles?', ['awish', 'wish'], 'A wish'],
-  ['Unscramble this: **YARPT**', ['party'], 'party'],
-  ['How many candles go on the cake for someone turning 10? (just the number)', ['10', 'ten'], '10'],
-  ['What month is the developer\'s birthday in?', ['august', 'aug'], 'August'],
-  ['Quick! What goes on your head at a party? (two words)', ['partyhat', 'apartyhat'], 'A party hat']
+const PARTY_TRIVIA: Trivia[] = [
+  ['What do you blow out on a birthday cake?', ['candles', 'candle', 'thecandles'], 'Candles', ['Balloons', 'Streamers', 'The lights']],
+  ['What do you make before you blow out the candles?', ['awish', 'wish'], 'A wish', ['A speech', 'A cake', 'A promise']],
+  ['Unscramble this: **YARPT**', ['party'], 'party', ['pyrat', 'tarpy', 'parity']],
+  ['How many candles go on the cake for someone turning 10?', ['10', 'ten'], '10', ['1', '9', '11']],
+  ['What month is the developer\'s birthday in?', ['august', 'aug'], 'August', ['November', 'December', 'June']],
+  ['Quick! What goes on your head at a party?', ['partyhat', 'apartyhat'], 'A party hat', ['A crown', 'A bucket', 'Cake']]
 ];
 
-export interface Question { q: string; answers: string[]; shown: string }
+export interface Question { q: string; answers: string[]; shown: string; /** the buttons: the right one is `shown` */ choices: string[] }
+
+/** Four buttons: the right answer and three wrong ones, shuffled. */
+const pick4 = (rng: Rng, right: string, wrong: string[]): string[] => {
+  const set = new Set([right]);
+  for (const w of rng.shuffle(wrong)) if (set.size < 4 && w && norm(w) !== norm(right)) set.add(w);
+  return rng.shuffle([...set]);
+};
+const typo = (rng: Rng, w: string): string => { const i = rng.int(0, w.length - 2); return w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2); };
 
 export function question(m: MarketData | null, rng: Rng): Question {
   const party = partyOf();
   if (party && rng.chance(0.5)) {
-    const pool = (party.kind === 'bot' ? BOT_TRIVIA : PARTY_TRIVIA).map(([q, a, s]): [string, string[], string] =>
-      (a.length ? [q, a, s] : [q, [String(party.age), `${party.age}th`, `${party.age}st`, `${party.age}nd`, `${party.age}rd`], String(party.age)]));
-    const [q, answers, shown] = rng.pick(pool);
-    return { q: `${party.emoji} ${q}`, answers: answers.map(norm), shown };
+    const pool = (party.kind === 'bot' ? BOT_TRIVIA : PARTY_TRIVIA).map(([q, a, s, w]): Trivia =>
+      (a.length ? [q, a, s, w] : [q, [String(party.age), `${party.age}th`, `${party.age}st`, `${party.age}nd`, `${party.age}rd`], String(party.age), [party.age - 1, party.age + 1, party.age + 2].filter((x) => x > 0).map(String)]));
+    const [q, answers, shown, wrong] = rng.pick(pool);
+    return { q: `${party.emoji} ${q}`, answers: answers.map(norm), shown, choices: pick4(rng, shown, wrong) };
   }
   const kinds = ['math', 'scramble', 'type', 'trivia', ...(m?.companies.length ? ['ticker', 'top'] : [])];
   const kind = rng.pick(kinds);
-  if (kind === 'math') { const a = rng.int(3, 12), b = rng.int(3, 12), c = rng.int(1, 50); return { q: `Quick maths: **${a} × ${b} + ${c}**`, answers: [String(a * b + c)], shown: String(a * b + c) }; }
+  if (kind === 'math') {
+    const a = rng.int(3, 12), b = rng.int(3, 12), c = rng.int(1, 50), n = a * b + c;
+    return { q: `Quick maths: **${a} × ${b} + ${c}**`, answers: [String(n)], shown: String(n), choices: pick4(rng, String(n), [n + 1, n - 1, n + 10, n - 10, n + a, n - b].map(String)) };
+  }
   if (kind === 'scramble') {
     const w = rng.pick(WORDS);
     let s = w;
     for (let i = 0; i < 10 && s === w; i++) s = rng.shuffle(w.split('')).join('');
     if (s === w) s = w.split('').reverse().join('');
-    return { q: `Unscramble this: **${s.toUpperCase()}**`, answers: [w], shown: w };
+    return { q: `Unscramble this: **${s.toUpperCase()}**`, answers: [w], shown: w, choices: pick4(rng, w, [...WORDS.filter((x) => x !== w && Math.abs(x.length - w.length) <= 2), typo(rng, w)]) };
   }
-  if (kind === 'type') { const p = rng.pick(PHRASES); return { q: `First one to type **${p}** wins.`, answers: [norm(p)], shown: p }; }
-  if (kind === 'ticker') { const c = rng.pick(m!.companies); return { q: `What is the ticker for **${c.name}**?`, answers: [norm(c.id)], shown: c.id }; }
+  if (kind === 'type') {
+    const p = rng.pick(PHRASES), slips = Array.from({ length: 6 }, () => typo(rng, p)).filter((x) => x !== p);
+    return { q: `Which one is spelled right? Quick!`, answers: [norm(p)], shown: p, choices: pick4(rng, p, slips) };
+  }
+  if (kind === 'ticker') { const c = rng.pick(m!.companies); return { q: `What is the ticker for **${c.name}**?`, answers: [norm(c.id)], shown: c.id, choices: pick4(rng, c.id, m!.companies.map((x) => x.id)) }; }
   if (kind === 'top') {
     const top = [...m!.companies].sort((x, y) => Number(m!.prices[y.id]) - Number(m!.prices[x.id]))[0]!;
-    return { q: 'Which main company\'s stock is the **most expensive** right now? (the ticker)', answers: [norm(top.id), norm(top.name)], shown: top.id };
+    return { q: 'Which main company\'s stock is the **most expensive** right now?', answers: [norm(top.id), norm(top.name)], shown: top.id, choices: pick4(rng, top.id, m!.companies.map((x) => x.id)) };
   }
-  const [q, answers, shown] = rng.pick(TRIVIA);
-  return { q, answers: answers.map(norm), shown };
+  const [q, answers, shown, wrong] = rng.pick(TRIVIA);
+  return { q, answers: answers.map(norm), shown, choices: pick4(rng, shown, wrong) };
 }
 
 // Drop-ins last a minute, so they live in memory: a restart costs at most one drop-in.
-interface Drop extends Question { pot: Cents; guildId: string; endsAt: number }
+interface Drop extends Question { pot: Cents; guildId: string; endsAt: number; /** pressed a wrong answer: out for this one */ out: Set<string> }
 const active = new Map<string, Drop>();
 const lastDrop = new Map<string, number>();
 
@@ -142,7 +160,7 @@ export function shouldDrop(db: Db, g: string, channelId: string, now: number, rn
 }
 
 export function startDrop(m: MarketData | null, g: string, channelId: string, now: number, rng: Rng): Drop {
-  const drop: Drop = { ...question(m, rng), pot: polygons(Math.round(rng.int(CHATTER.drop.potMin, CHATTER.drop.potMax) / 10) * 10), guildId: g, endsAt: now + CHATTER.drop.answerMs };
+  const drop: Drop = { ...question(m, rng), pot: polygons(Math.round(rng.int(CHATTER.drop.potMin, CHATTER.drop.potMax) / 10) * 10), guildId: g, endsAt: now + CHATTER.drop.answerMs, out: new Set() };
   active.set(channelId, drop);
   lastDrop.set(g, now);
   return drop;
@@ -155,10 +173,23 @@ export function expireDrop(channelId: string, drop: Drop): Drop | null {
   return drop;
 }
 
-/** Checks a message against a drop-in in its channel. Returns the win message, or null. */
+/** A press on one of a drop-in's buttons: the first right one wins; a wrong one sits that player out. */
+export function pressDrop(ctx: Ctx, endsAt: number, index: number): { won: string } | { notice: string } {
+  const drop = ctx.channelId ? active.get(ctx.channelId) : undefined;
+  if (!drop || drop.endsAt !== endsAt || ctx.now > drop.endsAt) return { notice: 'Too late! This one is over.' };
+  if (drop.out.has(ctx.user.id)) return { notice: 'You already guessed. Let someone else have a go.' };
+  const pick = drop.choices[index];
+  if (pick === undefined) return { notice: 'Too late! This one is over.' };
+  if (norm(pick) !== norm(drop.shown) && !drop.answers.includes(norm(pick))) { drop.out.add(ctx.user.id); return { notice: `Not **${pick}**. You're out for this one.` }; }
+  return { won: winDrop(ctx, drop) };
+}
+/** Checks a typed message against a drop-in in its channel (where the bot can read messages). Returns the win message, or null. */
 export function answerDrop(ctx: Ctx, text: string): string | null {
   const drop = ctx.channelId ? active.get(ctx.channelId) : undefined;
-  if (!drop || ctx.now > drop.endsAt || !drop.answers.includes(norm(text))) return null;
+  if (!drop || ctx.now > drop.endsAt || drop.out.has(ctx.user.id) || !drop.answers.includes(norm(text))) return null;
+  return winDrop(ctx, drop);
+}
+function winDrop(ctx: Ctx, drop: Drop): string {
   active.delete(ctx.channelId!);
   const got = payFromReserve(ctx.db, economy.reserveStart, { to: wallet(ctx.guildId!, ctx.user.id), cents: drop.pot, reason: 'dropin', guildId: ctx.guildId, actorId: ctx.user.id, now: ctx.now });
   awardHere('quick_draw');

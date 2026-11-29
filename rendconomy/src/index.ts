@@ -4,6 +4,7 @@ import { loadAppEmojis, syncAppEmojis } from './discord/emoji';
 import { COLORS } from './discord/style';
 import { receiptView, setReceiptSender } from './social/receipts';
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import type { Ctx } from './commands/types';
 import { welcome } from './discord/welcome';
 import { botConfig, economy, loadEnv } from './config';
 import { dailyBackup } from './core/backups';
@@ -32,7 +33,7 @@ import { startStatus } from './discord/status';
 import { connectorHijack } from './commands/underground';
 import { registerRoleMetadata } from './site/roles';
 import { setLotteryAnnouncer } from './commands/extras';
-import { answerDrop, chatPay, dropinHome, dropinsOff, expireDrop, shouldDrop, startDrop } from './social/chatter';
+import { answerDrop, chatPay, dropinHome, dropinsOff, expireDrop, pressDrop, shouldDrop, startDrop } from './social/chatter';
 import { truckDue } from './shop/street';
 import { truckEmbed } from './commands/shop';
 import { runInRequest } from './core/request';
@@ -120,11 +121,20 @@ async function main(): Promise<void> {
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.DirectMessages], partials: [Partials.Channel] });
   setPublisher(client);
-  // TODD drops into a channel with a quick question (from chat, or from the console)
+  // TODD drops into a channel with a quick question (from chat, or from the console). Answered with buttons.
+  const dropMessages = new Map<string, { edit: (o: { components: never[] }) => Promise<unknown> }>();
   const toddDrop = async (ch: SendableChannels, guildId: string, now = Date.now()) => {
     const drop = startDrop(market.load(db), guildId, ch.id, now, rng);
-    await ch.send({ embeds: [{ author: { name: 'TODD has entered the chat' }, title: 'DROP-IN', color: 0x38e1ff, description: `${drop.q}\n\nFirst right answer wins **${format(drop.pot)}**. You have 60 seconds.` }], allowedMentions: { parse: [] } });
-    setTimeout(() => { if (expireDrop(ch.id, drop)) ch.send({ content: `Time is up. The answer was **${drop.shown}**. TODD keeps the Polygons.`, allowedMentions: { parse: [] } }).catch(() => {}); }, 60_000).unref();
+    const sent = await ch.send({
+      embeds: [{ author: { name: 'TODD has entered the chat' }, title: 'DROP-IN', color: 0x38e1ff, description: `${drop.q}\n\nFirst right answer wins **${format(drop.pot)}**. You have 60 seconds, and one guess.` }],
+      components: [{ type: ComponentType.ActionRow, components: drop.choices.map((c, n) => ({ type: ComponentType.Button as const, style: ButtonStyle.Secondary as const, label: c.slice(0, 80), custom_id: `drop:${drop.endsAt}:${n}` })) }],
+      allowedMentions: { parse: [] }
+    });
+    dropMessages.set(ch.id, sent);
+    setTimeout(() => {
+      if (expireDrop(ch.id, drop)) ch.send({ content: `Time is up. The answer was **${drop.shown}**. TODD keeps the Polygons.`, allowedMentions: { parse: [] } }).catch(() => {});
+      sent.edit({ components: [] }).catch(() => {});
+    }, 60_000).unref();
   };
 
   const deps: Deps = {
@@ -134,7 +144,7 @@ async function main(): Promise<void> {
       const won = runInRequest({ db, guildId: ctx.guildId, userId: ctx.user.id, now: ctx.now, notes: ctx.notes }, () => db.tx(() => {
         const exists = db.get('SELECT 1 FROM players WHERE guild_id = ? AND user_id = ?', ctx.guildId, ctx.user.id);
         const w = exists ? answerDrop(ctx, msg.content) : null;
-        if (exists) chatPay(ctx, msg.content);
+        if (exists) chatPay(ctx, msg.content || (msg.attachments.size || msg.stickers.size ? '' : null));   // empty with nothing attached: the bot can't read messages
         return w;
       }));
       if (won) { await msg.reply({ content: [won, ...ctx.notes].join('\n'), allowedMentions: { parse: [] } }); return; }
@@ -280,6 +290,19 @@ async function main(): Promise<void> {
   client.on(Events.InteractionCreate, (i) => {
     if (i.isChatInputCommand()) onSlash(deps, i).catch((e) => console.error('[slash]', e));
     else if (i.isStringSelectMenu()) onButton(deps, i).catch((e) => console.error('[select]', e));
+    else if (i.isButton() && i.customId.startsWith('drop:') && i.guildId) {
+      // a drop-in answer: the first right press wins, a wrong one is out for this question
+      const [, ends, n] = i.customId.split(':');
+      const ctx: Ctx = { db, config, rng, now: Date.now(), guildId: i.guildId, channelId: i.channelId, user: { id: i.user.id, name: i.user.globalName ?? i.user.username }, isOwner: config.ownerIds.includes(i.user.id), isMod: false, notes: [] };
+      const r = runInRequest({ db, guildId: ctx.guildId, userId: ctx.user.id, now: ctx.now, notes: ctx.notes }, () => db.tx(() => {
+        if (!db.get('SELECT 1 FROM players WHERE guild_id = ? AND user_id = ?', ctx.guildId, ctx.user.id)) return { notice: `You need an account first: \`${config.prefix}daily\` makes one.` };
+        return pressDrop(ctx, Number(ends), Number(n));
+      }));
+      const done = 'won' in r
+        ? i.reply({ content: [r.won, ...ctx.notes].join('\n'), allowedMentions: { parse: [] } }).then(() => dropMessages.get(i.channelId)?.edit({ components: [] }))
+        : i.reply({ content: r.notice, ephemeral: true });
+      done.catch((e) => console.error('[drop-in]', e));
+    }
     else if (i.isButton()) onRainButton(i).then((done) => { if (!done) return onButton(deps, i); }).catch((e) => console.error('[button]', e));
   });
 

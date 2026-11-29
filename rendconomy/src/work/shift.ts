@@ -4,6 +4,7 @@
 import { museumPay } from '../museum/museum';
 import { emoji } from '../discord/emoji';
 import { line } from '../discord/flavor';
+import { hint } from '../core/hints';
 import type { Button, Ctx, ReplyObject, SessionReply } from '../commands/types';
 import { economy } from '../config';
 import { payFromReserve, payoutFactor } from '../core/economy';
@@ -91,7 +92,7 @@ export function startTask(ctx: Ctx, o: { mode: 'work' | 'gig'; ticker: string | 
   const hide = task.hideMs ?? 0;
   const state: WorkState = { mode: o.mode, ticker: o.ticker, style: o.style, rush, tier: o.tier ?? 0, task, startedAt: ctx.now + hide, pressed: [], scab: o.scab };
   const s = sessions.create(ctx.db, { kind: KIND, guildId: ctx.guildId, channelId: ctx.channelId, userId: ctx.user.id, state, ttlMs: JOB_RULES.abandonMs + hide, now: ctx.now });
-  const timer = `-# Time limit: ${task.limitSec} seconds.${task.steps ? ' Press them in order, or type them separated by spaces.' : ' Press a button or type the answer.'}`;
+  const timer = `-# Time limit: ${task.limitSec} seconds.${task.steps ? ' Press them in order.' : ''}`;
   const buttons = buttonsFor(s.id, task);
   if (hide) return { content: `${intro}${task.prompt}`, buttons: [], session: s.id, later: { ms: hide, edit: { content: `${intro}${task.hidden}\n${timer}`, buttons } } };
   return { content: `${intro}${task.prompt}\n${timer}`, buttons, session: s.id };
@@ -197,6 +198,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     if (result === 'pass' && st.rush === 0 && !pc) nudge(ctx.db, ticker, st.scab ? -0.002 : JOB_RULES.stockNudge);
     if (pc && paid > 0) addRevenue(ctx.db, ticker, Math.round(paid * CO.revenueShare), ctx.now); // employees earn for their company
     emit('work.shift', { guildId, userId: ctx.user.id, ticker, result, cents: paid, rush: st.rush, team: team > 0 });
+    if (st.rush === 0) hint(ctx, 'work');
 
     const cash = balance(ctx.db, w);
     let content: string;
