@@ -20,7 +20,7 @@ import { addItem, count, items, takeItem } from '../shop/inventory';
 import { anyItem } from '../shop/items';
 import { me } from './shared';
 import { withRunButtons } from './runbuttons';
-import type { Command, Ctx, ReplyObject } from './types';
+import type { Command, Ctx, ReplyObject, SessionReply } from './types';
 
 // ---------------------------------------------------------------- inbox
 export const inbox: Command = {
@@ -189,27 +189,41 @@ export const trade: Command = {
 
 // ---------------------------------------------------------------- odd jobs
 export const ODDJOBS = { perDay: 10, minPay: 25, maxPay: 60, ttlMs: 90_000 };
-interface Job { prompt: string; answer: string; pay: Cents }
+interface Job { prompt: string; answer: string; pay: Cents; choices?: string[] }
 const WORDS = ['POLYGON', 'MARQUEZ', 'RESERVE', 'PUMPKIN', 'CARROT', 'TICKER', 'DIVIDEND', 'CASINO', 'HARVEST', 'TERMINAL', 'NACHO', 'ROCKET', 'BROKER', 'SAVINGS'];
+/** Four answers to pick from: the right one and three that are close. */
+const four = (rng: Ctx['rng'], answer: string, others: string[]): string[] => {
+  const set = new Set([answer]);
+  for (const o of rng.shuffle(others)) if (set.size < 4 && o) set.add(o);
+  return rng.shuffle([...set]);
+};
+const nearNumbers = (n: number, slips: number[]): string[] => slips.map((d) => n + d).filter((x) => x >= 0 || n < 0).map(String);
+/** A word with two neighbouring letters swapped (a typo). */
+const typo = (rng: Ctx['rng'], w: string): string => { const i = rng.int(0, w.length - 2); return w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2); };
 export function makeJob(rng: Ctx['rng']): Omit<Job, 'pay'> {
   const kind = rng.int(0, 3);
   if (kind === 0) {
     const a = rng.int(3, 19), b = rng.int(3, 19), op = rng.pick(['+', '−', '×']);
-    return { prompt: `**Bookkeeping:** what's ${a} ${op} ${b}?`, answer: String(op === '+' ? a + b : op === '−' ? a - b : a * b) };
+    const n = op === '+' ? a + b : op === '−' ? a - b : a * b;
+    return { prompt: `**Bookkeeping:** what's ${a} ${op} ${b}?`, answer: String(n), choices: four(rng, String(n), nearNumbers(n, op === '×' ? [a, -a, b, -b] : [1, -1, 2, -2, 10, -10])) };
   }
   if (kind === 1) {
     const w = rng.pick(WORDS); let s = w;
     for (let i = 0; i < 6 && s === w; i++) s = rng.shuffle(w.split('')).join('');
-    return { prompt: `**Filing:** a label got scrambled. Unscramble **${s}**.`, answer: w.toLowerCase() };
+    const near = WORDS.filter((x) => x !== w && Math.abs(x.length - w.length) <= 1).map((x) => x.toLowerCase());
+    return { prompt: `**Filing:** a label got scrambled. Unscramble **${s}**.`, answer: w.toLowerCase(), choices: four(rng, w.toLowerCase(), [...near, typo(rng, w.toLowerCase())]) };
   }
   if (kind === 2) {
     const syms = ['🍒', '🍋', '🔔', '💎']; const t = rng.pick(syms);
     const row = Array.from({ length: rng.int(8, 13) }, () => rng.pick(syms));
-    return { prompt: `**Stocktake:** how many ${t} are on the shelf?\n${row.join('')}`, answer: String(row.filter((x) => x === t).length) };
+    const n = row.filter((x) => x === t).length;
+    return { prompt: `**Stocktake:** how many ${t} are on the shelf?\n${row.join('')}`, answer: String(n), choices: four(rng, String(n), nearNumbers(n, [1, -1, 2, -2, 3])) };
   }
   const w = rng.pick(WORDS).toLowerCase();
-  return { prompt: `**Mailroom:** a letter came in backwards. Type **${w.split('').reverse().join('')}** the right way round.`, answer: w };
+  const slips = new Set<string>(); for (let i = 0; i < 12 && slips.size < 3; i++) { const t = typo(rng, w); if (t !== w) slips.add(t); }
+  return { prompt: `**Mailroom:** a letter came in backwards: **${w.split('').reverse().join('')}**. Which is it the right way round?`, answer: w, choices: four(rng, w, [...slips]) };
 }
+const jobButtons = (sid: string, job: Job) => job.choices ? [job.choices.map((c, i) => ({ label: c, id: sessions.buttonId(sid, String(i)), style: 'secondary' as const }))] : [];
 /** Checks an answer to the job in progress and pays for a right one. Ends the job either way. */
 function gradeJob(ctx: Ctx, cur: sessions.Session<Job>, text: string): ReplyObject {
   const { guildId, wallet } = me(ctx);
@@ -224,7 +238,15 @@ function gradeJob(ctx: Ctx, cur: sessions.Session<Job>, text: string): ReplyObje
   return { embeds: [embed('work', '🧰 Odd job done', [`${emoji('yes')} Right! You earn **${format(paid)}**.`, `-# ${done + 1}/${ODDJOBS.perDay} today · Balance ${format(balance(ctx.db, wallet))} · Another? \`${P}oddjob\``])] };
 }
 
-/** Just type the answer in the channel, like a work shift. */
+/** A press on one of the job's answers. */
+export function onOddjobButton(ctx: Ctx, s: sessions.Session<Job>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `This job belongs to another player. Get your own with \`${ctx.config.prefix}oddjob\`.` };
+  const pick = s.state.choices?.[Number(value)];
+  if (pick === undefined) return {};
+  return { update: { buttons: [] }, followUp: gradeJob(ctx, s, pick) };
+}
+
+/** A typed answer in the channel still works where the bot can read messages. */
 export function onOddjobText(ctx: Ctx, s: sessions.Session<Job>, text: string): ReplyObject | null {
   if (!text.trim() || text.trim().startsWith(ctx.config.prefix)) return null;
   return gradeJob(ctx, s, text);
@@ -232,7 +254,7 @@ export function onOddjobText(ctx: Ctx, s: sessions.Session<Job>, text: string): 
 
 export const oddjob: Command = {
   name: 'oddjob', aliases: ['odd', 'chore'], description: `A quick odd job for a little pay (up to ${ODDJOBS.perDay} a day)`, system: 'work', guildOnly: true,
-  options: [{ name: 'answer', type: 'string', description: 'Your answer to the current job (you can also just type it in the channel)' }],
+  options: [{ name: 'answer', type: 'string', description: 'Your answer to the current job (or press one of its buttons)' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     const P = ctx.config.prefix;
@@ -241,12 +263,12 @@ export const oddjob: Command = {
     const cur = sessions.active<Job>(ctx.db, 'oddjob', guildId, ctx.user.id, ctx.now);
     const answer = String(args.answer ?? '').trim();
     if (cur && answer) return gradeJob(ctx, cur, answer);
-    if (cur) return { embeds: [embed('work', '🧰 Odd job', [cur.state.prompt, '', `Type your answer here before ${discordTime(cur.expires_at)}.`])] };
+    if (cur) return { embeds: [embed('work', '🧰 Odd job', [cur.state.prompt, '', `Answer before ${discordTime(cur.expires_at)}.`])], buttons: jobButtons(cur.id, cur.state), session: cur.id };
     if (answer) throw new GameError('oddjob.none', `No job in progress. Get one with \`${P}oddjob\`.`);
     if (done >= ODDJOBS.perDay) throw new GameError('oddjob.cap', `That's all ${ODDJOBS.perDay} odd jobs for today. Come back tomorrow.`);
     const job = { ...makeJob(ctx.rng), pay: polygons(ctx.rng.int(ODDJOBS.minPay, ODDJOBS.maxPay)) };
     const s = sessions.create<Job>(ctx.db, { kind: 'oddjob', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: job, ttlMs: ODDJOBS.ttlMs, now: ctx.now });
-    return { embeds: [embed('work', '🧰 Odd job', [job.prompt, '', `Pays **${format(job.pay)}**. Type your answer here before ${discordTime(s.expires_at)}.`, `-# ${done}/${ODDJOBS.perDay} done today`])] };
+    return { embeds: [embed('work', '🧰 Odd job', [job.prompt, '', `Pays **${format(job.pay)}**. Answer before ${discordTime(s.expires_at)}.`, `-# ${done}/${ODDJOBS.perDay} done today`])], buttons: jobButtons(s.id, job), session: s.id };
   }
 };
 

@@ -14,7 +14,7 @@ import { onHelpButton } from './general';
 import { onQuitButton, onStrikeButton } from './work';
 import type { Ctx, ReplyObject, SessionReply } from './types';
 
-import { onOddjobText } from './connections';
+import { onOddjobButton, onOddjobText } from './connections';
 import { onFileButton } from './city';
 import { RUN_KIND, onRunButton } from './runbuttons';
 import { onWholesaleButton } from './property';
@@ -28,7 +28,7 @@ export interface SessionHandler {
 
 export const handlers: Record<string, SessionHandler> = {
   [shift.KIND]: { onButton: shift.onButton, onText: shift.onText },
-  oddjob: { onButton: () => ({}), onText: onOddjobText },
+  oddjob: { onButton: onOddjobButton as SessionHandler['onButton'], onText: onOddjobText },
   quit: { onButton: onQuitButton },
   strike: { onButton: onStrikeButton },
   wipe: { onButton: onWipeButton },

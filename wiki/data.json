@@ -799,7 +799,7 @@
    "options": [
     {
      "name": "answer",
-     "description": "Your answer to the current job (you can also just type it in the channel)",
+     "description": "Your answer to the current job (or press one of its buttons)",
      "required": false
     }
    ]

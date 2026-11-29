@@ -91,7 +91,7 @@ export function startTask(ctx: Ctx, o: { mode: 'work' | 'gig'; ticker: string | 
   const hide = task.hideMs ?? 0;
   const state: WorkState = { mode: o.mode, ticker: o.ticker, style: o.style, rush, tier: o.tier ?? 0, task, startedAt: ctx.now + hide, pressed: [], scab: o.scab };
   const s = sessions.create(ctx.db, { kind: KIND, guildId: ctx.guildId, channelId: ctx.channelId, userId: ctx.user.id, state, ttlMs: JOB_RULES.abandonMs + hide, now: ctx.now });
-  const timer = `-# Time limit: ${task.limitSec} seconds.${task.steps ? ' Press them in order, or type them separated by spaces.' : ' Press a button or type the answer.'}`;
+  const timer = `-# Time limit: ${task.limitSec} seconds.${task.steps ? ' Press them in order.' : ''}`;
   const buttons = buttonsFor(s.id, task);
   if (hide) return { content: `${intro}${task.prompt}`, buttons: [], session: s.id, later: { ms: hide, edit: { content: `${intro}${task.hidden}\n${timer}`, buttons } } };
   return { content: `${intro}${task.prompt}\n${timer}`, buttons, session: s.id };
