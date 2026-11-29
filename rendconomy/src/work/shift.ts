@@ -4,6 +4,7 @@
 import { museumPay } from '../museum/museum';
 import { emoji } from '../discord/emoji';
 import { line } from '../discord/flavor';
+import { hint } from '../core/hints';
 import type { Button, Ctx, ReplyObject, SessionReply } from '../commands/types';
 import { economy } from '../config';
 import { payFromReserve, payoutFactor } from '../core/economy';
@@ -197,6 +198,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     if (result === 'pass' && st.rush === 0 && !pc) nudge(ctx.db, ticker, st.scab ? -0.002 : JOB_RULES.stockNudge);
     if (pc && paid > 0) addRevenue(ctx.db, ticker, Math.round(paid * CO.revenueShare), ctx.now); // employees earn for their company
     emit('work.shift', { guildId, userId: ctx.user.id, ticker, result, cents: paid, rush: st.rush, team: team > 0 });
+    if (st.rush === 0) hint(ctx, 'work');
 
     const cash = balance(ctx.db, w);
     let content: string;

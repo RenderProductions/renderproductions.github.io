@@ -76,3 +76,16 @@ test('chat pay without message text: still paid, still capped by the cooldown', 
   now += 120_000;
   assert.ok(chatPay(ctx(), null) > 0, 'no repeat check without text');
 });
+
+test('what-next hints: once, and only for new players', async () => {
+  const db = freshDb();
+  let now = 1_000_000_000;
+  const ctx = (u: string): Ctx => ({ db, config: botConfig(), rng: seededRng(2), now, guildId: 'g1', channelId: 'c', user: { id: u, name: 'A' }, isOwner: false, isMod: false, notes: [] });
+  const first = await execute(find('daily')!, ctx('1'), {});
+  assert.match(JSON.stringify(first), /Next: get a job/);
+  now += 25 * 3_600_000;
+  assert.doesNotMatch(JSON.stringify(await execute(find('daily')!, ctx('1'), {})), /Next: get a job/, 'once');
+  await execute(find('balance')!, ctx('2'), {});
+  now += 8 * 24 * 3_600_000;
+  assert.doesNotMatch(JSON.stringify(await execute(find('daily')!, ctx('2'), {})), /Next:/, 'not for players who have been around');
+});

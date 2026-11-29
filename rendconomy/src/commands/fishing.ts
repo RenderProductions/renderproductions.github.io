@@ -30,6 +30,7 @@ import { ITEMS, marquez } from '../shop/items';
 import { addHeat, row as ugRow } from '../underground/underground';
 import { me } from './shared';
 import { chuck, purchase } from './shop';
+import { hint } from '../core/hints';
 import type { Command, Ctx, ReplyObject, SessionReply } from './types';
 
 const BLUE = 0x3ba7f2;
@@ -47,7 +48,7 @@ function bestPrice(ctx: Ctx, g: string, id: string): number {
 }
 
 export const fish: Command = {
-  name: 'fish', aliases: ['cast', 'fishing'], description: 'Fish: r!fish [place] [bait], or bag, sell, shop, dex, records, mount, tournament', system: 'wallet', guildOnly: true,
+  name: 'fish', aliases: ['cast', 'fishing'], description: 'Go fishing (a place and bait if you like), or: bag, sell, shop, dex, records, mount, tournament', system: 'wallet', guildOnly: true,
   options: [{ name: 'action', type: 'string', description: 'Blank for the Lake, or a place (river, pier, deep, sewer, ice) and bait, or: bag, sell, shop, dex…' }],
   run(ctx, args) {
     const words = String(args.action ?? args.bait ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -177,6 +178,7 @@ function land(ctx: Ctx, g: string, id: string, lb: number, giant: boolean, place
   const b = addToBag(ctx.db, g, ctx.user.id, id, lb, ctx.now);
   const log = logCatch(ctx.db, g, ctx.user.id, id, lb, ctx.now);
   awardHere('first_catch');
+  hint(ctx, 'fish');
   if (bump(ctx.db, ctx.user.id, 'fish_caught') >= 200) awardHere('fish_in_the_sea');
   if (id === 'whale') awardHere('moby_dick');
   if (id === 'partyfish') partyDid(ctx.db, g, ctx.user.id, 'fish', ctx.now);

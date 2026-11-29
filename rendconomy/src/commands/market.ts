@@ -13,6 +13,7 @@ import { emit } from '../core/events';
 import { guildOf, me } from './shared';
 import { buyShares as buyCompanyShares, change, fairValue, getCompany, holding as companyHolding, sellShares as sellCompanyShares, spark } from '../companies/companies';
 import { TICKERS } from '../market/market';
+import { hint } from '../core/hints';
 import type { Ctx } from './types';
 
 /** A public player company, if that's what the ticker is (house tickers win). */
@@ -70,6 +71,7 @@ export const buy: Command = {
     if (pc) {
       const qty = parseCount(args.amount, { all: affordable(balance(ctx.db, wallet), Math.ceil(pc.price * 100 * 1.5)) });
       const r = buyCompanyShares(ctx.db, guildId, ctx.user.id, pc, qty, ctx.now);
+      hint(ctx, 'buy');
       receipt(ctx.db, guildId, ctx.user.id, `Bought ${qty} ${pc.ticker}`, [['Company', `${pc.name} (${pc.ticker})`], ['Shares', String(qty)], ['Price per share', format(r.priceCents)], ['Total cost', format(r.cost), '-'], ['You now own', `${r.held} ${pc.ticker}`], ['Balance', format(balance(ctx.db, wallet))]]);
       return { embeds: [embed('market', `📈 Bought ${qty} ${pc.ticker}`, [`${qty} × ${format(r.priceCents)} = **${format(r.cost)}**`, `Shares of ${pc.ticker} held: ${r.held}`, `Balance: ${format(balance(ctx.db, wallet))}`])] };
     }
@@ -77,6 +79,7 @@ export const buy: Command = {
     const max = affordable(balance(ctx.db, wallet), q.priceCents);
     const qty = parseCount(args.amount, { all: max, max: undefined });
     const r = buyShares(ctx.db, m, { guildId, userId: ctx.user.id, ticker: q.id, qty, now: ctx.now });
+    hint(ctx, 'buy');
     receipt(ctx.db, guildId, ctx.user.id, `Bought ${r.qty} ${q.id}`, [['Company', `${q.name} (${q.id})`], ['Shares', String(r.qty)], ['Price per share', format(r.priceCents)], ['Total cost', format(r.totalCents), '-'], ['You now own', `${r.shares} ${q.id}`], ['Balance', format(r.cash)]]);
     return {
       embeds: [embed('market', `📈 Bought ${r.qty} ${q.id}`, [
