@@ -506,7 +506,15 @@ async function varandia(req, env, path, out) {
         await env.DB.prepare('INSERT INTO v_chars (id, owner, owner_name, name, campaign, data, updated) VALUES (?, ?, ?, ?, NULL, ?, ?)').bind(m[2], u.id, u.username, name, text, Date.now()).run();
       } else {
         if (!(await canEdit(row))) return out({ error: 'not yours' }, 403);
-        await env.DB.prepare('UPDATE v_chars SET name = ?, data = ?, updated = ? WHERE id = ?').bind(name, text, Date.now(), m[2]).run();
+        // base = the version the sender last saw. If someone else (the GM, or the player on another device) saved
+        // since, refuse and hand back the newer copy so the sender can merge instead of wiping their changes.
+        const base = Number(body.base);
+        if (body.base != null && Number.isFinite(base)) {
+          const r = await env.DB.prepare('UPDATE v_chars SET name = ?, data = ?, updated = ? WHERE id = ? AND updated <= ?').bind(name, text, Date.now(), m[2], base).run();
+          if (!r.meta || !r.meta.changes) return out({ error: 'stale', current: vCharOut(await charRow(m[2])) }, 409);
+        } else {
+          await env.DB.prepare('UPDATE v_chars SET name = ?, data = ?, updated = ? WHERE id = ?').bind(name, text, Date.now(), m[2]).run();
+        }
       }
       return out(vCharOut(await charRow(m[2])));
     }
