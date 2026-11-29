@@ -347,15 +347,32 @@
   // seen[id] is the copy the server last gave us or took from us: the common ground for a three-way merge.
   var seen = {}, LOCAL_ONLY = { foreign: 1, portrait: 1, picUp: 1, synced: 1, updated: 1, owner: 1, id: 1 };
   function strip(c) { var d = Object.assign({}, c); Object.keys(LOCAL_ONLY).forEach(function (k) { if (k !== 'id' && k !== 'updated') delete d[k]; }); return d; }
-  function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
+  // the sheet fills in blanks when it opens (an empty rune list, no exhaustion, nothing worn); those aren't real changes
+  function blank(v) {
+    if (v == null || v === '' || v === false) return true;
+    if (Array.isArray(v)) return v.every(blank);
+    if (typeof v === 'object') return Object.keys(v).every(function (k) { return blank(v[k]); });
+    return false;
+  }
+  var ZERO_IS_BLANK = { exhaustion: 1, taint: 1, bodies: 1 };
+  function same(a, b, k) {
+    if (k && ZERO_IS_BLANK[k]) { a = a || null; b = b || null; }
+    if (blank(a) && blank(b)) return true;
+    return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+  }
   /** Folds the server's copy (row) into c, in place. Whatever changed here since we last synced wins; the rest takes theirs. */
   function mergeInto(c, row) {
     var server = row.data || {}, base = seen[c.id] || null, mine = false;
     var keys = {}; Object.keys(c).concat(Object.keys(server)).forEach(function (k) { if (!LOCAL_ONLY[k]) keys[k] = 1; });
+    // things that only make sense together move together: the Satchel lines and the runes, home-made gear
+    // and worn armor that sit beside them (mixing two versions would put runes on the wrong items)
+    var GROUPS = [['items', 'cardinal', 'runes', 'forge', 'worn']], inGroup = {};
+    GROUPS.forEach(function (g) { g.forEach(function (k) { inGroup[k] = g; delete keys[k]; }); keys[g[0] + '\u0000group'] = g; });
     Object.keys(keys).forEach(function (k) {
-      var changedHere = base ? !same(c[k], base[k]) : false;
-      if (changedHere) { if (!same(c[k], server[k])) mine = true; return; }
-      if (server[k] === undefined) delete c[k]; else c[k] = server[k];
+      var ks = Array.isArray(keys[k]) ? keys[k] : [k];
+      var changedHere = base ? ks.some(function (x) { return !same(c[x], base[x], x); }) : false;
+      if (changedHere) { if (ks.some(function (x) { return !same(c[x], server[x], x); })) mine = true; return; }
+      ks.forEach(function (x) { if (server[x] === undefined) delete c[x]; else c[x] = server[x]; });
     });
     c.synced = row.updated;
     if (row.owner) c.owner = row.owner;
