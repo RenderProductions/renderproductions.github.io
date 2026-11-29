@@ -4,6 +4,8 @@ import { museumSnapshot } from '../museum/museum';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
 import { chessFinish, chessStatus } from '../games/chess';
+import { cheatStatus, useCheat } from '../cheats/cheats';
+import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
 import { wikiSnapshot } from '../site/wikivote';
 import { me } from '../commands/shared';
@@ -378,6 +380,14 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       if (rest.startsWith('cashout ')) return { content: db.tx(() => rftCashout(db, a.guild_id, a.user_id, rest.slice(8), now)) };
       if (rest.startsWith('achieve ')) return { content: db.tx(() => rftAchieve(db, a.guild_id, a.user_id, rest.slice(8).trim(), now)) };
       return { content: 'Unknown File Tycoon request.' };
+    }
+    // Cheat codes: the Konami-code box on the Play tab (site only; needs an account here)
+    if (line.startsWith('__cheat ')) {
+      me(ctx);
+      const rest = line.slice(8).trim();
+      if (rest === 'status') return { content: '', cheats: cheatStatus(db, a.guild_id, a.user_id, now) };
+      try { const r = useCheat(db, a.guild_id, a.user_id, rest, now); return { content: '', cheat: { ok: true, title: r.title, text: r.text } }; }
+      catch (e) { if (isGameError(e)) return { content: '', cheat: { ok: false, text: e.message } }; throw e; }
     }
     if (line.startsWith('__poll ')) return pollRelay(db, line.slice(7).trim(), now);
     if (line.startsWith('__press ')) {

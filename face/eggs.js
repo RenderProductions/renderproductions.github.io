@@ -148,7 +148,7 @@
     var key = (e.key || '').toLowerCase();
     if (key === CODE[pos]) {
       pos++;
-      if (pos === CODE.length) { pos = 0; takeover(); }
+      if (pos === CODE.length) { pos = 0; if (!window.rvCheats) takeover(); }   // the Play page opens its cheat box instead
     } else {
       // A third "up" still leaves you two ups into the code.
       pos = key === 'arrowup' ? (pos === 2 ? 2 : 1) : 0;

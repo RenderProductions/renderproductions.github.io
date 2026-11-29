@@ -25,7 +25,8 @@ import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
 import { ROLE_BUTTON_ID, pendingUpdates, postUpdate, readAllUpdates, setUpdatePoster, updateEmbed } from './site/updates';
 import { ButtonStyle, ComponentType, type SendableChannels } from 'discord.js';
-import { consoleFromDm, onRainButton, startConsole } from './discord/console';
+import { consoleFromDm, onRainButton, startConsole, startRain } from './discord/console';
+import { setCheatAnnouncer, setRainMaker } from './cheats/cheats';
 import { startActivity, startLiveFeed, startProfilesFeed, startApi, startFarmReminders, startFarmhands, startHolidays, startEstates, startReminders, startStreet } from './discord/background';
 import { startStatus } from './discord/status';
 import { connectorHijack } from './commands/underground';
@@ -93,6 +94,19 @@ async function main(): Promise<void> {
       postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: 'Happy birthday!', description: text, color: 0xff7eb6 }] }).catch((err: unknown) => console.error('[birthday]', err));
     }
   });
+  // Cheat codes typed on the site: announced in the market news, and Make It Rain rains where people last chatted
+  setCheatAnnouncer((text) => {
+    for (const hook of config.newsWebhook.split(/[\s,]+/).filter(Boolean)) {
+      postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: 'Cheat code', description: text, color: 0x2ecc71 }] }).catch(() => {});
+    }
+  });
+  const lastChat = new Map<string, SendableChannels>();
+  setRainMaker((guildId, cents, people) => {
+    const ch = lastChat.get(guildId);
+    if (!ch) return false;
+    startRain(ch, guildId, cents, people).catch((e: unknown) => console.error('[cheat rain]', e));
+    return true;
+  });
   setAdPoster((text) => {
     for (const hook of config.newsWebhook.split(/[\s,]+/).filter(Boolean)) {
       postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: 'Advertisement', description: text, color: 0xff9f1c }] }).catch(() => {});
@@ -127,6 +141,7 @@ async function main(): Promise<void> {
       const ch = msg.channel;
       const everyone = msg.guild?.roles.everyone;
       const open = !!everyone && 'permissionsFor' in ch && !!ch.permissionsFor(everyone)?.has(['ViewChannel', 'SendMessages']);
+      if (open && ctx.guildId && ch.isSendable()) lastChat.set(ctx.guildId, ch);   // where a cheat code's rain falls
       // No Questions Asked: on a password night, Mr. Glaz hijacks TODD's next drop-in to leave it
       if (open && ctx.guildId && ch.isSendable()) {
         const hijack = db.tx(() => connectorHijack(db, ctx.guildId!, ctx.now));

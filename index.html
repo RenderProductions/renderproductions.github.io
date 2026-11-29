@@ -5,6 +5,7 @@
   (function () {
     try {
       if (sessionStorage.getItem('passedRedirect')) return;
+      if (document.referrer && new URL(document.referrer).host !== location.host) return;   // arriving from elsewhere: straight in
       sessionStorage.setItem('probe', '1'); sessionStorage.removeItem('probe');
     } catch (e) { return; }  // storage blocked: skip, so nobody gets stuck in a loop
     location.replace('/redirect/?to=' + encodeURIComponent(location.pathname + location.search + location.hash));
@@ -13,11 +14,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Render Productions</title>
-<meta name="description" content="Indie development hub for The Render Room Discord server and its projects.">
+<meta name="description" content="Render Productions makes passion projects: RendConomy, a Discord economy bot; Story of Varandia, a tabletop RPG; and a few browser games.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Render Productions">
 <meta property="og:title" content="Render Productions">
-<meta property="og:description" content="Indie development hub for The Render Room Discord server and its projects.">
+<meta property="og:description" content="Render Productions makes passion projects: RendConomy, a Discord economy bot; Story of Varandia, a tabletop RPG; and a few browser games.">
 <meta property="og:url" content="https://renderproductions.github.io/">
 <meta property="og:image" content="https://renderproductions.github.io/og/home.png">
 <meta property="og:image:width" content="1200">
@@ -26,97 +27,94 @@
 <meta name="theme-color" content="#ffe600">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="stylesheet" href="/style.css">
+<style>
+  .about-kicker { font-size: 12px; letter-spacing: 3px; color: var(--grey); margin-bottom: .6rem; }
+  .about { margin: 1.2rem 0 1.4rem; max-width: 62ch; font-size: 15px; line-height: 1.65; color: #e9e3b8; }
+  .about b { color: var(--bright); font-weight: 600; }
+  .status { display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; margin: 0 0 1.6rem; padding: .7rem 1rem; border: 1px solid var(--line); background: #04060b; font-size: 13px; color: var(--grey); }
+  .status b { color: var(--bright); font-weight: 600; }
+  .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #555; margin-right: 6px; vertical-align: 1px; }
+  .status .dot.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  .status a { color: var(--bright); }
+  .cards { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 2.5rem; }
+  .card { height: 100%; display: grid; grid-template-columns: 44px 1fr; gap: .2rem 1rem; padding: 1.1rem 1.2rem 1rem; border: 1px solid var(--line); background: var(--panel); }
+  .card.big { grid-column: 1 / -1; }
+  .card img { grid-row: span 3; width: 44px; height: 44px; image-rendering: pixelated; }
+  .card h3 { font-size: 16px; color: var(--bright); font-weight: 600; display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+  .card p { font-size: 14px; color: var(--lime); margin: .2rem 0 .7rem; }
+  .card .go { display: flex; flex-wrap: wrap; gap: 8px; }
+  .card .go a { font-size: 13px; padding: 7px 12px; border: 1px solid var(--line-strong); color: var(--bright); background: var(--panel-2); }
+  .card .go a:hover { border-color: var(--bright); background: rgba(var(--accent-rgb), .12); }
+  .card .go a.primary { background: var(--bright); color: var(--on-accent); border-color: var(--bright); font-weight: 600; }
+  @media (max-width: 480px) { .hero h1 { font-size: 10vw; letter-spacing: 2px; } .hero { padding: 1.8rem 1.2rem 1.4rem; } }
+  @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } .card { grid-template-columns: 36px 1fr; } .card img { width: 36px; height: 36px; } }
+</style>
 </head>
 <body>
 <div class="wrap">
-
   <nav class="nav" aria-label="Main">
     <a class="brand" href="/">RENDER PRODUCTIONS</a>
     <ul>
-      <li><a href="/" aria-current="page">Home</a></li>
+      <li><a href="/play/">Play</a></li>
       <li><a href="/rend-conomy/">Rend-Conomy</a></li>
+      <li><a href="/varandia/">Varandia</a></li>
       <li><a href="/games/">Games</a></li>
-      <li><a href="/patch-notes/">Patch Notes</a></li>
       <li><a href="/wiki/">Wiki</a></li>
-      <li><a href="/discord/">Discord</a></li>
+      <li><a href="/patch-notes/">Updates</a></li>
     </ul>
   </nav>
 
   <header class="hero">
+    <p class="about-kicker">ABOUT</p>
     <h1>RENDER<br>PRODUCTIONS</h1>
-    <p class="tagline">An indie dev hub for The Render Room, run by friends who may or may not know what they're doing.</p>
-
-    <div class="boot" id="boot" aria-live="polite">
-      <noscript>
-        <div class="row"><span>Render Productions protocol</span><span class="ok">OK</span></div>
-        <div class="row"><span>Rend-Conomy bot</span><span class="ok">ONLINE</span></div>
-      </noscript>
-    </div>
-
+    <p class="about">Render Productions is a self-proclaimed, non-copyrighted <b>"business"</b> that makes passion projects much like the ones you see here. It is currently "owned" and operated by one individual: <b>Chace Page</b>, also known as Render Vision or LowRenderGaming.</p>
+    <p class="status" id="status" aria-live="polite">
+      <span><i class="dot" id="st-dot"></i><b id="st-bot">RendConomy</b></span>
+      <span id="st-servers" hidden></span>
+      <span id="st-players" hidden></span>
+      <span id="st-latest" hidden></span>
+    </p>
     <div class="btns">
-      <a class="btn primary" href="https://discord.gg/D2v4EsuZBU">Join the Render Room</a>
-      <a class="btn" href="/profile/" id="profile-btn">Log in with Discord</a>
-      <a class="btn" href="/rend-conomy/">Open Rend-Conomy</a>
-      <a class="btn" href="/patch-notes/">What's new</a>
-      <a class="btn" href="/games/">Play games</a>
+      <a class="btn primary" href="/bot/">Add RendConomy to your server</a>
+      <a class="btn" href="/play/" id="profile-btn">Play in your browser</a>
+      <a class="btn" href="https://discord.gg/D2v4EsuZBU">Join The Render Room</a>
     </div>
   </header>
 
   <section aria-labelledby="projects-title">
     <div class="section-head">
-      <h2 id="projects-title">Projects</h2>
-      <span>7 listed</span>
+      <h2 id="projects-title">What's here</h2>
     </div>
-
-    <ul class="projects">
-      <li>
-        <a class="project" href="/rend-conomy/">
-          <h3>Rend-Conomy</h3>
-          <p>A fictional stock market for The Render Room. Trade shares in five companies with Polygons, claim daily rewards, and watch the news move prices.</p>
-          <span class="tag live">ONLINE</span>
-        </a>
+    <ul class="cards">
+      <li class="card big">
+        <img src="/bot/avatar.png" alt="">
+        <h3>RendConomy <span class="tag live">ONLINE</span></h3>
+        <p>A whole economy for your Discord server: jobs, stocks, a casino, fishing, farming and a city to build. Free, and nothing in it is for sale.</p>
+        <div class="go"><a class="primary" href="/play/">Play</a><a href="/rend-conomy/">The market</a><a href="/bot/">Add the bot</a><a href="/wiki/">How it works</a></div>
       </li>
-      <li>
-        <a class="project" href="/bot/">
-          <h3>Rend-Conomy Bot</h3>
-          <p>The Discord bot behind the market. Commands, how to add it to your server, and its terms and privacy policy.</p>
-          <span class="tag">DISCORD</span>
-        </a>
+      <li class="card">
+        <img src="/bot/emojis/rc_reference.png" alt="">
+        <h3>Story of Varandia</h3>
+        <p>A tabletop RPG with its own rulebook, character sheets and campaigns that roll to Discord.</p>
+        <div class="go"><a href="/varandia/">Open the book</a><a href="/varandia/characters/">Your characters</a></div>
       </li>
-      <li>
-        <a class="project" href="/games/rft/">
-          <h3>Render's File Tycoon</h3>
-          <p>Wire up a file pipeline and sell to the Rend-Conomy companies. Payouts follow the live market.</p>
-          <span class="tag live">PLAYABLE</span>
-        </a>
+      <li class="card">
+        <img src="/bot/emojis/rc_floppy.png" alt="">
+        <h3>Render's File Tycoon</h3>
+        <p>Wire up a file pipeline and sell to the market. What you earn cashes out into RendConomy.</p>
+        <div class="go"><a href="/games/rft/">Play</a></div>
       </li>
-      <li>
-        <a class="project" href="/games/chess/">
-          <h3>Iso-Chess</h3>
-          <p>Roguelike chess on an isometric board, with power cards.</p>
-          <span class="tag">PROTOTYPE</span>
-        </a>
+      <li class="card">
+        <img src="/bot/emojis/rc_col_todd.png" alt="">
+        <h3>Iso-Chess</h3>
+        <p>A roguelike chess march in 3D. Every piece you lose is gone for good.</p>
+        <div class="go"><a href="/games/chess/">Play</a></div>
       </li>
-      <li>
-        <a class="project" href="/face/">
-          <h3>Render Face</h3>
-          <p>It's watching. Say hi.</p>
-          <span class="tag">WATCHING</span>
-        </a>
-      </li>
-      <li>
-        <a class="project" href="https://discord.gg/D2v4EsuZBU">
-          <h3>The Render Room</h3>
-          <p>Our Discord server, where the community, the bot, and everything else lives.</p>
-          <span class="tag">OPEN</span>
-        </a>
-      </li>
-      <li>
-        <div class="project is-cancelled">
-          <h3>Varandia: Retold</h3>
-          <p>Cancelled. No longer in development.</p>
-          <span class="tag off">CANCELLED</span>
-        </div>
+      <li class="card">
+        <img src="/bot/emojis/rc_todd.png" alt="">
+        <h3>Render Face</h3>
+        <p>It's watching. Say hi.</p>
+        <div class="go"><a href="/face/">Poke it</a></div>
       </li>
     </ul>
   </section>
@@ -124,60 +122,35 @@
   <footer class="footer pail-spot">
     <!-- A pail. It isn't really hiding; it's a pail. Clicking it puts it in the backstage drawer. -->
     <img class="pail" data-item="pail" src="/backstage/drawer/art/pail.svg" alt="A pail" draggable="false">
-    <span>Render Productions</span>
-    <span><a href="/bot/privacy/">Privacy Policy</a> &nbsp;|&nbsp; <a href="/bot/terms/">Terms of Service</a></span>
+    <span>Render Productions · one person, lots of projects</span>
+    <span><a href="/bot/support/">Support</a> &nbsp;|&nbsp; <a href="/discord/">Discord</a> &nbsp;|&nbsp; <a href="/bot/privacy/">Privacy Policy</a> &nbsp;|&nbsp; <a href="/bot/terms/">Terms of Service</a></span>
   </footer>
-
 </div>
-
 <script>
+  // The status line: is the bot up, how big it is, and the newest update
   (function () {
-    var boot = document.getElementById('boot');
-    var lines = [
-      ['Render Productions protocol', 'OK'],
-      ['RENDER VISION', 'READY'],
-      ['Rend-Conomy bot', 'ONLINE'],
-      ['Project archives', 'READY'],
-      ['BIOS', 'WHAT?']
-    ];
-    boot.innerHTML = '';
-
-    function addRow(i) {
-      var row = document.createElement('div');
-      row.className = 'row';
-      row.innerHTML = '<span></span><span class="ok"></span>';
-      row.children[0].textContent = lines[i][0] + ' ';
-      row.children[1].textContent = lines[i][1];
-      boot.appendChild(row);
-    }
-
-    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
-      lines.forEach(function (_, i) { addRow(i); });
-      return;
-    }
-
-    var i = 0;
-    (function next() {
-      if (i >= lines.length) {
-        var end = document.createElement('div');
-        end.className = 'cursor';
-        boot.appendChild(end);
-        return;
-      }
-      addRow(i++);
-      setTimeout(next, 260);
-    })();
+    var $ = function (id) { return document.getElementById(id); };
+    var num = function (n) { return Number(n || 0).toLocaleString(); };
+    var show = function (id, html) { var e = $(id); e.innerHTML = html; e.hidden = false; };
+    fetch('https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/player-companies.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        var b = d.bot; if (!b) return;
+        var up = Date.now() - Date.parse(d.updated) < 20 * 60 * 1000;
+        $('st-dot').className = 'dot' + (up ? ' on' : '');
+        $('st-bot').textContent = up ? 'RendConomy is online' : 'RendConomy is offline';
+        if (b.servers != null) show('st-servers', '<b>' + num(b.servers) + '</b> servers');
+        if (b.players != null) show('st-players', '<b>' + num(b.players) + '</b> players');
+      }).catch(function () {});
+    fetch('/patch-notes/').then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/<article[^>]*id="([^"]+)"[\s\S]*?<h2[^>]*>([^<]+)<\/h2>/);
+      if (m) show('st-latest', 'Latest update: <a href="/patch-notes/#' + m[1] + '">' + m[2] + '</a>');
+    }).catch(function () {});
   })();
 </script>
 <script src="/inventory.js?v=3"></script>
 <script src="/face/popup.js" data-odds="10"></script>
 <script src="/holiday.js" defer></script>
 <script src="/birthday.js" defer></script>
-<script>
-  // Already logged in on the profile page? Say so on the button.
-  try { var me = JSON.parse(localStorage.getItem('rv_me')); if (me && me.name) document.getElementById('profile-btn').textContent = 'My profile (' + me.name + ')'; } catch (e) {}
-</script>
 <script src="/rv.js" defer></script>
 </body>
 </html>

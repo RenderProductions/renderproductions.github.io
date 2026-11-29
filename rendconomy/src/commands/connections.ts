@@ -19,6 +19,7 @@ import { nameOf, receipt } from '../social/receipts';
 import { addItem, count, items, takeItem } from '../shop/inventory';
 import { anyItem } from '../shop/items';
 import { me } from './shared';
+import { withRunButtons } from './runbuttons';
 import type { Command, Ctx, ReplyObject } from './types';
 
 // ---------------------------------------------------------------- inbox
@@ -151,12 +152,14 @@ export const trade: Command = {
     const offer = line.match(/^<@!?(\d+)>\s+(.+?)\s+for\s+(.+)$/i) ?? line.match(/^(\d{15,22})\s+(.+?)\s+for\s+(.+)$/i);
     if (!offer) {
       const open = tradesFor(ctx.db, guildId, ctx.user.id);
-      return { embeds: [embed('social', '🤝 Trade offers', [
+      return withRunButtons(ctx, { embeds: [embed('social', '🤝 Trade offers', [
         open.length ? open.map((t) => t.to_id === ctx.user.id
-          ? `**#${t.id}** from <@${t.from_id}>: ${sideText({ cents: t.give_cents, item: t.give_item, qty: t.give_qty })} for your ${sideText({ cents: t.want_cents, item: t.want_item, qty: t.want_qty })} · expires ${discordTime(t.expires)}\n-# \`${P}trade accept ${t.id}\` · \`${P}trade decline ${t.id}\``
-          : `**#${t.id}** to <@${t.to_id}>: your ${sideText({ cents: t.give_cents, item: t.give_item, qty: t.give_qty })} for ${sideText({ cents: t.want_cents, item: t.want_item, qty: t.want_qty })} · expires ${discordTime(t.expires)}\n-# \`${P}trade cancel ${t.id}\``).join('\n') : 'No open offers.',
+          ? `**#${t.id}** from <@${t.from_id}>: ${sideText({ cents: t.give_cents, item: t.give_item, qty: t.give_qty })} for your ${sideText({ cents: t.want_cents, item: t.want_item, qty: t.want_qty })} · expires ${discordTime(t.expires)}`
+          : `**#${t.id}** to <@${t.to_id}>: your ${sideText({ cents: t.give_cents, item: t.give_item, qty: t.give_qty })} for ${sideText({ cents: t.want_cents, item: t.want_item, qty: t.want_qty })} · expires ${discordTime(t.expires)}`).join('\n') : 'No open offers.',
         '', `-# Make one: \`${P}trade @player 500 and coffee for snow globe\`. What you offer is held until they answer (24 hours).`
-      ])] };
+      ])] }, open.map((t) => t.to_id === ctx.user.id
+        ? [{ label: `Accept #${t.id}`, line: `trade accept ${t.id}`, style: 'success' as const }, { label: `Decline #${t.id}`, line: `trade decline ${t.id}` }]
+        : [{ label: `Cancel #${t.id}`, line: `trade cancel ${t.id}`, style: 'danger' as const }]));
     }
     const to = userArg(offer[1], 'a player');
     if (to === ctx.user.id) throw new GameError('trade.self', 'You cannot trade with yourself.');
@@ -177,8 +180,9 @@ export const trade: Command = {
         guildId, ctx.user.id, to, give.cents, give.item, give.qty, want.cents, want.item, want.qty, ctx.now, ctx.now + TRADES.ttlMs);
       const id = Number(r.lastInsertRowid);
       receipt(ctx.db, guildId, to, `Trade offer #${id} from ${ctx.user.name}`, [['They give', sideText(give).replace(/\*\*/g, '')], ['For your', sideText(want).replace(/\*\*/g, '')], ['Answer', `${P}trade accept ${id} or ${P}trade decline ${id}`]]);
-      return { content: `<@${to}>`, embeds: [embed('social', `🤝 Trade offer #${id}`, [`<@${ctx.user.id}> offers ${sideText(give)} for your ${sideText(want)}.`,
-        `Accept with \`${P}trade accept ${id}\`, or decline with \`${P}trade decline ${id}\`. It's held for 24 hours.`])] };
+      return withRunButtons(ctx, { content: `<@${to}>`, embeds: [embed('social', `🤝 Trade offer #${id}`, [`<@${ctx.user.id}> offers ${sideText(give)} for your ${sideText(want)}.`,
+        `It's held for 24 hours.`])] },
+        [{ label: 'Accept', line: `trade accept ${id}`, style: 'success' }, { label: 'Decline', line: `trade decline ${id}` }, { label: 'Cancel', line: `trade cancel ${id}`, style: 'danger' }], { anyone: true, ttlMs: TRADES.ttlMs });
     });
   }
 };

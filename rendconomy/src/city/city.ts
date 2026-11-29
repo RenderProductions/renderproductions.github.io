@@ -255,6 +255,34 @@ export function investigate(db: Db, g: string, u: string, target: string, reason
   return until;
 }
 
+/** An investigation into a player company (the user's idea, Nov 28): its whole money trail goes on the public
+ *  record for a week. Anyone in the server can read it with `r!mayor file <TICKER>`. */
+export function investigateCompany(db: Db, g: string, u: string, ticker: string, reason: string, now = Date.now()): { company: Company; until: number } {
+  authorize(db, g, u, 'investigate', now);
+  const c = live(db, ticker);
+  noStake(db, g, u, c);
+  const why = needReason(reason);
+  const until = now + CITY.investigateMs;
+  db.setMeta(`city.investigate.co:${g}:${c.ticker}`, String(until));
+  addInbox(db, c.owner_id, c.owner_guild, 'Under investigation', `City Hall opened an investigation into ${c.name}. Its full transaction history is public until <t:${Math.floor(until / 1000)}:F>. Reason: ${why}`, now);
+  cityLog(db, g, u, 'investigate', `Opened an investigation into ${c.ticker} for 7 days: ${why}`, 0, now);
+  return { company: c, until };
+}
+export const companyInvestigated = (db: Db, g: string, ticker: string, now = Date.now()): number => {
+  const until = Number(db.meta(`city.investigate.co:${g}:${ticker.toUpperCase()}`) ?? 0);
+  return until > now ? until : 0;
+};
+
+export interface FileRow { at: number; from_id: string | null; to_id: string | null; cents: number; reason: string; actor_id: string | null }
+/** Every Polygon that moved in or out of a company's treasury, or through its shares, newest first. */
+export function companyFile(db: Db, ticker: string, offset: number, limit: number): { rows: FileRow[]; total: number } {
+  const t = ticker.toUpperCase(), acct = `company:${t}`, like = `%"ticker":"${t}"%`;
+  const where = 'from_id = ? OR to_id = ? OR (note LIKE ? AND json_extract(note, \'$.ticker\') = ?)';
+  const total = db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ledger WHERE ${where}`, acct, acct, like, t)!.n;
+  const rows = db.all<FileRow>(`SELECT at, from_id, to_id, cents, reason, actor_id FROM ledger WHERE ${where} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`, acct, acct, like, t, limit, offset);
+  return { rows, total };
+}
+
 /** Fines a company (from its treasury) or a player (from their wallet), into the city treasury. */
 export function fine(db: Db, g: string, u: string, target: { ticker?: string; userId?: string }, cents: Cents, reason: string, now = Date.now()): { cents: Cents; who: string } {
   const { term } = authorize(db, g, u, 'fine', now);
