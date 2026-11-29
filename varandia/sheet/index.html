@@ -415,14 +415,20 @@
     T.cloud.ready.then(function () {
       if (!T.cloud.token()) return blank();
       T.cloud.call('GET', 'chars/' + encodeURIComponent(id)).then(function (row) {
-        var d = row.data, me = T.cloud.me(); d.id = row.id; d.owner = row.owner;
+        var d = T.cloud.adopt(row), me = T.cloud.me();
         if (!me || row.owner !== me.id) d.foreign = true;
         main(d);
       }, blank);
     });
     return;
   }
-  main(c);
+  // logged in: get the newest copy first (the GM or another device may have changed it), but don't wait long
+  T.cloud.ready.then(function () {
+    if (!T.cloud.token()) return main(c);
+    var done = false, go = function () { if (!done) { done = true; main(c); } };
+    setTimeout(go, 2500);
+    T.cloud.pull(c).then(go, go);
+  }, function () { main(c); });
   function main(c0) {
   c = c0;
   ['items', 'cardinal', 'log', 'known', 'levelLog'].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
@@ -465,7 +471,7 @@
   var saveT = null;
   function save(now) {
     clearTimeout(saveT);
-    var go = function () { T.$('#status').textContent = T.chars.save(c) ? '' : 'couldn’t save in this browser'; };
+    var go = function () { saveT = null; T.$('#status').textContent = T.chars.save(c) ? '' : 'couldn’t save in this browser'; };
     if (now) go(); else saveT = setTimeout(go, 400);
   }
   window.addEventListener('pagehide', function () { if (saveT) save(true); });
@@ -1098,6 +1104,29 @@
     });
     var tally = function () { T.tally(T.$('#tally'), c.bodies || 0); T.$('#tally').setAttribute('aria-label', 'Body count: ' + (c.bodies || 0)); };
     tally();
+
+    // ---- staying in step: what the GM (or the player on another device) changes shows up here
+    var WORDS = [['profs', 'profs'], ['storyIn', 'story'], ['notes', 'notes'], ['bgName', 'bgName'], ['look', 'look'], ['pers', 'pers'], ['ideal', 'ideal'], ['bond', 'bond'], ['flaw', 'flaw']];
+    function redrawAll() {
+      var rr = T.race(D, c.race);
+      T.$('#initial').textContent = (c.name || '?').charAt(0); drawPortrait();
+      T.$('#name').textContent = c.name; T.$('#ctitle').textContent = c.title || '';
+      T.$('#age').textContent = c.age || '—'; T.$('#cls').textContent = (T.cls(D, c.cls) || {}).name || '—'; T.$('#race').textContent = rr ? rr.name : '—';
+      ['items', 'cardinal', 'log', 'known', 'levelLog'].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
+      ['marks', 'grow', 'conds'].forEach(function (k) { if (!c[k] || typeof c[k] !== 'object') c[k] = {}; });
+      if (!Array.isArray(c.worn)) c.worn = [];
+      drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog(); drawList('items'); drawList('cardinal'); tally();
+      WORDS.forEach(function (p) { var el = T.$('#' + p[0]); if (el && el !== document.activeElement) el.value = c[p[1]] || ''; });
+      T.$('#postRolls').setAttribute('aria-pressed', String(!!c.postRolls));
+    }
+    function typing() { var a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('.book'); }
+    function catchUp() {
+      if (document.hidden || typing() || saveT || T.cloud.pending(c.id)) return;   // never under someone's fingers or ahead of our own save
+      T.cloud.pull(c).then(function (changed) { if (changed) { redrawAll(); T.$('#status').textContent = 'updated just now'; setTimeout(function () { if (T.$('#status').textContent === 'updated just now') T.$('#status').textContent = ''; }, 2500); } });
+    }
+    T.cloud.ready.then(function () { if (T.cloud.token()) setInterval(catchUp, 6000); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) catchUp(); });
+    document.addEventListener('tome-remote', function (e) { if (e.detail && e.detail.id === c.id) redrawAll(); });
     T.$('#bUp').onclick = function () { c.bodies = (c.bodies || 0) + 1; tally(); save(); };
     T.$('#bDown').onclick = function () { c.bodies = Math.max(0, (c.bodies || 0) - 1); tally(); save(); };
 

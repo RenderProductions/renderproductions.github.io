@@ -343,6 +343,27 @@
     document.addEventListener('DOMContentLoaded', function () { res(); });
   });
   var pushTimers = {};
+  // ---- keeping a character the same everywhere (the player's devices and the GM's)
+  // seen[id] is the copy the server last gave us or took from us: the common ground for a three-way merge.
+  var seen = {}, LOCAL_ONLY = { foreign: 1, portrait: 1, picUp: 1, synced: 1, updated: 1, owner: 1, id: 1 };
+  function strip(c) { var d = Object.assign({}, c); Object.keys(LOCAL_ONLY).forEach(function (k) { if (k !== 'id' && k !== 'updated') delete d[k]; }); return d; }
+  function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
+  /** Folds the server's copy (row) into c, in place. Whatever changed here since we last synced wins; the rest takes theirs. */
+  function mergeInto(c, row) {
+    var server = row.data || {}, base = seen[c.id] || null, mine = false;
+    var keys = {}; Object.keys(c).concat(Object.keys(server)).forEach(function (k) { if (!LOCAL_ONLY[k]) keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) {
+      var changedHere = base ? !same(c[k], base[k]) : false;
+      if (changedHere) { if (!same(c[k], server[k])) mine = true; return; }
+      if (server[k] === undefined) delete c[k]; else c[k] = server[k];
+    });
+    c.synced = row.updated;
+    if (row.owner) c.owner = row.owner;
+    seen[c.id] = JSON.parse(JSON.stringify(server));
+    return mine;   // true if c still has changes the server hasn't got
+  }
+  function keepLocal(c) { var l = Tome.chars.get(c.id); if (l && l.portrait && !c.portrait && l.pic === c.pic) c.portrait = l.portrait; writeOne(c); }
+
   Tome.cloud = {
     ready: rvReady,
     token: function () { return window.RV && RV.token ? RV.token() : null; },
@@ -363,9 +384,11 @@
       if (!Tome.cloud.token() || !c || !c.id) return;
       clearTimeout(pushTimers[c.id]);
       var go = function () {
+        delete pushTimers[c.id];
         // the portrait travels on its own, only when it changes
-        var data = Object.assign({}, c); delete data.foreign; delete data.portrait; delete data.picUp;
-        Tome.cloud.call('PUT', 'chars/' + c.id, { data: data }).then(function (row) {
+        var data = strip(c);
+        Tome.cloud.call('PUT', 'chars/' + c.id, { data: data, base: c.synced || undefined }).then(function (row) {
+          seen[c.id] = JSON.parse(JSON.stringify(data)); c.synced = row.updated;
           var pic = null;
           if (c.portrait && c.pic && c.picUp !== c.pic) pic = Tome.cloud.call('PUT', 'pic/' + c.id, { img: c.portrait });
           else if (!c.pic && c.picUp) pic = Tome.cloud.call('DELETE', 'pic/' + c.id);
@@ -373,12 +396,38 @@
         }).then(function (row) {
           c.picUp = c.pic || null;
           var l = Tome.chars.get(c.id);
-          if (l) { if (!c.foreign) { l.owner = row.owner; l.synced = row.updated; } if (l.pic === c.pic) l.picUp = c.picUp; writeOne(l); }
+          if (l) { l.owner = row.owner; l.synced = row.updated; if (l.pic === c.pic) l.picUp = c.picUp; writeOne(l); }
           document.dispatchEvent(new CustomEvent('tome-synced', { detail: row }));
-        }, function (e) { document.dispatchEvent(new CustomEvent('tome-sync-failed', { detail: e })); });
+        }, function (e) {
+          if (e && e.status === 409 && e.current) {
+            // someone else saved first: fold their changes in, keep ours, and send the result
+            mergeInto(c, e.current); keepLocal(c);
+            document.dispatchEvent(new CustomEvent('tome-remote', { detail: { id: c.id } }));
+            Tome.cloud.push(c, true);
+            return;
+          }
+          document.dispatchEvent(new CustomEvent('tome-sync-failed', { detail: e }));
+        });
       };
       if (now) go(); else pushTimers[c.id] = setTimeout(go, 1500);
     },
+    /** Fetches the newest copy of c and folds it in (in place). Resolves true if anything changed. */
+    pull: function (c) {
+      if (!Tome.cloud.token() || !c || !c.id) return Promise.resolve(false);
+      return Tome.cloud.call('GET', 'chars/' + encodeURIComponent(c.id)).then(function (row) {
+        if (!row || !row.updated) return false;
+        if (!seen[c.id] && c.synced && row.updated <= c.synced) { seen[c.id] = JSON.parse(JSON.stringify(row.data)); return false; }
+        if (row.updated <= (c.synced || 0)) return false;
+        var before = JSON.stringify(strip(c)), pending = !!pushTimers[c.id];
+        var mine = mergeInto(c, row);
+        keepLocal(c);
+        if (mine && !pending) Tome.cloud.push(c, true);
+        return JSON.stringify(strip(c)) !== before;
+      }, function () { return false; });
+    },
+    /** A character fresh from the server (the GM opening a player's sheet). */
+    adopt: function (row) { var d = row.data; d.id = row.id; d.owner = row.owner; d.synced = row.updated; seen[row.id] = JSON.parse(JSON.stringify(row.data)); return d; },
+    pending: function (id) { return !!pushTimers[id]; },
     /** Brings this account's characters into the browser, and sends up the ones only this browser has. */
     sync: function () {
       if (!Tome.cloud.token()) return Promise.resolve(null);
