@@ -310,7 +310,13 @@
         </form>
         <form class="inked dashed" id="forgePanel" hidden>
           <h3 id="forgeT">Use it as a weapon</h3>
-          <div><span class="sc faded" style="font-size: 14px">Damage</span><div class="chips" id="forgeDice" role="group" aria-label="Damage dice" style="margin-top: 6px"></div></div>
+          <div><span class="sc faded" style="font-size: 14px">What is it</span><div class="chips" id="forgeKind" role="group" aria-label="Weapon, armor or shield" style="margin-top: 6px">
+            <button type="button" class="chip" data-kind="weapon" aria-pressed="true">⚔ A weapon</button>
+            <button type="button" class="chip" data-kind="armor" aria-pressed="false">🛡 Armor</button>
+            <button type="button" class="chip" data-kind="shield" aria-pressed="false">◉ A shield</button>
+          </div></div>
+          <div id="forgeA" hidden><span class="sc faded" style="font-size: 14px" id="forgeAT">How much it protects (added to Defense)</span><div class="chips" id="forgeDef" role="group" aria-label="Defense it adds" style="margin-top: 6px"></div><p class="pencil" id="forgeAHint" style="margin: 6px 0 0; font-size: 16px"></p></div>
+          <div id="forgeW"><div><span class="sc faded" style="font-size: 14px">Damage</span><div class="chips" id="forgeDice" role="group" aria-label="Damage dice" style="margin-top: 6px"></div></div>
           <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end">
             <label class="field"><span>Kind of damage</span><select id="forgeType"></select></label>
             <div><span class="sc faded" style="font-size: 14px">Swung or shot</span><div class="chips" id="forgeStyle" role="group" aria-label="How it's used" style="margin-top: 6px">
@@ -318,14 +324,14 @@
               <button type="button" class="chip" data-style="finesse" aria-pressed="false">Finesse (Str or Speed)</button>
               <button type="button" class="chip" data-style="ranged" aria-pressed="false">Ranged (Speed)</button>
             </div></div>
-          </div>
+          </div></div>
           <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
-            <button type="submit" class="btn small ink">Make it a weapon</button>
-            <button type="button" class="btn small" id="forgeOff">Not a weapon</button>
+            <button type="submit" class="btn small ink" id="forgeGo">Make it a weapon</button>
+            <button type="button" class="btn small" id="forgeOff">Back to just an item</button>
             <button type="button" class="linkish" id="forgeNo">never mind</button>
           </div>
         </form>
-        <p class="pencil" style="margin: 0">anything from <a href="/varandia/items/">the Armory</a> comes alive here: weapons get an attack button on The Fight, armor can be worn · tap ✧ to enchant or infuse something, ⚒ to fight with anything else</p>
+        <p class="pencil" style="margin: 0">anything from <a href="/varandia/items/">the Armory</a> comes alive here: weapons get an attack button on The Fight, armor can be worn · tap ✧ to enchant or infuse something, ⚒ to fight or protect yourself with anything else</p>
       </div>
       <span class="folio">— 5 —</span>
     </section>
@@ -717,7 +723,9 @@
   function gearAt(k, i) {
     var it = itemFor(c[k][i]), r = runeAt(k, i), f = forgeAt(k, i);
     if (f && (!it || !(it.group === 'weapon' || it.group === 'armor'))) {
-      it = { key: '', name: c[k][i], group: 'weapon', made: true, dice: f.dice, type: f.type, ranged: f.style === 'ranged', props: f.style === 'finesse' ? ['Finesse'] : [] };
+      it = f.kind === 'armor' || f.kind === 'shield'
+        ? { key: '', name: c[k][i], group: 'armor', made: true, kind: f.kind === 'shield' ? 'Shield' : (f.defense >= 6 ? 'Heavy' : f.defense >= 3 ? 'Medium' : 'Light'), defense: f.defense || 1 }
+        : { key: '', name: c[k][i], group: 'weapon', made: true, dice: f.dice, type: f.type, ranged: f.style === 'ranged', props: f.style === 'finesse' ? ['Finesse'] : [] };
     }
     if (!it || !r || !r.plus || !(it.group === 'weapon' || it.group === 'armor') || r.plus <= (it.plus || 0)) return it;
     var g = Object.assign({}, it);
@@ -740,7 +748,7 @@
       if (rn && rn.text) label += '<small class="rtext">' + T.esc(rn.text) + '</small>';
       var on = runeOpen && runeOpen.k === key && runeOpen.i === i;
       return '<li' + (el ? ' class="ench" style="--el:' + el.color + '"' : '') + '><span>' + label + '</span>' + (rn ? runeTag(rn) : '') + extra +
-        (key === 'items' && (!it || it.made || !(it.group === 'weapon' || it.group === 'armor' || it.group === 'healing')) ? '<button type="button" class="x en" data-forge="' + i + '" aria-label="' + (it && it.made ? 'Change how ' + T.esc(t) + ' fights' : 'Use ' + T.esc(t) + ' as a weapon') + '" title="' + (it && it.made ? 'change the weapon' : 'use it as a weapon') + '">⚒</button>' : '') +
+        (key === 'items' && (!it || it.made || !(it.group === 'weapon' || it.group === 'armor' || it.group === 'healing')) ? '<button type="button" class="x en" data-forge="' + i + '" aria-label="' + (it && it.made ? 'Change what ' + T.esc(t) + ' does' : 'Use ' + T.esc(t) + ' as a weapon, armor or a shield') + '" title="' + (it && it.made ? 'change it' : 'fight or protect with it') + '">⚒</button>' : '') +
         '<button type="button" class="x en' + (on ? ' on' : '') + '" data-ench="' + i + '" aria-label="' + (rn ? 'Change the rune on ' : 'Enchant ') + T.esc(t) + '" title="' + (rn ? 'change the rune' : 'enchant') + '">✧</button>' +
         '<button type="button" class="x" data-rm="' + i + '" aria-label="Remove ' + T.esc(t) + '">×</button></li>';
     }).join('');
@@ -749,7 +757,7 @@
   var runeOpen = null;   // { k, i, el, plus } while the enchanting panel is open
   function openRune(k, i) {
     closeForge();
-    var r = runeAt(k, i), it = itemFor(c[k][i]);
+    var r = runeAt(k, i), it = gearAt(k, i);
     runeOpen = { k: k, i: i, el: r ? r.el : D.elements[0].key, plus: r ? r.plus || 0 : 0, how: r && r.temp ? 'infuse' : 'rune' };
     var p = T.$('#runePanel'); T.$('#' + k).after(p); p.hidden = false;
     T.$('#runeT').textContent = (r ? 'The rune on ' : 'Enchant ') + c[k][i];
@@ -778,14 +786,23 @@
   function openForge(k, i) {
     closeRune();
     var f = forgeAt(k, i);
-    forgeOpen = { k: k, i: i, dice: f ? f.dice : '1d6', type: f ? f.type : 'Bludgeoning', style: f ? f.style : 'melee' };
+    forgeOpen = { k: k, i: i, kind: f && f.kind || 'weapon', dice: f && f.dice || '1d6', type: f && f.type || 'Bludgeoning', style: f && f.style || 'melee', defense: f && f.defense || 0 };
     var p = T.$('#forgePanel'); T.$('#' + k).after(p); p.hidden = false;
-    T.$('#forgeT').textContent = 'Fight with ' + c[k][i];
+    T.$('#forgeT').textContent = c[k][i];
     T.$('#forgeOff').hidden = !f;
     T.$('#forgeType').value = forgeOpen.type;
     paintForge(); T.$('#forgeDice [aria-pressed="true"]').focus();
   }
   function paintForge() {
+    var arm = forgeOpen.kind !== 'weapon', sh = forgeOpen.kind === 'shield';
+    T.$$('#forgeKind [data-kind]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.kind === forgeOpen.kind)); });
+    T.$('#forgeW').hidden = arm; T.$('#forgeA').hidden = !arm;
+    var opts = sh ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 8];
+    if (opts.indexOf(forgeOpen.defense) < 0) forgeOpen.defense = sh ? 2 : 1;
+    T.$('#forgeDef').innerHTML = opts.map(function (n) { return '<button type="button" class="chip" data-def="' + n + '" aria-pressed="' + (n === forgeOpen.defense) + '">+' + n + '</button>'; }).join('');
+    T.$('#forgeAHint').textContent = sh ? 'For scale: a buckler +1, a shield +2, a tower shield +3. One shield at a time.'
+      : 'For scale: leather +1, hide +2, chain shirt +3, breastplate +4, half-plate +5, chain mail +6, splint +7, plate +8. One suit at a time.';
+    T.$('#forgeGo').textContent = sh ? 'Make it a shield' : arm ? 'Make it armor' : 'Make it a weapon';
     T.$$('#forgeDice [data-dice]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.dice === forgeOpen.dice)); });
     T.$$('#forgeStyle [data-style]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.style === forgeOpen.style)); });
   }
@@ -869,11 +886,19 @@
     T.$('#forgePanel').addEventListener('submit', function (e) {
       e.preventDefault(); if (!forgeOpen) return;
       var k = forgeOpen.k, i = forgeOpen.i;
-      forgeList(k)[i] = { dice: forgeOpen.dice, type: T.$('#forgeType').value, style: forgeOpen.style };
-      T.$('#status').textContent = c[k][i] + ' can be swung in a fight now (' + forgeOpen.dice + ')';
-      closeForge(); drawList(k); save();
+      var old = gearAt(k, i);
+      forgeList(k)[i] = forgeOpen.kind === 'weapon' ? { kind: 'weapon', dice: forgeOpen.dice, type: T.$('#forgeType').value, style: forgeOpen.style } : { kind: forgeOpen.kind, defense: forgeOpen.defense };
+      if (old && isWorn(old)) c.worn = c.worn.filter(function (w) { return w.name !== old.name; });   // re-made: take it off, wear it again
+      T.$('#status').textContent = forgeOpen.kind === 'weapon' ? c[k][i] + ' can be swung in a fight now (' + forgeOpen.dice + ')' : c[k][i] + ' can be worn now (+' + forgeOpen.defense + ' Defense)';
+      closeForge(); drawList(k); drawVitals(); save();
     });
-    T.$('#forgeOff').onclick = function () { if (!forgeOpen) return; var k = forgeOpen.k; forgeList(k)[forgeOpen.i] = null; closeForge(); drawList(k); save(); };
+    T.$('#forgeOff').onclick = function () {
+      if (!forgeOpen) return; var k = forgeOpen.k, g = gearAt(k, forgeOpen.i);
+      if (g && g.made && isWorn(g)) c.worn = c.worn.filter(function (w) { return w.name !== g.name; });
+      forgeList(k)[forgeOpen.i] = null; closeForge(); drawList(k); drawVitals(); save();
+    };
+    T.$('#forgeKind').addEventListener('click', function (e) { var b = e.target.closest('[data-kind]'); if (!b || !forgeOpen) return; forgeOpen.kind = b.dataset.kind; paintForge(); });
+    T.$('#forgeDef').addEventListener('click', function (e) { var b = e.target.closest('[data-def]'); if (!b || !forgeOpen) return; forgeOpen.defense = +b.dataset.def; paintForge(); });
     T.$('#forgeNo').onclick = function () { closeForge(); };
     T.$('#runeHow').addEventListener('click', function (e) { var b = e.target.closest('[data-how]'); if (!b || !runeOpen) return; runeOpen.how = b.dataset.how; paintRune(); });
     T.$('#runePanel').addEventListener('submit', function (e) {
@@ -1010,7 +1035,7 @@
           drawList(k); drawVitals(); drawKnown(); drawSpellCard(); save(); return;
         }
         var b = e.target.closest('[data-rm]'); if (!b) return;
-        var gone = itemFor(c[k][+b.dataset.rm]);
+        var gone = gearAt(k, +b.dataset.rm);
         dropLine(k, +b.dataset.rm); closeRune(); closeForge();
         if (gone && isWorn(gone) && !c[k].some(function (t) { var o = itemFor(t); return o && o.name === gone.name; })) c.worn = c.worn.filter(function (w) { return w.name !== gone.name; });
         drawList(k); drawVitals(); save();
