@@ -11,6 +11,7 @@ import { CO, LEVELS, TAKEOVER, shieldedUntil, alive, approve as approveCo, bidOn
 import { me } from './shared';
 import { frozenUntil } from '../city/state';
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
+import { withRunButtons } from './runbuttons';
 import type { Command, Ctx, ReplyObject } from './types';
 
 const canApprove = (ctx: Ctx) => ctx.isOwner || (!!ctx.config.homeGuildId && ctx.guildId === ctx.config.homeGuildId && ctx.isMod);
@@ -165,13 +166,13 @@ export const closecompany: Command = {
     if (!alive(c)) throw new GameError('co.pending', 'Your company is still waiting for approval. If you change your mind, ask a moderator to reject it: you get everything back.');
     if (!/^confirm$/i.test(String(args.confirm ?? '').trim())) {
       const q = closeQuote(ctx.db, c);
-      return { embeds: [embed('market', `Close ${c.name} (${c.ticker})?`, [
+      return withRunButtons(ctx, { embeds: [embed('market', `Close ${c.name} (${c.ticker})?`, [
         c.status === 'public' ? `First, ${q.holders} shareholder${q.holders === 1 ? '' : 's'} get bought out at the share price: **${format(q.buyout)}**${q.fromOwner ? `, ${format(q.fromTreasury)} from the treasury and **${format(q.fromOwner)} from your wallet**` : ' from the treasury'}.` : null,
         `You get **${format(q.payout)}** from the treasury (after the ${CLOSE.fee * 100}% closing fee of ${format(q.fee)}).`,
         [c.level > 1 ? `What you spent reaching ${levelOf(c).name} is gone` : null, employees(ctx.db, c.ticker) ? `${employees(ctx.db, c.ticker)} employee${employees(ctx.db, c.ticker) === 1 ? ' loses their job' : 's lose their jobs'}` : null, `you can't found another company for ${CLOSE.refoundMs / 86_400_000} days`]
           .filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase()) + '.',
-        `**This can't be undone.** To go ahead: \`${P}closecompany confirm\`. Or sell it instead: \`${P}sellcompany @player <price>\`.`
-      ])] };
+        `**This can't be undone.** Or sell it instead: \`${P}sellcompany @player <price>\`.`
+      ])] }, [{ label: `Close ${c.ticker} for good`, line: 'closecompany confirm', style: 'danger' }]);
     }
     const n = employees(ctx.db, c.ticker);
     const q = closeCo(ctx.db, c, ctx.now);
@@ -217,10 +218,10 @@ export const sellcompany: Command = {
     const m = /^<@!?(\d+)>\s+(.+)$/.exec(line) ?? /^(\d{15,22})\s+(.+)$/.exec(line);
     if (!m) {
       const s = saleOf(ctx.db, c.ticker, ctx.now);
-      return { embeds: [embed('market', `Selling ${c.name}`, [
-        s ? `Offered to <@${s.to}> for **${format(s.price)}**, until ${discordTime(s.until)}. \`${P}sellcompany cancel\` takes it back.` : 'No open offer.',
-        `-# Offer it: \`${P}sellcompany @player <price>\`. They get the treasury (${format(treasury(ctx.db, c))}), the level and the staff, and answer with \`${P}sellcompany accept\`.`
-      ])] };
+      return withRunButtons(ctx, { embeds: [embed('market', `Selling ${c.name}`, [
+        s ? `Offered to <@${s.to}> for **${format(s.price)}**, until ${discordTime(s.until)}.` : 'No open offer.',
+        `-# Offer it: \`${P}sellcompany @player <price>\`. They get the treasury (${format(treasury(ctx.db, c))}), the level and the staff.`
+      ])] }, s ? [{ label: 'Take the offer back', line: 'sellcompany cancel', style: 'danger' }] : []);
     }
     const to = m[1]!;
     if (to === ctx.user.id) throw new GameError('co.sell', 'You already own it.');
@@ -229,10 +230,10 @@ export const sellcompany: Command = {
     const price = parseAmount(m[2]!, { min: polygons(1) });
     const s = offerSale(ctx.db, c, guildId, to, price, ctx.now);
     receipt(ctx.db, guildId, to, `${ctx.user.name} offers you ${c.name}`, [['Price', format(price)], ['Treasury', format(treasury(ctx.db, c))], ['Answer', `${P}sellcompany accept or ${P}sellcompany decline`]]);
-    return { content: `<@${to}>`, embeds: [embed('market', `🏢 ${c.name} (${c.ticker}) for sale`, [
+    return withRunButtons(ctx, { content: `<@${to}>`, embeds: [embed('market', `🏢 ${c.name} (${c.ticker}) for sale`, [
       `<@${ctx.user.id}> offers <@${to}> the whole company for **${format(price)}**: a ${levelOf(c).name} with ${format(treasury(ctx.db, c))} in the treasury and ${employees(ctx.db, c.ticker)} employees.`,
-      `Accept with \`${P}sellcompany accept\`, or \`${P}sellcompany decline\`. The offer stands until ${discordTime(s.until)}.`
-    ])] };
+      `The offer stands until ${discordTime(s.until)}.`
+    ])] }, [{ label: 'Buy it', line: 'sellcompany accept', style: 'success' }, { label: 'No thanks', line: 'sellcompany decline' }], { anyone: true, ttlMs: s.until - ctx.now });
   }
 };
 
@@ -282,9 +283,10 @@ export const takeover: Command = {
       if (!c) throw new GameError('co.unknown', 'No such company.');
       const b = startBid(ctx.db, guildId, ctx.user.id, c, ctx.now);
       receipt(ctx.db, c.owner_guild, c.owner_id, `Takeover bid on ${c.name}`, [['Bidder', ctx.user.name], ['Premium', format(b.premium)], ['Completes', new Date(b.ends_at).toUTCString()], ['Defend', `${ctx.config.prefix}takeover defend`]]);
-      return { content: `<@${c.owner_id}>`, embeds: [embed('market', `Takeover bid: ${c.name}`, [`<@${ctx.user.id}> holds a controlling stake and bids a premium of **${format(b.premium)}** (set aside).`,
-        `The owner may accept (\`${ctx.config.prefix}takeover accept\`) or defend with a poison pill costing ${format(Math.round(worthOf(ctx.db, c) * TAKEOVER.poisonPill))} (\`${ctx.config.prefix}takeover defend\`).`, `Otherwise it completes ${discordTime(b.ends_at)}.`,
-        `-# If it's defended, the bidder loses a ${Math.round(TAKEOVER.breakFee * 100)}% break fee (${format(Math.round(b.premium * TAKEOVER.breakFee))}) and ${c.ticker} is shielded from takeovers for a week.`])] };
+      return withRunButtons(ctx, { content: `<@${c.owner_id}>`, embeds: [embed('market', `Takeover bid: ${c.name}`, [`<@${ctx.user.id}> holds a controlling stake and bids a premium of **${format(b.premium)}** (set aside).`,
+        `The owner may accept, or defend with a poison pill costing ${format(Math.round(worthOf(ctx.db, c) * TAKEOVER.poisonPill))}. Otherwise it completes ${discordTime(b.ends_at)}.`,
+        `-# If it's defended, the bidder loses a ${Math.round(TAKEOVER.breakFee * 100)}% break fee (${format(Math.round(b.premium * TAKEOVER.breakFee))}) and ${c.ticker} is shielded from takeovers for a week.`])] },
+        [{ label: 'Accept the bid', line: 'takeover accept', style: 'success' }, { label: 'Poison pill', line: 'takeover defend', style: 'danger' }], { anyone: true, ttlMs: b.ends_at - ctx.now });
     }
     const c = mine(ctx);
     const b = bidOn(ctx.db, c.ticker);

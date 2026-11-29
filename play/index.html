@@ -275,6 +275,68 @@
   });
 })();
 </script>
+<script>
+// Cheat codes: up up down down left right left right B A opens a little box. Codes do something for the whole
+// server (the bot checks every one: once a week per player, once a day per server).
+(function () {
+  'use strict';
+  var KEYS = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'], pos = 0;
+  var css = '.cheat-back{position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:1rem}' +
+    '.cheat{width:min(420px,100%);background:var(--bg,#070b15);border:2px solid var(--bright,#ffe600);box-shadow:0 0 0 4px rgba(0,0,0,.6),0 0 40px rgba(var(--accent-rgb,255,230,0),.25);padding:1.1rem 1.2rem 1rem;font-family:var(--mono,"IBM Plex Mono",monospace);color:var(--text,#e8e8e8)}' +
+    '.cheat h2{margin:0 0 .2rem;font:400 34px/1 var(--display,VT323,monospace);letter-spacing:2px;color:var(--bright,#ffe600)}' +
+    '.cheat p{margin:.3rem 0;font-size:13px}.cheat .dim{opacity:.65}' +
+    '.cheat form{display:flex;gap:.5rem;margin:.8rem 0 .4rem}.cheat input{flex:1;min-width:0;font:inherit;font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--bright,#ffe600);background:#000;border:1px solid var(--line-strong,#444);padding:.5rem .6rem}' +
+    '.cheat .out{min-height:1.4em}.cheat .ok{color:#3ddc84}.cheat .no{color:#ff5c61}.cheat ul{list-style:none;margin:.5rem 0 0;padding:0;font-size:13px}.cheat li{display:flex;justify-content:space-between;gap:1rem;padding:.15rem 0;border-top:1px dashed var(--line,#333)}' +
+    '.cheat .x{float:right;background:none;border:0;color:inherit;font-size:20px;cursor:pointer;line-height:1}';
+  var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var md = function (t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
+  var when = function (at) { var h = Math.max(1, Math.round((at - Date.now()) / 3600000)); return h >= 24 ? Math.round(h / 24) + 'd' : h + 'h'; };
+  function list(box) {
+    var ul = box.querySelector('ul');
+    RV.run('__cheat status').then(function (r) {
+      var c = r.cheats || [];
+      ul.innerHTML = c.length ? c.map(function (x) { return '<li><span>' + esc(x.name) + '</span><span class="dim">' + (x.ready ? 'ready' : 'back in ' + when(x.until)) + '</span></li>'; }).join('') : '';
+    }).catch(function () {});
+  }
+  function open() {
+    if (document.querySelector('.cheat-back')) return;
+    if (!document.getElementById('cheat-css')) { var st = document.createElement('style'); st.id = 'cheat-css'; st.textContent = css; document.head.appendChild(st); }
+    var back = document.createElement('div'); back.className = 'cheat-back';
+    back.innerHTML = '<div class="cheat" role="dialog" aria-modal="true" aria-labelledby="cheat-t"><button class="x" type="button" aria-label="Close">×</button>' +
+      '<h2 id="cheat-t">CHEAT CODES</h2><p class="dim">Type a code. It works for the whole server you\'re playing in.</p>' +
+      '<form><input aria-label="Cheat code" maxlength="40" autocomplete="off" spellcheck="false" placeholder="ENTER CODE"><button class="rv-b primary" type="submit">Enter</button></form>' +
+      '<p class="out" aria-live="polite"></p><ul></ul></div>';
+    document.body.appendChild(back);
+    var box = back.firstChild, input = box.querySelector('input'), out = box.querySelector('.out');
+    var close = function () { back.remove(); document.removeEventListener('keydown', onEsc); };
+    var onEsc = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onEsc);
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    box.querySelector('.x').onclick = close;
+    if (!RV.token()) { out.innerHTML = '<span class="no">Log in with Discord first.</span>'; input.disabled = true; return; }
+    input.focus();
+    list(box);
+    box.querySelector('form').onsubmit = function (e) {
+      e.preventDefault();
+      var code = input.value.trim();
+      if (!code) return;
+      out.textContent = '...';
+      RV.run('__cheat ' + code).then(function (r) {
+        var c = r.cheat || {};
+        out.innerHTML = c.ok ? '<span class="ok"><b>' + esc(c.title) + '</b></span><br>' + md(c.text) : '<span class="no">' + md(c.text || r.content || 'Nothing happens.') + '</span>';
+        if (c.ok) { input.value = ''; list(box); }
+      }).catch(function (err) { out.innerHTML = '<span class="no">' + esc(err.message === 'login' ? 'Log in with Discord first.' : err.message) + '</span>'; });
+    };
+  }
+  window.rvCheats = open;
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    var k = (e.key || '').toLowerCase();
+    if (k === KEYS[pos]) { pos++; if (pos === KEYS.length) { pos = 0; open(); } }
+    else pos = k === 'arrowup' ? (pos === 2 ? 2 : 1) : 0;
+  });
+})();
+</script>
 <script src="/face/popup.js" data-odds="10"></script>
 <script src="/holiday.js" defer></script>
 <script src="/birthday.js" defer></script>

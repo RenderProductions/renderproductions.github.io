@@ -15,6 +15,9 @@ import { onQuitButton, onStrikeButton } from './work';
 import type { Ctx, ReplyObject, SessionReply } from './types';
 
 import { onOddjobText } from './connections';
+import { onFileButton } from './city';
+import { RUN_KIND, onRunButton } from './runbuttons';
+import { onWholesaleButton } from './property';
 import { onReelButton } from './fishing';
 
 export interface SessionHandler {
@@ -36,6 +39,9 @@ export const handlers: Record<string, SessionHandler> = {
   broker: { onButton: onBrokerButton },
   heist: { onButton: onHeistButton },
   help: { onButton: onHelpButton },
+  cofile: { onButton: onFileButton as SessionHandler['onButton'] },
+  [RUN_KIND]: { onButton: onRunButton as SessionHandler['onButton'] },
+  wholesale: { onButton: onWholesaleButton as SessionHandler['onButton'] },
   reel: { onButton: onReelButton as SessionHandler['onButton'] },
   'casino.bus': { onButton: onBus as SessionHandler['onButton'] },
   ...Object.fromEntries(Object.entries(casinoHandlers).map(([k, fn]) => [k, { onButton: fn as SessionHandler['onButton'] }]))

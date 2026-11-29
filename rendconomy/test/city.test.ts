@@ -133,6 +133,13 @@ test('business powers: freeze, fine, block, and no conflicts of interest', async
   assert.match(text(await run('mayor', { action: 'block', details: 'PREY hostile takeover' })), /takeover bid is off and refunded/);
   assert.equal(balance(db, wallet(G, C)), c0, 'C got the premium back');
   assert.match(text(await run('mayor', { action: 'log' })), /Blocked a takeover bid on PREY: hostile takeover[\s\S]*Fined/);
+  // investigating a company: its whole money trail, readable by anyone here for a week
+  assert.match(text(await run('mayor', { action: 'file', details: 'PREY' }, C)), /isn't under investigation/);
+  const opened = await run('mayor', { action: 'investigate', details: 'PREY follow the money' });
+  assert.match(text(opened), /Investigation opened[\s\S]*The PREY file[\s\S]*Company shares bought[\s\S]*<@333333333333333333>/);
+  const file = await run('mayor', { action: 'file', details: 'PREY' }, C);
+  assert.match(text(file), /Page 1 of \d+ · \d+ transactions/);
+  assert.match(text(await run('mayor', { action: 'log' })), /Opened an investigation into PREY/);
   assert.ok(audit(db).ok);
 });
 

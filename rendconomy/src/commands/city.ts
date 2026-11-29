@@ -1,7 +1,7 @@
 // Under New Management: r!mayor, r!vote, r!impeach and r!city. See src/city/city.ts for the rules.
 import { award } from '../achievements/achievements';
 import {
-  CITY, appoint, block, bailout, build, candidatesOf, cannotRun, cityBalance, countElections, decree, ensureCity, fine, freeze, impeach,
+  CITY, appoint, block, bailout, build, candidatesOf, cannotRun, cityBalance, countElections, decree, ensureCity, fine, freeze, impeach, companyFile, companyInvestigated, investigateCompany,
   impeachState, investigate, mayor, recentLog, run as runFor, setCollect, setTax, vote as castVote, withdraw, workCost
 } from '../city/city';
 import { closesAt, phaseOf, policyOf, votingOpensAt, worksNow, type Decree, type WorkEffect } from '../city/state';
@@ -11,7 +11,9 @@ import { discordTime } from '../core/time';
 import { emojiOr } from '../discord/emoji';
 import { embed } from '../discord/style';
 import { me } from './shared';
-import type { Command, Ctx, ReplyObject } from './types';
+import type { Command, Ctx, ReplyObject, SessionReply } from './types';
+import * as sessions from '../core/sessions';
+import { reasonLabel } from './shared';
 
 const pct = (r: number) => `${+(r * 100).toFixed(2)}%`;
 const mention = (s: string | undefined): string | null => /^<@!?(\d+)>$/.exec(s ?? '')?.[1] ?? (/^\d{15,22}$/.test(s ?? '') ? s! : null);
@@ -49,6 +51,7 @@ const HELP = (P: string): string[] => [
   `\`${P}mayor block <TICKER> <reason>\`: call off a takeover bid (refunded) or merger`,
   `\`${P}mayor freeze <TICKER> <reason>\`: no trading in its shares for 24h (${CITY.freeze.perTerm} a term)`,
   `\`${P}mayor investigate @player <reason>\`: their player-company trades go on the public record for 7 days`,
+  `\`${P}mayor investigate <TICKER> <reason>\`: the company's whole money trail goes on the record for 7 days (\`${P}mayor file <TICKER>\`)`,
   `\`${P}mayor fine <TICKER|@player> <amount> <reason>\`: up to ${CITY.fine.share * 100}% of the treasury or wallet, at most ${format(CITY.fine.max)} (${CITY.fine.perTerm} a term)`,
   `\`${P}mayor bailout <TICKER> <amount> <reason>\`: a grant from the city treasury`,
   '**Money:**',
@@ -61,6 +64,51 @@ const HELP = (P: string): string[] => [
   '',
   '-# The mayor can never pay themselves from the city treasury. Everything goes on the public record, and players can impeach.'
 ];
+
+// ---------------------------------------------------------------- a company's file (investigations)
+const FILE_PAGE = 10;
+interface FileState { guildId: string; ticker: string; page: number }
+const who = (acct: string | null, ticker: string): string => {
+  if (!acct) return 'new money';
+  if (acct === `company:${ticker}`) return `${ticker}'s treasury`;
+  const w = /^wallet:[^:]+:(\d+)$/.exec(acct);
+  if (w) return `<@${w[1]}>`;
+  if (acct === 'reserve') return 'the Reserve';
+  if (acct.startsWith('company:')) return `${acct.slice(8)}'s treasury`;
+  if (acct.startsWith('city:')) return 'the city';
+  if (acct.startsWith('escrow')) return 'escrow';
+  return acct.split(':')[0]!;
+};
+/** One page of a company's money trail: + came into its treasury, − went out, ⇄ moved through its shares. */
+export function companyFileView(ctx: Ctx, g: string, ticker: string, page: number, sessionId?: string): ReplyObject {
+  const { rows, total } = companyFile(ctx.db, ticker, page * FILE_PAGE, FILE_PAGE);
+  const pages = Math.max(1, Math.ceil(total / FILE_PAGE));
+  const acct = `company:${ticker}`;
+  const lines = rows.map((r) => {
+    const sign = r.to_id === acct ? '🟢 +' : r.from_id === acct ? '🔴 −' : '⇄';
+    return `${sign} **${format(r.cents)}** · ${reasonLabel(r.reason)} · ${who(r.from_id, ticker)} → ${who(r.to_id, ticker)} · ${discordTime(r.at, 'R')}`;
+  });
+  const sid = sessionId ?? sessions.create<FileState>(ctx.db, { kind: 'cofile', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: { guildId: g, ticker, page }, ttlMs: 15 * 60_000, now: ctx.now }).id;
+  return {
+    embeds: [embed('property', `${emojiOr('city_hall', '🏛️')} The ${ticker} file`, [
+      ...(lines.length ? lines : ['No transactions on record.']),
+      '', `-# Page ${page + 1} of ${pages} · ${total} transaction${total === 1 ? '' : 's'}, newest first. 🟢 into the treasury, 🔴 out of it, ⇄ share trades.`
+    ])],
+    buttons: pages > 1 ? [[
+      { label: 'Newer', emoji: '◀️', id: sessions.buttonId(sid, String(page - 1)), disabled: page <= 0 },
+      { label: 'Older', emoji: '▶️', id: sessions.buttonId(sid, String(page + 1)), disabled: page >= pages - 1 }
+    ]] : [],
+    session: sid
+  };
+}
+export function onFileButton(ctx: Ctx, s: sessions.Session<FileState>, value: string): SessionReply {
+  const page = Number(value);
+  if (!Number.isInteger(page) || page < 0) return {};
+  if (!companyInvestigated(ctx.db, s.state.guildId, s.state.ticker, ctx.now)) return { update: { buttons: [] }, notice: 'The investigation is closed.' };
+  sessions.save(ctx.db, s.id, { ...s.state, page }, undefined, ctx.now);
+  const { session: _s, ...v } = companyFileView(ctx, s.state.guildId, s.state.ticker, page, s.id);
+  return { update: v };
+}
 
 export const mayorCmd: Command = {
   name: 'mayor', aliases: ['cityhall', 'townhall'], description: 'City Hall: the mayor, the election, and the mayor\'s powers', system: 'property', guildOnly: true,
@@ -81,6 +129,12 @@ export const mayorCmd: Command = {
       switch (action) {
         case '': case 'status': case 'hall': return overview(ctx, g);
         case 'help': case 'powers': return hall(ctx, 'The mayor\'s powers', HELP(P));
+        case 'file': case 'files': {
+          const t = (words[0] ?? '').toUpperCase();
+          if (!t) throw new GameError('city.file', `Whose file? \`${P}mayor file <TICKER>\``);
+          if (!companyInvestigated(ctx.db, g, t, ctx.now)) throw new GameError('city.file', `${t} isn't under investigation here. The mayor or the Police Chief opens one with \`${P}mayor investigate ${t} <reason>\`.`);
+          return companyFileView(ctx, g, t, 0);
+        }
         case 'log': case 'record': return hall(ctx, 'The public record', recentLog(ctx.db, g, 20).map((r) => `${discordTime(r.at, 'R')} · ${r.detail}${r.cents ? ` (${format(r.cents)})` : ''}`).concat(recentLog(ctx.db, g, 1).length ? [] : ['Nothing yet.']));
         case 'race': case 'ballot': case 'candidates': {
           const { week, phase } = phaseOf(ctx.now);
@@ -105,7 +159,12 @@ export const mayorCmd: Command = {
         case 'freeze': return done(ctx, `${(words[0] ?? '').toUpperCase()} can't be traded until ${discordTime(freeze(ctx.db, g, ctx.user.id, words[0] ?? '', after(1), ctx.now))}.`);
         case 'investigate': {
           const who = mention(words[0]);
-          if (!who) throw new GameError('city.who', `Who? \`${P}mayor investigate @player <reason>\``);
+          if (!who && words[0] && /^[a-z]{2,5}$/i.test(words[0])) {
+            const r = investigateCompany(ctx.db, g, ctx.user.id, words[0], after(1), ctx.now);
+            const file = companyFileView(ctx, g, r.company.ticker, 0);
+            return { ...file, embeds: [embed('property', `${emojiOr('city_hall', '🏛️')} Investigation opened`, [`${r.company.name}'s whole money trail is on the public record until ${discordTime(r.until)}. Anyone here can read it with \`${P}mayor file ${r.company.ticker}\`.`]), ...file.embeds!] };
+          }
+          if (!who) throw new GameError('city.who', `Who? \`${P}mayor investigate @player <reason>\`, or a company: \`${P}mayor investigate <TICKER> <reason>\``);
           return done(ctx, `<@${who}>'s trades in player companies go on the public record until ${discordTime(investigate(ctx.db, g, ctx.user.id, who, after(1), ctx.now))}.`);
         }
         case 'fine': {

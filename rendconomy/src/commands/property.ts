@@ -24,7 +24,9 @@ import { addInbox } from '../social/inbox';
 import { useCharge } from '../underground/underground';
 import { basket, coldDays } from './farming';
 import { me } from './shared';
-import type { Command, Ctx, ReplyObject } from './types';
+import { withRunButtons } from './runbuttons';
+import * as sessions from '../core/sessions';
+import type { Button, Command, Ctx, ReplyObject, SessionReply } from './types';
 
 export const kindE = (k: Kind): string => emojiOr(`prop_${k}`, KINDS[k].emoji);
 const pct = (c: number): string => `${Math.round(Math.max(0, c))}%`;
@@ -192,7 +194,7 @@ function summary(ctx: Ctx, guildId: string, lots: Lot[], news: string[]): ReplyO
     const earns = busy ? '' : l.kind === 'factory' ? ` · ${goodsPerDay(l)} Goods/day` : r ? ` · ${format(r)}/day` : '';
     return `${tile(l, ctx.now)} ${where(l)} ${KINDS[l.kind].name}${stars(l)} · ${pct(l.condition)}${earns}${tags.length ? ` · ${tags.join(' · ')}` : ''}`;
   });
-  return { embeds: [embed('property', `${emojiOr('property', '🏠')} Your property`, [
+  return withRunButtons(ctx, { embeds: [embed('property', `${emojiOr('property', '🏠')} Your property`, [
     ...news,
     ...(news.length ? [''] : []),
     ...rows,
@@ -201,7 +203,57 @@ function summary(ctx: Ctx, guildId: string, lots: Lot[], news: string[]): ReplyO
     `Net: **${rent - upkeep - tax >= 0 ? '+' : '−'}${format(Math.abs(rent - upkeep - tax))}** a day, before repairs.`,
     bonus ? `-# 🗿 The TODD Statue adds ${STATUE_RENT * 100}% rent to every building here.` : null,
     `-# \`${P}property map\` · \`${P}property build <tile> <building>\` · \`${P}property upgrade <tile>\` · \`${P}property repair all\` · \`${P}property info <tile>\``
-  ])] };
+  ])] }, mine.filter((l) => l.bidder_id).slice(0, 5).map((l) => [
+    { label: `Sell ${tileName(l.lot)} for ${format(l.bid_cents)}`, line: `property accept ${tileName(l.lot)}`, style: 'success' as const },
+    { label: `Refuse (${format(Math.ceil(l.bid_cents * ESTATE.refuseFee))})`, line: `property refuse ${tileName(l.lot)}`, style: 'danger' as const }
+  ]));
+}
+
+// ---------------------------------------------------------------- wholesale seeds, with buttons
+interface WholesaleState { guildId: string; pick: string | null; note?: string }
+function wholesaleView(ctx: Ctx, g: string, st: WholesaleState, sid?: string): ReplyObject {
+  const P = ctx.config.prefix;
+  const lv = perkLevel(ctx.db, g, ctx.user.id, 'warehouse', ctx.now);
+  const left = (x: (typeof CROPS)[string] & object) => allowance(x, lv) - boughtToday(ctx.db, g, ctx.user.id, x, ctx.now);
+  const id = sid ?? sessions.create<WholesaleState>(ctx.db, { kind: 'wholesale', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: st, ttlMs: 15 * 60_000, now: ctx.now }).id;
+  const pick = st.pick ? CROPS[st.pick] : undefined;
+  const buttons: Button[][] = [];
+  if (lv) {
+    buttons.push([{ label: 'Pick a seed', id: sessions.buttonId(id, 'pick'), placeholder: 'Pick a seed to order', options: Object.values(CROPS).map((x) => ({ label: `${x.name} Seeds`, value: x.id, emoji: emojiOr(`seed_${x.id}`, x.emoji), description: `${format(wholesalePrice(x))} each · ${left(x)} left today`, default: x.id === st.pick })) }]);
+    if (pick) {
+      const n = left(pick), max = Math.min(n, Math.floor(balance(ctx.db, walletOf(g, ctx.user.id)) / wholesalePrice(pick)));
+      const row: Button[] = [1, 5].map((q) => ({ label: `Buy ${q}`, id: sessions.buttonId(id, `buy:${pick.id}:${q}`), style: 'success', disabled: q > n }));
+      if (max > 5) row.push({ label: `Buy ${max}`, id: sessions.buttonId(id, `buy:${pick.id}:${max}`), style: 'primary' });
+      buttons.push(row);
+    }
+  }
+  return {
+    embeds: [embed('property', `${emojiOr('prop_warehouse', '📦')} Wholesale seeds`, [
+      st.note ?? null,
+      st.note ? '' : null,
+      lv ? `Your level ${lv} Warehouse orders seeds straight from the supplier: your own daily allowance, no waiting on Marquez's shelf. ${WHOLESALE.markup * 100}% over his price.` : `Own a finished **Warehouse** and you can order seeds wholesale: your own daily allowance, no waiting on Marquez's shelf. \`${P}property build <tile> warehouse\`.`,
+      '',
+      ...Object.values(CROPS).map((x) => `${emojiOr(`seed_${x.id}`, x.emoji)} **${x.name}**: ${format(wholesalePrice(x))} each · ${lv ? `${left(x)} of ${allowance(x, lv)} left today` : `${WHOLESALE.perDay.map((_, i) => allowance(x, i + 1)).join(' / ')} a day by level`}`),
+      '',
+      '-# Allowances reset at midnight Eastern.'
+    ].filter((l): l is string => l !== null))],
+    buttons, session: id
+  };
+}
+export function onWholesaleButton(ctx: Ctx, s: sessions.Session<WholesaleState>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `Order your own with \`${ctx.config.prefix}property wholesale\`.` };
+  const g = s.state.guildId;
+  const [kind, a, b] = value.split(':');
+  let st: WholesaleState = { guildId: g, pick: s.state.pick };
+  if (kind === 'pick' && a && CROPS[a]) st = { guildId: g, pick: a };
+  else if (kind === 'buy' && a && CROPS[a]) {
+    const c = CROPS[a]!, lv = perkLevel(ctx.db, g, ctx.user.id, 'warehouse', ctx.now);
+    const r = buyWholesale(ctx.db, g, ctx.user.id, c, Math.max(1, Number(b) || 1), lv, ctx.now);
+    st = { guildId: g, pick: a, note: `${emojiOr(`seed_${c.id}`, c.emoji)} A truck backs up to your Warehouse: **${r.qty} ${c.name} Seeds** for **${format(r.cost)}**. They're in your inventory.` };
+  } else return {};
+  sessions.save(ctx.db, s.id, st, undefined, ctx.now);
+  const { session: _s, ...v } = wholesaleView(ctx, g, st, s.id);
+  return { update: v };
 }
 
 /** The 8×8 grid as emoji, with column letters across the top and row numbers down the side. */
@@ -556,15 +608,7 @@ export const property: Command = {
         const words = [String(args.lot ?? ''), String(args.amount ?? '')].join(' ').trim();
         const m = /^(.*?)\s*(\d+)?$/.exec(words)!;
         const c = m[1] ? findCrop(m[1]) : null;
-        if (!c) {
-          return done(`${emojiOr('prop_warehouse', '📦')} Wholesale seeds`, [
-            lv ? `Your level ${lv} Warehouse orders seeds straight from the supplier: your own daily allowance, no waiting on Marquez's shelf. ${WHOLESALE.markup * 100}% over his price.` : `Own a finished **Warehouse** and you can order seeds wholesale: your own daily allowance, no waiting on Marquez's shelf. \`${P}property build <tile> warehouse\`.`,
-            '',
-            ...Object.values(CROPS).map((x) => `${emojiOr(`seed_${x.id}`, x.emoji)} **${x.name}**: ${format(wholesalePrice(x))} each · ${lv ? `${allowance(x, lv) - boughtToday(ctx.db, guildId, ctx.user.id, x, ctx.now)} of ${allowance(x, lv)} left today` : `${WHOLESALE.perDay.map((_, i) => allowance(x, i + 1)).join(' / ')} a day by level`}`),
-            '',
-            `-# Order with \`${P}property wholesale <seed> <amount>\`, like \`${P}property wholesale polyfruit 3\`. Allowances reset at midnight Eastern.`
-          ]);
-        }
+        if (!c) return wholesaleView(ctx, guildId, { guildId, pick: null });
         if (!lv) throw new GameError('wholesale.none', `Wholesale needs a finished Warehouse. Build one with \`${P}property build <tile> warehouse\`.`);
         const want = m[2] ? Number(m[2]) : allowance(c, lv) - boughtToday(ctx.db, guildId, ctx.user.id, c, ctx.now);
         if (!(want > 0)) throw new GameError('wholesale.limit', `You've ordered your ${allowance(c, lv)} ${c.name} seeds for today. The supplier restocks you at midnight Eastern.`);

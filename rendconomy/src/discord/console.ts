@@ -65,6 +65,18 @@ export async function onRainButton(i: ButtonInteraction): Promise<boolean> {
   return true;
 }
 
+/** Starts a Polygon rain in a channel: the first `people` to press Grab split `total` (paid from the Reserve). */
+export async function startRain(ch: SendableChannels, guildId: string, total: number, people: number): Promise<void> {
+  const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+  rains.set(id, { guildId, each: Math.floor(total / people), left: people, got: new Set(), until: Date.now() + 5 * 60_000 });
+  await ch.send({
+    content: `☔ **It's raining Polygons!** ${format(total)} is coming down. The first ${people} to grab it get ${format(Math.floor(total / people))} each.`,
+    components: [{ type: ComponentType.ActionRow, components: [{ type: ComponentType.Button, style: ButtonStyle.Success, label: 'Grab', emoji: { name: '☔' }, custom_id: `rain:${id}` }] }],
+    allowedMentions: { parse: [] }
+  });
+  setTimeout(() => rains.delete(id), 5 * 60_000).unref();
+}
+
 // ---------------------------------------------------------------- the console
 export function startConsole(d: ConsoleDeps): void {
   deps = d;
@@ -166,14 +178,7 @@ async function run(d: ConsoleDeps, text: string): Promise<string | null> {
       const people = Math.max(1, Math.min(25, Number(ppl) || 5));
       if (!total || total <= 0) return 'Usage: rain <channel> <amount> [people]';
       const ch = await channelFrom(c, where);
-      const id = `${Date.now().toString(36)}${d.rng.int(0, 1295).toString(36)}`;
-      rains.set(id, { guildId: ch.guildId, each: Math.floor(total / people), left: people, got: new Set(), until: Date.now() + 5 * 60_000 });
-      await ch.send({
-        content: `☔ **It's raining Polygons!** ${format(total)} is coming down. The first ${people} to grab it get ${format(Math.floor(total / people))} each.`,
-        components: [{ type: ComponentType.ActionRow, components: [{ type: ComponentType.Button, style: ButtonStyle.Success, label: 'Grab', emoji: { name: '☔' }, custom_id: `rain:${id}` }] }],
-        allowedMentions: { parse: [] }
-      });
-      setTimeout(() => rains.delete(id), 5 * 60_000).unref();
+      await startRain(ch, ch.guildId, total, people);
       return `Rain started: ${format(total)} for ${people} people (paid from the Reserve, so it shrinks when the Reserve is low).`;
     }
 

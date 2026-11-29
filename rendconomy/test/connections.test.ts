@@ -38,7 +38,9 @@ test('trade offers: held until answered, swapped on accept, returned on decline 
   assert.equal(count(db, G, A, 'coffee'), 0, 'the coffee is held');
   assert.equal(a0 - balance(db, wallet(G, A)), polygons(500), 'the Polygons are held');
   assert.equal(unread(db, B), 1, 'the offer is in their inbox');
-  assert.match(text(await run('trade', {}, B)), /#1\*\* from <@1+>[\s\S]*trade accept 1/);
+  const list = await run('trade', {}, B);
+  assert.match(text(list), /#1\*\* from <@1+>/);
+  assert.deepEqual(list.buttons!.at(-1)!.map((b) => b.label), ['Accept #1', 'Decline #1']);
   assert.match(text(await run('trade', { action: 'accept 1' })), /That offer is for someone else/);
   assert.match(text(await run('trade', { action: 'accept 1' }, B)), /Trade #1 done/);
   assert.equal(count(db, G, B, 'coffee'), 2);
