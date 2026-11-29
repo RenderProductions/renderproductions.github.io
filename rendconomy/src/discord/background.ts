@@ -11,7 +11,7 @@ import { wikiSnapshot } from '../site/wikivote';
 import { me } from '../commands/shared';
 import { change, listCompanies, treasury } from '../companies/companies';
 import { profilesSnapshot, type Directory } from '../site/publish';
-import { emoji, emojiOr } from './emoji';
+import { emoji, emojiOr, pixText } from './emoji';
 import http from 'node:http';
 import type { Client } from 'discord.js';
 import { ActivityType } from 'discord.js';
@@ -63,7 +63,7 @@ export function startStreet(db: Db, client: Client, prefix: string, rng: Rng): v
         for (const n of notes) {
           const what = n.items.map((id) => `${emojiOr(id, anyItem(id)?.emoji ?? '📦')} **${anyItem(id)?.name ?? id}**`).join(', ');
           addInbox(db, n.userId, g, 'Wishlist restocked', `Marquez's delivery brought ${n.items.map((id) => anyItem(id)?.name ?? id).join(', ')}.`, now);
-          client.users.fetch(n.userId).then((u) => u.send({ content: `${emojiOr('truck', '🚚')} Marquez's delivery truck just pulled up${server ? ` in **${server}**` : ''} with something off your wishlist: ${what}. \`${prefix}shop\`\n-# Take an item off with \`${prefix}shop want <item>\`.`, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+          client.users.fetch(n.userId).then((u) => u.send({ content: pixText(`${emojiOr('truck', '🚚')} Marquez's delivery truck just pulled up${server ? ` in **${server}**` : ''} with something off your wishlist: ${what}. \`${prefix}shop\`\n-# Take an item off with \`${prefix}shop want <item>\`.`, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
         }
       } catch (e) { console.error('[street]', e); }
     }
@@ -84,7 +84,7 @@ export function startReminders(db: Db, client: Client, prefix: string): void {
       if (!job) continue;   // they quit since
       const server = client.guilds.cache.get(guildId)?.name;
       const text = `${emoji('work')} Your next shift at **${job}** is ready${server ? ` in **${server}**` : ''}. Clock in with \`${prefix}work\`.\n-# Turn these off with \`${prefix}job remind off\`.`;
-      client.users.fetch(userId).then((u) => u.send({ content: text, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+      client.users.fetch(userId).then((u) => u.send({ content: pixText(text, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     }
     // Under New Management: count elections that just closed (results go to the candidates' inboxes)
     for (const r of db.all<{ guild_id: string }>('SELECT DISTINCT guild_id FROM candidates WHERE week >= ?', weekOf(now - 8 * 86_400_000))) countElections(db, r.guild_id, now);
@@ -93,7 +93,7 @@ export function startReminders(db: Db, client: Client, prefix: string): void {
     for (const n of loanNotices(db, now)) {
       addInbox(db, n.userId, n.guildId, n.title, n.text.replace(/`(payback|collect)/g, '`' + prefix + '$1'), now);
       const server = client.guilds.cache.get(n.guildId)?.name;
-      client.users.fetch(n.userId).then((u) => u.send({ content: `${emoji('loan')} ${n.text.replace(/`(payback|collect)/g, '`' + prefix + '$1')}${server ? `\n-# ${server}` : ''}`, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+      client.users.fetch(n.userId).then((u) => u.send({ content: pixText(`${emoji('loan')} ${n.text.replace(/`(payback|collect)/g, '`' + prefix + '$1')}${server ? `\n-# ${server}` : ''}`, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     }
   }, MINUTE).unref();
 }
@@ -123,7 +123,7 @@ export function startHolidays(db: Db, client: Client, prefix: string): void {
     if (!isHoliday(now) && !db.get('SELECT 1 FROM santa WHERE year = ? AND delivered = 0 AND target_id IS NOT NULL LIMIT 1', season(now))) return;
     holidayTick(db, now, cryptoRng(), (userId, guildId, text) => {
       const server = client.guilds.cache.get(guildId)?.name ?? 'your server';
-      client.users.fetch(userId).then((u) => u.send({ content: text(server), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+      client.users.fetch(userId).then((u) => u.send({ content: pixText(text(server), 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     }, (id) => anyItem(id)?.name ?? id, prefix);
   };
   // Birthdays: last year's time capsule lines, DMed on the bot's birthday
@@ -132,7 +132,7 @@ export function startHolidays(db: Db, client: Client, prefix: string): void {
     try {
       capsuleTick(db, Date.now(), (userId, guildId, text) => {
         const server = client.guilds.cache.get(guildId)?.name ?? 'your server';
-        client.users.fetch(userId).then((u) => u.send({ content: text(server), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+        client.users.fetch(userId).then((u) => u.send({ content: pixText(text(server), 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
       });
     } catch (e) { console.error('[birthday]', e); }
   };
@@ -167,7 +167,7 @@ export function startFarmReminders(db: Db, client: Client, prefix: string): void
       addInbox(db, f.user_id, f.guild_id, 'Crops ready', `${ready.map((p) => CROPS[p.crop]!.name).join(', ')} ready to harvest.`);
       const server = client.guilds.cache.get(f.guild_id)?.name;
       const text = `${emoji('harvest')} Ready to harvest${server ? ` in **${server}**` : ''}: ${what}. Pick ${ready.length === 1 ? 'it' : 'them'} with \`${prefix}harvest\`.\n-# Turn these off with \`${prefix}farm remind off\`.`;
-      client.users.fetch(f.user_id).then((u) => u.send({ content: text, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+      client.users.fetch(f.user_id).then((u) => u.send({ content: pixText(text, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     }
   }, MINUTE).unref();
 }
@@ -192,7 +192,7 @@ export function startFarmhands(db: Db, client: Client, prefix: string, rng: Rng)
         }
         if (!lines.length || !handSettings(db, f.guild_id, f.user_id).dm) continue;
         lines.push(`-# \`${prefix}farmhand dms off\` turns these off.`);
-        client.users.fetch(f.user_id).then((u) => u.send({ content: lines.join('\n'), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+        client.users.fetch(f.user_id).then((u) => u.send({ content: pixText(lines.join('\n'), 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
       } catch (e) { console.error('[farmhand]', e); }
     }
   };

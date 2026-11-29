@@ -97,3 +97,23 @@ export async function loadAppEmojis(client: Client<true>): Promise<string[]> {
     return [];
   }
 }
+
+// ------------------------------------------------------------- auto-pixel
+// Every standard emoji the bot has its own art for is swapped for that art on the way out, so a raw '🛡️' in a
+// line reads the same as emoji('...'). One map, bot/emojis/pix.json, shared with the site (rv.js's PIX is built
+// from it by tools/sync-pix.py, and a test checks they match). Code spans and footers are left alone, and a
+// string that would grow past Discord's limit for it keeps its standard emojis.
+export const PIX: Record<string, string> = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(EMOJI_DIR, 'pix.json'), 'utf8')); } catch { return {}; }
+})();
+const PIX_RE = new RegExp(`(${Object.keys(PIX).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\uFE0F?`, 'g');
+
+/** One standard emoji (a button's, say) as the bot's art when it has it. */
+export const pixOne = (e: string): string => { const n = PIX[e.replace(/\uFE0F/g, '')]; return (n && custom[n]) ?? e; };
+
+/** A line of text with its standard emojis swapped for the bot's art, outside `code`. Unchanged if it would pass `limit`. */
+export function pixText(s: string, limit = Infinity): string {
+  if (!s || !Object.keys(custom).length || !Object.keys(PIX).length) return s;
+  const out = s.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, i) => (i % 2 ? part : part.replace(PIX_RE, (m, k: string) => custom[PIX[k]!] ?? m))).join('');
+  return out.length > limit ? s : out;
+}

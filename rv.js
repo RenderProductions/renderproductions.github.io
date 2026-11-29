@@ -298,17 +298,37 @@
   // On the Rend-Conomy pages, standard emojis that the bot has its own pixel version of are swapped for it
   // (the same art as in Discord). Runs on the page, and on anything added later (bot replies, profiles...).
   // Leaves form controls, code and anything marked data-noemoji alone. RV.emo(name) gives one as HTML.
-  var PIX = {
-    '🧑‍🌾': 'farmhand', '🐦‍⬛': 'crow', '🌾': 'farm', '💧': 'wateringcan', '🧺': 'harvest', '🧪': 'fertilizer', '♻': 'compost',
-    '🥕': 'carrot', '🌽': 'corn', '🍅': 'tomato', '🎃': 'pumpkin', '🌧': 'rain', '⛈': 'storm', '🪧': 'newplot',
-    '🏠': 'property', '🛖': 'prop_shack', '🏪': 'prop_shop', '🗼': 'prop_lighthouse', '🏛': 'prop_mansion', '🔨': 'repair', '🔑': 'key', '✉': 'bid', '🚪': 'evict', '🛌': 'squatter',
-    '💼': 'work', '🛠': 'gig', '🧰': 'gig', '💰': 'polygon', '🛍': 'shop', '🤝': 'social', '🎁': 'gift', '🐖': 'savings', '🐷': 'savings', '📜': 'loan', '🧾': 'receipt', '🏦': 'reserve', '🌅': 'daily',
-    '🏆': 'achievement', '🏅': 'leaderboard', '🔒': 'locked', '🌐': 'event', '🖥': 'todd', '🦹': 'heist', '🎟': 'lottery', '📈': 'stonks', '🎣': 'fishing', '🪝': 'lure',
-    '🎰': 'slots', '🪙': 'coinflip', '🎲': 'dice', '🎡': 'roulette', '🃏': 'blackjack', '💣': 'mines', '🚀': 'rocket', '🔼': 'hilo',
-    '🌱': 'start', '❓': 'secret', '🎄': 'holiday', '🎅': 'santa', '⛄': 'snowman', '☃': 'snowman', '❄': 'snowflake', '🎉': 'promoted', '📣': 'megaphone', '📢': 'megaphone',
-    '⚡': 'quickadd', '🔥': 'hotfix', '🆕': 'new', '🩹': 'fixed', '🗑': 'removed', '✅': 'yes', '⏳': 'time', '⌛': 'time',
-    // Main Street (the emoji deep dive, Nov 29)
-    '🎀': 'shelf_fun', '🎨': 'shelf_style', '♟': 'shelf_chess', '🗃': 'shelf_rare', '🪪': 'loyalty_card', '🛒': 'stall', '▫': 'unchecked', '🙂': 'familiar', '🏷': 'deal', '🖤': 'black_friday', '🚚': 'truck', '🏙': 'main_street'
+  var PIX = {   // built from bot/emojis/pix.json by tools/sync-pix.py: edit that, not this
+    '🧑‍🌾': 'farmhand', '🐦‍⬛': 'crow', '🌾': 'farm', '💧': 'wateringcan', '🧺': 'harvest', '🧪': 'fertilizer', '♻': 'compost', '🥕': 'carrot', '🌽': 'corn',
+    '🍅': 'tomato', '🎃': 'pumpkin', '🌧': 'rain', '⛈': 'storm', '🪧': 'newplot', '🏠': 'property', '🛖': 'prop_shack', '🏪': 'prop_shop', '🗼': 'prop_lighthouse',
+    '🏛': 'city_hall', '🔨': 'repair', '🔑': 'key', '✉': 'bid', '🚪': 'evict', '🛌': 'squatter', '💼': 'work', '🛠': 'gig', '🧰': 'toolbox', '💰': 'polygon',
+    '🛍': 'shop', '🤝': 'handshake', '🎁': 'gift', '🐖': 'savings', '🐷': 'savings', '📜': 'loan', '🧾': 'receipt', '🏦': 'reserve', '🌅': 'daily',
+    '🏆': 'achievement', '🏅': 'leaderboard', '🔒': 'locked', '🌐': 'event', '🖥': 'todd', '🦹': 'heist', '🎟': 'lottery', '📈': 'stonks', '🎣': 'fishing',
+    '🪝': 'lure', '🎰': 'slots', '🪙': 'coinflip', '🎲': 'dice', '🎡': 'roulette', '🃏': 'blackjack', '💣': 'mines', '🚀': 'rocket', '🔼': 'hilo', '🌱': 'start',
+    '❓': 'secret', '🎄': 'holiday', '🎅': 'santa', '⛄': 'snowman', '☃': 'snowman', '❄': 'snowflake', '🎉': 'promoted', '📣': 'megaphone', '📢': 'megaphone',
+    '⚡': 'quickadd', '🔥': 'hotfix', '🆕': 'new', '🩹': 'fixed', '🗑': 'removed', '✅': 'yes', '⏳': 'time', '⌛': 'time', '🎀': 'shelf_fun', '🎨': 'shelf_style',
+    '♟': 'shelf_chess', '🗃': 'shelf_rare', '🪪': 'loyalty_card', '🛒': 'stall', '▫': 'unchecked', '🙂': 'familiar', '🏷': 'deal', '🖤': 'black_friday',
+    '🚚': 'truck', '🏙': 'main_street', '❌': 'no', '🍒': 'cherry', '🍋': 'lemon', '🔔': 'bell', '🔺': 'triangle', '💎': 'diamond', '🔧': 'changed', '📉': 'crash',
+    '🏢': 'company', '👔': 'broker', '🏡': 'greenhouse', '👁': 'connector', '🚨': 'raid', '👑': 'fullset', '⚓': 'pier', '🌊': 'river', '🏞': 'lake', '🕳': 'sewer',
+    '🧊': 'ice', '🛥': 'boat', '🍾': 'bottle', '🪢': 'rope', '🗺': 'map', '🪱': 'worm', '🐟': 'fish_bluegill', '👛': 'purse', '⏱': 'stopwatch', '😲': 'face_shock',
+    '💥': 'boom', '🏘': 'houses', '🏗': 'construction', '🏚': 'lot_condemned', '🌳': 'prop_park', '🏭': 'prop_factory', '🚉': 'prop_station', '🚓': 'prop_police',
+    '🚔': 'prop_police', '🐄': 'prop_barn', '🏟': 'landmark_stadium', '🗿': 'landmark_statue', '👷': 'worker', '🚂': 'freight', '🧱': 'brick', '🚜': 'tractor',
+    '🛡': 'shield', '⚠': 'warning', '🐻': 'bear', '🐢': 'turtle', '🐺': 'wolf', '🔦': 'spotlight', '💬': 'chat', '🎩': 'connector', '🌇': 'paint_sunset',
+    '🍬': 'paint_candycane', '♠': 'suit_spade', '♣': 'suit_club', '♥': 'suit_heart', '♦': 'suit_diamond', '🏇': 'racehorse', '🏁': 'finish_flag',
+    '🦅': 'eagle', '💸': 'lost_money', '🪑': 'chair', '👉': 'pointer', '💿': 'platinum', '🚌': 'bus', '💻': 'laptop', '🚗': 'car', '💪': 'muscle', '🤠': 'cowboy',
+    '🔶': 'reserve', '🥂': 'vip', '🙏': 'pray', '👀': 'eyes', '🥇': 'medal_gold', '🥈': 'medal_silver', '🥉': 'medal_bronze', '🧀': 'cheese', '🌶': 'jalapeno',
+    '🥑': 'guac', '🫘': 'beans', '🥛': 'sourcream', '🧠': 'brain', '🎮': 'gamepad', '👾': 'bug', '📊': 'bar_chart', '📋': 'clipboard', '📝': 'memo', '☕': 'coffee',
+    '⬅': 'arrow_left', '⬆': 'arrow_up', '➡': 'arrow_right', '⬇': 'arrow_down', '❔': 'secret', '🥺': 'face_plead', '😄': 'face_happy', '😐': 'face_meh',
+    '😒': 'face_annoyed', '😠': 'face_angry', '😬': 'face_grimace', '⬛': 'sq_black', '⬜': 'sq_white', '🟥': 'sq_red', '🟦': 'sq_blue', '🟧': 'sq_orange',
+    '🟨': 'sq_yellow', '🟩': 'sq_green', '🟪': 'sq_purple', '⚫': 'dot_black', '🔴': 'dot_red', '🔵': 'dot_blue', '🟡': 'dot_yellow', '🟢': 'dot_green',
+    '👥': 'people', '👋': 'wave', '📟': 'pager', '📖': 'book', '🕰': 'clock', '🗓': 'calendar', '📅': 'calendar', '🎈': 'balloon', '🎂': 'cake', '🍰': 'cake',
+    '🥠': 'fortune_cookie', '🌈': 'rainbow', '✨': 'sparkle', '⭐': 'wishlist', '🌟': 'advent_open', '💡': 'hint', '🌙': 'moon', '🔮': 'crystal_ball',
+    '🕶': 'shades', '☔': 'rain', '➕': 'nplus', '🥀': 'plot_wilted', '📦': 'goods', '🎱': 'eightball', '⚪': 'rarity_common', '🟣': 'rarity_epic', '🗳': 'ballot',
+    '🟫': 'plot_empty', '🌿': 'plot_growing', '🔓': 'lockpick', '🔐': 'password', '🚧': 'construction', '💨': 'smoke_bomb', '⛵': 'smuggle', '🐀': 'snitch',
+    '📰': 'times', '🥾': 'fish_boot', '🥫': 'fish_can', '🛞': 'fish_tire', '🐋': 'fish_whale', '🦑': 'fish_squid', '🐊': 'fish_gator', '🦈': 'fish_hammerhead',
+    '🗡': 'fish_swordfish', '🏮': 'fish_anglerfish', '🐉': 'fish_oarfish', '🐍': 'fish_eel', '⏰': 'overtime', '📄': 'resume', '🪖': 'hardhat', '⛽': 'fuel',
+    '💾': 'floppy', '🧮': 'col_abacus', '🍪': 'col_gingerbread', '💂': 'col_nutcracker', '🥳': 'col_partyhat', '🕯': 'col_candle1', '🏰': 'chess_fortress',
+    '🐎': 'chess_cavalry', '◀': 'arrow_left', '▶': 'arrow_right', '↩': 'back', 'ℹ': 'info'
   };
   var PIX_RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')️?', 'g');
   var PIX_SKIP = 'script,style,textarea,input,select,option,code,pre,svg,[data-noemoji],.emoji-grid,.rv-me,.rv-bell';

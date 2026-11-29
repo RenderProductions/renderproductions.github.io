@@ -1,5 +1,6 @@
 // The bot's console: type into the host panel (Bot-Hosting's Console tab) to make the bot do things.
 // Only whoever can reach the host can use it, so nothing here asks Discord who you are.
+import { pixOne, pixText } from './emoji';
 import { forceParty, forcedParty } from '../birthday/birthday';
 import readline from 'node:readline';
 import path from 'node:path';
@@ -16,6 +17,8 @@ import { me } from '../commands/shared';
 import type { Ctx, ReplyObject } from '../commands/types';
 import { didYouMean, execute, parsePrefix } from './router';
 import { COLORS } from './style';
+
+const emojiObj = (raw: string) => { const e = pixOne(raw); const m = /^<(a?):(\w+):(\d+)>$/.exec(e); return m ? { id: m[3]!, name: m[2]!, animated: !!m[1] } : { name: e }; };
 
 export interface ConsoleDeps {
   db: Db; client: Client; config: BotConfig; rng: Rng;
@@ -60,8 +63,8 @@ export async function onRainButton(i: ButtonInteraction): Promise<boolean> {
   const ctx: Ctx = { db: deps.db, config: deps.config, rng: deps.rng, now: Date.now(), guildId: r.guildId, channelId: i.channelId, user: { id: i.user.id, name: i.user.globalName ?? i.user.username }, isOwner: false, isMod: false, notes: [] };
   const { wallet } = me(ctx);
   const paid = payFromReserve(deps.db, economy.reserveStart, { to: wallet, cents: r.each, reason: 'rain', guildId: r.guildId, actorId: i.user.id, now: ctx.now });
-  await i.reply({ content: `☔ You caught **${format(paid)}**. Balance ${format(balance(deps.db, wallet))}.${ctx.notes.length ? '\n-# ' + ctx.notes.join(' ') : ''}`, ephemeral: true });
-  if (r.left <= 0) await i.message.edit({ content: `☔ The rain has stopped. Caught by ${[...r.got].map((u) => `<@${u}>`).join(', ')}.`, components: [], allowedMentions: { parse: [] } }).catch(() => {});
+  await i.reply({ content: pixText(`☔ You caught **${format(paid)}**. Balance ${format(balance(deps.db, wallet))}.${ctx.notes.length ? '\n-# ' + ctx.notes.join(' ') : ''}`, 2000), ephemeral: true });
+  if (r.left <= 0) await i.message.edit({ content: pixText(`☔ The rain has stopped. Caught by ${[...r.got].map((u) => `<@${u}>`).join(', ')}.`, 2000), components: [], allowedMentions: { parse: [] } }).catch(() => {});
   return true;
 }
 
@@ -71,7 +74,7 @@ export async function startRain(ch: SendableChannels, guildId: string, total: nu
   rains.set(id, { guildId, each: Math.floor(total / people), left: people, got: new Set(), until: Date.now() + 5 * 60_000 });
   await ch.send({
     content: `☔ **It's raining Polygons!** ${format(total)} is coming down. The first ${people} to grab it get ${format(Math.floor(total / people))} each.`,
-    components: [{ type: ComponentType.ActionRow, components: [{ type: ComponentType.Button, style: ButtonStyle.Success, label: 'Grab', emoji: { name: '☔' }, custom_id: `rain:${id}` }] }],
+    components: [{ type: ComponentType.ActionRow, components: [{ type: ComponentType.Button, style: ButtonStyle.Success, label: 'Grab', emoji: emojiObj('☔'), custom_id: `rain:${id}` }] }],
     allowedMentions: { parse: [] }
   });
   setTimeout(() => rains.delete(id), 5 * 60_000).unref();

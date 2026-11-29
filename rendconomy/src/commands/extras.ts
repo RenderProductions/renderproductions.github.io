@@ -177,7 +177,7 @@ export const DERBY = { bettingMs: 45_000, frames: 8, frameMs: 1500, track: 14, e
 interface Derby { odds: number[]; p: number[]; bets: { user: string; name: string; horse: number; bet: Cents }[]; pos: number[]; phase: 'betting' | 'racing' | 'done'; startsAt: number; frame: number; winner: number }
 
 function derbyView(st: Derby, line = ''): ReplyObject {
-  const lanes = HORSES.map(([e, n], i) => `\`${i + 1}\` \`🏁${'·'.repeat(Math.max(0, DERBY.track - st.pos[i]!))}${e}${'·'.repeat(st.pos[i]!)}\` **${n}** · ${st.odds[i]}x`);
+  const lanes = HORSES.map(([e, n], i) => `\`${i + 1}\` 🏁${'·'.repeat(Math.max(0, DERBY.track - st.pos[i]!))}${e}${'·'.repeat(st.pos[i]!)} **${n}** · ${st.odds[i]}x`);
   const bets = st.bets.length ? st.bets.map((b) => `**${b.name}**: ${format(b.bet)} on ${HORSES[b.horse]![1]}`) : ['No bets yet.'];
   return { embeds: [{ title: '🏇 The Polygon Derby', color: COLORS.casino, description: [...lanes, '', ...bets, '', st.phase === 'betting' ? `Bets close ${discordTime(st.startsAt)}. Bet with \`/derby <horse> <amount>\`.` : line].join('\n') }] };
 }

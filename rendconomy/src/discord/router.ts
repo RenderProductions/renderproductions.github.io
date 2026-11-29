@@ -4,10 +4,11 @@
 import { isParty, partyGuest } from '../birthday/birthday';
 import {
   ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type StringSelectMenuInteraction, MessageFlags, PermissionFlagsBits, type PermissionsBitField,
-  type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody
+  type APIEmbed, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody
 } from 'discord.js';
 import { commands, find, suggest } from '../commands';
 import { checkMillionaire } from '../achievements/listeners';
+import { pixOne, pixText } from './emoji';
 import { handlers } from '../commands/sessions';
 import type { Args, Button, Command, Ctx, Reply, ReplyObject, SessionReply } from '../commands/types';
 import type { BotConfig } from '../config';
@@ -149,7 +150,7 @@ export function didYouMean(content: string, prefix: string): string | null {
 
 const STYLES = { primary: ButtonStyle.Primary, secondary: ButtonStyle.Secondary, success: ButtonStyle.Success, danger: ButtonStyle.Danger } as const;
 
-const emojiOf = (e: string) => { const m = /^<(a?):(\w+):(\d+)>$/.exec(e); return m ? { id: m[3]!, name: m[2]!, animated: !!m[1] } : { name: e }; };   // the bot's own emoji, or a standard one
+const emojiOf = (raw: string) => { const e = pixOne(raw); const m = /^<(a?):(\w+):(\d+)>$/.exec(e); return m ? { id: m[3]!, name: m[2]!, animated: !!m[1] } : { name: e }; };   // the bot's own emoji, or a standard one
 function rows(buttons: Button[][]) {
   return buttons.filter((r) => r.length).slice(0, 5).map((r) => {
     const sel = r[0]!.options;
@@ -173,10 +174,22 @@ function rows(buttons: Button[][]) {
 function payload(r: ReplyObject) {
   const out: { content?: string; embeds?: ReplyObject['embeds']; components?: ReturnType<typeof rows>; allowedMentions: { parse: []; repliedUser: boolean } } =
     { allowedMentions: { parse: [], repliedUser: false } };
-  if (r.content !== undefined) out.content = r.content;
-  if (r.embeds !== undefined) out.embeds = r.embeds;
+  if (r.content !== undefined) out.content = pixText(r.content, 2000);
+  if (r.embeds !== undefined) out.embeds = r.embeds.map(pixEmbed);
   if (r.buttons !== undefined) out.components = rows(r.buttons);
   return out;
+}
+
+/** An embed with its standard emojis as the bot's art (see pixText). Footers can't show custom emojis. */
+function pixEmbed(e: APIEmbed): APIEmbed {
+  const out: APIEmbed = { ...e };
+  if (e.title) out.title = pixText(e.title, 256);
+  if (e.description) out.description = pixText(e.description, 4096);
+  if (e.author?.name) out.author = { ...e.author, name: pixText(e.author.name, 256) };
+  if (e.fields) out.fields = e.fields.map((f) => ({ ...f, name: pixText(f.name, 256), value: pixText(f.value, 1024) }));
+  const size = (x: APIEmbed) => (x.title ?? '').length + (x.description ?? '').length + (x.author?.name ?? '').length + (x.footer?.text ?? '').length
+    + (x.fields ?? []).reduce((n, f) => n + f.name.length + f.value.length, 0);
+  return size(out) > 6000 ? e : out;
 }
 
 function ctxFor(deps: Deps, guildId: string | null, channelId: string | null, user: { id: string; username: string; globalName?: string | null }, perms?: Readonly<PermissionsBitField> | null): Ctx {
