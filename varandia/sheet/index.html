@@ -441,16 +441,19 @@
     });
     history.replaceState(null, '', location.pathname + location.search + (name === 'fight' ? '' : '#' + name));
   }
+  var showing = null;   // the spread we're on or turning to (the URL only catches up once the turn lands)
+  function current() { return showing || location.hash.slice(1) || 'fight'; }
   function turnTo(name, focus) {   // switching spreads turns the page, back towards The Fight or on towards the Story
-    var from = TABS.indexOf((location.hash.slice(1)) || 'fight'), to = TABS.indexOf(name);
+    var from = TABS.indexOf(current()), to = TABS.indexOf(name);
+    showing = name;
     if (from === to) { tab(name, focus); return; }
     T.flip(function () { tab(name, focus); }, to < from);
   }
   T.$('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) turnTo(b.id.slice(4)); });
   // ← → turn through the four spreads; past the first, back to Your characters
   T.pager = {
-    next: function () { var i = TABS.indexOf(location.hash.slice(1) || 'fight'); if (i >= TABS.length - 1) return true; turnTo(TABS[i + 1]); return true; },
-    prev: function () { var i = TABS.indexOf(location.hash.slice(1) || 'fight'); if (i <= 0) return false; turnTo(TABS[i - 1]); return true; }
+    next: function () { var i = TABS.indexOf(current()); if (i >= TABS.length - 1) return true; turnTo(TABS[i + 1]); return true; },
+    prev: function () { var i = TABS.indexOf(current()); if (i <= 0) return false; turnTo(TABS[i - 1]); return true; }
   };
   T.$('.tabs').addEventListener('keydown', function (e) {
     var i = TABS.indexOf(document.activeElement.id.slice(4)); if (i < 0) return;
