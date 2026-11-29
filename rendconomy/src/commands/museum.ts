@@ -67,7 +67,7 @@ export const collection: Command = {
     const total = mine.reduce((s, c) => s + c.each * c.qty, 0);
     const p = prices(ctx.db, ctx.now);
     const movers = Object.values(p).filter((x) => Math.abs(x.change) >= 0.05).sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, 3);
-    return { embeds: [embed('social', `🗃️ ${ctx.user.name}'s collection`, [
+    return { embeds: [embed('social', `${emojiOr('shelf_rare', '🗃️')} ${ctx.user.name}'s collection`, [
       mine.length ? `Worth **${format(total)}** to collectors. It counts toward your net worth.` : 'No collectibles yet. Marquez has one on his special shelf every week.',
       '',
       ...mine.map((c) => `${name(c.id)}${c.qty > 1 ? ` ×${c.qty}` : ''} · **${format(c.each)}**${pct(c.change)}`),

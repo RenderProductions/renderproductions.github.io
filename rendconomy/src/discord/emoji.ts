@@ -1,7 +1,7 @@
 // The bot's own emojis. Upload the images in bot/emojis/ to the Developer Portal (your application ->
 // Emojis) under the same names (rc_new, rc_changed, ...). On startup the bot looks them up by name, so no
 // IDs need copying. Until an emoji is uploaded, the plain Unicode one stands in.
-// Custom emojis show in message text, embed descriptions and field values, but not in embed titles.
+// Custom emojis show in message text, embed titles and descriptions, field values, buttons and menus.
 // On startup the bot also uploads any rc_*.png in bot/emojis/ it doesn't have yet (EMOJI_SYNC=0 turns that off).
 import fs from 'node:fs';
 import path from 'node:path';

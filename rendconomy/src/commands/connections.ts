@@ -1,5 +1,6 @@
 // Connections pt. 2: the inbox (the site's bell), the achievement showcase, trade offers between players,
 // and odd jobs (quick tasks for a little pay, a few a day). All of these work in chat and from the site.
+import { emojiOr } from '../discord/emoji';
 import { ACHIEVEMENTS } from '../achievements/list';
 import { awardHere, bump, getProgress, has, setProgress } from '../achievements/achievements';
 import { economy } from '../config';
@@ -146,13 +147,13 @@ export const trade: Command = {
         receipt(ctx.db, guildId, ctx.user.id, `Trade #${t.id} with ${nameOf(ctx.db, t.from_id)}`, [['You gave', want.replace(/\*\*/g, '')], ['You got', give.replace(/\*\*/g, '')]]);
         if (bump(ctx.db, ctx.user.id, 'trades') >= 1) awardHere('dealmaker');
         awardHere('dealmaker', t.from_id);
-        return { embeds: [embed('social', `🤝 Trade #${t.id} done`, [`You get ${give} from <@${t.from_id}>.`, `They get ${want}.`])] };
+        return { embeds: [embed('social', `${emojiOr('handshake', '🤝')} Trade #${t.id} done`, [`You get ${give} from <@${t.from_id}>.`, `They get ${want}.`])] };
       });
     }
     const offer = line.match(/^<@!?(\d+)>\s+(.+?)\s+for\s+(.+)$/i) ?? line.match(/^(\d{15,22})\s+(.+?)\s+for\s+(.+)$/i);
     if (!offer) {
       const open = tradesFor(ctx.db, guildId, ctx.user.id);
-      return withRunButtons(ctx, { embeds: [embed('social', '🤝 Trade offers', [
+      return withRunButtons(ctx, { embeds: [embed('social', `${emojiOr('handshake', '🤝')} Trade offers`, [
         open.length ? open.map((t) => t.to_id === ctx.user.id
           ? `**#${t.id}** from <@${t.from_id}>: ${sideText({ cents: t.give_cents, item: t.give_item, qty: t.give_qty })} for your ${sideText({ cents: t.want_cents, item: t.want_item, qty: t.want_qty })} · expires ${discordTime(t.expires)}`
           : `**#${t.id}** to <@${t.to_id}>: your ${sideText({ cents: t.give_cents, item: t.give_item, qty: t.give_qty })} for ${sideText({ cents: t.want_cents, item: t.want_item, qty: t.want_qty })} · expires ${discordTime(t.expires)}`).join('\n') : 'No open offers.',
@@ -180,7 +181,7 @@ export const trade: Command = {
         guildId, ctx.user.id, to, give.cents, give.item, give.qty, want.cents, want.item, want.qty, ctx.now, ctx.now + TRADES.ttlMs);
       const id = Number(r.lastInsertRowid);
       receipt(ctx.db, guildId, to, `Trade offer #${id} from ${ctx.user.name}`, [['They give', sideText(give).replace(/\*\*/g, '')], ['For your', sideText(want).replace(/\*\*/g, '')], ['Answer', `${P}trade accept ${id} or ${P}trade decline ${id}`]]);
-      return withRunButtons(ctx, { content: `<@${to}>`, embeds: [embed('social', `🤝 Trade offer #${id}`, [`<@${ctx.user.id}> offers ${sideText(give)} for your ${sideText(want)}.`,
+      return withRunButtons(ctx, { content: `<@${to}>`, embeds: [embed('social', `${emojiOr('handshake', '🤝')} Trade offer #${id}`, [`<@${ctx.user.id}> offers ${sideText(give)} for your ${sideText(want)}.`,
         `It's held for 24 hours.`])] },
         [{ label: 'Accept', line: `trade accept ${id}`, style: 'success' }, { label: 'Decline', line: `trade decline ${id}` }, { label: 'Cancel', line: `trade cancel ${id}`, style: 'danger' }], { anyone: true, ttlMs: TRADES.ttlMs });
     });

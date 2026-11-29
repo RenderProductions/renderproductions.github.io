@@ -164,7 +164,7 @@ function shelfView(ctx: Ctx, g: string, sid: string, shelf: Shelf, line?: string
   const weekEnds = (Math.floor(ctx.now / SHOP_RULES.weekMs) + 1) * SHOP_RULES.weekMs;
   const peek = shelf === 'rare' && levelIndex(levelOf(ctx.db, g, ctx.user.id)) >= 2 && weekEnds - ctx.now < DAY ? COLLECTIBLES[collectibleOfWeek(weekEnds)] : undefined;
   return {
-    embeds: [embed('wallet', `Marquez's Shop · ${SHELVES[shelf].emoji} ${SHELVES[shelf].label}`, [
+    embeds: [embed('wallet', `Marquez's Shop · ${shelfE(shelf)} ${SHELVES[shelf].label}`, [
       line ?? ownerLine(ctx, emojiOr('marquez', '🏪'), greeting(ctx, g, list)), ...dealLines(ctx, g).map((l) => `-# ${l}`), '', ...lines,
       peek ? `\n🔮 Next week's collectible, a day early (you're a regular): ${itemE(peek.id, peek.emoji)} **${peek.name}**` : null
     ], { footer: { text: 'Pick an item to buy it. The delivery truck comes at 8 AM, 2 PM and 8 PM Eastern.' } })],
@@ -253,7 +253,7 @@ function cardView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject 
   const lvl = levelOf(ctx.db, g, ctx.user.id), next = nextLevel(lvl);
   const wl = wishlist(ctx.db, g, ctx.user.id);
   return {
-    embeds: [embed('wallet', `🪪 Marquez's loyalty card · ${ctx.user.name}`, [
+    embeds: [embed('wallet', `${emojiOr('loyalty_card', '🪪')} Marquez's loyalty card · ${ctx.user.name}`, [
       line ?? null,
       `**${levelE(lvl)} ${lvl.name}**${lvl.off ? ` · ${Math.round(lvl.off * 100)}% off everything` : ''}`,
       `Spent here: ${format(spent)}${next ? ` · ${format(next.spent - spent)} to **${next.name}**` : ' · as far as it goes'}`, '',
@@ -274,7 +274,7 @@ function storesView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObjec
   const owners = [...new Set(all.map((l) => l.owner_id))];
   const closed = (o: string) => storesOf(ctx.db, g, o, ctx.now).every((l) => !isOpen(l));
   return {
-    embeds: [embed('wallet', '🛒 Player stores', [
+    embeds: [embed('wallet', `${emojiOr('stall', '🛒')} Player stores`, [
       line ?? ownerLine(ctx, emojiOr('stall', '🛒'), 'Hand-lettered signs, mismatched shelves, prices that make no sense. Or perfect sense, if you look closely.'), '',
       ...(owners.length ? owners.map((o) => {
         const mine = all.filter((l) => l.owner_id === o);
@@ -296,7 +296,7 @@ function storeView(ctx: Ctx, g: string, sid: string, owner: string, line?: strin
   const self = owner === ctx.user.id;
   const tax = shopTax(ctx.db, g, ctx.now);
   return {
-    embeds: [embed('wallet', `🛒 ${self ? 'Your store' : `${nameOf(ctx.db, owner)}'s store`}`, [
+    embeds: [embed('wallet', `${emojiOr('stall', '🛒')} ${self ? 'Your store' : `${nameOf(ctx.db, owner)}'s store`}`, [
       line ?? ownerLine(ctx, emojiOr('stall', '🛒'), shops.length ? shops.map((s) => `Corner Shop on ${tileName(s.lot)}: ${listings(ctx.db, g, owner).filter((l) => l.lot === s.lot).length}/${slotsOf(s)} slots${isOpen(s) ? '' : `, closed (${s.squatters ? 'squatters' : `condition ${s.condition}%`})`}`).join(' · ') : 'No Corner Shop.'), '',
       ...(mine.length ? mine.map((l) => row(listingIcon(l), itemName(l.item), `${format(l.price)} each`, listingOpen(ctx, g, l) ? `${l.qty} in stock` : `${l.qty} in stock · 🔒 closed`, `On ${tileName(l.lot)}`)) : ['The shelves are empty.']),
       tax && !self ? `\n-# Plus ${Math.round(tax * 100)}% city sales tax.` : null
@@ -382,7 +382,7 @@ function storeBought(ctx: Ctx, g: string, r: ReturnType<typeof buyFrom>): string
   const what = `${r.qty > 1 ? `${r.qty} × ` : ''}${itemName(r.listing.item)}`;
   receipt(ctx.db, g, ctx.user.id, `Bought ${what} from ${nameOf(ctx.db, r.listing.owner_id)}'s store`, [['Item', `${itemE(r.listing.item, anyItem(r.listing.item)?.emoji ?? '📦')} ${itemName(r.listing.item)}`], ['Quantity', String(r.qty)], r.tax ? ['Sales tax', format(r.tax), '-'] : null, ['Price', format(r.cost + r.tax), '-'], ['Balance', format(r.cash)]]);
   receipt(ctx.db, g, r.listing.owner_id, `Your store sold ${what}`, [['Buyer', nameOf(ctx.db, ctx.user.id)], ['Item', itemName(r.listing.item)], ['Quantity', String(r.qty)], ['Paid to you', format(r.cost), '+'], r.emptied ? ['Shelf', 'sold out'] : null]);
-  return `🛒 Bought ${what} from ${nameOf(ctx.db, r.listing.owner_id)}'s store for ${format(r.cost + r.tax)}${r.tax ? ` (with ${format(r.tax)} tax)` : ''}. Balance: ${format(r.cash)}.`;
+  return `${emojiOr('stall', '🛒')} Bought ${what} from ${nameOf(ctx.db, r.listing.owner_id)}'s store for ${format(r.cost + r.tax)}${r.tax ? ` (with ${format(r.tax)} tax)` : ''}. Balance: ${format(r.cash)}.`;
 }
 
 // ---------------------------------------------------------------- the truck
