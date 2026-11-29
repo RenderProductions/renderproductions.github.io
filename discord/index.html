@@ -41,6 +41,13 @@
   .topnav ul a { color: var(--muted); }
   .topnav ul a:hover { color: var(--head); text-decoration: none; }
   .topnav ul a[aria-current] { color: var(--head); font-weight: 600; }
+  .topnav .menu { position: relative; }
+  .topnav .menu > a::after { content: ' \25BE'; font-size: 10px; }
+  .topnav .menu-list { display: none; position: absolute; top: calc(100% + 6px); left: -12px; z-index: 60; min-width: 160px; flex-direction: column; padding: 6px 0; background: var(--rail); border: 1px solid #111214; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .topnav .menu-list::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+  .topnav .menu:hover .menu-list, .topnav .menu:focus-within .menu-list { display: flex; }
+  .topnav .menu-list a { padding: 6px 14px; }
+  @media (hover: none) { .topnav .menu > a::after { content: none; } .topnav .menu:hover .menu-list, .topnav .menu:focus-within .menu-list { display: none; } }
 
   .app { flex: 1; min-height: 0; display: grid; grid-template-columns: 72px 240px 1fr 240px; }
 
@@ -177,12 +184,12 @@
 <nav class="topnav" aria-label="Main">
   <a class="brand" href="/">RENDER PRODUCTIONS</a>
   <ul>
-    <li><a href="/">Home</a></li>
-    <li><a href="/rend-conomy/">Rend-Conomy</a></li>
+    <li><a href="/play/">Play</a></li>
+    <li class="menu"><a href="/rend-conomy/" aria-haspopup="true">Rend-Conomy</a><div class="menu-list" role="menu"><a href="/rend-conomy/">Market</a><a href="/rend-conomy/exchange/">Exchange</a><a href="/rend-conomy/map/">City map</a><a href="/museum/">Museum</a><a href="/bot/">The bot</a><a href="/profile/">Players</a></div></li>
+    <li><a href="/varandia/">Varandia</a></li>
     <li><a href="/games/">Games</a></li>
-    <li><a href="/patch-notes/">Patch Notes</a></li>
     <li><a href="/wiki/">Wiki</a></li>
-    <li><a href="/discord/" aria-current="page">Discord</a></li>
+    <li><a href="/patch-notes/">Updates</a></li>
   </ul>
 </nav>
 
