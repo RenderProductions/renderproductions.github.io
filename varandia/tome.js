@@ -48,6 +48,48 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dress); else dress();
   Tome.dress = dress;
 
+  // ---------------------------------------------------------------- page turns
+  // Going from chapter to chapter (and between spreads on one page) turns the page: the right-hand
+  // page lifts and folds over the spine, and the new left-hand page lands. Two-page layouts only;
+  // nothing moves for people who ask for less motion, or in browsers without view transitions.
+  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'sheet'];
+  function chapterOf(url) { var m = String(url || '').match(/\/varandia\/([^\/?#]*)/); return m ? ORDER.indexOf(m[1]) : -1; }
+  function turnable() { return window.matchMedia && matchMedia('(min-width: 1021px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function nameSpread(on) {
+    document.querySelectorAll('.page').forEach(function (p) { p.style.viewTransitionName = ''; });
+    if (!on) return;
+    var sp = Array.prototype.filter.call(document.querySelectorAll('.spread'), function (x) { return x.getClientRects().length; })[0];
+    if (!sp) return;
+    var l = sp.querySelector('.page.left'), r = sp.querySelector('.page.right');
+    if (l) l.style.viewTransitionName = 'tome-left';
+    if (r) r.style.viewTransitionName = 'tome-right';
+  }
+  function setTurn(dir) { if (dir) document.documentElement.dataset.turn = dir; else delete document.documentElement.dataset.turn; }
+  /** Turn the page while update() changes what's showing. back = turn towards the front of the book. */
+  Tome.flip = function (update, back) {
+    if (!document.startViewTransition || !turnable()) { update(); return; }
+    nameSpread(true); setTurn(back ? 'back' : 'fwd');
+    var vt = document.startViewTransition(function () { nameSpread(false); update(); nameSpread(true); });
+    vt.finished.then(function () { nameSpread(false); setTurn(null); }, function () { nameSpread(false); setTurn(null); });
+  };
+  // between pages: the old page names its spread, the new page decides which way the leaf turns
+  window.addEventListener('pageswap', function (e) {
+    if (!e.viewTransition) return;
+    if (!turnable()) { e.viewTransition.skipTransition(); return; }
+    var to = e.activation && e.activation.entry ? e.activation.entry.url : '';
+    var back = e.activation && e.activation.navigationType === 'traverse' ? chapterOf(to) < chapterOf(location.href) : chapterOf(to) < chapterOf(location.href);
+    try { sessionStorage.setItem('tome-turn', back ? 'back' : 'fwd'); } catch (er) {}
+    nameSpread(true);
+  });
+  window.addEventListener('pagereveal', function (e) {
+    if (!e.viewTransition) return;
+    if (!turnable()) { e.viewTransition.skipTransition(); return; }
+    var dir = 'fwd'; try { dir = sessionStorage.getItem('tome-turn') || 'fwd'; } catch (er) {}
+    if (document.readyState === 'loading') dress();
+    setTurn(dir); nameSpread(true);
+    e.viewTransition.finished.then(function () { nameSpread(false); setTurn(null); }, function () { nameSpread(false); setTurn(null); });
+  });
+
   // ---------------------------------------------------------------- helpers
   Tome.esc = function (t) {
     return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

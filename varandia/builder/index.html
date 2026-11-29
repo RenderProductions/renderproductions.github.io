@@ -239,8 +239,10 @@
     T.$('#clsInfo').innerHTML = k ? '+' + k.hpPerLevel + ' Health every level · leans on ' + k.leans.map(function (x) { return D.stats.filter(function (s) { return s.key === x; })[0].name; }).join(' & ') +
       (k.caster ? ' · its spells are ' + D.classRules.classListNeed + ' easier' : '') + (k.saves ? ' · good at ' + k.saves.map(function (x) { return D.stats.filter(function (s) { return s.key === x; })[0].name; }).join(' & ') + ' saves' : '') + ' · <a href="/varandia/classes/#' + k.key + '" target="_blank" rel="noopener">features</a>' : '';
   }
+  var atStep = 1;
   function step(n) {
-    T.$$('#form > .spread').forEach(function (sp) { sp.hidden = sp.dataset.step !== String(n); });
+    var back = n < atStep; atStep = n;
+    T.flip(function () { T.$$('#form > .spread').forEach(function (sp) { sp.hidden = sp.dataset.step !== String(n); }); }, back);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     var h = n === 2 ? T.$('#t2') : T.$('#title'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }

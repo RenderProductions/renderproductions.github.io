@@ -195,6 +195,27 @@ button.stat:hover, .stat.hot { background: rgba(110, 31, 23, 0.09); }
   .mod { grid-template-columns: 96px 1fr 1fr 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .ribbons a { transition: none; } }
+
+/* ---------- turning the page (view transitions; see Tome.flip in tome.js) ---------- */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+.ribbons { view-transition-name: tome-ribbons; }   /* the bookmarks stay put while the leaf turns */
+::view-transition-group(tome-ribbons) { z-index: 3; }
+::view-transition-group(tome-left), ::view-transition-group(tome-right) { animation-duration: 0.8s; }
+::view-transition-image-pair(tome-left), ::view-transition-image-pair(tome-right) { perspective: 2400px; }
+::view-transition-old(tome-left), ::view-transition-new(tome-left),
+::view-transition-old(tome-right), ::view-transition-new(tome-right) { mix-blend-mode: normal; animation: none; }
+/* forward: the right page lifts and folds over the spine, then the new left page lands */
+html[data-turn="fwd"]::view-transition-old(tome-right) { z-index: 2; transform-origin: left center; animation: tome-lift-r 0.4s cubic-bezier(0.5, 0, 0.75, 0.35) both; }
+html[data-turn="fwd"]::view-transition-new(tome-left) { z-index: 2; transform-origin: right center; animation: tome-land-l 0.4s cubic-bezier(0.25, 0.65, 0.45, 1) 0.4s both; }
+/* back: the left page lifts and folds back over, then the new right page lands */
+html[data-turn="back"]::view-transition-old(tome-left) { z-index: 2; transform-origin: right center; animation: tome-lift-l 0.4s cubic-bezier(0.5, 0, 0.75, 0.35) both; }
+html[data-turn="back"]::view-transition-new(tome-right) { z-index: 2; transform-origin: left center; animation: tome-land-r 0.4s cubic-bezier(0.25, 0.65, 0.45, 1) 0.4s both; }
+@keyframes tome-lift-r { 0% { transform: rotateY(0); filter: brightness(1); } 100% { transform: rotateY(-90deg); filter: brightness(0.62); } }
+@keyframes tome-land-l { 0% { transform: rotateY(90deg); filter: brightness(0.62); } 100% { transform: rotateY(0); filter: brightness(1); } }
+@keyframes tome-lift-l { 0% { transform: rotateY(0); filter: brightness(1); } 100% { transform: rotateY(90deg); filter: brightness(0.62); } }
+@keyframes tome-land-r { 0% { transform: rotateY(-90deg); filter: brightness(0.62); } 100% { transform: rotateY(0); filter: brightness(1); } }
 @media print {
   body.tome { background: #fff; padding: 0; }
   .desk-bar, .ribbons, .spine, .page > svg, .page > .stains { display: none; }

@@ -441,11 +441,16 @@
     });
     history.replaceState(null, '', location.pathname + location.search + (name === 'fight' ? '' : '#' + name));
   }
-  T.$('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) tab(b.id.slice(4)); });
+  function turnTo(name, focus) {   // switching spreads turns the page, back towards The Fight or on towards the Story
+    var from = TABS.indexOf((location.hash.slice(1)) || 'fight'), to = TABS.indexOf(name);
+    if (from === to) { tab(name, focus); return; }
+    T.flip(function () { tab(name, focus); }, to < from);
+  }
+  T.$('.tabs').addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) turnTo(b.id.slice(4)); });
   T.$('.tabs').addEventListener('keydown', function (e) {
     var i = TABS.indexOf(document.activeElement.id.slice(4)); if (i < 0) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { tab(TABS[(i + 1) % 4], true); e.preventDefault(); }
-    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { tab(TABS[(i + 3) % 4], true); e.preventDefault(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { turnTo(TABS[(i + 1) % 4], true); e.preventDefault(); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { turnTo(TABS[(i + 3) % 4], true); e.preventDefault(); }
   });
 
   // ---------------------------------------------------------------- saving
