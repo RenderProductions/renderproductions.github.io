@@ -42,6 +42,12 @@ export function restock(db: Db, rng: Rng, g: string, now = Date.now()): { at: nu
       for (const id of ROTATION) setStock(db, g, id, id === collectibleOfWeek(now) ? COLLECTIBLES[id]!.stock : 0);
       db.setMeta(`shop.week:${g}`, wk);
     }
+    // the holiday shelf fills the moment December starts and empties when it ends, not at the next truck
+    const season_ = isHoliday(now) ? String(season(now)) : '';
+    if ((db.meta(`shop.holiday:${g}`) ?? '') !== season_) {
+      for (const it of Object.values(HOLIDAY_COLLECTIBLES)) setStock(db, g, it.id, season_ ? it.stock : 0);
+      db.setMeta(`shop.holiday:${g}`, season_);
+    }
     const slot = lastDelivery(now);
     const last = Number(db.meta(`shop.delivered:${g}`) ?? 0);
     if (last >= slot) return { at: last, delivered: false };
