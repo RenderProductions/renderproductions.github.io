@@ -82,7 +82,9 @@
   .spelltext p { margin: 0 0 0.6em; font-size: 16px; }
 
   .satchel li .tag { font: 13px/1 var(--sc); color: var(--faded); white-space: nowrap; }
-  .saves .chip.pro::before { border-color: var(--red); border-width: 2.4px; }
+  .saves .chip.pro::before, .checks .chip.pro::before { border-color: var(--red); border-width: 2.4px; }
+  .checks .chip small { font: 12px/1 var(--sc); color: var(--faded); margin-left: 4px; }
+  #checkEdit[aria-pressed="true"] { color: var(--red); }
   .satchel li.ench::before { content: "◈"; color: var(--el); }
   .satchel li .rune { font: 13px/1 var(--sc); font-style: normal; color: var(--el); border: 1.5px solid var(--el); border-radius: 999px; padding: 4px 9px; white-space: nowrap; }
   .satchel li .rune.temp { border-style: dashed; }
@@ -139,13 +141,13 @@
     <a href="/varandia/characters/" aria-current="true" style="--rib:#8a6a2a">Characters</a>
   </nav>
   <div class="tabs" role="tablist" aria-label="Sheet pages">
-    <button type="button" role="tab" id="tab-fight" aria-controls="fight" aria-selected="true">The Fight</button>
+    <button type="button" role="tab" id="tab-fight" aria-controls="fight" aria-selected="true">Main</button>
     <button type="button" role="tab" id="tab-spells" aria-controls="spells" aria-selected="false" tabindex="-1">Spells</button>
     <button type="button" role="tab" id="tab-satchel" aria-controls="satchel" aria-selected="false" tabindex="-1">Satchel</button>
     <button type="button" role="tab" id="tab-story" aria-controls="story" aria-selected="false" tabindex="-1">Story</button>
   </div>
 
-  <!-- ============ 1. The Fight ============ -->
+  <!-- ============ 1. Main ============ -->
   <div class="spread" id="fight" role="tabpanel" aria-labelledby="tab-fight">
     <section class="page left" aria-labelledby="name">
       <div class="leaf" id="leftLeaf">
@@ -196,6 +198,11 @@
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px">
             <span class="sc faded" style="font-size: 14px">Saving throws</span>
             <div class="conds saves" id="saves" role="group" aria-label="Saving throws: tap one to roll it"></div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px">
+            <span class="sc faded" style="font-size: 14px">Checks</span>
+            <button type="button" class="linkish" id="checkEdit" aria-pressed="false" style="font-size: 14px; min-height: 0">mark proficient</button>
+            <div class="conds checks" id="checks" role="group" aria-label="Checks: tap one to roll it"></div>
           </div>
         </div>
       </div>
@@ -458,7 +465,7 @@
   }
   var showing = null;   // the spread we're on or turning to (the URL only catches up once the turn lands)
   function current() { return showing || location.hash.slice(1) || 'fight'; }
-  function turnTo(name, focus) {   // switching spreads turns the page, back towards The Fight or on towards the Story
+  function turnTo(name, focus) {   // switching spreads turns the page, back towards Main or on towards the Story
     var from = TABS.indexOf(current()), to = TABS.indexOf(name);
     showing = name;
     if (from === to) { tab(name, focus); return; }
@@ -583,7 +590,7 @@
     T.$('#marks').innerHTML = D.stats.map(function (s) {
       return '<button type="button" class="chip" data-mark="' + s.key + '" aria-pressed="' + !!c.marks[s.key] + '" aria-label="Training mark on ' + s.name + '">' + s.short + '</button>';
     }).join('');
-    drawSaves();
+    drawSaves(); drawChecks();
   }
   function saveProf(k) { var cl = T.cls(D, c.cls); return !!(cl && cl.saves && cl.saves.indexOf(k) >= 0); }
   function saveBonus(k) { return T.half(T.stat(c, k, D)) + (saveProf(k) ? T.prof(D, c.level || 1) : 0); }
@@ -591,6 +598,19 @@
     T.$('#saves').innerHTML = D.stats.map(function (s) {
       var p = saveProf(s.key), b = T.sign(saveBonus(s.key));
       return '<button type="button" class="chip' + (p ? ' pro' : '') + '" data-save="' + s.key + '" title="' + s.name + ' save' + (p ? ', proficient' : '') + '" aria-label="Roll a ' + s.name + ' save, ' + b + (p ? ', proficient' : '') + '">' + (p ? '◆ ' : '') + s.short + ' ' + b + '</button>';
+    }).join('');
+  }
+  // checks (skills): d20 + half the stat, + proficiency where marked
+  var checkEditing = false;
+  function checkBonus(ch) { return T.half(T.stat(c, ch.stat, D)) + (c.checks && c.checks[ch.key] ? T.prof(D, c.level || 1) : 0); }
+  function drawChecks() {
+    if (!c.checks || typeof c.checks !== 'object') c.checks = {};
+    var list = (D.checks && D.checks.list) || [];
+    T.$('#checks').innerHTML = list.map(function (ch) {
+      var p = !!c.checks[ch.key], b = T.sign(checkBonus(ch));
+      return '<button type="button" class="chip' + (p ? ' pro' : '') + '" data-check="' + ch.key + '"' + (checkEditing ? ' aria-pressed="' + p + '"' : '') +
+        ' aria-label="' + (checkEditing ? (p ? 'Proficient in ' : 'Not proficient in ') + ch.name : 'Roll ' + ch.name + ', ' + b + (p ? ', proficient' : '')) + '">' +
+        (p ? '◆ ' : '') + T.esc(ch.name) + ' <small>' + (checkEditing ? statShort(ch.stat) : b) + '</small></button>';
     }).join('');
   }
   function statShort(k) { return D.stats.filter(function (x) { return x.key === k; })[0].short; }
@@ -897,6 +917,17 @@
       var w = rollWith(s.name, T.half(T.stat(c, s.key, D)), true);
       if (w.r.die === 20 && !c.marks[s.key]) { c.marks[s.key] = true; drawSeven(); }
       logLine(lineFor(w.label, w.r) + (w.r.die === 20 ? ' — marked for training' : ''), info('stat', s.name + ' check', w, { stat: s.name }));
+    });
+    T.$('#checkEdit').onclick = function () { checkEditing = !checkEditing; this.setAttribute('aria-pressed', String(checkEditing)); this.textContent = checkEditing ? 'done marking' : 'mark proficient'; drawChecks(); };
+    T.$('#checks').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-check]'); if (!b) return;
+      var ch = D.checks.list.filter(function (x) { return x.key === b.dataset.check; })[0];
+      if (checkEditing) { if (c.checks[ch.key]) delete c.checks[ch.key]; else c.checks[ch.key] = true; drawChecks(); save(); return; }
+      var s = D.stats.filter(function (x) { return x.key === ch.stat; })[0], p = !!c.checks[ch.key];
+      var w = rollWith(ch.name, checkBonus(ch), !p);   // proficient checks have it already; the others can take the "+ proficiency" chip
+      if (p) { w.notes.unshift('proficient'); w.label = ch.name + ' (' + w.notes.join(', ') + ')'; }
+      if (w.r.die === 20 && !c.marks[s.key]) { c.marks[s.key] = true; drawSeven(); save(); }
+      logLine(lineFor(w.label, w.r) + (w.r.die === 20 ? ' — ' + s.name + ' marked for training' : ''), info('stat', ch.name + ' check', w, { stat: s.name }));
     });
     T.$('#saves').addEventListener('click', function (e) {
       var b = e.target.closest('[data-save]'); if (!b) return;
