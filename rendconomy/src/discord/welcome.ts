@@ -25,7 +25,7 @@ export function welcomeMessage(prefix: string) {
         '**Good to know**',
         `• The [wiki](${SITE}/wiki/) explains every system, and the [Play hub](${SITE}/play/) lets you play from the browser.`,
         `• Follow the **#updates** and **#market-news** channels in [The Render Room](${SUPPORT_INVITE}) to get patch notes and market news in your server.`,
-        '• Moderators: `/mod` holds the tools (give or take Polygons, wipe a player, and TODD\'s drop-ins with `/mod dropin`).',
+        '• Moderators: `/mod` holds the tools (give or take Polygons, wipe a player, TODD\'s drop-ins with `/mod dropin`, and up/down votes on a suggestion forum with `/mod suggestions #forum`).',
         '',
         `-# By using RendConomy you agree to the [Terms](${SITE}/bot/terms/) and [Privacy Policy](${SITE}/bot/privacy/). It's free, and always will be.`
       ].join('\n')
