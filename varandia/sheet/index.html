@@ -291,6 +291,10 @@
     <section class="page left" aria-labelledby="saT">
       <div class="leaf" style="gap: 18px">
         <h1 id="saT" style="font-size: 44px">The Satchel</h1>
+        <div class="pool">
+          <div class="top"><span class="sc" style="font-size: 19px">Gold bag</span><span class="hand" id="goldText" style="font-size: 24px"></span></div>
+          <div class="amount"><label class="sr" for="goldAmt">Amount</label><input type="number" id="goldAmt" min="1" value="1" inputmode="numeric"><button type="button" class="btn small" id="goldSpend">Spend</button><button type="button" class="btn small" id="goldAdd">Add</button><span class="pencil" id="goldNote" aria-live="polite" style="font-size: 17px"></span></div>
+        </div>
         <ul class="satchel" id="items"></ul>
         <form class="adder" data-list="items"><label class="sr" for="addItem">Add to the satchel</label><input id="addItem" list="itemNames" maxlength="60" placeholder="add something…" autocomplete="off"><datalist id="itemNames"></datalist><button class="btn small" type="submit">Add</button></form>
         <form class="inked dashed" id="runePanel" hidden>
@@ -399,7 +403,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261129"></script>
+<script src="/varandia/tome.js?v=20261129b"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -519,6 +523,8 @@
     var post = Object.assign({ kind: 'note', title: line }, inf || {}, { hp: c.hp, maxHp: dv2.hp, sta: c.sta, maxSta: dv2.stamina, exhaustion: c.exhaustion || 0, taint: c.taint || 0 });
     T.cloud.call('POST', 'roll', { char: c.id, line: line, info: post }).catch(function (e) { T.$('#status').textContent = 'Discord: ' + ((e && e.error) || 'couldn\u2019t post'); });
   }
+  function gold() { return Math.max(0, Math.floor(+c.gold || 0)); }
+  function drawGold() { T.$('#goldText').textContent = gold().toLocaleString() + ' gold'; T.$('#goldNote').textContent = ''; }
   function drawLog() {
     T.$$('[data-last]').forEach(function (e) { e.textContent = c.log[0] || 'no rolls yet'; });
     T.$$('[data-log]').forEach(function (e) { e.innerHTML = c.log.slice(1, 5).map(function (l) { return '<span>' + T.esc(l) + '</span>'; }).join(''); });
@@ -857,7 +863,7 @@
     T.$('#spellNames').innerHTML = S.all.map(function (x) { return '<option value="' + T.esc(x.name) + '"></option>'; }).join('');
 
     drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog();
-    drawList('items'); drawList('cardinal');
+    drawGold(); drawList('items'); drawList('cardinal');
     tab(location.hash.slice(1));
     if (c.foreign) T.$('#status').textContent = 'you\u2019re editing as the GM';
 
@@ -974,6 +980,13 @@
     T.$('#heal').onclick = function () { c.hp = Math.min(dv.hp, c.hp + amount('#hpAmt')); after(); };
     T.$('#spend').onclick = function () { c.sta = Math.max(0, c.sta - amount('#staAmt')); after(); };
     T.$('#restore').onclick = function () { c.sta = Math.min(dv.stamina, c.sta + amount('#staAmt')); after(); };
+    // the gold bag: the GM sets prices, the sheet just keeps count
+    T.$('#goldSpend').onclick = function () {
+      var n = amount('#goldAmt'), have = gold();
+      if (n > have) { T.$('#goldNote').textContent = 'only ' + have + ' in the bag'; return; }
+      c.gold = have - n; drawGold(); save();
+    };
+    T.$('#goldAdd').onclick = function () { c.gold = gold() + amount('#goldAmt'); drawGold(); save(); };
     T.$('#rest').onclick = function () {
       ['items', 'cardinal'].forEach(function (k) { var a = runeList(k); a.forEach(function (r, j) { if (r && r.temp) a[j] = null; }); drawList(k); }); c.hp = dv.hp; c.sta = dv.stamina; c.exhaustion = 0; drawConds(); after(); logLine('Long rest: Health and Stamina full, Exhaustion cleared', info('rest', 'Long rest', null, { text: 'Health and Stamina full, Exhaustion cleared' })); };
 
@@ -1115,7 +1128,7 @@
       ['items', 'cardinal', 'log', 'known', 'levelLog'].forEach(function (k) { if (!Array.isArray(c[k])) c[k] = []; });
       ['marks', 'grow', 'conds'].forEach(function (k) { if (!c[k] || typeof c[k] !== 'object') c[k] = {}; });
       if (!Array.isArray(c.worn)) c.worn = [];
-      drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog(); drawList('items'); drawList('cardinal'); tally();
+      drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog(); drawGold(); drawList('items'); drawList('cardinal'); tally();
       WORDS.forEach(function (p) { var el = T.$('#' + p[0]); if (el && el !== document.activeElement) el.value = c[p[1]] || ''; });
       T.$('#postRolls').setAttribute('aria-pressed', String(!!c.postRolls));
     }

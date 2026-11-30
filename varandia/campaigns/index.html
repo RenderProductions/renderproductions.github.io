@@ -185,7 +185,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261129"></script>
+<script src="/varandia/tome.js?v=20261129b"></script>
 <script>
 (function () {
   var T = Tome, D = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
@@ -222,6 +222,7 @@
       '<div class="row"><span class="sc">Health</span><span>' + hp + ' / ' + dv.hp + '</span></div><div class="bar2"><i style="width:calc(' + (dv.hp ? hp / dv.hp * 100 : 0) + '% - 4px)"></i></div>' +
       '<div class="row"><span class="sc">Stamina</span><span>' + sta + ' / ' + dv.stamina + '</span></div><div class="bar2 sta"><i style="width:calc(' + (dv.stamina ? sta / dv.stamina * 100 : 0) + '% - 4px)"></i></div>' +
       '<div class="row"><span class="sc">Defense</span><span>' + dv.defense + '</span></div>' +
+      (isGm || mine ? '<div class="row"><span class="sc">Gold</span><span>' + Math.max(0, Math.floor(+c.gold || 0)).toLocaleString() + '</span></div>' : '') +
       (conds.length ? '<span class="conds">' + T.esc(conds.join(' · ')) + '</span>' : '') +
       (c.log && c.log[0] ? '<span class="roll">' + T.esc(c.log[0]) + '</span>' : '') +
       '<span class="acts">' + (isGm || mine ? '<a href="/varandia/sheet/?id=' + encodeURIComponent(ch.id) + '&cloud=1">open sheet</a>' : '') +

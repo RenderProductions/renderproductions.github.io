@@ -361,7 +361,7 @@
     if (typeof v === 'object') return Object.keys(v).every(function (k) { return blank(v[k]); });
     return false;
   }
-  var ZERO_IS_BLANK = { exhaustion: 1, taint: 1, bodies: 1 };
+  var ZERO_IS_BLANK = { exhaustion: 1, taint: 1, bodies: 1, gold: 1 };
   function same(a, b, k) {
     if (k && ZERO_IS_BLANK[k]) { a = a || null; b = b || null; }
     if (blank(a) && blank(b)) return true;
