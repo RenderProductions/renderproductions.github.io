@@ -1144,7 +1144,14 @@
     function savedWhere(state) {
       var el = T.$('#savedWhere'); if (!el) return;
       if (!T.cloud.token()) { el.innerHTML = 'saved in this browser only · <a href="/varandia/characters/">log in</a> to share it with your GM'; return; }
-      el.textContent = state === 'fail' ? 'can\u2019t reach your account right now (saved here, will retry)' : state === 'saved' ? 'saved to your Discord account \u2713' : (c.foreign ? 'the player\u2019s sheet · changes save to their account' : 'saved to your Discord account');
+      var me = T.cloud.me(), gmView = c.foreign || (c.owner && me && c.owner !== me.id);
+      var whose = c.ownerName ? c.ownerName + '\u2019s' : 'the player\u2019s';
+      if (gmView) {   // the GM looking at (and editing) someone else's character
+        el.textContent = '🎭 GM view · ' + whose + ' sheet · ' + (state === 'fail' ? 'can\u2019t reach their account right now (will retry)' : state === 'saved' ? 'saved to their account \u2713' : 'changes save to their account');
+        document.body.classList.add('gm-view');
+        return;
+      }
+      el.textContent = state === 'fail' ? 'can\u2019t reach your account right now (saved here, will retry)' : state === 'saved' ? 'saved to your Discord account \u2713' : 'saved to your Discord account';
     }
     document.addEventListener('tome-synced', function (e) { if (e.detail && e.detail.id === c.id) savedWhere('saved'); });
     document.addEventListener('tome-sync-failed', function () { savedWhere('fail'); });

@@ -352,7 +352,7 @@
   var SEEN_KEY = 'varandia_seen', seen = {};
   try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { seen = {}; }
   function setSeen(id, data) { seen[id] = JSON.parse(JSON.stringify(data)); try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {} }
-  var LOCAL_ONLY = { foreign: 1, portrait: 1, picUp: 1, synced: 1, updated: 1, owner: 1, id: 1, dirty: 1 };
+  var LOCAL_ONLY = { foreign: 1, portrait: 1, picUp: 1, synced: 1, updated: 1, owner: 1, ownerName: 1, id: 1, dirty: 1 };
   function strip(c) { var d = Object.assign({}, c); Object.keys(LOCAL_ONLY).forEach(function (k) { if (k !== 'id' && k !== 'updated') delete d[k]; }); return d; }
   // the sheet fills in blanks when it opens (an empty rune list, no exhaustion, nothing worn); those aren't real changes
   function blank(v) {
@@ -383,6 +383,7 @@
     });
     c.synced = row.updated;
     if (row.owner) c.owner = row.owner;
+    if (row.ownerName) c.ownerName = row.ownerName;
     setSeen(c.id, server);
     return mine;   // true if c still has changes the server hasn't got
   }
@@ -453,6 +454,7 @@
       if (!Tome.cloud.token() || !c || !c.id) return Promise.resolve(false);
       return Tome.cloud.call('GET', 'chars/' + encodeURIComponent(c.id)).then(function (row) {
         if (!row || !row.updated) return false;
+        if (row.ownerName) c.ownerName = row.ownerName;
         if (!seen[c.id] && c.synced && row.updated <= c.synced) setSeen(c.id, row.data);
         if (row.updated <= (c.synced || 0)) { if (c.dirty && !pushTimers[c.id]) Tome.cloud.push(c, true); return false; }
         var before = JSON.stringify(strip(c)), pending = !!pushTimers[c.id];
@@ -467,7 +469,7 @@
       // the GM opening a player's sheet: if this browser holds GM edits that never got up, keep them on top
       var l = Tome.chars.get(row.id), d;
       if (l && l.dirty) { d = l; mergeInto(d, row); Tome.cloud.push(d, true); return d; }
-      d = row.data; d.id = row.id; d.owner = row.owner; d.synced = row.updated; setSeen(row.id, row.data); return d;
+      d = row.data; d.id = row.id; d.owner = row.owner; d.ownerName = row.ownerName; d.synced = row.updated; setSeen(row.id, row.data); return d;
     },
     pending: function (id) { return !!pushTimers[id]; },
     /** Brings this account's characters into the browser, and sends up the ones only this browser has. */
