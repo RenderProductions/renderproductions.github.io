@@ -367,6 +367,7 @@ async function vSetup(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_pics (id TEXT PRIMARY KEY, img BLOB NOT NULL, updated INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_screens (camp TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_fights (camp TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS v_seen (id TEXT PRIMARY KEY, seen INTEGER NOT NULL)'),
   ]);
   vReady = true;
 }
@@ -492,6 +493,11 @@ async function varandia(req, env, path, out) {
   }
   if (m && m[1] === 'chars' && m[2]) {
     const row = await charRow(m[2]);
+    // the player has their sheet open: it checks in every few seconds, so note it (at most every 20s) for the GM's party view
+    if (row && row.owner === u.id && (req.method === 'GET' || req.method === 'PUT')) {
+      const now = Date.now();
+      try { await env.DB.prepare('INSERT INTO v_seen (id, seen) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET seen = excluded.seen WHERE v_seen.seen < ?').bind(row.id, now, now - 20000).run(); } catch { /* not worth failing over */ }
+    }
     if (req.method === 'GET') {
       if (!row || !(await canEdit(row))) return out({ error: 'not found' }, 404);
       return out(vCharOut(row));
@@ -556,6 +562,11 @@ async function varandia(req, env, path, out) {
         const d = ch.data;
         return Object.assign({}, ch, { data: { npc: true, name: d.name, title: d.title, race: d.race, cls: d.cls, level: d.level, pic: d.pic, look: d.look } });
       });
+      if (isGm) {   // who has their sheet open right now
+        const seen = await env.DB.prepare('SELECT s.id, s.seen FROM v_seen s JOIN v_chars ch ON ch.id = s.id WHERE ch.campaign = ?').bind(c.id).all();
+        const at = {}; seen.results.forEach((r) => { at[r.id] = r.seen; });
+        list.forEach((ch) => { if (!ch.data.npc && at[ch.id]) ch.onSheet = Date.now() - at[ch.id] < 45000; });
+      }
       return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null });
     }
     if (!isGm) return out({ error: 'only the GM can do that' }, 403);

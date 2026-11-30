@@ -91,6 +91,11 @@
   .satchel li .rune { font: 13px/1 var(--sc); font-style: normal; color: var(--el); border: 1.5px solid var(--el); border-radius: 999px; padding: 4px 9px; white-space: nowrap; }
   .satchel li .rune.temp { border-style: dashed; }
   .satchel li .cracks { color: var(--red); letter-spacing: 1px; }
+  #namePanel { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; margin: 6px 0; }
+  #namePanel[hidden] { display: none; }
+  #namePanel input { font-size: 21px !important; }
+  .nickname { font-style: italic; }
+  .nickname + .base { font: 13px/1.2 var(--sc); color: var(--faded); margin-left: 6px; }
   #forgePanel { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; margin: 6px 0; }
   #forgePanel select { font: 20px/1.2 var(--hand); background: transparent; border: 0; border-bottom: 1.6px solid var(--ink); padding: 4px 2px; }
   .satchel li .rtext { display: block; font: 17px/1.2 var(--hand); color: var(--pencil); }
@@ -329,6 +334,16 @@
             <button type="button" class="linkish" id="runeNo">never mind</button>
           </div>
         </form>
+        <form class="inked dashed" id="namePanel" hidden>
+          <h3 id="nameT">Name it</h3>
+          <label class="field"><span>Nickname</span><input id="nickIn" maxlength="40" autocomplete="off" placeholder="what you call it…"></label>
+          <label class="field" id="baseBox"><span>What it is</span><input id="baseIn" maxlength="60" autocomplete="off"></label>
+          <p class="pencil" id="baseHint" style="margin: 0; font-size: 16px"></p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+            <button type="submit" class="btn small ink">Save</button>
+            <button type="button" class="linkish" id="nameNo">never mind</button>
+          </div>
+        </form>
         <form class="inked dashed" id="forgePanel" hidden>
           <h3 id="forgeT">Use it as a weapon</h3>
           <div><span class="sc faded" style="font-size: 14px">What is it</span><div class="chips" id="forgeKind" role="group" aria-label="Weapon, armor or shield" style="margin-top: 6px">
@@ -418,7 +433,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261129c"></script>
+<script src="/varandia/tome.js?v=20261130a"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -775,7 +790,16 @@
     return a;
   }
   function forgeAt(k, i) { return forgeList(k)[i] || null; }
-  function dropLine(k, i) { runeList(k); forgeList(k); c[k].splice(i, 1); c.runes[k].splice(i, 1); c.forge[k].splice(i, 1); }
+  // nicknames: c.nick.items[i] is what the player calls that line ("Old Bessie"); the line itself stays the item
+  function nickList(k) {
+    if (!c.nick || typeof c.nick !== 'object') c.nick = {};
+    if (!Array.isArray(c.nick[k])) c.nick[k] = [];
+    var a = c.nick[k]; while (a.length < c[k].length) a.push(null); a.length = c[k].length;
+    return a;
+  }
+  function nickAt(k, i) { return nickList(k)[i] || ''; }
+  function shownName(k, i) { return nickAt(k, i) || c[k][i]; }
+  function dropLine(k, i) { runeList(k); forgeList(k); nickList(k); c[k].splice(i, 1); c.runes[k].splice(i, 1); c.forge[k].splice(i, 1); c.nick[k].splice(i, 1); }
   var INF = { controlled: { stamina: 2, need: 11 }, chaotic: { stamina: 4, need: 13 } };
   function infuseNeed(el) {   // chaos gets easier with levels, like Chaotic spells
     if (el !== 'chaotic') return INF.controlled.need;
@@ -808,11 +832,13 @@
       if (it && it.group === 'armor') extra = '<span class="tag">+' + it.defense + ' Defense</span><button type="button" class="btn small" data-wear="' + i + '">' + (isWorn(it) ? 'Take off' : 'Wear') + '</button>';
       else if (it && it.dice) extra = '<span class="tag">' + T.esc(it.dice) + (it.plus ? ' +' + it.plus : '') + (it.made ? ' ' + T.esc((it.type || '').toLowerCase()) : '') + '</span>';
       else if (it && it.group === 'healing') extra = '<span class="tag">' + T.esc(it.heal || it.stamina) + '</span><button type="button" class="btn small" data-use="' + i + '">' + (it.kind === 'Kit' ? 'Use' : 'Drink') + '</button>';
-      var label = it ? '<a href="/varandia/items/?i=' + it.key + '" style="color:var(--ink);text-decoration:none">' + T.esc(t) + '</a>' : T.esc(t);
+      var nk = nickAt(key, i), shown = nk ? '<span class="nickname">' + T.esc(nk) + '</span><span class="base">' + T.esc(t) + '</span>' : T.esc(t);
+      var label = it && it.key ? '<a href="/varandia/items/?i=' + it.key + '" style="color:var(--ink);text-decoration:none">' + shown + '</a>' : shown;
       if (rn && rn.text) label += '<small class="rtext">' + T.esc(rn.text) + '</small>';
       var on = runeOpen && runeOpen.k === key && runeOpen.i === i;
       return '<li' + (el ? ' class="ench" style="--el:' + el.color + '"' : '') + '><span>' + label + '</span>' + (rn ? runeTag(rn) : '') + extra +
         (key === 'items' && (!it || it.made || !(it.group === 'weapon' || it.group === 'armor' || it.group === 'healing')) ? '<button type="button" class="x en" data-forge="' + i + '" aria-label="' + (it && it.made ? 'Change what ' + T.esc(t) + ' does' : 'Use ' + T.esc(t) + ' as a weapon, armor or a shield') + '" title="' + (it && it.made ? 'change it' : 'fight or protect with it') + '">⚒</button>' : '') +
+        '<button type="button" class="x en" data-name="' + i + '" aria-label="Name ' + T.esc(t) + '" title="nickname' + (itemFor(t) ? '' : ' or fix the name') + '">✎</button>' +
         '<button type="button" class="x en' + (on ? ' on' : '') + '" data-ench="' + i + '" aria-label="' + (rn ? 'Change the rune on ' : 'Enchant ') + T.esc(t) + '" title="' + (rn ? 'change the rune' : 'enchant') + '">✧</button>' +
         '<button type="button" class="x" data-rm="' + i + '" aria-label="Remove ' + T.esc(t) + '">×</button></li>';
     }).join('');
@@ -820,7 +846,7 @@
   }
   var runeOpen = null;   // { k, i, el, plus } while the enchanting panel is open
   function openRune(k, i) {
-    closeForge();
+    closeForge(); closeName();
     var r = runeAt(k, i), it = gearAt(k, i);
     runeOpen = { k: k, i: i, el: r ? r.el : D.elements[0].key, plus: r ? r.plus || 0 : 0, how: r && r.temp ? 'infuse' : 'rune' };
     var p = T.$('#runePanel'); T.$('#' + k).after(p); p.hidden = false;
@@ -846,9 +872,22 @@
     T.$('#runePanel').style.setProperty('--el', elOf(runeOpen.el).color);
   }
   function closeRune() { runeOpen = null; T.$('#runePanel').hidden = true; }
+  var nameOpen = null;   // { k, i } while the naming panel is open
+  function openName(k, i) {
+    closeRune(); closeForge();
+    nameOpen = { k: k, i: i };
+    var p = T.$('#namePanel'); T.$('#' + k).after(p); p.hidden = false;
+    var known = !!itemFor(c[k][i]);
+    T.$('#nameT').textContent = 'Name ' + c[k][i];
+    T.$('#nickIn').value = nickAt(k, i);
+    T.$('#baseBox').hidden = known; T.$('#baseIn').value = c[k][i];
+    T.$('#baseHint').textContent = known ? 'it stays a ' + c[k][i] + ' underneath; the nickname is what shows on your sheet and in Discord' : 'fix a typo in what it is, or give it a nickname';
+    T.$('#nickIn').focus();
+  }
+  function closeName() { nameOpen = null; T.$('#namePanel').hidden = true; }
   var forgeOpen = null;   // { k, i, dice, type, style } while "use it as a weapon" is open
   function openForge(k, i) {
-    closeRune();
+    closeRune(); closeName();
     var f = forgeAt(k, i);
     forgeOpen = { k: k, i: i, kind: f && f.kind || 'weapon', dice: f && f.dice || '1d6', type: f && f.type || 'Bludgeoning', style: f && f.style || 'melee', defense: f && f.defense || 0 };
     var p = T.$('#forgePanel'); T.$('#' + k).after(p); p.hidden = false;
@@ -877,7 +916,7 @@
     T.$('#weaponsBox').hidden = !ws.length;
     T.$('#weapons').innerHTML = ws.map(function (x) {
       var w = x.w, e = x.r ? elOf(x.r.el) : null;
-      return '<button type="button" data-attack="' + x.i + '"><span>' + T.esc(w.name) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' · ' + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</span></button>';
+      return '<button type="button" data-attack="' + x.i + '"><span>' + T.esc(shownName('items', x.i)) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' · ' + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</span></button>';
     }).join('');
     var worn = (c.worn || []).map(function (w) { return w.name; });
     T.$('#defNote').textContent = worn.length ? 'wearing ' + worn.join(' & ') : '';
@@ -958,6 +997,17 @@
     T.$('#forgeType').innerHTML = ['Bludgeoning', 'Piercing', 'Slashing'].concat(D.elements.filter(function (e) { return e.key !== 'chaotic' && e.kind !== 'pending'; }).map(function (e) { return e.name; })).map(function (t) { return '<option>' + T.esc(t) + '</option>'; }).join('');
     T.$('#forgeDice').addEventListener('click', function (e) { var b = e.target.closest('[data-dice]'); if (!b || !forgeOpen) return; forgeOpen.dice = b.dataset.dice; paintForge(); });
     T.$('#forgeStyle').addEventListener('click', function (e) { var b = e.target.closest('[data-style]'); if (!b || !forgeOpen) return; forgeOpen.style = b.dataset.style; paintForge(); });
+    T.$('#namePanel').addEventListener('submit', function (e) {
+      e.preventDefault(); if (!nameOpen) return;
+      var k = nameOpen.k, i = nameOpen.i, old = c[k][i], base = T.$('#baseIn').value.trim();
+      nickList(k)[i] = T.$('#nickIn').value.trim() || null;
+      if (!itemFor(old) && base && base !== old) {   // a typo in a home-made item: fix the line, and whatever is worn under the old name
+        c[k][i] = base;
+        (c.worn || []).forEach(function (w) { if (!w.key && w.name === old) w.name = base; });
+      }
+      closeName(); drawList(k); drawVitals(); save();
+    });
+    T.$('#nameNo').onclick = function () { closeName(); };
     T.$('#forgePanel').addEventListener('submit', function (e) {
       e.preventDefault(); if (!forgeOpen) return;
       var k = forgeOpen.k, i = forgeOpen.i;
@@ -1109,6 +1159,8 @@
     // satchel
     ['items', 'cardinal'].forEach(function (k) {
       T.$('#' + k).addEventListener('click', function (e) {
+        var nb = e.target.closest('[data-name]');
+        if (nb) { var ni = +nb.dataset.name; if (nameOpen && nameOpen.k === k && nameOpen.i === ni) closeName(); else openName(k, ni); return; }
         var fb = e.target.closest('[data-forge]');
         if (fb) { var fi = +fb.dataset.forge; if (forgeOpen && forgeOpen.i === fi) closeForge(); else openForge(k, fi); return; }
         var eb = e.target.closest('[data-ench]');
@@ -1134,7 +1186,7 @@
         }
         var b = e.target.closest('[data-rm]'); if (!b) return;
         var gone = gearAt(k, +b.dataset.rm);
-        dropLine(k, +b.dataset.rm); closeRune(); closeForge();
+        dropLine(k, +b.dataset.rm); closeRune(); closeForge(); closeName();
         if (gone && isWorn(gone) && !c[k].some(function (t) { var o = itemFor(t); return o && o.name === gone.name; })) c.worn = c.worn.filter(function (w) { return w.name !== gone.name; });
         drawList(k); drawVitals(); save();
       });
@@ -1143,7 +1195,7 @@
       var b = e.target.closest('[data-attack]'); if (!b) return;
       var wi = +b.dataset.attack, w = gearAt('items', wi), rn = runeAt('items', wi), re = rn ? elOf(rn.el) : null;
       if (!w) return;
-      var a = rollWith(w.name, T.weaponBonus(c, D, w) + (w.plus || 0), true);
+      var wname = shownName('items', wi), a = rollWith(wname, T.weaponBonus(c, D, w) + (w.plus || 0), true);
       var chaos = rn && rn.el === 'chaotic', crit = a.r.die === 20;
       var sets = (chaos ? 2 : 1) * (crit ? 2 : 1), dmg = w.plus || 0;   // chaos doubles the dice on every hit; a natural 20 doubles them again
       for (var n = 0; n < sets; n++) dmg += T.dice(w.dice);
@@ -1164,7 +1216,7 @@
       }
       logLine(lineFor(a.label, a.r) + ' to hit' + (crit ? ' (critical!)' : '') + ', ' + dmg + ' ' + dtype + ' damage' + (chaos ? ' (chaos doubles the dice)' : '') + (rn && rn.text ? ' — ' + re.name + ' rune: ' + rn.text : '') +
         (surge ? ' — SURGE (' + surge.n + ') ' + surge.text + (broke ? ' — and it SHATTERS' : ' — it cracks (' + rn.cracks + '/3)') : ''),
-        info('weapon', w.name, a, { what: 'to hit', dmg: dmg, dmgType: dtype, dice: (sets > 1 ? sets + '×' : '') + w.dice + (extraDie ? ' + ' + (crit ? '2×' : '') + extraDie + ' ' + re.name.toLowerCase() : '') + (w.plus ? ' + ' + w.plus : ''), crit: crit, ranged: /ranged/i.test(w.kind || w.cat || ''),
+        info('weapon', wname, a, { what: 'to hit', dmg: dmg, dmgType: dtype, dice: (sets > 1 ? sets + '×' : '') + w.dice + (extraDie ? ' + ' + (crit ? '2×' : '') + extraDie + ' ' + re.name.toLowerCase() : '') + (w.plus ? ' + ' + w.plus : ''), crit: crit, ranged: /ranged/i.test(w.kind || w.cat || ''),
           rune: re ? { el: re.key, name: re.name, text: rn.text || '', temp: !!rn.temp } : null, surge: surge, cracks: rn && !broke ? rn.cracks || 0 : 0, shattered: broke }));
       if (surge) { drawList('items'); save(); }
     });
@@ -1172,7 +1224,7 @@
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         var inp = f.querySelector('input'), v = inp.value.trim(); if (!v) return;
-        runeList(f.dataset.list); forgeList(f.dataset.list); c[f.dataset.list].push(v); c.runes[f.dataset.list].push(null); c.forge[f.dataset.list].push(null); inp.value = ''; drawList(f.dataset.list); save();
+        runeList(f.dataset.list); forgeList(f.dataset.list); nickList(f.dataset.list); c[f.dataset.list].push(v); c.runes[f.dataset.list].push(null); c.forge[f.dataset.list].push(null); c.nick[f.dataset.list].push(null); inp.value = ''; drawList(f.dataset.list); save();
       });
     });
 
@@ -1234,7 +1286,7 @@
       var sp = c.known.map(function (x) { return S.byKey[x]; }).filter(Boolean).map(function (x) { return x.name; });
       if (sp.length) lines.push('Spells: ' + sp.join(', '));
       lines.push('Saves: ' + D.stats.map(function (s) { return (saveProf(s.key) ? '◆' : '') + s.short + ' ' + T.sign(saveBonus(s.key)); }).join(', '));
-      var withRunes = function (k) { return c[k].map(function (t, i) { var rn = runeAt(k, i); return rn ? t + ' (' + elOf(rn.el).name + ' rune' + (rn.plus ? ' +' + rn.plus : '') + (rn.text ? ': ' + rn.text : '') + ')' : t; }).join(', '); };
+      var withRunes = function (k) { return c[k].map(function (t, i) { var rn = runeAt(k, i); var nk = nickAt(k, i); if (nk) t = nk + ' [' + t + ']'; return rn ? t + ' (' + elOf(rn.el).name + ' rune' + (rn.plus ? ' +' + rn.plus : '') + (rn.text ? ': ' + rn.text : '') + ')' : t; }).join(', '); };
       if (c.items.length) lines.push('Satchel: ' + withRunes('items'));
       if (c.cardinal.length) lines.push('Cardinal Items: ' + withRunes('cardinal'));
       if (c.profs) lines.push('Proficiencies: ' + c.profs);

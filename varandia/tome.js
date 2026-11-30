@@ -373,7 +373,7 @@
     var keys = {}; Object.keys(c).concat(Object.keys(server)).forEach(function (k) { if (!LOCAL_ONLY[k]) keys[k] = 1; });
     // things that only make sense together move together: the Satchel lines and the runes, home-made gear
     // and worn armor that sit beside them (mixing two versions would put runes on the wrong items)
-    var GROUPS = [['items', 'cardinal', 'runes', 'forge', 'worn']], inGroup = {};
+    var GROUPS = [['items', 'cardinal', 'runes', 'forge', 'worn', 'nick']], inGroup = {};
     GROUPS.forEach(function (g) { g.forEach(function (k) { inGroup[k] = g; delete keys[k]; }); keys[g[0] + '\u0000group'] = g; });
     Object.keys(keys).forEach(function (k) {
       var ks = Array.isArray(keys[k]) ? keys[k] : [k];
