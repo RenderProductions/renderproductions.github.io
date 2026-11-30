@@ -416,6 +416,7 @@ function vEmbed(i, line, campName, pic) {
   }
   if (kind === 'heal' || kind === 'tonic') { lines.push('# ' + lead + '+' + (total ?? '?') + ' ' + vClean(i.what, 20)); if (i.dice) lines.push('-# rolled ' + vClean(i.dice, 30)); }
   if (kind === 'level' || kind === 'rest' || kind === 'note') lines.push(vClean(i.text || (kind === 'note' ? line : ''), 300));
+  if (kind === 'attack' && i.text) lines.push('-# ' + vClean(i.text, 200));   // what an unarmed grapple, push or trip does
   // the details
   if (kind === 'weapon' && vNum(i.dmg) != null) e.fields.push({ name: 'Damage', value: '🗡️ **' + vNum(i.dmg) + '** ' + vClean(i.dmgType, 30) + (i.dice ? '\n-# ' + vClean(i.dice, 60) : ''), inline: true });
   // a weapon running wild with chaos: surges, cracks, and in the end shatters
