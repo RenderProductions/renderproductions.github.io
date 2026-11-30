@@ -415,6 +415,7 @@
     if (b.dataset.fight === 'start') {
       var list = [];
       F.chars.forEach(function (ch) {
+        if (ch.data.npc && ch.data.hidden) return;   // hidden NPCs sit out until the GM reveals them
         if (ch.data.npc) list = place(list, { id: 'c' + ch.id, kind: 'npc', name: ch.data.name || ch.name, char: ch.id, init: T.roll(T.derive(ch.data, D).initiative).total, spd: T.stat(ch.data, 'spd', D) });
         else list.push({ id: 'c' + ch.id, kind: 'pc', name: ch.data.name || ch.name, char: ch.id, init: null, spd: T.stat(ch.data, 'spd', D) });
       });
