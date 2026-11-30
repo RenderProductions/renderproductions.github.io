@@ -322,6 +322,7 @@
     save: function (c) {
       var all = readAll().filter(function (x) { return x.id !== c.id; });
       c.updated = Date.now();
+      c.dirty = true;   // not on the server yet; cleared when the push lands
       all.push(c);
       var ok = writeAll(all);
       if (Tome.cloud) Tome.cloud.push(c);
@@ -342,10 +343,16 @@
     if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(res, 0);
     document.addEventListener('DOMContentLoaded', function () { res(); });
   });
-  var pushTimers = {};
+  var pushTimers = {}, retryTimers = {}, pending = {};
+  function leaving() { return document.visibilityState === 'hidden'; }
   // ---- keeping a character the same everywhere (the player's devices and the GM's)
   // seen[id] is the copy the server last gave us or took from us: the common ground for a three-way merge.
-  var seen = {}, LOCAL_ONLY = { foreign: 1, portrait: 1, picUp: 1, synced: 1, updated: 1, owner: 1, id: 1 };
+  // Kept in localStorage, so a reload still knows which edits were made here (without it, the server's copy won
+  // and an edit that never got up was wiped).
+  var SEEN_KEY = 'varandia_seen', seen = {};
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { seen = {}; }
+  function setSeen(id, data) { seen[id] = JSON.parse(JSON.stringify(data)); try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {} }
+  var LOCAL_ONLY = { foreign: 1, portrait: 1, picUp: 1, synced: 1, updated: 1, owner: 1, id: 1, dirty: 1 };
   function strip(c) { var d = Object.assign({}, c); Object.keys(LOCAL_ONLY).forEach(function (k) { if (k !== 'id' && k !== 'updated') delete d[k]; }); return d; }
   // the sheet fills in blanks when it opens (an empty rune list, no exhaustion, nothing worn); those aren't real changes
   function blank(v) {
@@ -376,7 +383,7 @@
     });
     c.synced = row.updated;
     if (row.owner) c.owner = row.owner;
-    seen[c.id] = JSON.parse(JSON.stringify(server));
+    setSeen(c.id, server);
     return mine;   // true if c still has changes the server hasn't got
   }
   function keepLocal(c) { var l = Tome.chars.get(c.id); if (l && l.portrait && !c.portrait && l.pic === c.pic) c.portrait = l.portrait; writeOne(c); }
@@ -386,12 +393,13 @@
     token: function () { return window.RV && RV.token ? RV.token() : null; },
     me: function () { return window.RV && RV.me ? RV.me() : null; },
     login: function () { if (window.RV && RV.login) RV.login(); },
-    call: function (method, path, body) {
+    call: function (method, path, body, keepalive) {
       var t = Tome.cloud.token();
       if (!t) return Promise.reject({ status: 401, error: 'not logged in' });
+      var text = body ? JSON.stringify(body) : undefined;
       return fetch(RELAY + '/api/v/' + path, {
         method: method, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined
+        body: text, keepalive: !!keepalive && (!text || text.length < 60000)   // browsers cap keepalive bodies at 64 KB
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { j.status = r.status; throw j; } return j; });
       });
@@ -399,13 +407,14 @@
     /** Sends a character up (a moment after the last change). Only when logged in. */
     push: function (c, now) {
       if (!Tome.cloud.token() || !c || !c.id) return;
-      clearTimeout(pushTimers[c.id]);
+      clearTimeout(pushTimers[c.id]); clearTimeout(retryTimers[c.id]);
       var go = function () {
-        delete pushTimers[c.id];
+        delete pushTimers[c.id]; delete pending[c.id];
         // the portrait travels on its own, only when it changes
-        var data = strip(c);
-        Tome.cloud.call('PUT', 'chars/' + c.id, { data: data, base: c.synced || undefined }).then(function (row) {
-          seen[c.id] = JSON.parse(JSON.stringify(data)); c.synced = row.updated;
+        var data = strip(c), sentAt = c.updated;
+        Tome.cloud.call('PUT', 'chars/' + c.id, { data: data, base: c.synced || undefined }, leaving()).then(function (row) {
+          setSeen(c.id, data); c.synced = row.updated;
+          if (c.updated === sentAt) c.dirty = false;
           var pic = null;
           if (c.portrait && c.pic && c.picUp !== c.pic) pic = Tome.cloud.call('PUT', 'pic/' + c.id, { img: c.portrait });
           else if (!c.pic && c.picUp) pic = Tome.cloud.call('DELETE', 'pic/' + c.id);
@@ -413,7 +422,7 @@
         }).then(function (row) {
           c.picUp = c.pic || null;
           var l = Tome.chars.get(c.id);
-          if (l) { l.owner = row.owner; l.synced = row.updated; if (l.pic === c.pic) l.picUp = c.picUp; writeOne(l); }
+          if (l) { l.owner = row.owner; l.synced = row.updated; if (l.pic === c.pic) l.picUp = c.picUp; if (l.updated === sentAt) l.dirty = false; writeOne(l); }
           document.dispatchEvent(new CustomEvent('tome-synced', { detail: row }));
         }, function (e) {
           if (e && e.status === 409 && e.current) {
@@ -423,18 +432,29 @@
             Tome.cloud.push(c, true);
             return;
           }
+          if (e && (e.status === 403 || e.status === 404 || e.status === 400)) {
+            // the server won't ever take this one (not ours any more, gone, or too big): stop trying
+            var l2 = Tome.chars.get(c.id); if (l2) { l2.dirty = false; writeOne(l2); } c.dirty = false;
+          } else retryTimers[c.id] = setTimeout(function () { Tome.cloud.flush(); }, 15000);
           document.dispatchEvent(new CustomEvent('tome-sync-failed', { detail: e }));
         });
       };
-      if (now) go(); else pushTimers[c.id] = setTimeout(go, 1500);
+      // a page being closed or hidden gets no second chance: send it now, and let the request outlive the page
+      if (now || leaving()) go(); else { pending[c.id] = go; pushTimers[c.id] = setTimeout(go, 1500); }
+    },
+    /** Sends up every character with edits the server hasn't got (left over from a closed tab, a dropped connection). */
+    flush: function () {
+      if (!Tome.cloud.token()) return;
+      Object.keys(pending).forEach(function (id) { clearTimeout(pushTimers[id]); pending[id](); });
+      readAll().forEach(function (c) { if (c.dirty && !pushTimers[c.id]) Tome.cloud.push(c, true); });
     },
     /** Fetches the newest copy of c and folds it in (in place). Resolves true if anything changed. */
     pull: function (c) {
       if (!Tome.cloud.token() || !c || !c.id) return Promise.resolve(false);
       return Tome.cloud.call('GET', 'chars/' + encodeURIComponent(c.id)).then(function (row) {
         if (!row || !row.updated) return false;
-        if (!seen[c.id] && c.synced && row.updated <= c.synced) { seen[c.id] = JSON.parse(JSON.stringify(row.data)); return false; }
-        if (row.updated <= (c.synced || 0)) return false;
+        if (!seen[c.id] && c.synced && row.updated <= c.synced) setSeen(c.id, row.data);
+        if (row.updated <= (c.synced || 0)) { if (c.dirty && !pushTimers[c.id]) Tome.cloud.push(c, true); return false; }
         var before = JSON.stringify(strip(c)), pending = !!pushTimers[c.id];
         var mine = mergeInto(c, row);
         keepLocal(c);
@@ -443,7 +463,12 @@
       }, function () { return false; });
     },
     /** A character fresh from the server (the GM opening a player's sheet). */
-    adopt: function (row) { var d = row.data; d.id = row.id; d.owner = row.owner; d.synced = row.updated; seen[row.id] = JSON.parse(JSON.stringify(row.data)); return d; },
+    adopt: function (row) {
+      // the GM opening a player's sheet: if this browser holds GM edits that never got up, keep them on top
+      var l = Tome.chars.get(row.id), d;
+      if (l && l.dirty) { d = l; mergeInto(d, row); Tome.cloud.push(d, true); return d; }
+      d = row.data; d.id = row.id; d.owner = row.owner; d.synced = row.updated; setSeen(row.id, row.data); return d;
+    },
     pending: function (id) { return !!pushTimers[id]; },
     /** Brings this account's characters into the browser, and sends up the ones only this browser has. */
     sync: function () {
@@ -453,11 +478,16 @@
         res.chars.forEach(function (r) {
           byId[r.id] = r;
           var local = Tome.chars.get(r.id);
+          if (local && local.dirty) {   // edits here the server never got: fold the server's in and send ours up
+            if (r.updated > (local.synced || 0)) mergeInto(local, r);
+            keepLocal(local); Tome.cloud.push(local, true);
+            return;
+          }
           if (!local || (r.updated > (local.synced || 0) && r.updated > (local.updated || 0) - 2000)) {
             var d = r.data; d.id = r.id; d.owner = r.owner; d.synced = r.updated; d.updated = r.updated;
             if (local && local.portrait && local.pic === d.pic) { d.portrait = local.portrait; d.picUp = d.pic; }
             else if (d.pic) d.picUp = d.pic;   // the server already has this one
-            writeOne(d);
+            writeOne(d); setSeen(r.id, r.data);
           }
         });
         readAll().forEach(function (c) {
@@ -469,6 +499,20 @@
       });
     }
   };
+  // Any Varandia page: send what's waiting when it's hidden or closed, and send leftovers when it opens or comes back online.
+  document.addEventListener('visibilitychange', function () { if (document.hidden) Tome.cloud.flush(); else if (Tome.cloud.token()) Tome.cloud.flush(); });
+  window.addEventListener('pagehide', function () { Tome.cloud.flush(); });
+  window.addEventListener('online', function () { Tome.cloud.flush(); });
+  // once: edits stuck on this device from before Nov 29 (saved after their last upload) get sent up too
+  try {
+    if (!localStorage.getItem('varandia_dirty_v1')) {
+      var olds = readAll();
+      olds.forEach(function (c) { if (c.synced && (c.updated || 0) > c.synced + 3000) c.dirty = true; });
+      writeAll(olds); localStorage.setItem('varandia_dirty_v1', '1');
+    }
+  } catch (e) {}
+  rvReady.then(function () { setTimeout(function () { Tome.cloud.flush(); }, 0); });
+
   /** Rolls a dice expression like "d20+4", "2d8 + 3" or "3d6-1". null if it can't be read. */
   Tome.rollExpr = function (expr) {
     var src = String(expr || '').toLowerCase().replace(/\s+/g, '');
