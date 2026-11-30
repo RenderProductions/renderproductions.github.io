@@ -67,7 +67,7 @@
   "admin": {
    "label": "Moderators",
    "emoji": "🛡️",
-   "count": 16
+   "count": 17
   }
  },
  "commands": [
@@ -1977,6 +1977,23 @@
     {
      "name": "setting",
      "description": "on, off, here, or anywhere",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "suggestions",
+   "aliases": [
+    "suggest",
+    "suggestforum"
+   ],
+   "description": "Moderators: the forum where new posts get up and down votes, or off",
+   "section": "admin",
+   "slash": "/mod suggestions",
+   "options": [
+    {
+     "name": "forum",
+     "description": "#forum, its ID, or off",
      "required": false
     }
    ]

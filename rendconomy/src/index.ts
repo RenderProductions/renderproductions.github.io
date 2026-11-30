@@ -1,4 +1,5 @@
 // RendConomy: starts the bot.
+import { voteOnSuggestion } from './discord/suggestions';
 import { postHook, publish, setPublisher } from './discord/publish';
 import { loadAppEmojis, syncAppEmojis } from './discord/emoji';
 import { COLORS } from './discord/style';
@@ -271,6 +272,11 @@ async function main(): Promise<void> {
     client.channels.fetch(config.modLogChannelId)
       .then(async (ch) => { if (ch && ch.isSendable()) await ch.send({ content: text, allowedMentions: { parse: [] } }); })
       .catch((err: unknown) => console.error('[mod log]', err));
+  });
+
+  // a new post in a server's suggestion forum: vote it open
+  client.on(Events.ThreadCreate, (thread, newlyCreated) => {
+    voteOnSuggestion(db, thread, newlyCreated).catch((e) => console.error('[suggestions]', e));
   });
 
   // a new server: say hello once, with how to start
