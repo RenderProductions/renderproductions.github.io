@@ -256,3 +256,6 @@ html[data-turn="back"]::view-transition-new(tome-right) { z-index: 2; transform-
 .desk-bar .beta ~ .tome-sound { margin-left: 0; }
 .desk-bar .tome-sound:hover { color: #e8d7b2; border-color: #8a6f4a; }
 .desk-bar .tome-sound[aria-pressed="true"] { color: #e8d7b2; }
+
+/* the GM looking at a player's sheet: the label at the top says so in red ink */
+body.gm-view .desk-bar #savedWhere { color: #e3a07a; }
