@@ -83,6 +83,8 @@
 
   .satchel li .tag { font: 13px/1 var(--sc); color: var(--faded); white-space: nowrap; }
   .saves .chip.pro::before, .checks .chip.pro::before { border-color: var(--red); border-width: 2.4px; }
+  .unarmed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+  .unarmed .sc { font-size: 14px; color: var(--faded); margin-right: 2px; }
   .checks .chip small { font: 12px/1 var(--sc); color: var(--faded); margin-left: 4px; }
   #checkEdit[aria-pressed="true"] { color: var(--red); }
   .satchel li.ench::before { content: "◈"; color: var(--el); }
@@ -235,11 +237,12 @@
           <button type="button" class="linkish" id="init"><span class="sc">Initiative</span> <span id="iniVal"></span></button>
           <span style="align-self: center"><span class="sc">Movement</span> <span id="move"></span></span>
           <span style="align-self: center"><span class="sc">Proficiency</span> <span id="profVal"></span></span>
+          <span style="align-self: center"><span class="sc">Actions per turn</span> <span id="actVal"></span></span>
           <button type="button" class="linkish" id="rest">Long rest</button>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; gap: 10px">
-          <button type="button" class="btn ink" id="attack">Melee attack</button>
+          <span class="unarmed" id="unarmed" role="group" aria-label="Unarmed strike: each is one action"></span>
           <span class="dice" role="group" aria-label="Roll a die">
             <button type="button" class="btn" data-die="20">d20</button><button type="button" class="btn" data-die="12">d12</button><button type="button" class="btn" data-die="8">d8</button><button type="button" class="btn" data-die="6">d6</button><button type="button" class="btn" data-die="4">d4</button>
           </span>
@@ -570,7 +573,8 @@
     T.$('#move').textContent = dv.movement + ' ft';
     T.$('#profVal').textContent = T.sign(T.prof(D, c.level || 1));
     T.$$('[data-prof]').forEach(function (e) { e.textContent = T.sign(T.prof(D, c.level || 1)); });
-    T.$('#attack').textContent = 'Melee attack (' + T.sign(dv.attack) + ')';
+    drawUnarmed(dv);
+    T.$('#actVal').textContent = actionsPerTurn();
     T.$('#level').textContent = c.level || 1;
     T.$('#lvDown').disabled = (c.level || 1) <= 1;
     T.$('#lvUp').disabled = (c.level || 1) >= D.leveling.maxLevel;
@@ -611,6 +615,16 @@
       return '<button type="button" class="chip' + (p ? ' pro' : '') + '" data-check="' + ch.key + '"' + (checkEditing ? ' aria-pressed="' + p + '"' : '') +
         ' aria-label="' + (checkEditing ? (p ? 'Proficient in ' : 'Not proficient in ') + ch.name : 'Roll ' + ch.name + ', ' + b + (p ? ', proficient' : '')) + '">' +
         (p ? '◆ ' : '') + T.esc(ch.name) + ' <small>' + (checkEditing ? statShort(ch.stat) : b) + '</small></button>';
+    }).join('');
+  }
+  function actionsPerTurn() {   // the faster you are, the more you get done in a turn
+    var A = D.actions || { base: 1, every: 12, stat: 'spd' };
+    return A.base + Math.max(0, Math.floor(T.stat(c, A.stat, D) / A.every));
+  }
+  function drawUnarmed(dv) {
+    T.$('#unarmed').innerHTML = '<span class="sc">Unarmed strike</span>' + D.unarmed.moves.map(function (m) {
+      return '<button type="button" class="btn' + (m.key === 'strike' ? ' ink' : '') + '" data-un="' + m.key + '"' + (m.note ? ' title="' + T.esc(m.note) + '"' : '') + '>' +
+        m.name + (m.key === 'strike' ? ' (' + T.sign(dv.attack) + ', ' + D.unarmed.dice + ')' : '') + '</button>';
     }).join('');
   }
   function statShort(k) { return D.stats.filter(function (x) { return x.key === k; })[0].short; }
@@ -1027,7 +1041,23 @@
       ['items', 'cardinal'].forEach(function (k) { var a = runeList(k); a.forEach(function (r, j) { if (r && r.temp) a[j] = null; }); drawList(k); }); c.hp = dv.hp; c.sta = dv.stamina; c.exhaustion = 0; drawConds(); after(); logLine('Long rest: Health and Stamina full, Exhaustion cleared', info('rest', 'Long rest', null, { text: 'Health and Stamina full, Exhaustion cleared' })); };
 
     // rolls
-    T.$('#attack').onclick = function () { var w = rollWith('Melee attack', dv.attack, true); logLine(lineFor(w.label, w.r), info('attack', 'Melee attack', w, { what: 'to hit' })); };
+    // unarmed strike: one action, pick what it does
+    T.$('#unarmed').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-un]'); if (!b) return;
+      var U = D.unarmed, mv = U.moves.filter(function (m) { return m.key === b.dataset.un; })[0], dvu = T.derive(c, D);
+      if (mv.key === 'strike') {
+        var w = rollWith('Unarmed strike', dvu.attack, true), crit = w.r.die === 20, dmg = T.dice(U.dice) + (crit ? T.dice(U.dice) : 0);
+        logLine(lineFor(w.label, w.r) + ' to hit' + (crit ? ' (critical!)' : '') + ', ' + dmg + ' ' + U.type.toLowerCase() + ' damage',
+          info('weapon', 'bare hands', w, { what: 'to hit', dmg: dmg, dmgType: U.type.toLowerCase(), dice: (crit ? '2×' : '') + U.dice, crit: crit }));
+        return;
+      }
+      var ath = !!(c.checks && c.checks.athletics), bonus = T.half(T.stat(c, 'str', D)) + (ath ? T.prof(D, c.level || 1) : 0);
+      var w2 = rollWith('Unarmed strike: ' + mv.name, bonus, !ath);
+      if (ath) { w2.notes.unshift('Athletics'); w2.label = 'Unarmed strike: ' + mv.name + ' (' + w2.notes.join(', ') + ')'; }
+      logLine(lineFor(w2.label, w2.r) + ' — they resist with Athletics or Acrobatics; ' + mv.note,
+        info('attack', 'Unarmed strike: ' + mv.name, w2, { what: mv.what, text: 'They resist with Athletics or Acrobatics; ' + mv.note + '.' }));
+    });
+
     T.$('#init').onclick = function () {
       var w = rollWith('Initiative', dv.initiative, false);
       c.initRoll = { total: w.r.total, at: Date.now() };   // the GM's initiative tracker picks this up
