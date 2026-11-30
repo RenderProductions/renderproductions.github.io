@@ -189,7 +189,6 @@
             <span class="sc faded" style="font-size: 14px">Saving throws</span>
             <div class="conds saves" id="saves" role="group" aria-label="Saving throws: tap one to roll it"></div>
           </div>
-          <p class="pencil" style="margin: 4px 0 0; font-size: 17px">tap a stat to roll it · a natural 20 marks it for training · tap a save to resist something (◆ your class is good at it)</p>
         </div>
       </div>
       <span class="folio">— 1 —</span>
@@ -278,7 +277,7 @@
     </section>
     <section class="page right" aria-label="Spell details and rolls">
       <div class="leaf" style="gap: 20px">
-        <div id="spellCard"><p class="pencil">tap a spell to read it</p></div>
+        <div id="spellCard"></div>
         <div class="inked thin rolls" aria-live="polite"><span style="font: 14px/1.2 var(--sc); color: var(--faded)">Rolls</span><div class="last" data-last>no rolls yet</div><div data-log></div></div>
         <p style="margin: auto 0 0; font-size: 12px; line-height: 1.4; color: var(--faded)">D&amp;D spells are from the <a href="https://www.dndbeyond.com/srd" style="color: inherit">System Reference Document 5.2</a> by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode" style="color: inherit">CC BY 4.0</a>. Sorted into elements and given Varandia costs.</p>
       </div>
@@ -335,7 +334,6 @@
             <button type="button" class="linkish" id="forgeNo">never mind</button>
           </div>
         </form>
-        <p class="pencil" style="margin: 0">anything from <a href="/varandia/items/">the Armory</a> comes alive here: weapons get an attack button on The Fight, armor can be worn · tap ✧ to enchant or infuse something, ⚒ to fight or protect yourself with anything else</p>
       </div>
       <span class="folio">— 5 —</span>
     </section>
@@ -349,7 +347,6 @@
         </div>
         <div>
           <h2 style="margin-bottom: 6px" id="profT">Proficiencies</h2>
-          <p class="faded" style="margin: 0 0 4px; font-size: 15px">Add your proficiency bonus (<span data-prof>+2</span>) to rolls for any of these.</p>
           <textarea class="lined" id="profs" rows="3" maxlength="400" aria-labelledby="profT" placeholder="what they're good at…"></textarea>
         </div>
       </div>
@@ -644,13 +641,13 @@
             '<button type="button" class="x" data-forget="' + sp.key + '" aria-label="Forget ' + T.esc(sp.name) + '">×</button></li>';
         }).join('') + '</ul></div>';
     }).join('');
-    T.$('#spellNote').textContent = list.length ? '' : 'no spells learned yet: type one above, or find one in the Spellbook';
+    T.$('#spellNote').textContent = '';
   }
   function para(t) { return T.esc(t).split(/\n+/).map(function (p) { return '<p>' + p.trim().replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</p>'; }).join(''); }
   function drawSpellCard() {
     if (!S) return;
     var sp = openSpell && S.byKey[openSpell];
-    if (!sp) { T.$('#spellCard').innerHTML = '<p class="pencil">tap a spell to read it</p>'; return; }
+    if (!sp) { T.$('#spellCard').innerHTML = ''; return; }
     var cc = T.spellCost(sp, D, c, castAt[sp.key]), el = D.elements.filter(function (e) { return e.key === sp.element; })[0];
     var top = T.maxCastLevel(c, sp), lvls = [];
     for (var L = sp.level; L <= top; L++) lvls.push(L);
