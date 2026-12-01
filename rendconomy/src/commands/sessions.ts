@@ -12,13 +12,14 @@ import { onBus } from './extras';
 import { onHeistButton } from './heists';
 import { onHelpButton } from './general';
 import { onQuitButton, onStrikeButton } from './work';
+import { onRemindButton } from './remind';
 import type { Ctx, ReplyObject, SessionReply } from './types';
 
 import { onOddjobButton, onOddjobText } from './connections';
 import { onFileButton } from './city';
 import { RUN_KIND, onRunButton } from './runbuttons';
 import { onWholesaleButton } from './property';
-import { onReelButton } from './fishing';
+import { onReelButton, onFihButton } from './fishing';
 
 export interface SessionHandler {
   onButton(ctx: Ctx, s: Session<any>, value: string): SessionReply;
@@ -40,6 +41,8 @@ export const handlers: Record<string, SessionHandler> = {
   heist: { onButton: onHeistButton },
   help: { onButton: onHelpButton },
   cofile: { onButton: onFileButton as SessionHandler['onButton'] },
+  remind: { onButton: onRemindButton as SessionHandler['onButton'] },
+  fih: { onButton: onFihButton as SessionHandler['onButton'] },
   [RUN_KIND]: { onButton: onRunButton as SessionHandler['onButton'] },
   wholesale: { onButton: onWholesaleButton as SessionHandler['onButton'] },
   reel: { onButton: onReelButton as SessionHandler['onButton'] },

@@ -21,7 +21,7 @@ import {
   CHUCK, TOURNEY, bagMax, buyGear, cantFish, dexOf, enter, logCatch, potOf, recordsOf, rodTier, standings, tourneyDay, trophyOf
 } from '../fishing/docks';
 import {
-  FISHING, PLACES, RODS, SIZE_NAMES, SPECIES, addToBag, bagCount, bagOf, cast, dailyPrice, fmtLb, itemId, partOfDay, rollWeight, speciesAt, takeFromBag,
+  FISHING, NET, PLACES, RODS, SIZE_NAMES, SPECIES, addToBag, bagCount, bagOf, cast, dailyPrice, fmtLb, itemId, netHaul, netSize, partOfDay, rollWeight, speciesAt, takeFromBag,
   type Bait, type Place
 } from '../fishing/fishing';
 import { REEL, bar, reelStep, startReel, type ReelState } from '../fishing/reel';
@@ -63,6 +63,7 @@ export const fish: Command = {
       case 'mount': case 'trophy': return mount(ctx, g, words.slice(1).join(' '));
       case 'places': case 'where': case 'map': return places(ctx, g);
       case 'tournament': case 'tourney': return tourney(ctx, g, words[1]);
+      case 'net': case 'nets': return netCast(ctx, g, words.slice(1));
       default: return castLine(ctx, g, words);
     }
   }
@@ -125,6 +126,13 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
     let r = cast(place, (frenzy || beacon) && bait === 'bait' ? 'lure' : bait, cond, ctx.rng);
     // a birthday party: Chuck's Party Fish turns up anywhere, now and then
     if (r.kind === 'fish' && isParty(ctx.now) && ctx.rng.chance(BIRTHDAY.partyFishChance)) r = { kind: 'fish', id: 'partyfish', ...rollWeight(SPECIES.partyfish!, ctx.rng) };
+    // Fih doesn't bite. Fih calls.
+    if (r.kind === 'fish' && ctx.rng.chance(FISHING.fihChance)) {
+      const s = sessions.create<FihCall>(ctx.db, { kind: 'fih', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, ttlMs: FIH_RING_MS, now: ctx.now,
+        state: { ...rollWeight(SPECIES.fih!, ctx.rng), place, using } });
+      sameDay(ctx.db, ctx.user.id, 'fish', ctx.now);
+      return { ...fihView(s.id, place), session: s.id, teaser: teaser(`🎣 Fishing · ${PLACES[place].name}`, CATCH_TEASE(using), BLUE) };
+    }
     sameDay(ctx.db, ctx.user.id, 'fish', ctx.now);
     const P = ctx.config.prefix;
     const pl = PLACES[place];
@@ -172,8 +180,8 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
 const CATCH_TEASE = (using: string) => (using === 'carrot' ? 'You tie a Carrot to the hook and cast it out... 🌊' : using === 'worm' ? 'You thread a worm onto the hook and cast... 🌊'
   : SPECIES[using] ? `You hook the ${SPECIES[using]!.name} and cast it out... 🌊` : 'You cast your line... 🌊');
 
-/** A fish comes in: into the bag, the Fishdex, the records, the achievements. Returns the text. */
-function land(ctx: Ctx, g: string, id: string, lb: number, giant: boolean, place: Place, using: string): string {
+/** A fish comes in, without a word: into the bag, the Fishdex, the records, the achievements. */
+function record(ctx: Ctx, g: string, id: string, lb: number, place: Place, using: string) {
   const f = SPECIES[id]!;
   const b = addToBag(ctx.db, g, ctx.user.id, id, lb, ctx.now);
   const log = logCatch(ctx.db, g, ctx.user.id, id, lb, ctx.now);
@@ -188,6 +196,13 @@ function land(ctx: Ctx, g: string, id: string, lb: number, giant: boolean, place
   if (f.size === 1 && lb > 20) awardHere('big_bertha');
   if (SPECIES[using] && f.size > SPECIES[using]!.size) awardHere('bigger_fish');
   if (using === 'carrot') awardHere('full_circle');
+  if (id === 'fih') awardHere('fih_calling');
+  return { b, log };
+}
+/** A fish comes in: record() it, and the text. */
+function land(ctx: Ctx, g: string, id: string, lb: number, giant: boolean, place: Place, using: string): string {
+  const f = SPECIES[id]!;
+  const { b, log } = record(ctx, g, id, lb, place, using);
   const P = ctx.config.prefix;
   return [
     `${fishE(id)} **You caught a${giant ? ' GIANT' : /^[AEIOU]/.test(f.name) ? 'n' : ''} ${f.name}!** ${fmtLb(lb)}, ${SIZE_NAMES[f.size]!.toLowerCase()}, worth about ${format(Math.floor(b.value * dailyPrice(id, ctx.now)))} today.${LINES.fishBig[f.size] ?? ''}`,
@@ -199,6 +214,78 @@ function land(ctx: Ctx, g: string, id: string, lb: number, giant: boolean, place
     f.size === 4 ? `-# Word travels fast. *${marquez(id === 'whale' ? 'whale' : 'koi', ctx.rng)}*` : null,
     tourneyDay(ctx.now) && ctx.db.get('SELECT 1 FROM fish_tourney WHERE guild_id = ? AND day = ? AND user_id = ?', g, tourneyDay(ctx.now), ctx.user.id) ? `-# 🏆 Tournament: your best today is ${fmtLb(ctx.db.get<{ lb: number }>('SELECT lb FROM fish_tourney WHERE guild_id = ? AND day = ? AND user_id = ?', g, tourneyDay(ctx.now), ctx.user.id)!.lb)}. \`${P}fish tournament\`` : null
   ].filter(Boolean).join('\n');
+}
+
+// ================================================================ Fih is calling (December 1st, 2026 Patch; NachoBellGrande1065's idea)
+
+const FIH_RING_MS = 60_000;
+interface FihCall { lb: number; giant: boolean; place: Place; using: string }
+function fihView(sid: string, place: Place, text?: string): ReplyObject {
+  return {
+    embeds: [{ title: `📞 Incoming call · ${PLACES[place].name}`, color: 0x2ecc71, description: text ?? `${fishE('fih')} **Fih is calling...**\n-# Your rod is ringing.` }],
+    buttons: text ? [] : [[
+      { label: 'Accept', emoji: '✅', id: sessions.buttonId(sid, 'accept'), style: 'success' },
+      { label: 'Decline', emoji: '❌', id: sessions.buttonId(sid, 'decline'), style: 'danger' }
+    ]]
+  };
+}
+export function onFihButton(ctx: Ctx, s: sessions.Session<FihCall>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: 'Fih is calling someone else.' };
+  const st = s.state, g = s.guild_id!;
+  sessions.end(ctx.db, s.id);
+  if (value === 'decline') return { update: fihView(s.id, st.place, `📵 You declined the call. Fih swims off.\n-# Fih might call back someday.`) };
+  if (inBag(ctx, g) >= bagMax(ctx.db, g, ctx.user.id)) return { update: fihView(s.id, st.place, `${fishE('fih')} You pick up, but your bag is full. Fih hangs up. Sell your catch first: \`${ctx.config.prefix}fish sell\`.`) };
+  return { update: fihView(s.id, st.place, ctx.db.tx(() => `📞 You pick up. *"...blub?"*\n\n${land(ctx, g, 'fih', st.lb, st.giant, st.place, st.using)}`)) };
+}
+
+// ================================================================ the Fishing Net (December 1st, 2026 Patch; NachoBellGrande1065's idea)
+
+function netCast(ctx: Ctx, g: string, words: string[]): ReplyObject {
+  const P = ctx.config.prefix;
+  const place: Place = words[0] && PLACE_WORDS[words[0]] ? PLACE_WORDS[words[0]]! : 'lake';
+  if (!count(ctx.db, g, ctx.user.id, 'net')) throw new GameError('fish.nonet', `You have no Fishing Net. ${CHUCK.name} and Marquez sell them: \`${P}fish shop\`.`);
+  if (place === 'deep') throw new GameError('fish.netdeep', 'A net won\'t reach the bottom of the Deep. Try the Lake, the River or the Pier.');
+  const why = cantFish(ctx.db, g, ctx.user.id, place, ctx.now);
+  if (why) throw new GameError('fish.place', why.replace(/`([a-z])/g, `\`${P}$1`));
+  const room = bagMax(ctx.db, g, ctx.user.id) - inBag(ctx, g);
+  if (room <= 0) throw new GameError('fish.full', `Your bag is full. Sell your catch with \`${P}fish sell\` before you cast a net.`);
+  if (sessions.active(ctx.db, 'reel', g, ctx.user.id, ctx.now)) throw new GameError('fish.reeling', 'You\'ve already got one on the line! Reel it in first.');
+  const frenzy = isEvent(ctx.db, 'fish_frenzy', undefined, ctx.now);
+  if (!takeCooldown(ctx.db, 'fish', `${g}:${ctx.user.id}`, frenzy ? 90_000 : FISHING.cooldownMs, ctx.now)) {
+    throw new GameError('fish.cooldown', `The fish need a moment. Cast again ${discordTime(cooldown(ctx.db, 'fish', `${g}:${ctx.user.id}`, ctx.now).until)}.`);
+  }
+  return ctx.db.tx(() => {
+    takeItem(ctx.db, g, ctx.user.id, 'net');
+    const boat = count(ctx.db, g, ctx.user.id, 'boat') > 0;
+    const cond = { rodTier: Math.max(0, rodTier(ctx.db, g, ctx.user.id)), hour: easternHour(ctx.now), rain: isEvent(ctx.db, 'rain', undefined, ctx.now), storm: isEvent(ctx.db, 'storm', undefined, ctx.now), luck: workBonus(ctx.db, g, 'fishing', ctx.now) };
+    const haul = netHaul(place, netSize(place, boat && !!NET.boat[place], ctx.rng), cond, ctx.rng);
+    const kept = haul.slice(0, room), lost = haul.length - kept.length;
+    const heat = place === 'sewer' ? (ugRow(ctx.db, g, ctx.user.id, ctx.now), addHeat(ctx.db, g, ctx.user.id, 3, ctx.now)) : [];
+    sameDay(ctx.db, ctx.user.id, 'fish', ctx.now);
+    let total = 0;
+    const extra: string[] = [];
+    const lines = kept.map((h) => {
+      const f = SPECIES[h.id]!;
+      const { b, log } = record(ctx, g, h.id, h.lb, place, 'net');
+      const value = Math.floor(b.value * dailyPrice(h.id, ctx.now));
+      total += value;
+      if (log.placeDone) extra.push(`🎉 **${PLACES[log.placeDone].name} is complete in your Fishdex!** ${format(PLACES[log.placeDone].dexReward)} from ${CHUCK.name}.`);
+      if (log.dexDone) extra.push('🌟 **You caught every fish there is.** The whole Fishdex.');
+      return `${fishE(h.id)} **${h.giant ? 'GIANT ' : ''}${f.name}** · ${fmtLb(h.lb)} · ${format(value)}${log.first ? ' · 📖 new' : ''}${log.record ? ' · 🏆 server record' : ''}`;
+    });
+    if (kept.length >= 8) awardHere('full_net');
+    const pl = PLACES[place];
+    return {
+      embeds: [{ title: `${itemE('net', '🥅')} Fishing Net · ${pl.name}`, color: BLUE, description: [
+        `You haul the net in${boat && NET.boat[place] ? ' over the side of your Boat' : ''}: **${kept.length} fish**, worth about **${format(total)}** today.`, '',
+        ...lines,
+        lost ? `-# ${lost} more slipped back out: your bag is full.` : null,
+        ...extra, '',
+        ...heat, place === 'sewer' ? '-# 🕳️ The Sewer: +3 Heat.' : null,
+        `-# ${pl.emoji} ${pl.name} · Nets left: ${count(ctx.db, g, ctx.user.id, 'net')} · Bag: ${inBag(ctx, g)} / ${bagMax(ctx.db, g, ctx.user.id)} · \`${P}fish sell\``
+      ].filter((x) => x !== null).join('\n') }]
+    };
+  });
 }
 
 // ================================================================ reeling in

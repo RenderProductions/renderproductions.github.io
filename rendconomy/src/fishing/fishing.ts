@@ -8,7 +8,7 @@ import { polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
 import { dayKey, MINUTE } from '../core/time';
 
-export const FISHING = { cooldownMs: 3 * MINUTE, bait: polygons(5), lureCasts: 25, bagMax: 50, coolerMax: 100, giantChance: 0.01, giant: [4, 12] as [number, number], wormsPerJunk: 2 };
+export const FISHING = { fihChance: 0.01, cooldownMs: 3 * MINUTE, bait: polygons(5), lureCasts: 25, bagMax: 50, coolerMax: 100, giantChance: 0.01, giant: [4, 12] as [number, number], wormsPerJunk: 2 };
 
 export type Place = 'lake' | 'river' | 'pier' | 'deep' | 'sewer' | 'ice';
 export type Size = 0 | 1 | 2 | 3 | 4;
@@ -45,7 +45,10 @@ export const SPECIES: Record<string, Species> = Object.fromEntries([
   sp('cisco', '🐟', 'Cisco', 'ice', 1, [0.2, 1], 10), sp('whitefish', '🐟', 'Frozen Whitefish', 'ice', 1, [0.5, 3], 15),
   sp('char', '🐠', 'Arctic Char', 'ice', 2, [2, 10], 50), sp('polarkoi', '❄️', 'Polar Koi', 'ice', 4, [5, 15], 1400),
   // Birthdays only, anywhere (Chuck's Party Fish)
-  { ...sp('partyfish', '🎉', 'Party Fish', 'any', 2, [1, 6], 150), event: true }
+  { ...sp('partyfish', '🎉', 'Party Fish', 'any', 2, [1, 6], 150), event: true },
+  // Rare, anywhere, any time (December 1st, 2026 Patch; NachoBellGrande1065's idea): Fih calls instead of biting.
+  // Not part of the Fishdex pages, so it never stands between anyone and Old Salt.
+  { ...sp('fih', '📞', 'Fih', 'any', 2, [0.5, 3], 400), event: true }
 ].map((s) => [s.id, s]));
 /** The old name, for anything that still says CATCH. */
 export const CATCH = SPECIES;
@@ -159,3 +162,29 @@ export function addToBag(db: Db, g: string, u: string, species: string, lb: numb
   return db.get<BagFish>('SELECT * FROM fish_bag WHERE id = ?', id)!;
 }
 export const takeFromBag = (db: Db, id: number): void => { db.run('DELETE FROM fish_bag WHERE id = ?', id); };
+
+// ---------------------------------------------------------------- the Fishing Net (December 1st, 2026 Patch; NachoBellGrande1065's idea)
+
+/** How many fish a net brings up: 3 from shore, 6 to 8 from your Boat, depending on the water. The Deep is too deep. */
+export const NET: { shore: Partial<Record<Place, [number, number]>>; boat: Partial<Record<Place, [number, number]>> } = {
+  shore: { lake: [3, 3], river: [3, 3], pier: [3, 3], sewer: [2, 4], ice: [2, 2] },   // murky sewer luck; a small ice hole
+  boat: { lake: [6, 7], river: [6, 8], pier: [7, 8] }                                   // no boats in the sewer or on the ice
+};
+export const netSize = (place: Place, boat: boolean, rng: Rng): number => {
+  const r = (boat ? NET.boat[place] : undefined) ?? NET.shore[place];
+  return r ? rng.int(r[0], r[1]) : 0;
+};
+/** A net's haul: only fish (no junk), mostly small and medium; large ones rarely stay in, legends tear through. */
+export function netHaul(place: Place, n: number, c: Conditions, rng: Rng): { id: string; lb: number; giant: boolean }[] {
+  const o = odds(place, 'bait', c);
+  const sizes = ([['1', o['1']], ['2', o['2']], ['3', o['3'] * 0.25]] as [string, number][]).filter(([, w]) => w > 0);
+  const part = partOfDay(c.hour);
+  const out: { id: string; lb: number; giant: boolean }[] = [];
+  for (let i = 0; i < n && sizes.length; i++) {
+    const size = Number(rng.pickWeighted(sizes as [string, number][])) as Size;
+    const pool = speciesAt(place).filter((s) => s.size === size);
+    const f = rng.pickWeighted(pool.map((s) => [s, s.when === 'any' || s.when === 'day' ? 1 : s.when === part ? 3 : 0.25] as [Species, number]));
+    out.push({ id: f.id, ...rollWeight(f, rng) });
+  }
+  return out;
+}

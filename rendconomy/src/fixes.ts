@@ -1,5 +1,6 @@
 // One-time repairs to live data, run at startup. Each runs once (remembered in meta) and logs what it did.
 // Add new ones to the end of FIXES; never change or reuse an id that has already shipped.
+import { migrateShiftReminders } from './reminders/reminders';
 import type { Db } from './core/db';
 import { format } from './core/money';
 import { TAKEOVER, cancelBid, getCompany } from './companies/companies';
@@ -125,6 +126,12 @@ export const FIXES: Fix[] = [
       for (const r of rows) if (award(db, r.guild_id, r.user_id, 'founding_player', now)) n++;
       return `${n} founding players`;
     }
+  },
+  {
+    // December 1st, 2026 Patch: the old shift reminder (r!job remind on, for every server) becomes the Shift
+    // reminder of Global Reminders, in each server where the player has a job.
+    id: '2026-12-01-shift-reminders',
+    run(db, now) { return `${migrateShiftReminders(db, now)} shift reminders moved`; }
   }
 ];
 

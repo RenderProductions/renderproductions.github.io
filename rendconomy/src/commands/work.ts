@@ -1,4 +1,5 @@
 import { isEvent } from '../events/world';
+import { setReminder } from '../reminders/reminders';
 import { emoji } from '../discord/emoji';
 import { GameError } from '../core/errors';
 import { format } from '../core/money';
@@ -49,7 +50,6 @@ export const work: Command = {
       throw new GameError('work.closed', 'Your company has closed. Apply somewhere else.');
     }
     const style = COMPANIES[p.job] ? p.job : Object.keys(COMPANIES)[[...p.job].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 5]!;
-    ctx.db.setMeta(`remind:${guildId}:${ctx.user.id}`, ctx.db.meta(`remind.on:${ctx.user.id}`) === '1' ? ctx.now + JOB_RULES.workCooldownMs : 0);
     // Strikes: when the Polygon Reserve is low, the union may walk out. Join them, or cross the line.
     if (COMPANIES[p.job] && balance(ctx.db, RESERVE) < economy.reserveStart * 0.25 && ctx.rng.chance(0.3)) {
       const s = sessions.create(ctx.db, { kind: 'strike', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { job: p.job, tier: career.rank }, ttlMs: JOB_RULES.abandonMs, now: ctx.now });
@@ -154,10 +154,12 @@ export const job: Command = {
   run(ctx, args) {
     const r = /^(?:remind\s+)?(on|off)$/i.exec(String(args.remind ?? '').trim());
     if (r) {
-      ctx.db.setMeta(`remind.on:${ctx.user.id}`, r[1]!.toLowerCase() === 'on' ? '1' : '0');
-      return { content: r[1]!.toLowerCase() === 'on'
-        ? `${emoji('work')} Shift reminders are **on**. After each shift, you'll get a DM when the next one at your job is ready. Turn them off with \`${ctx.config.prefix}job remind off\`.`
-        : `${emoji('work')} Shift reminders are **off**. Turn them back on with \`${ctx.config.prefix}job remind on\`.`, ephemeral: true };
+      // the Shift timer of Global Reminders (r!remind has the rest)
+      const on = r[1]!.toLowerCase() === 'on';
+      setReminder(ctx.db, me(ctx).guildId, ctx.user.id, ['work'], on, ctx.now);
+      return { content: on
+        ? `${emoji('work')} Shift reminders are **on**. You'll get a DM when your next shift is ready. More reminders: \`${ctx.config.prefix}remind\`.`
+        : `${emoji('work')} Shift reminders are **off**. Turn them back on with \`${ctx.config.prefix}remind work on\`.`, ephemeral: true };
     }
     const { player } = me(ctx);
     const guildId = guildOf(ctx);

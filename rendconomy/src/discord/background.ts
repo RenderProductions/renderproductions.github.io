@@ -12,6 +12,7 @@ import { me } from '../commands/shared';
 import { change, listCompanies, treasury } from '../companies/companies';
 import { profilesSnapshot, type Directory } from '../site/publish';
 import { emoji, emojiOr, pixText } from './emoji';
+import { dueReminders } from '../reminders/reminders';
 import http from 'node:http';
 import type { Client } from 'discord.js';
 import { ActivityType } from 'discord.js';
@@ -72,19 +73,16 @@ export function startStreet(db: Db, client: Client, prefix: string, rng: Rng): v
   setTimeout(tick, 20_000).unref();
 }
 
-/** DMs players whose next shift is ready (for those with /job remind on). Restart-safe: kept in the database. */
+/** Reminder DMs (r!remind), elections, tournaments and loan notices, every minute. Restart-safe: kept in the database. */
 export function startReminders(db: Db, client: Client, prefix: string): void {
   setInterval(() => {
     const now = Date.now();
-    for (const r of db.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE 'remind:%' AND value != '0'")) {
-      if (Number(r.value) > now) continue;
-      db.setMeta(r.key, 0);
-      const [, guildId, userId] = r.key.split(':') as [string, string, string];
-      const job = db.get<{ job: string | null }>('SELECT job FROM players WHERE guild_id = ? AND user_id = ?', guildId, userId)?.job;
-      if (!job) continue;   // they quit since
-      const server = client.guilds.cache.get(guildId)?.name;
-      const text = `${emoji('work')} Your next shift at **${job}** is ready${server ? ` in **${server}**` : ''}. Clock in with \`${prefix}work\`.\n-# Turn these off with \`${prefix}job remind off\`.`;
-      client.users.fetch(userId).then((u) => u.send({ content: pixText(text, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+    // Global Reminders: one DM per server listing every timer that just came back
+    for (const r of dueReminders(db, now)) {
+      const server = client.guilds.cache.get(r.guildId)?.name;
+      const what = r.timers.map((t) => `${emojiOr(t.icon, t.fallback)} **${t.name}** (\`${prefix}${t.cmd}\`)`);
+      const text = `🔔 Ready again${server ? ` in **${server}**` : ''}: ${what.join(', ')}.\n-# Change your reminders with \`${prefix}remind\`.`;
+      client.users.fetch(r.userId).then((u) => u.send({ content: pixText(text, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     }
     // Under New Management: count elections that just closed (results go to the candidates' inboxes)
     for (const r of db.all<{ guild_id: string }>('SELECT DISTINCT guild_id FROM candidates WHERE week >= ?', weekOf(now - 8 * 86_400_000))) countElections(db, r.guild_id, now);

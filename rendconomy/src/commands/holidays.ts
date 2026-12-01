@@ -1,4 +1,6 @@
 // Polygon Holidays: /advent and /santa. Both only do anything in December.
+import { subscriptions } from '../reminders/reminders';
+import { withRunButtons } from './runbuttons';
 import { awardHere } from '../achievements/achievements';
 import { GameError } from '../core/errors';
 import { balance } from '../core/ledger';
@@ -10,7 +12,7 @@ import { DOORS, HOLIDAY, draw, drawn, holidayDay, isHoliday, join, leave, openDo
 import { count, takeItem } from '../shop/inventory';
 import { HOLIDAY_COLLECTIBLES, anyItem, findItem } from '../shop/items';
 import { me } from './shared';
-import type { Command, Ctx } from './types';
+import type { ReplyObject, Command, Ctx } from './types';
 
 const notYet = (ctx: Ctx, what: string) => new GameError('holiday.off', `${what} ${isHoliday(ctx.now) ? '' : 'runs in December. See you on December 1! 🎄'}`.trim());
 const itemLabel = (id: string, qty = 1) => { const it = anyItem(id); return it ? `${itemE(id, it.emoji)} ${qty > 1 ? `${qty} × ` : ''}${it.name}` : id; };
@@ -29,7 +31,7 @@ export const advent: Command = {
       const today = Math.min(holidayDay(ctx.now), HOLIDAY.doors);
       const lines = opened.map(({ day, door, paid }) =>
         `**Door ${day}:** ${[door.item ? itemLabel(door.item, door.qty) : null, paid ? `**${format(paid)}**` : null].filter(Boolean).join(' and ')}`);
-      return {
+      const reply: ReplyObject = {
         content: grid.join('\n'),
         embeds: [embed('social', '🎄 Advent calendar', [
           opened.length ? (opened.length > 1 ? `You open ${opened.length} doors.` : 'You open today\'s door.') : `Door ${today} is already open. ${today < HOLIDAY.doors ? `Door ${today + 1} opens tomorrow.` : 'That was the last one. Merry Christmas!'}`,
@@ -37,6 +39,9 @@ export const advent: Command = {
           '', `-# ${done.size} of ${HOLIDAY.doors} doors open. Missed one? You can still open it, any time in December.`
         ])]
       };
+      // Global Reminders: today's door is open, so offer a DM for tomorrow's
+      if (!opened.length && today < HOLIDAY.doors && !subscriptions(ctx.db, guildId, ctx.user.id).includes('advent')) return withRunButtons(ctx, reply, [{ label: 'Remind me tomorrow', emoji: '🔔', line: 'remind advent on quiet' }]);
+      return reply;
     });
   }
 };

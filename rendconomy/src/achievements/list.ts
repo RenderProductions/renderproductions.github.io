@@ -85,6 +85,8 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['first_catch', "Gone Fishin'", 'Catch your first fish', 'fishing', 'common'],
   ['moby_dick', 'Call Me Ishmael', 'Catch the White Whale', 'fishing', 'epic'],
   ['meow', 'Meow!', 'Catch a catfish', 'fishing', 'common'],
+  ['fih_calling', 'New Phone, Who Dis?', 'Pick up when Fih calls', 'fishing', 'epic'],
+  ['full_net', 'Haul It In', 'Bring up 8 fish in one Fishing Net', 'fishing', 'rare'],
   ['big_bertha', 'Big Bertha', 'Catch a small fish that weighs over 20 lb', 'fishing', 'legendary'],
   ['ninja_fishies', 'Teenage Mutant Ninja Fishies!', 'Catch a "fish" in the sewer', 'fishing', 'rare'],
   ['homebrew_bait', 'Homebrew Bait', 'Compost junk into a worm', 'fishing', 'common'],

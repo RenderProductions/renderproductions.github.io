@@ -55,6 +55,8 @@ export const ITEMS: Record<string, Item> = Object.fromEntries([
   item('boat', '🛥️', 'Boat', 25_000, 0, 'tackle', 'Takes you out to the Deep.', { passive: true, ready: false }),
   item('worm', '🪱', 'Worm', 5, 0, 'tackle', 'Bait that small and medium fish love. Compost junk to get some: r!farm compost.', { ready: false }),
   item('lure', '🪝', 'Lure', 300, 4, 'tackle', 'No bait needed for 25 casts, and bigger fish bite more often.'),
+  // December 1st, 2026 Patch (NachoBellGrande1065's idea)
+  item('net', '🥅', 'Fishing Net', 100, 5, 'tackle', 'Brings up several fish at once: 3 from shore, 6 to 8 from your Boat, depending on the water. Used up when you cast it: /fish net <place>.'),
   ...Object.values(CROPS).map((c) => item(`seed_${c.id}`, c.emoji, `${c.name} Seeds`, c.seedPrice, c.seedStock, 'garden',
     `Plant with /plant ${c.id}. Ready in ${c.growMs >= 3_600_000 ? `${c.growMs / 3_600_000} ${c.growMs === 3_600_000 ? 'hour' : 'hours'}` : `${c.growMs / 60_000} minutes`}${c.harvests > 1 ? `, and it gives ${c.harvests} harvests` : ''}.`)),
   item('fertilizer', '🧪', 'Fertilizer', 60, 10, 'garden', 'Crops grow 50% faster and come out Prime more often. /fertilize does every growing crop; your farmhand can use it too.'),

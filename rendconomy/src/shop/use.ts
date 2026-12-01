@@ -43,6 +43,7 @@ const JOKE_TITLES = ['Certified Floppy User', 'Read-Only Member', 'Insert Disk 2
 type Use = (ctx: Ctx, guildId: string) => string;
 
 const USES: Record<string, Use> = {
+  net: (ctx) => { throw new GameError('use.net', `Cast your net where the fish are: \`${ctx.config.prefix}fish net\` (the Lake), or \`${ctx.config.prefix}fish net river\`, \`pier\`, \`sewer\`, \`ice\`.`); },
   kit: (ctx) => { unlockKit(ctx.db, ctx.user.id); return `Profile customizing is unlocked for good. Try \`${ctx.config.prefix}profile looks\`.`; },
   ...Object.fromEntries(Object.keys(PAINTS).map((id) => [`paint_${id}`, ((ctx: Ctx) => { unlockPaint(ctx.db, ctx.user.id, id); return `${PAINTS[id]!.label} is yours for good: \`${ctx.config.prefix}profile theme ${id}\`.`; }) as Use])),
   times: (ctx) => rendTimes(ctx),

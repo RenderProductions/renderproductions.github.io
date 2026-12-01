@@ -19,6 +19,8 @@ import { runInRequest } from '../core/request';
 import * as sessions from '../core/sessions';
 import { markActive } from '../city/state';
 import { COLORS } from './style';
+import { subscriptions, timerForCode } from '../reminders/reminders';
+import { withRunButtons } from '../commands/runbuttons';
 
 export interface Deps { db: Db; config: BotConfig; rng: Rng; ping?: () => number; botId?: () => string | undefined; onChat?: (ctx: Ctx, msg: Message) => Promise<void> }
 
@@ -27,6 +29,14 @@ const errorReply = (e: unknown, where: string): ReplyObject => {
   console.error(`[${where}]`, e);
   return { content: 'An internal error occurred. It has been logged.', ephemeral: true };
 };
+
+/** A cooldown error gets a 🔔 Remind me button (Global Reminders), unless that reminder is already on. */
+function remindMe(ctx: Ctx, e: unknown, reply: ReplyObject): ReplyObject {
+  if (!isGameError(e) || !ctx.guildId) return reply;
+  const t = timerForCode(e.code);
+  if (!t || subscriptions(ctx.db, ctx.guildId, ctx.user.id).includes(t.id)) return reply;
+  try { return withRunButtons(ctx, reply, [{ label: 'Remind me', emoji: '🔔', line: `remind ${t.id} on quiet` }]); } catch { return reply; }
+}
 
 /** Runs a command and always returns something to show: the reply, or a message for the player. */
 export async function execute(cmd: Command, ctx: Ctx, args: Args): Promise<ReplyObject> {
@@ -37,7 +47,7 @@ export async function execute(cmd: Command, ctx: Ctx, args: Args): Promise<Reply
     afterAny(ctx);
     return withNotes(withBig(normalize(reply), ctx.big), ctx.notes);
   } catch (e) {
-    return errorReply(e, `command ${cmd.name}`);
+    return remindMe(ctx, e, errorReply(e, `command ${cmd.name}`));
   }
 }
 

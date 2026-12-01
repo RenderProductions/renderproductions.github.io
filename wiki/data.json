@@ -62,7 +62,7 @@
   "general": {
    "label": "General",
    "emoji": "ℹ️",
-   "count": 8
+   "count": 9
   },
   "admin": {
    "label": "Moderators",
@@ -103,6 +103,24 @@
    "section": "general",
    "slash": "/support",
    "options": []
+  },
+  {
+   "name": "remind",
+   "aliases": [
+    "reminders",
+    "reminder",
+    "remindme"
+   ],
+   "description": "DMs when your cooldowns are ready: daily, shifts, fishing, heists and more",
+   "section": "general",
+   "slash": "/remind",
+   "options": [
+    {
+     "name": "which",
+     "description": "Blank for the list, or a timer and on/off: \"fish on\", \"all off\"",
+     "required": false
+    }
+   ]
   },
   {
    "name": "daily",
@@ -2282,6 +2300,17 @@
    "unlock": false
   },
   {
+   "id": "net",
+   "emoji": "🥅",
+   "name": "Fishing Net",
+   "price": 100,
+   "stock": 5,
+   "shelf": "Bait & Tackle",
+   "desc": "Brings up several fish at once: 3 from shore, 6 to 8 from your Boat, depending on the water. Used up when you cast it: /fish net <place>.",
+   "passive": false,
+   "unlock": false
+  },
+  {
    "id": "seed_carrot",
    "emoji": "🥕",
    "name": "Carrot Seeds",
@@ -3184,6 +3213,22 @@
    "secret": false
   },
   {
+   "id": "fih_calling",
+   "name": "New Phone, Who Dis?",
+   "desc": "Pick up when Fih calls",
+   "category": "Fishing",
+   "rarity": "epic",
+   "secret": false
+  },
+  {
+   "id": "full_net",
+   "name": "Haul It In",
+   "desc": "Bring up 8 fish in one Fishing Net",
+   "category": "Fishing",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
    "id": "big_bertha",
    "name": "Big Bertha",
    "desc": "Catch a small fish that weighs over 20 lb",
@@ -3256,7 +3301,7 @@
    "secret": false
   },
   {
-   "id": "secret-53",
+   "id": "secret-55",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Fishing",
@@ -3440,7 +3485,7 @@
    "secret": false
   },
   {
-   "id": "secret-76",
+   "id": "secret-78",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "City Hall",
@@ -3504,7 +3549,7 @@
    "secret": false
   },
   {
-   "id": "secret-84",
+   "id": "secret-86",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Main Street",
@@ -4144,22 +4189,6 @@
    "secret": false
   },
   {
-   "id": "secret-164",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-165",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
    "id": "secret-166",
    "name": "???",
    "desc": "A secret. Keep playing.",
@@ -4172,7 +4201,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4180,7 +4209,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4188,7 +4217,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4196,7 +4225,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4209,6 +4238,22 @@
   },
   {
    "id": "secret-172",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-173",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-174",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4256,7 +4301,7 @@
    "secret": false
   },
   {
-   "id": "secret-178",
+   "id": "secret-180",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",
@@ -5559,6 +5604,19 @@
     ],
     "value": 150,
     "when": "any"
+   },
+   {
+    "id": "fih",
+    "emoji": "📞",
+    "name": "Fih",
+    "place": "any",
+    "size": "Medium",
+    "lb": [
+     0.5,
+     3
+    ],
+    "value": 400,
+    "when": "any"
    }
   ],
   "gear": [
@@ -6206,6 +6264,7 @@
   "beans",
   "bear",
   "bell",
+  "bell_off",
   "bid",
   "birthday",
   "black_friday",
@@ -6363,6 +6422,7 @@
   "fish_cisco",
   "fish_controller",
   "fish_eel",
+  "fish_fih",
   "fish_gar",
   "fish_gator",
   "fish_hammerhead",
@@ -6474,6 +6534,7 @@
   "n8",
   "n9",
   "ndot",
+  "net",
   "new",
   "newplot",
   "nk",
@@ -6494,6 +6555,8 @@
   "paint_void",
   "password",
   "people",
+  "phone",
+  "phone_off",
   "pier",
   "platinum",
   "plot_carrot",
