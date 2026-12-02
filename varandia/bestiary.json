@@ -1,5 +1,5 @@
 {
- "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, defense (number or range), stats (a number or a range per stat key; statNote explains any; statHi lists stats to mark in red), text (how it behaves; blank lines split paragraphs), attacks [{name, dice, text}].",
+ "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, defense (number or range), stats (a number or a range per stat key; statNote explains any; statHi lists stats to mark in red), text (how it behaves; blank lines split paragraphs), attacks [{name, dice, text}]. Animals (srd: true) also have speed and traits [{name, text}].",
  "creatures": [
   {
    "key": "hattian",
@@ -17,8 +17,7 @@
     "per": "1–4",
     "sta": "1–4"
    },
-   "statNote": "Older Hattian are sharper: the older the creature, the higher its Intelligence.",
-   "text": "Hattian work like a pseudo-hivemind, often grouping together to overwhelm their prey.\n\nAlone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma (Bludgeoning).",
+   "text": "Hattian work like a pseudo-hivemind, grouping together to overwhelm their prey. Alone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma.",
    "defense": "4–8",
    "attacks": [
     {
@@ -36,16 +35,13 @@
      "dice": "1d4 Psychic",
      "text": "The Hattian lets out a sound wave for three turns to tell other Hattian where it is. You take 1d4 Psychic damage each turn. On its third turn, up to 3 more Hattian join the fight."
     }
-   ],
-   "statHi": [
-    "int"
    ]
   },
   {
    "key": "lookalike",
    "name": "The Lookalike",
    "kind": "Stalker",
-   "look": "A humanoid figure without any major identifiers.",
+   "look": "A humanoid figure without any major identifiers, and an impeccable mimic.",
    "health": "38–59",
    "stamina": "48–50",
    "defense": "15–18",
@@ -58,24 +54,14 @@
     "per": "1",
     "sta": "1"
    },
-   "statHi": [
-    "str",
-    "dur",
-    "spd",
-    "cha",
-    "int",
-    "per",
-    "sta"
-   ],
-   "statNote": "Its stats start at a flat 1. As it learns what its target does, it copies their stat profile, until it matches them as closely as it can.",
-   "text": "Its gimmick is impeccable impersonation.\n\nThe Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
+   "text": "The Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nIts stats start at a flat 1. As it learns what its target does, it copies their stat profile, until it matches them as closely as it can.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
   },
   {
    "key": "forgotten",
    "name": "The Forgotten",
    "kind": "Dormant",
    "draft": true,
-   "look": "Something that survived being Erased. Its shape is hard to hold in your mind: the edges keep sliding, as if the world is still trying to unmake it.",
+   "look": "Its shape is hard to hold in your mind: the edges keep sliding, as if the world is still trying to unmake it.",
    "health": "45–60",
    "stamina": 40,
    "defense": "13–15",
@@ -88,11 +74,7 @@
     "per": "6–9",
     "sta": "6–9"
    },
-   "statHi": [
-    "cha"
-   ],
-   "statNote": "Charisma 1: nobody remembers it well enough to be swayed by it.",
-   "text": "Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are mostly passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past without ever noticing them. They only stir when they're disturbed.",
+   "text": "It survived being Erased. Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past them. They only stir when disturbed.",
    "attacks": [
     {
      "name": "Out of Mind",
@@ -102,7 +84,7 @@
     {
      "name": "Unmaking Touch",
      "dice": "2d8 Force",
-     "text": "Only if it's disturbed. Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
+     "text": "Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
     }
    ]
   },
@@ -124,14 +106,14 @@
     "per": "3–5",
     "sta": "1"
    },
-   "text": "The last remnant of the long-extinct Lunians.\n\nThe moth is entirely passive. It never attacks."
+   "text": "The last remnant of the long-extinct Lunians. Entirely passive."
   },
   {
    "key": "frostkit",
    "name": "Frostkit",
    "kind": "Pack creature",
    "draft": true,
-   "look": "A small white snow fox from the Glacian north, all fluff, black button eyes and attitude.",
+   "look": "A small white snow fox from the Glacian north, all fluff and black button eyes.",
    "health": "4–6",
    "stamina": 4,
    "defense": "6–9",
@@ -144,7 +126,7 @@
     "per": "3–5",
     "sta": "1–4"
    },
-   "text": "An arrogant little fox. Alone, a Frostkit is all bark. Frostkits run like a pack of wolves: they circle, test and wear their prey down, and the boldest bite first.",
+   "text": "An arrogant little fox. Frostkits run like a pack of wolves: they circle, test and wear their prey down, and the boldest bite first.",
    "attacks": [
     {
      "name": "Nip",
@@ -176,7 +158,7 @@
     "per": "2–4",
     "sta": "1–2"
    },
-   "text": "A dangerous little creature. Hard to hit and easy to miss, and one bite is all it takes.",
+   "text": "A dangerous little creature: easy to miss, hard to hit, and one bite is all it takes.",
    "attacks": [
     {
      "name": "Paralysing Bite",
@@ -203,7 +185,7 @@
     "per": "3–5",
     "sta": "6–8"
    },
-   "text": "An artificial beast, made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nA Steelmonger always starts the fight: the moment one sees the party, combat begins and everyone rolls initiative.",
+   "text": "Made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nThe moment a Steelmonger sees the party, combat begins and everyone rolls initiative.",
    "attacks": [
     {
      "name": "Trample",
@@ -216,6 +198,2416 @@
      "text": "One of its old saddle cannons still fires: 3d10 Bludgeoning to one target. It takes a turn to reload, and on a natural 1 it backfires into the Steelmonger instead."
     }
    ]
+  },
+  {
+   "key": "srd-ape",
+   "name": "Ape",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 19,
+   "stamina": 14,
+   "defense": 12,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 6,
+    "dur": 4,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 4
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The ape makes two Fist attacks."
+    },
+    {
+     "name": "Fist",
+     "dice": "1d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    },
+    {
+     "name": "Rock",
+     "dice": "2d6 Bludgeoning",
+     "text": "Ranged attack, range 25/50 ft. d20 + half Speed to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-baboon",
+   "name": "Baboon",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 3,
+   "stamina": 11,
+   "defense": 12,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The baboon has Advantage on an attack roll against a creature if at least one of the baboon’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-badger",
+   "name": "Badger",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 5,
+   "stamina": 16,
+   "defense": 11,
+   "speed": "20 ft., burrow 5 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 6,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 6
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-bat",
+   "name": "Bat",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 12,
+   "speed": "5 ft., fly 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-black-bear",
+   "name": "Black Bear",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 19,
+   "stamina": 14,
+   "defense": 11,
+   "speed": "30 ft., climb 30 ft., swim 30 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 4,
+    "spd": 2,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 4
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The bear makes two Rend attacks."
+    },
+    {
+     "name": "Rend",
+     "dice": "1d6 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-blood-hawk",
+   "name": "Blood Hawk",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 7,
+   "stamina": 10,
+   "defense": 12,
+   "speed": "10 ft., fly 60 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 4,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The hawk has Advantage on an attack roll against a creature if at least one of the hawk’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Beak",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. , or 1d8 Piercing damage if the target is at half Health or less."
+    }
+   ]
+  },
+  {
+   "key": "srd-boar",
+   "name": "Boar",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 13,
+   "stamina": 14,
+   "defense": 11,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 3,
+    "dur": 4,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 4
+   },
+   "traits": [
+    {
+     "name": "Bloodied Fury",
+     "text": "While at half Health or less, the boar has Advantage on attack rolls."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Gore",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature and the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 1d6 Piercing damage and is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-brown-bear",
+   "name": "Brown Bear",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 22,
+   "stamina": 15,
+   "defense": 11,
+   "speed": "40 ft., climb 30 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 5,
+    "spd": 2,
+    "cha": 1,
+    "int": 1,
+    "per": 3,
+    "sta": 5
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The bear makes one Bite attack and one Claw attack."
+    },
+    {
+     "name": "Bite",
+     "dice": "1d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    },
+    {
+     "name": "Claw",
+     "dice": "1d4 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature, it is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-camel",
+   "name": "Camel",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 17,
+   "stamina": 17,
+   "defense": 10,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 7,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 7
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-cat",
+   "name": "Cat",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 2,
+   "stamina": 10,
+   "defense": 12,
+   "speed": "40 ft., climb 40 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Jumper",
+     "text": "The cat’s jump distance is determined using its Speed rather than its Strength."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Scratch",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-constrictor-snake",
+   "name": "Constrictor Snake",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 13,
+   "stamina": 12,
+   "defense": 13,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 2,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    },
+    {
+     "name": "Constrict",
+     "dice": "3d4 Bludgeoning",
+     "text": "Strength save against 12: one Medium or smaller creature the snake can see within 5 feet. On a failure: 3d4 Bludgeoning damage, and the target is Grappled (escape against 12)."
+    }
+   ]
+  },
+  {
+   "key": "srd-crab",
+   "name": "Crab",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 3,
+   "stamina": 12,
+   "defense": 11,
+   "speed": "20 ft., swim 20 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 2,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [
+    {
+     "name": "Amphibious",
+     "text": "The crab can breathe air and water."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Claw",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-crocodile",
+   "name": "Crocodile",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 13,
+   "stamina": 13,
+   "defense": 12,
+   "speed": "20 ft., swim 30 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 3,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Hold Breath",
+     "text": "The crocodile can hold its breath for 1 hour."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature, it is Grappled (escape against 12). While Grappled, the target is Restrained."
+    }
+   ]
+  },
+  {
+   "key": "srd-deer",
+   "name": "Deer",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 4,
+   "stamina": 11,
+   "defense": 13,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 4,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Agile",
+     "text": "The deer doesn’t provoke an Opportunity Attack when it moves out of an enemy’s reach."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Ram",
+     "dice": "1d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-dire-wolf",
+   "name": "Dire Wolf",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 22,
+   "stamina": 15,
+   "defense": 14,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 5,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 5
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The wolf has Advantage on an attack roll against a creature if at least one of the wolf’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d10 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature, it is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-draft-horse",
+   "name": "Draft Horse",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 15,
+   "stamina": 15,
+   "defense": 10,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 8,
+    "dur": 5,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 5
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Hooves",
+     "dice": "1d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-eagle",
+   "name": "Eagle",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 4,
+   "stamina": 12,
+   "defense": 12,
+   "speed": "10 ft., fly 60 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 2,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 4,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Talons",
+     "dice": "1d4 Slashing",
+     "text": "Melee attack, reach 5 feet. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-elephant",
+   "name": "Elephant",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 76,
+   "stamina": 17,
+   "defense": 12,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 12,
+    "dur": 7,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 7
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The elephant makes two Gore attacks."
+    },
+    {
+     "name": "Gore",
+     "dice": "2d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Huge or smaller creature and the elephant moved 20+ feet straight toward it immediately before the hit, the target is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-elk",
+   "name": "Elk",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 11,
+   "stamina": 11,
+   "defense": 10,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 6,
+    "dur": 1,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Ram",
+     "dice": "1d6 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra 1d6 Bludgeoning damage and is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-frog",
+   "name": "Frog",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 11,
+   "speed": "20 ft., swim 20 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Amphibious",
+     "text": "The frog can breathe air and water."
+    },
+    {
+     "name": "Standing Leap",
+     "text": "The frog’s Long Jump is up to 10 feet and its High Jump is up to 5 feet with or without a running start."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-ape",
+   "name": "Giant Ape",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 168,
+   "stamina": 18,
+   "defense": 12,
+   "speed": "40 ft., climb 40 ft.",
+   "stats": {
+    "str": 13,
+    "dur": 8,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 8
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The ape makes two Fist attacks."
+    },
+    {
+     "name": "Fist",
+     "dice": "3d10 Bludgeoning",
+     "text": "Melee attack, reach 10 ft. d20 + half Strength to hit."
+    },
+    {
+     "name": "Boulder Toss",
+     "dice": "7d6 Bludgeoning",
+     "text": "The ape hurls a boulder at a point it can see within 90 feet. Speed save against 17: each creature in a 5-foot-radius Sphere centered on that point. On a failure: 7d6 Bludgeoning damage. If the target is a Large or smaller creature, it is knocked Prone. On a success: Half damage only."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-badger",
+   "name": "Giant Badger",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 15,
+   "stamina": 17,
+   "defense": 13,
+   "speed": "30 ft., burrow 10 ft.",
+   "stats": {
+    "str": 3,
+    "dur": 7,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 7
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "2d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-bat",
+   "name": "Giant Bat",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 22,
+   "stamina": 11,
+   "defense": 13,
+   "speed": "10 ft., fly 60 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-boar",
+   "name": "Giant Boar",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 42,
+   "stamina": 16,
+   "defense": 13,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 6,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 6
+   },
+   "traits": [
+    {
+     "name": "Bloodied Fury",
+     "text": "The boar has Advantage on melee attack rolls while it is at half Health or less."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Gore",
+     "dice": "2d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature and the boar moved 20+ feet straight toward it immediately before the hit, the target takes an extra 2d6 Piercing damage and is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-centipede",
+   "name": "Giant Centipede",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 9,
+   "stamina": 12,
+   "defense": 14,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 2,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. , and the target is Poisoned until the start of the centipede’s next turn."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-constrictor-snake",
+   "name": "Giant Constrictor Snake",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 60,
+   "stamina": 12,
+   "defense": 12,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 9,
+    "dur": 2,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The snake makes one Bite attack and uses Constrict."
+    },
+    {
+     "name": "Bite",
+     "dice": "2d6 Piercing",
+     "text": "Melee attack, reach 10 ft. d20 + half Strength to hit."
+    },
+    {
+     "name": "Constrict",
+     "dice": "2d8 Bludgeoning",
+     "text": "Strength save against 14: one Large or smaller creature the snake can see within 10 feet. On a failure: 2d8 Bludgeoning damage, and the target is Grappled (escape against 14)."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-crab",
+   "name": "Giant Crab",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 13,
+   "stamina": 11,
+   "defense": 15,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 3,
+    "dur": 1,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Amphibious",
+     "text": "The crab can breathe air and water."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Claw",
+     "dice": "1d6 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature, it is Grappled (escape against 11) from one of two claws."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-crocodile",
+   "name": "Giant Crocodile",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 85,
+   "stamina": 17,
+   "defense": 14,
+   "speed": "30 ft., swim 50 ft.",
+   "stats": {
+    "str": 11,
+    "dur": 7,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 7
+   },
+   "traits": [
+    {
+     "name": "Hold Breath",
+     "text": "The crocodile can hold its breath for 1 hour."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The crocodile makes one Bite attack and one Tail attack."
+    },
+    {
+     "name": "Bite",
+     "dice": "3d10 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature, it is Grappled (escape against 15). While Grappled, the target is Restrained and can’t be targeted by the crocodile’s Tail."
+    },
+    {
+     "name": "Tail",
+     "dice": "3d8 Bludgeoning",
+     "text": "Melee attack, reach 10 ft. d20 + half Strength to hit. If the target is a Large or smaller creature, it is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-fire-beetle",
+   "name": "Giant Fire Beetle",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 4,
+   "stamina": 12,
+   "defense": 13,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 2,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [
+    {
+     "name": "Illumination",
+     "text": "The beetle sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-frog",
+   "name": "Giant Frog",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 18,
+   "stamina": 11,
+   "defense": 11,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 2,
+    "dur": 1,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Amphibious",
+     "text": "The frog can breathe air and water."
+    },
+    {
+     "name": "Standing Leap",
+     "text": "The frog’s Long Jump is up to 20 feet and its High Jump is up to 10 feet with or without a running start."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature, it is Grappled (escape against 11)."
+    },
+    {
+     "name": "Swallow",
+     "dice": "2d4 Acid",
+     "text": "The frog swallows a Small or smaller target it is grappling. While swallowed, the target isn’t Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the frog. While swallowing the target, the frog can’t use Bite, and if the frog dies, the swallowed target is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with Prone. At the end of the frog’s next turn, the swallowed target takes 2d4 Acid damage. If that damage doesn’t kill it, the frog disgorges it, causing it to exit Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-goat",
+   "name": "Giant Goat",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 19,
+   "stamina": 12,
+   "defense": 11,
+   "speed": "40 ft., climb 30 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 2,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Ram",
+     "dice": "1d6 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature and the goat moved 20+ feet straight toward it immediately before the hit, the target takes an extra 2d4 Bludgeoning damage and is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-hyena",
+   "name": "Giant Hyena",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 45,
+   "stamina": 14,
+   "defense": 12,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 6,
+    "dur": 4,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 4
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "2d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-lizard",
+   "name": "Giant Lizard",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 19,
+   "stamina": 13,
+   "defense": 12,
+   "speed": "40 ft., climb 40 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 3,
+    "spd": 2,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Spider Climb",
+     "text": "The lizard can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-octopus",
+   "name": "Giant Octopus",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 45,
+   "stamina": 13,
+   "defense": 11,
+   "speed": "10 ft., swim 60 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 3,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Water Breathing",
+     "text": "The octopus can breathe only underwater. It can hold its breath for 1 hour outside water."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Tentacles",
+     "dice": "2d6 Bludgeoning",
+     "text": "Melee attack, reach 10 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature, it is Grappled (escape against 13) from all eight tentacles. While Grappled, the target is Restrained."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-rat",
+   "name": "Giant Rat",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 7,
+   "stamina": 11,
+   "defense": 13,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The rat has Advantage on an attack roll against a creature if at least one of the rat’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 feet. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-scorpion",
+   "name": "Giant Scorpion",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 52,
+   "stamina": 15,
+   "defense": 15,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 6,
+    "dur": 5,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 5
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The scorpion makes two Claw attacks and one Sting attack."
+    },
+    {
+     "name": "Claw",
+     "dice": "1d6 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature, it is Grappled (escape against 13) from one of two claws."
+    },
+    {
+     "name": "Sting",
+     "dice": "1d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 2d10 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-seahorse",
+   "name": "Giant Seahorse",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 16,
+   "stamina": 11,
+   "defense": 14,
+   "speed": "5 ft., swim 40 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 1,
+    "spd": 2,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Water Breathing",
+     "text": "The seahorse can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Ram",
+     "dice": "2d6 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. , or 2d8 Bludgeoning damage if the seahorse moved 20+ feet straight toward the target immediately before the hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-shark",
+   "name": "Giant Shark",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 92,
+   "stamina": 21,
+   "defense": 13,
+   "speed": "5 ft., swim 60 ft.",
+   "stats": {
+    "str": 13,
+    "dur": 11,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 11
+   },
+   "traits": [
+    {
+     "name": "Water Breathing",
+     "text": "The shark can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The shark makes two Bite attacks."
+    },
+    {
+     "name": "Bite",
+     "dice": "3d10 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit, with Advantage if the target is already hurt."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-spider",
+   "name": "Giant Spider",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 26,
+   "stamina": 12,
+   "defense": 14,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 4,
+    "dur": 2,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [
+    {
+     "name": "Spider Climb",
+     "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+    },
+    {
+     "name": "Web Walker",
+     "text": "The spider ignores movement restrictions caused by webs, and it knows the location of any other creature in contact with the same web."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 2d6 Poison damage."
+    },
+    {
+     "name": "Web",
+     "dice": "",
+     "text": "Speed save against 13: one creature the spider can see within 60 feet. On a failure: The target is Restrained until the web is destroyed (Defense 10; Health 5; Vulnerability to Fire damage; Immunity to Poison and Psychic damage)."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-toad",
+   "name": "Giant Toad",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 39,
+   "stamina": 13,
+   "defense": 11,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 3,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Amphibious",
+     "text": "The toad can breathe air and water."
+    },
+    {
+     "name": "Standing Leap",
+     "text": "The toad’s Long Jump is up to 20 feet and its High Jump is up to 10 feet with or without a running start."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 2d4 Poison damage. If the target is a Medium or smaller creature, it is Grappled (escape against 12)."
+    },
+    {
+     "name": "Swallow",
+     "dice": "3d6 Acid",
+     "text": "The toad swallows a Medium or smaller target it is grappling. While swallowed, the target isn’t Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the toad. In addition, the target takes 3d6 Acid damage at the end of each of the toad’s turns. The toad can have only one target swallowed at a time, and it can’t use Bite while it has a swallowed target. If the toad dies, a swallowed creature is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-venomous-snake",
+   "name": "Giant Venomous Snake",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 11,
+   "stamina": 13,
+   "defense": 14,
+   "speed": "40 ft., swim 40 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 3,
+    "spd": 8,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 10 ft. d20 + half Strength to hit. It also deals 1d8 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-wasp",
+   "name": "Giant Wasp",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 22,
+   "stamina": 10,
+   "defense": 13,
+   "speed": "10 ft., fly 50 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Flyby",
+     "text": "The wasp doesn’t provoke an Opportunity Attack when it flies out of an enemy’s reach."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Sting",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 2d4 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-weasel",
+   "name": "Giant Weasel",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 9,
+   "stamina": 10,
+   "defense": 13,
+   "speed": "40 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 7,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-giant-wolf-spider",
+   "name": "Giant Wolf Spider",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 11,
+   "stamina": 13,
+   "defense": 13,
+   "speed": "40 ft., climb 40 ft.",
+   "stats": {
+    "str": 2,
+    "dur": 3,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Spider Climb",
+     "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 2d4 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-goat",
+   "name": "Goat",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 4,
+   "stamina": 11,
+   "defense": 10,
+   "speed": "40 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Ram",
+     "dice": "1d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. , or 1d4 Bludgeoning damage if the goat moved 20+ feet straight toward the target immediately before the hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-hawk",
+   "name": "Hawk",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 13,
+   "speed": "10 ft., fly 60 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 4,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Talons",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-hippopotamus",
+   "name": "Hippopotamus",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 82,
+   "stamina": 15,
+   "defense": 14,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 11,
+    "dur": 5,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 5
+   },
+   "traits": [
+    {
+     "name": "Hold Breath",
+     "text": "The hippopotamus can hold its breath for 10 minutes."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The hippopotamus makes two Bite attacks."
+    },
+    {
+     "name": "Bite",
+     "dice": "2d10 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-hunter-shark",
+   "name": "Hunter Shark",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 45,
+   "stamina": 15,
+   "defense": 12,
+   "speed": "5 ft., swim 40 ft.",
+   "stats": {
+    "str": 8,
+    "dur": 5,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 5
+   },
+   "traits": [
+    {
+     "name": "Water Breathing",
+     "text": "The shark can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "3d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit, with Advantage if the target is already hurt."
+    }
+   ]
+  },
+  {
+   "key": "srd-hyena",
+   "name": "Hyena",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 5,
+   "stamina": 12,
+   "defense": 11,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 2,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 2
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The hyena has Advantage on an attack roll against a creature if at least one of the hyena’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-jackal",
+   "name": "Jackal",
+   "kind": "Small beast",
+   "srd": true,
+   "health": 3,
+   "stamina": 11,
+   "defense": 12,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-killer-whale",
+   "name": "Killer Whale",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 90,
+   "stamina": 13,
+   "defense": 12,
+   "speed": "5 ft., swim 60 ft.",
+   "stats": {
+    "str": 9,
+    "dur": 3,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Hold Breath",
+     "text": "The whale can hold its breath for 30 minutes."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "5d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-lion",
+   "name": "Lion",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 22,
+   "stamina": 11,
+   "defense": 12,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 1,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The lion has Advantage on an attack roll against a creature if at least one of the lion’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    },
+    {
+     "name": "Running Leap",
+     "text": "With a 10-foot running start, the lion can Long Jump up to 25 feet."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The lion makes two Rend attacks. It can replace one attack with a use of Roar."
+    },
+    {
+     "name": "Rend",
+     "dice": "1d8 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    },
+    {
+     "name": "Roar",
+     "dice": "",
+     "text": "Perception save against 11: one creature within 15 feet. On a failure: The target has Frightened until the start of the lion’s next turn."
+    }
+   ]
+  },
+  {
+   "key": "srd-lizard",
+   "name": "Lizard",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 2,
+   "stamina": 10,
+   "defense": 10,
+   "speed": "20 ft., climb 20 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Spider Climb",
+     "text": "The lizard can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-mammoth",
+   "name": "Mammoth",
+   "kind": "Huge beast",
+   "srd": true,
+   "health": 126,
+   "stamina": 21,
+   "defense": 13,
+   "speed": "50 ft.",
+   "stats": {
+    "str": 14,
+    "dur": 11,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 11
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The mammoth makes two Gore attacks."
+    },
+    {
+     "name": "Gore",
+     "dice": "2d10 Piercing",
+     "text": "Melee attack, reach 10 ft. d20 + half Strength to hit. If the target is a Huge or smaller creature and the mammoth moved 20+ feet straight toward it immediately before the hit, the target is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-mastiff",
+   "name": "Mastiff",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 5,
+   "stamina": 12,
+   "defense": 12,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 3,
+    "dur": 2,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature, it is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-mule",
+   "name": "Mule",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 11,
+   "stamina": 13,
+   "defense": 10,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 4,
+    "dur": 3,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Compression",
+     "text": "The octopus can move through a space as narrow as 1 inch without expending extra movement to do so."
+    },
+    {
+     "name": "Water Breathing",
+     "text": "The octopus can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Tentacles",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-owl",
+   "name": "Owl",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 11,
+   "speed": "5 ft., fly 60 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Flyby",
+     "text": "The owl doesn’t provoke an Opportunity Attack when it flies out of an enemy’s reach."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Talons",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-panther",
+   "name": "Panther",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 13,
+   "stamina": 10,
+   "defense": 13,
+   "speed": "50 ft., climb 40 ft.",
+   "stats": {
+    "str": 4,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 4,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Rend",
+     "dice": "1d6 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-piranha",
+   "name": "Piranha",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 9,
+   "defense": 13,
+   "speed": "5 ft., swim 40 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Water Breathing",
+     "text": "The piranha can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit, with Advantage if the target is already hurt."
+    }
+   ]
+  },
+  {
+   "key": "srd-polar-bear",
+   "name": "Polar Bear",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 42,
+   "stamina": 16,
+   "defense": 12,
+   "speed": "40 ft., swim 40 ft.",
+   "stats": {
+    "str": 10,
+    "dur": 6,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 3,
+    "sta": 6
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The bear makes two Rend attacks."
+    },
+    {
+     "name": "Rend",
+     "dice": "1d8 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-pony",
+   "name": "Pony",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 11,
+   "stamina": 13,
+   "defense": 10,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 5,
+    "dur": 3,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Hooves",
+     "dice": "1d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-rat",
+   "name": "Rat",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 9,
+   "defense": 10,
+   "speed": "20 ft., climb 20 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Agile",
+     "text": "The rat doesn’t provoke an Opportunity Attack when it moves out of an enemy’s reach."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-raven",
+   "name": "Raven",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 2,
+   "stamina": 10,
+   "defense": 12,
+   "speed": "10 ft., fly 50 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 3,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Mimicry",
+     "text": "The raven can mimic simple sounds it has heard, such as a whisper or chitter. A hearer can discern the sounds are imitations with a successful against 10 Perception (Insight) check."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Beak",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-reef-shark",
+   "name": "Reef Shark",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 22,
+   "stamina": 13,
+   "defense": 12,
+   "speed": "5 ft., swim 30 ft.",
+   "stats": {
+    "str": 4,
+    "dur": 3,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The shark has Advantage on an attack roll against a creature if at least one of the shark’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    },
+    {
+     "name": "Water Breathing",
+     "text": "The shark can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "2d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-rhinoceros",
+   "name": "Rhinoceros",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 45,
+   "stamina": 15,
+   "defense": 13,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 11,
+    "dur": 5,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 5
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Gore",
+     "dice": "2d8 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If target is a Large or smaller creature and the rhinoceros moved 20+ feet straight toward it immediately before the hit, the target takes an extra 2d8 Piercing damage and is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-riding-horse",
+   "name": "Riding Horse",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 13,
+   "stamina": 12,
+   "defense": 11,
+   "speed": "60 ft.",
+   "stats": {
+    "str": 6,
+    "dur": 2,
+    "spd": 3,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 2
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Hooves",
+     "dice": "1d8 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-saber-toothed-tiger",
+   "name": "Saber-Toothed Tiger",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 52,
+   "stamina": 15,
+   "defense": 13,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 8,
+    "dur": 5,
+    "spd": 7,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 5
+   },
+   "traits": [
+    {
+     "name": "Running Leap",
+     "text": "With a 10-foot running start, the tiger can Long Jump up to 25 feet."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Multiattack",
+     "dice": "",
+     "text": "The tiger makes two Rend attacks."
+    },
+    {
+     "name": "Rend",
+     "dice": "2d6 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-scorpion",
+   "name": "Scorpion",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 11,
+   "speed": "10 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Sting",
+     "dice": "1d6 Poison",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 1d6 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-seahorse",
+   "name": "Seahorse",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 12,
+   "speed": "5 ft., swim 20 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 2,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Water Breathing",
+     "text": "The seahorse can breathe only underwater."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bubble Dash",
+     "dice": "",
+     "text": "While underwater, the seahorse moves up to its Swim Speed without provoking Opportunity Attacks."
+    }
+   ]
+  },
+  {
+   "key": "srd-spider",
+   "name": "Spider",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 12,
+   "speed": "20 ft., climb 20 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 4,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [
+    {
+     "name": "Spider Climb",
+     "text": "The spider can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+    },
+    {
+     "name": "Web Walker",
+     "text": "The spider ignores movement restrictions caused by webs, and the spider knows the location of any other creature in contact with the same web."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Poison",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 1d4 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-tiger",
+   "name": "Tiger",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 30,
+   "stamina": 14,
+   "defense": 13,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 7,
+    "dur": 4,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 4
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Rend",
+     "dice": "2d6 Slashing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature, it is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-venomous-snake",
+   "name": "Venomous Snake",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 5,
+   "stamina": 11,
+   "defense": 12,
+   "speed": "30 ft., swim 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 1,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. It also deals 1d6 Poison damage."
+    }
+   ]
+  },
+  {
+   "key": "srd-vulture",
+   "name": "Vulture",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 5,
+   "stamina": 13,
+   "defense": 10,
+   "speed": "10 ft., fly 50 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 3,
+    "spd": 1,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 3
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The vulture has Advantage on an attack roll against a creature if at least one of the vulture’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Beak",
+     "dice": "1d4 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-warhorse",
+   "name": "Warhorse",
+   "kind": "Large beast",
+   "srd": true,
+   "health": 19,
+   "stamina": 13,
+   "defense": 11,
+   "speed": "60 ft.",
+   "stats": {
+    "str": 8,
+    "dur": 3,
+    "spd": 2,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 3
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Hooves",
+     "dice": "2d4 Bludgeoning",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Large or smaller creature and the horse moved 20+ feet straight toward it immediately before the hit, the target takes an extra 2d4 Bludgeoning damage and is knocked Prone."
+    }
+   ]
+  },
+  {
+   "key": "srd-weasel",
+   "name": "Weasel",
+   "kind": "Tiny beast",
+   "srd": true,
+   "health": 1,
+   "stamina": 8,
+   "defense": 13,
+   "speed": "30 ft., climb 30 ft.",
+   "stats": {
+    "str": 1,
+    "dur": 1,
+    "spd": 6,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 1
+   },
+   "traits": [],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit."
+    }
+   ]
+  },
+  {
+   "key": "srd-wolf",
+   "name": "Wolf",
+   "kind": "Medium beast",
+   "srd": true,
+   "health": 11,
+   "stamina": 12,
+   "defense": 12,
+   "speed": "40 ft.",
+   "stats": {
+    "str": 4,
+    "dur": 2,
+    "spd": 5,
+    "cha": 1,
+    "int": 1,
+    "per": 2,
+    "sta": 2
+   },
+   "traits": [
+    {
+     "name": "Pack Tactics",
+     "text": "The wolf has Advantage on attack rolls against a creature if at least one of the wolf’s allies is within 5 feet of the creature and the ally doesn’t have Incapacitated."
+    }
+   ],
+   "attacks": [
+    {
+     "name": "Bite",
+     "dice": "1d6 Piercing",
+     "text": "Melee attack, reach 5 ft. d20 + half Strength to hit. If the target is a Medium or smaller creature, it is knocked Prone."
+    }
+   ]
   }
- ]
+ ],
+ "credit": "Animals include material from the System Reference Document 5.2 (\"SRD 5.2\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Converted to Varandia: Armor Class became Defense, each stat is its D&D score minus 10 (at least 1), Stamina is the D&D Constitution score, and damage drops its flat bonus."
 }

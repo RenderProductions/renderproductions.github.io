@@ -62,6 +62,50 @@
       sb.addEventListener('click', function () { try { localStorage.setItem('tome-sound', soundOn() ? '0' : '1'); } catch (e) {} paint(); if (soundOn()) rustle(); });
       paint(); bar.appendChild(sb);
     }
+    makeCover(bar);
+    var bookEl = document.querySelector('main.book');
+    if (bookEl && !document.querySelector('.tome-foot')) {   // the book is Grahnt Falzey's; the site is ours
+      var ft = document.createElement('footer'); ft.className = 'tome-foot';
+      ft.innerHTML = '<a href="/">Render Productions</a>';
+      bookEl.after(ft);
+    }
+  }
+
+  // ---------------------------------------------------------------- closing the book onto its cover (and opening it again)
+  function isContents() { return location.pathname.replace(/index\.html$/, '') === '/varandia/'; }
+  function makeCover(bar) {
+    var book = document.querySelector('main.book');
+    if (!book || !bar || bar.querySelector('.tome-close')) return;
+    var cb = document.createElement('button');
+    cb.type = 'button'; cb.className = 'tome-close';
+    bar.appendChild(cb);
+    var paint = function () { var shut = document.body.classList.contains('closed'); cb.textContent = shut ? 'open the book' : 'close the book'; cb.setAttribute('aria-pressed', String(shut)); };
+    if (!isContents()) {   // anywhere else, closing takes you back to the front of the book
+      cb.addEventListener('click', function () { location.href = '/varandia/#closed'; });
+      paint(); return;
+    }
+    var cover = document.createElement('div');
+    cover.className = 'cover'; cover.setAttribute('role', 'button'); cover.tabIndex = 0; cover.setAttribute('aria-label', 'Open the book');
+    cover.innerHTML = '<div class="cv-frame"><span class="cv-the">The</span><span class="cv-title">Story of Varandia</span>' +
+      '<svg class="cv-rune" viewBox="0 0 280 280" aria-hidden="true" fill="none"><circle cx="140" cy="140" r="128" stroke-width="2.5"/><circle cx="140" cy="140" r="112" stroke-width="1.2"/><circle cx="140" cy="140" r="62" stroke-width="2"/><path d="M140 28 L237 196 L43 196 Z" stroke-width="1.8"/><path d="M140 252 L43 84 L237 84 Z" stroke-width="1.2"/><path d="M140 12v16M140 252v16M12 140h16M252 140h16M49 49l11 11M220 220l11 11M231 49l-11 11M60 220l-11 11" stroke-width="2"/></svg>' +
+      '<span class="cv-by">Grahnt Falzey</span></div>';
+    book.insertBefore(cover, book.firstChild);
+    var setShut = function (shut, animate) {
+      var go = function () { document.body.classList.toggle('closed', shut); paint(); };
+      if (animate && Tome.flip) Tome.flip(go, shut); else go();
+      try { history.replaceState(null, '', location.pathname + location.search + (shut ? '#closed' : '')); } catch (e) {}
+      if (!shut) setTimeout(function () { var h = document.querySelector('.page.left h1'); if (h) h.setAttribute('tabindex', '-1'); }, 0);
+    };
+    cb.addEventListener('click', function () { setShut(!document.body.classList.contains('closed'), true); });
+    cover.addEventListener('click', function () { setShut(false, true); });
+    cover.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShut(false, true); } });
+    // on the Contents page, ← from the title page closes the book and → opens it again
+    Tome.pager = Tome.pager || {
+      prev: function () { if (!document.body.classList.contains('closed')) setShut(true, true); return true; },
+      next: function () { if (document.body.classList.contains('closed')) { setShut(false, true); return true; } return false; }
+    };
+    setShut(location.hash === '#closed', false);
+    window.addEventListener('hashchange', function () { var want = location.hash === '#closed'; if (want !== document.body.classList.contains('closed')) setShut(want, true); });
   }
 
   // ---------------------------------------------------------------- the sound of paper (made on the spot, no files)
