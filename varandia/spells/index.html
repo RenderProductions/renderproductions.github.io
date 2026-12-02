@@ -22,6 +22,8 @@
   .filters .row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
   .chips .chip { min-height: 36px; font-size: 15px; padding: 0 12px; }
   .chip .n { font: 15px/1 var(--hand); color: var(--faded); }
+  .ownchip .dot { background: none; width: auto; height: auto; color: var(--red); font-size: 14px; }
+  #list .own { font-weight: 400; font-size: 13px; color: var(--red); vertical-align: 1px; }
   .spell-list { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: 560px; overflow-y: auto; border-top: 1.5px solid rgba(42, 29, 18, 0.55); border-bottom: 1.5px solid rgba(42, 29, 18, 0.55);
     scrollbar-color: rgba(42, 29, 18, 0.5) transparent; }
   .spell-list button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 64px 50px 40px; align-items: center; gap: 6px; min-height: 44px; padding: 4px 6px;
@@ -104,8 +106,10 @@
   var colorOf = {};
 
   function cost(sp) { return T.spellCost(sp, D); }
+  function isOwn(sp) { return !!(sp.own || sp.varandia); }   // made for Varandia, not from D&D
   function matches(sp) {
-    if (state.el && sp.element !== state.el) return false;
+    if (state.el === 'own') { if (!isOwn(sp)) return false; }
+    else if (state.el && sp.element !== state.el) return false;
     if (state.lv !== '' && String(sp.level) !== state.lv) return false;
     if (state.cls && !(sp.classes && sp.classes.indexOf(state.cls) >= 0)) return false;
     if (state.q && sp.name.toLowerCase().indexOf(state.q) < 0) return false;
@@ -116,7 +120,7 @@
     T.$('#list').innerHTML = list.map(function (sp) {
       var c = cost(sp);
       return '<li><button type="button" data-key="' + sp.key + '"' + (sp.key === state.pick ? ' aria-current="true"' : '') + '>' +
-        '<span class="nm"><i style="background:' + (colorOf[sp.element] || '#5a4632') + '"></i><span>' + T.esc(sp.name) + '</span></span>' +
+        '<span class="nm"><i style="background:' + (colorOf[sp.element] || '#5a4632') + '"></i><span>' + T.esc(sp.name) + (isOwn(sp) && state.el !== 'own' ? ' <b class="own" title="Varandia\u2019s own">◆</b>' : '') + '</span></span>' +
         '<span class="lv">' + (sp.own ? 'Evil' : sp.level === 0 ? 'Cantrip' : 'Lv ' + sp.level) + '</span>' +
         '<span class="num">' + c.stamina + (c.blood ? '<small style="font-size:15px;color:var(--red)"> +' + c.blood + '♥</small>' : '') + '</span>' +
         '<span class="num">' + c.need + '</span></button></li>';
@@ -129,6 +133,7 @@
     var sp = S.byKey[state.pick];
     if (!sp) {
       if (state.el === 'evil') return drawEvilIntro();
+      if (state.el === 'own') return drawOwnIntro();
       T.$('#card').innerHTML = '<p class="pencil">pick a spell from the list</p>';
       return;
     }
@@ -164,6 +169,9 @@
     return '<div class="inked thin" style="padding:16px 18px"><h3 style="margin-bottom:6px">Every Evil spell</h3>' +
       S.evilRules.map(function (r) { return '<p style="margin:0 0 6px;font-size:16px"><b class="sc">' + T.esc(r.name) + '.</b> ' + T.esc(r.text) + '</p>'; }).join('') + '</div>';
   }
+  function drawOwnIntro() {
+    T.$('#card').innerHTML = '<h2 style="font-style:normal;font-size:44px">Varandia\u2019s own</h2><p style="font-size:19px">Spells you won\u2019t find in any D&amp;D book: made for Varandia, its races and its history. Each still belongs to an element and follows that element\u2019s rules. Evil ones cost blood as well.</p><p class="pencil">pick one from the list. Across the rest of the Spellbook they\u2019re marked with a ◆</p>';
+  }
   function drawEvilIntro() {
     T.$('#card').innerHTML = '<h2 style="font-style:normal;font-size:44px">Evil</h2><p style="font-size:19px">Lethal, malicious magic aimed at ending life. These are Varandia’s own spells, and every one of them takes blood.</p>' + evilRulesHtml() + '<p class="pencil">pick an Evil spell from the list</p>';
   }
@@ -185,13 +193,15 @@
       D.elements.filter(function (e) { return e.kind === 'chaotic' && counts[e.key]; }).map(chip).join('') +
       label('Controlled magic') +
       D.elements.filter(function (e) { return e.kind === 'controlled' && counts[e.key]; }).map(chip).join('') +
-      (D.elements.some(function (e) { return e.kind === 'pending' && counts[e.key]; }) ? label('Varandia\u2019s own') + D.elements.filter(function (e) { return e.kind === 'pending' && counts[e.key]; }).map(chip).join('') : '');
+      label('Only in Varandia') +
+      '<button type="button" class="chip ownchip" data-key="own"><span class="dot">◆</span>Varandia\u2019s own <span class="n">' + S.all.filter(isOwn).length + '</span></button>';
     var lv = T.$('#lv');
     for (var i = 0; i <= 9; i++) lv.insertAdjacentHTML('beforeend', '<option value="' + i + '">' + T.levelName(i) + '</option>');
     T.$('#els').addEventListener('click', function (e) {
       var b = e.target.closest('.chip'); if (!b) return;
       state.el = b.dataset.key;
-      if (state.pick && S.byKey[state.pick] && state.el && S.byKey[state.pick].element !== state.el) state.pick = '';
+      var pk = S.byKey[state.pick];
+      if (pk && state.el && (state.el === 'own' ? !isOwn(pk) : pk.element !== state.el)) state.pick = '';
       drawList(); drawCard(); sync();
     });
     T.$('#q').addEventListener('input', function () { state.q = this.value.trim().toLowerCase(); drawList(); });
