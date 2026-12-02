@@ -130,22 +130,22 @@ const HOUR = 60 * 60 * 1000;
 // trendScale how strongly the company's moods push the price (blue chips trend less)
 // leak       how much the price "knows" in the last 90 minutes before a goal result
 const COMPANIES = [
-  { id: 'RRM',  name: 'Render Room',              description: 'The server itself, publicly traded.',  start: 167.00,
+  { id: 'RRM',  name: 'Render Room',              description: '',  start: 167.00,
     dailyVol: 0.045, beta: 1.0, halfLife: 2.0, fairVol: 0.02, bounds: [85, 335], trendScale: 0.5,
     goalJump: [0.04, 0.10], surprise: [0.025, 0.07], jumpRate: 1 / 1100, jumpSize: 0.04, sellNews: 0.2, leak: 0.03 },
-  { id: 'NACH', name: 'De Nacho',                 description: 'Nachos, at scale.',                     start: 120.00,
+  { id: 'NACH', name: 'De Nacho',                 description: '',                     start: 120.00,
     dailyVol: 0.075, beta: 0.8, halfLife: 1.5, fairVol: 0.035, bounds: [55, 265], trendScale: 0.8,
     goalJump: [0.06, 0.15], surprise: [0.04, 0.11], jumpRate: 1 / 900, jumpSize: 0.05, sellNews: 0.2, leak: 0.035 },
-  { id: 'BLU',  name: "Builder's League United",  description: 'Building things together, allegedly.',  start: 47.00,
+  { id: 'BLU',  name: "Builder's League United",  description: '',  start: 47.00,
     dailyVol: 0.055, beta: 0.9, halfLife: 2.0, fairVol: 0.025, bounds: [21, 102], trendScale: 0.6,
     goalJump: [0.05, 0.12], surprise: [0.03, 0.10], jumpRate: 1 / 1000, jumpSize: 0.045, sellNews: 0.2, leak: 0.03 },
-  { id: 'BNW',  name: 'Business Numbers Working', description: 'Numbers. Business. Working, mostly.',   start: 80.00,
+  { id: 'BNW',  name: 'Business Numbers Working', description: '',   start: 80.00,
     dailyVol: 0.10, beta: 1.2, halfLife: 1.25, fairVol: 0.045, bounds: [31, 188], trendScale: 1.0,
     goalJump: [0.08, 0.18], surprise: [0.05, 0.13], jumpRate: 1 / 800, jumpSize: 0.06, sellNews: 0.25, leak: 0.04 },
   // Bastardly Glory: still the wildest stock on the board, but a game studio, not a lottery ticket.
   // Big daily swings, launches that make or break the week, hype that builds before every goal,
   // and a habit of selling off even after good news. Its fair value is kept roughly between 22 and 300.
-  { id: 'BSTG', name: 'Bastardly Glory',          description: 'Games. Glorious ones, occasionally.',    start: 75.00,
+  { id: 'BSTG', name: 'Bastardly Glory',          description: '',    start: 75.00,
     dailyVol: 0.12, beta: 1.4, halfLife: 0.9, fairVol: 0.06, bounds: [22, 300], trendScale: 1.0,
     goalJump: [0.12, 0.30], surprise: [0.07, 0.18], jumpRate: 1 / 450, jumpSize: 0.10, sellNews: 0.4, leak: 0.06,
     hype: 0.10, swingPct: 25, surpriseRate: 1 / 300,

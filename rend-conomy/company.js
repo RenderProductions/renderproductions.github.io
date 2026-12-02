@@ -500,6 +500,7 @@
     $('.co-badge', top).textContent = c.id;
     $('.co-name', top).textContent = c.name;
     $('.co-desc', top).textContent = c.description || '';
+    $('.co-desc', top).hidden = !c.description;
     var num = $('.co-num', top);
     num.textContent = money(c.price); // the label beside it carries the ⬡
     if (lastPrice !== null && lastPrice !== c.price) {

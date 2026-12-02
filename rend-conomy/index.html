@@ -85,7 +85,6 @@
 
   <header class="hero">
     <h1>REND-<br>CONOMY</h1>
-    <p class="tagline">A fictional stock market simulator for The Render Room. Five companies, fake money, real bragging rights.</p>
     <div class="btns">
       <a class="btn primary" href="https://discord.gg/D2v4EsuZBU">Join the Render Room</a>
       <a class="btn" href="#market">See the market</a>
@@ -223,6 +222,7 @@
         tkr.textContent = c.id;
         nameEl.appendChild(tkr);
         tr.querySelector('.desc').textContent = c.description || '';
+        tr.querySelector('.desc').hidden = !c.description;
         if (c.status === 'bankrupt' || c.status === 'distressed') {
           var st = document.createElement('span');
           st.className = 'tag ' + (c.status === 'bankrupt' ? 'bk' : 'brink');
