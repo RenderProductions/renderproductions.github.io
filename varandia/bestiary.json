@@ -73,7 +73,7 @@
   {
    "key": "forgotten",
    "name": "The Forgotten",
-   "kind": "Chaos-touched",
+   "kind": "Dormant",
    "draft": true,
    "look": "Something that survived being Erased. Its shape is hard to hold in your mind: the edges keep sliding, as if the world is still trying to unmake it.",
    "health": "45–60",
@@ -92,7 +92,7 @@
     "cha"
    ],
    "statNote": "Charisma 1: nobody remembers it well enough to be swayed by it.",
-   "text": "Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nIt doesn't hunt so much as linger, and it hates being looked at.",
+   "text": "Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are mostly passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past without ever noticing them. They only stir when they're disturbed.",
    "attacks": [
     {
      "name": "Out of Mind",
@@ -102,48 +102,36 @@
     {
      "name": "Unmaking Touch",
      "dice": "2d8 Force",
-     "text": "Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
+     "text": "Only if it's disturbed. Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
     }
    ]
   },
   {
    "key": "lunian-moth",
    "name": "Lunian Moth",
-   "kind": "Echo",
+   "kind": "Remnant",
    "draft": true,
-   "look": "A huge, pale moth, its wings as wide as a man is tall, patterned like faces.",
-   "health": "20–30",
-   "stamina": 25,
-   "defense": "10–12",
+   "look": "A tiny moth that glows as bright as the Lunians once did.",
+   "health": 1,
+   "stamina": 1,
+   "defense": "12–14",
    "stats": {
-    "str": "2–4",
-    "dur": "2–4",
-    "spd": "6–9",
-    "cha": "4–6",
-    "int": "3–5",
-    "per": "7–9",
-    "sta": "5–8"
+    "str": "1",
+    "dur": "1",
+    "spd": "4–6",
+    "cha": "1–3",
+    "int": "1–2",
+    "per": "3–5",
+    "sta": "1"
    },
-   "text": "They only appear where the Lunians died in the Great War. They don't attack unless they're attacked, and they seem to want to be seen.\n\nA sad, eerie fight more than a hard one.",
-   "attacks": [
-    {
-     "name": "Last Memories",
-     "dice": "2d6 Psychic",
-     "text": "Its wings open and show the Lunians' last moments. Everyone who can see it makes a Perception save against 13. On a failure they take 2d6 Psychic damage and spend their next turn weeping or frozen."
-    },
-    {
-     "name": "Moonlit Dust",
-     "dice": "Blinded",
-     "text": "A beat of its wings throws pale dust in a 10-foot cone. Anyone in it is Blinded until the end of their next turn."
-    }
-   ]
+   "text": "The last remnant of the long-extinct Lunians.\n\nThe moth is entirely passive. It never attacks."
   },
   {
    "key": "frostkit",
    "name": "Frostkit",
    "kind": "Pack creature",
    "draft": true,
-   "look": "A small white snow fox from the Glacian north, all fluff and black button eyes. Cute, until there are six of them.",
+   "look": "A small white snow fox from the Glacian north, all fluff, black button eyes and attitude.",
    "health": "4–6",
    "stamina": 4,
    "defense": "6–9",
@@ -156,7 +144,7 @@
     "per": "3–5",
     "sta": "1–4"
    },
-   "text": "Like the Hattian, a Frostkit alone is harmless. They hunt in packs, circling until their prey is buried.",
+   "text": "An arrogant little fox. Alone, a Frostkit is all bark. Frostkits run like a pack of wolves: they circle, test and wear their prey down, and the boldest bite first.",
    "attacks": [
     {
      "name": "Nip",
@@ -188,21 +176,21 @@
     "per": "2–4",
     "sta": "1–2"
    },
-   "text": "Hard to hit and easy to miss. Its bite carries something that makes you, very briefly, a true believer.",
+   "text": "A dangerous little creature. Hard to hit and easy to miss, and one bite is all it takes.",
    "attacks": [
     {
-     "name": "Bite of Faith",
-     "dice": "1 Piercing",
-     "text": "1 Piercing damage, and you make a Perception save against 12. On a failure you spend your next turn praying to the Tree of Wisdom. Floralians are unaffected: they already believe."
+     "name": "Paralysing Bite",
+     "dice": "1d12 Poison",
+     "text": "One bite paralyses you and deals 1d12 Poison damage."
     }
    ]
   },
   {
    "key": "steelmonger",
    "name": "Steelmonger",
-   "kind": "War beast",
+   "kind": "Artificial beast",
    "draft": true,
-   "look": "A huge armoured beast the size of a carriage, plated like a crab. Escaped ones still carry rusted Imperial saddles and a cannon or two.",
+   "look": "A huge armoured beast the size of a carriage, plated like a crab and riveted together, with old Imperial cannon still bolted to its back.",
    "health": "90–120",
    "stamina": 60,
    "defense": "16–18",
@@ -215,7 +203,7 @@
     "per": "3–5",
     "sta": "6–8"
    },
-   "text": "The Imperium Homini tried to tame them as war mounts. Some escaped, and they remember who put the saddles on.",
+   "text": "An artificial beast, made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nA Steelmonger always starts the fight.",
    "attacks": [
     {
      "name": "Trample",
