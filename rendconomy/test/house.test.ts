@@ -18,7 +18,7 @@ test('easter egg: the bot\'s own balance and profile are infinite', async () => 
   const bal = parsePrefix(`r!bal <@${BOT}>`, 'r!');
   assert.ok(bal && 'cmd' in bal);
   const b = text(await execute(bal.cmd, ctx(), bal.args));
-  assert.match(b, /The House[\s\S]*Cash:\*\* ⬡∞[\s\S]*∞ shares[\s\S]*The house always wins/);
+  assert.match(b, /The House[\s\S]*Polys:\*\* ⬡∞[\s\S]*∞ shares[\s\S]*The house always wins/);
   const p = text(await execute(find('profile')!, ctx(), { action: `<@${BOT}>` }));
   assert.match(p, /The House[\s\S]*Net worth:\*\* ⬡∞[\s\S]*Achievements:\*\* ∞ of \d+[\s\S]*White Whale, ∞ lb/);
   assert.ok(!db.get('SELECT 1 FROM players WHERE user_id = ?', BOT), 'no account is opened for the bot');

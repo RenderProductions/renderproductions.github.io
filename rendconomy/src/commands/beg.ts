@@ -74,7 +74,7 @@ export const beg: Command = {
         const id = ctx.rng.pick(BEG.trinkets.filter((t) => ITEMS[t]));
         const it = ITEMS[id]!;
         addItem(ctx.db, guildId, ctx.user.id, id);
-        return { embeds: [embed('work', '🥺 Spare change?', [`${who} doesn't have cash, but hands you a **${it.emoji} ${it.name}**. It's in your inventory.`, `-# Again ${discordTime(ctx.now + BEG.cooldownMs)}.`])] };
+        return { embeds: [embed('work', '🥺 Spare change?', [`${who} doesn't have any Polys, but hands you a **${it.emoji} ${it.name}**. It's in your inventory.`, `-# Again ${discordTime(ctx.now + BEG.cooldownMs)}.`])] };
       }
       return { embeds: [embed('work', '🥺 Spare change?', [ctx.rng.pick(NOBODY), `-# Again ${discordTime(ctx.now + BEG.cooldownMs)}.`])] };
     });

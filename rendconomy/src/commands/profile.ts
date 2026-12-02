@@ -69,7 +69,7 @@ export const profile: Command = {
       title: `${name}${p.title ? ` · *${p.title}*` : ''}`,
       url: `${SITE}?id=${target}`,
       description: [
-        `**Net worth:** ${format(netWorth(ctx.db, m, guildId, target))} · cash ${format(balance(ctx.db, wallet(guildId, target)))}`,
+        `**Net worth:** ${format(netWorth(ctx.db, m, guildId, target))} · Polys ${format(balance(ctx.db, wallet(guildId, target)))}`,
         p.job ? `**Job:** ${rankName(p.job, career?.rank ?? 0)} at ${COMPANIES[p.job]?.name ?? p.job}` : '**Job:** none',
         `**Shifts worked:** ${shifts} · **Best Rend-Sino hit:** ${format(best)}`,
         `**Achievements:** ${ach.length} of ${ACHIEVEMENTS.length}`,

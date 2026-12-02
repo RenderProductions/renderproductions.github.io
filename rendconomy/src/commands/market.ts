@@ -166,7 +166,7 @@ export const money: Command = {
       embeds: [embed('wallet', other ? 'Balance' : `Balance: ${ctx.user.name}`, [
         other ? `<@${other}>` : null,
         '**What you have**',
-        `${emoji('polygon')} Cash: **${format(cash)}**`,
+        `${emoji('polygon')} Polys: **${format(cash)}**`,
         saved > 0 ? `${emoji('savings')} Savings: **${format(saved)}**` : null,
         list.length ? `${emoji('stonks')} Shares: **${format(stocks)}**${cost > 0 ? ` · ${gain(stocks - cost)} since you bought` : ''}` : null,
         ...holdings,

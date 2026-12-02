@@ -569,7 +569,7 @@ async function refreshDesk() {
   const nwm = e.description.match(/Net worth:\s*([^*\n]+)\*\*/);
   const nw = nwm ? nwm[1].trim() : null;
   $('worth').innerHTML = nw ? (nw.startsWith('−') ? '−' : '') + '<span class="hx">⬡</span>' + esc(nw.replace(/^−?\s*[⬡⬢]\s*/, '')) : '—';
-  const rows = [['Cash', pick('Cash')], ['Shares', pick('Shares')], ['Savings', pick('Savings')], ['Shorts', pick('Short positions')], ['Loans to repay', pick('Loans to repay')], ['Owed to TODD', pick('Owed to TODD')]].filter((x) => x[1]);
+  const rows = [['Polys', pick('Polys') ?? pick('Cash')], ['Shares', pick('Shares')], ['Savings', pick('Savings')], ['Shorts', pick('Short positions')], ['Loans to repay', pick('Loans to repay')], ['Owed to TODD', pick('Owed to TODD')]].filter((x) => x[1]);
   $('desk-lines').innerHTML = rows.map(([k, v]) => `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('');
 }
 

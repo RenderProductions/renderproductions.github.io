@@ -1001,7 +1001,7 @@
    "options": [
     {
      "name": "board",
-     "description": "worth, cash or shifts",
+     "description": "worth, polys or shifts",
      "required": false
     }
    ]

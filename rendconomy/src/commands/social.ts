@@ -79,10 +79,10 @@ export const gift: Command = {
 type Board = 'worth' | 'cash' | 'shifts';
 const BOARDS: Record<Board, { label: string; show: (v: number) => string }> = {
   worth: { label: 'Net worth', show: format },
-  cash: { label: 'Polygons', show: format },
+  cash: { label: 'Polys', show: format },
   shifts: { label: 'Shifts worked', show: (v) => `${v.toLocaleString('en-US')} ${v === 1 ? 'shift' : 'shifts'}` }
 };
-const ALIAS: Record<string, Board> = { networth: 'worth', net: 'worth', nw: 'worth', polygons: 'cash', money: 'cash', balance: 'cash', work: 'shifts', jobs: 'shifts' };
+const ALIAS: Record<string, Board> = { networth: 'worth', net: 'worth', nw: 'worth', polygons: 'cash', polys: 'cash', poly: 'cash', money: 'cash', balance: 'cash', work: 'shifts', jobs: 'shifts' };
 
 function scores(ctx: Ctx, guildId: string, board: Board): { id: string; name: string; v: number }[] {
   const players = ctx.db.all<{ user_id: string; name: string | null }>('SELECT user_id, name FROM players WHERE guild_id = ?', guildId);
@@ -116,13 +116,13 @@ export const leaderboard: Command = {
   description: 'The top 10 in this server: net worth, Polygons or shifts',
   system: 'social',
   guildOnly: true,
-  options: [{ name: 'board', type: 'string', description: 'worth, cash or shifts' }],
+  options: [{ name: 'board', type: 'string', description: 'worth, polys or shifts' }],
   run(ctx, args) {
     const guildId = guildOf(ctx);
     me(ctx);
     const raw = String(args.board ?? 'worth').trim().toLowerCase();
     const board = (ALIAS[raw] ?? raw) as Board;
-    if (!BOARDS[board]) throw new GameError('lb.board', 'Choose a board: worth, cash or shifts.');
+    if (!BOARDS[board]) throw new GameError('lb.board', 'Choose a board: worth, polys or shifts.');
     const s = sessions.create(ctx.db, { kind: 'leaderboard', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 10 * 60_000, now: ctx.now });
     return boardView(ctx, guildId, board, s.id);
   }
@@ -171,7 +171,7 @@ export const savings: Command = {
       ...(accts.length ? accts.map((x) => `**#${x.id}** · ${format(x.amount)} for ${x.days} days at ${x.rate_bp / 100}% · returns ${format(x.amount + interestOf(x))} ${discordTime(x.ends_at)}`) : ['No savings accounts open.']),
       '',
       `Plans: ${plans}`,
-      `Cash: ${format(balance(ctx.db, w))}`
+      `Polys: ${format(balance(ctx.db, w))}`
     ], { footer: { text: `${ctx.config.prefix}savings deposit <amount> <days> · ${ctx.config.prefix}savings withdraw <#> closes early, without interest` } })] };
   }
 };

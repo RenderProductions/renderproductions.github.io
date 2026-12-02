@@ -175,7 +175,7 @@ export const collect: Command = {
     const r = collectLoan(ctx.db, m, l, ctx.now);
     if (r.toLender <= 0) return { embeds: [embed('social', `${emojiOr('todd', '🖥️')} Nothing to collect`, [`TODD went through everything <@${borrower}> owns that he's allowed to take. There's nothing there. They still owe you **${format(l.owed)}**, and half of anything they earn still goes to you.`])] };
     receipt(ctx.db, guildId, ctx.user.id, `Collected from ${nameOf(ctx.db, borrower)}`, [['Paid to you', format(r.toLender), '+'], ['Still owed', r.left > 0 ? format(r.left) : 'Nothing: paid in full']]);
-    receipt(ctx.db, guildId, borrower, `${ctx.user.name} collected on your overdue loan`, [['To them', format(r.toLender), '-'], ['Collection fee', format(r.fee), '-'], ['Taken', r.took.join(', ').slice(0, 1000) || 'Cash'], ['Still owed', r.left > 0 ? format(r.left) : 'Nothing']]);
+    receipt(ctx.db, guildId, borrower, `${ctx.user.name} collected on your overdue loan`, [['To them', format(r.toLender), '-'], ['Collection fee', format(r.fee), '-'], ['Taken', r.took.join(', ').slice(0, 1000) || 'Polys'], ['Still owed', r.left > 0 ? format(r.left) : 'Nothing']]);
     awardHere('repo_man');
     return { embeds: [embed('social', `${emojiOr('todd', '🖥️')} Collected`, [
       `TODD shows up at <@${borrower}>'s door with a clipboard. He takes **${r.took.join(', ')}**.`,

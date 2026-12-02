@@ -18,7 +18,7 @@ export function houseBalance(ctx: Ctx): ReplyObject {
   const m = load(ctx.db);
   return { embeds: [embed('wallet', `${ctx.config.name}'s balance`, [
     '🏷️ *The House*', '',
-    `${emojiOr('polygon', '⬡')} **Cash:** ${P(INF)}`,
+    `${emojiOr('polygon', '⬡')} **Polys:** ${P(INF)}`,
     `${emojiOr('savings', '🏦')} **Savings:** ${P(INF)}`,
     `${emojiOr('stonks', '📈')} **Shares:** ${P(INF)}`,
     ...(m?.companies ?? []).map((c) => `-# ${c.name} (${c.id}): ${INF} shares, worth ${P(INF)}`),
@@ -33,7 +33,7 @@ export function houseProfile(ctx: Ctx): ReplyObject {
     color: COLORS.social,
     title: `${ctx.config.name} · *The House*`,
     description: [
-      `**Net worth:** ${P(INF)} · cash ${P(INF)}`,
+      `**Net worth:** ${P(INF)} · Polys ${P(INF)}`,
       '**Job:** owns the place',
       `**Shifts worked:** ${INF} · **Best Rend-Sino hit:** all of them`,
       `**Achievements:** ${INF} of ${ACHIEVEMENTS.length}`,
