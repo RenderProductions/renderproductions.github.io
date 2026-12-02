@@ -18,6 +18,8 @@
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="stylesheet" href="/varandia/tome.css?v=20261202d">
 <style>
+  .chips .chip { min-height: 38px; font-size: 16px; padding: 0 13px; }
+  .chip .n { font: 15px/1 var(--hand); color: var(--faded); }
   .ilist { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: 600px; overflow-y: auto; border-top: 1.5px solid rgba(42, 29, 18, 0.55); border-bottom: 1.5px solid rgba(42, 29, 18, 0.55); }
   .ilist button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px; background: transparent; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); text-align: left; }
   .ilist button:hover { background: rgba(110, 31, 23, 0.07); }
@@ -66,7 +68,11 @@
         <div class="kicker">Chapter XI</div>
         <h1 id="title">The Bestiary</h1>
         <p style="font-size: 17px; margin: 0">The creatures of Varandia: what they look like, how much it takes to bring them down, and how they hunt.</p>
-        <label class="field"><span>Search</span><input type="text" id="q" autocomplete="off" placeholder="hattian…"></label>
+        <div class="chips" id="groups" role="group" aria-label="Kind of creature">
+          <button type="button" class="chip" data-g="own">Varandia’s own <span class="n" id="nOwn"></span></button>
+          <button type="button" class="chip" data-g="srd">Animals <span class="n" id="nSrd"></span></button>
+        </div>
+        <label class="field"><span>Search</span><input type="text" id="q" autocomplete="off" placeholder="wolf…"></label>
         <ul class="ilist" id="list" aria-label="Creatures"></ul>
         <p class="pencil" id="count" aria-live="polite" style="margin: 0"></p>
       </div>
@@ -85,20 +91,21 @@
 <script>
 (function () {
   var T = Tome, D, B, params = new URLSearchParams(location.search);
-  var state = { q: '', pick: params.get('c') || '' };
+  var state = { g: params.get('g') || 'own', q: '', pick: params.get('c') || '' };
 
   function drawList() {
-    var list = B.creatures.filter(function (c) { return !state.q || c.name.toLowerCase().indexOf(state.q) >= 0; });
+    var list = B.creatures.filter(function (c) { return (state.g === 'srd') === !!c.srd && (!state.q || c.name.toLowerCase().indexOf(state.q) >= 0); });
+    T.$$('#groups .chip').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.g === state.g ? 'true' : 'false'); });
     T.$('#list').innerHTML = list.map(function (c) {
       return '<li><button type="button" data-key="' + c.key + '"' + (c.key === state.pick ? ' aria-current="true"' : '') + '><span class="nm"><b>' + T.esc(c.name) + '</b><small>' + T.esc(c.kind || '') + '</small></span><span class="v">' + T.esc(String(c.health)) + ' hp</span></button></li>';
     }).join('');
-    T.$('#count').textContent = list.length + (list.length === 1 ? ' creature' : ' creatures') + (B.creatures.length < 5 ? ' so far' : '');
+    T.$('#count').textContent = list.length + (list.length === 1 ? ' creature' : ' creatures');
   }
   function para(t) { return T.esc(t).split(/\n\s*\n/).map(function (p) { return '<p style="margin:0 0 .6em;font-size:17px">' + p.trim().replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</p>'; }).join(''); }
   function drawCard() {
     var c = B.byKey[state.pick];
     if (!c) {
-      T.$('#card').innerHTML = '<h2 style="font-style:normal;font-size:42px">The Bestiary</h2><p style="font-size:18px">Every creature has its Health and Stamina, and its stats as a range: roll or pick within it when one turns up. Read each one’s habits: most are more dangerous than they look.</p><p class="pencil">pick a creature from the list</p>';
+      T.$('#card').innerHTML = '<h2 style="font-style:normal;font-size:42px">' + (state.g === 'srd' ? 'Animals' : 'Varandia\u2019s own') + '</h2><p class="pencil">pick a creature from the list</p>';
       return;
     }
     var stats = D.stats.map(function (s) {
@@ -108,16 +115,19 @@
     T.$('#card').innerHTML =
       '<div style="font:14px/1 var(--sc);letter-spacing:.12em;color:var(--faded)">' + T.esc(c.kind || 'Creature') + '</div>' +
       '<h2 style="font-style:normal;font-size:46px;margin:0">' + T.esc(c.name) + '</h2>' +
-      '<p style="font-style:italic;font-size:19px;margin:0">' + T.esc(c.look) + '</p>' +
+      (c.look ? '<p style="font-style:italic;font-size:19px;margin:0">' + T.esc(c.look) + '</p>' : '') +
       '<div class="vitals"><div class="inked"><b>' + c.health + '</b><span>Health</span></div><div class="inked"><b>' + c.stamina + '</b><span>Stamina</span></div>' + (c.defense != null ? '<div class="inked"><b>' + T.esc(String(c.defense)) + '</b><span>Defense</span></div>' : '') + '</div>' +
       '<dl class="sblock" style="margin:0">' + stats + '</dl>' +
       (c.statNote ? '<p class="pencil" style="margin:0">' + T.esc(c.statNote) + '</p>' : '') +
-      '<div>' + para(c.text) + '</div>' +
+      (c.speed ? '<p style="margin:0;font-size:16px"><b class="sc">Speed</b> ' + T.esc(c.speed) + '</p>' : '') +
+      (c.text ? '<div>' + para(c.text) + '</div>' : '') +
+      (c.traits && c.traits.length ? '<ul class="atk">' + c.traits.map(function (a) { return '<li><div class="ah"><b>' + T.esc(a.name) + '</b></div><p>' + T.esc(a.text) + '</p></li>'; }).join('') + '</ul>' : '') +
       (c.attacks && c.attacks.length ? '<h3 class="sc" style="margin:4px 0 0;font-size:16px;letter-spacing:.14em;color:var(--faded)">Attacks</h3><ul class="atk">' + c.attacks.map(function (a) {
         return '<li><div class="ah"><b>' + T.esc(a.name) + '</b><span>' + T.esc(a.dice || '') + '</span></div><p>' + T.esc(a.text) + '</p></li>';
-      }).join('') + '</ul>' : '');
+      }).join('') + '</ul>' : '') +
+      (c.srd ? '<div class="inked thin" style="padding:12px 16px"><p style="margin:0;font-size:15px"><b class="sc">Reading D&amp;D creatures.</b> Attacks roll d20 + half the stat against your Defense, and deal the dice shown. A save is your d20 + half the matching stat against the number given. Advantage: roll two d20s and keep the higher; Disadvantage, the lower.</p></div><p style="font-size:13px;color:var(--faded);line-height:1.4;margin:0">' + T.esc(B.credit) + '</p>' : '');
   }
-  function sync() { history.replaceState(null, '', location.pathname + (state.pick ? '?c=' + state.pick : '')); }
+  function sync() { var q = new URLSearchParams(); if (state.g !== 'own') q.set('g', state.g); if (state.pick) q.set('c', state.pick); var t = q.toString(); history.replaceState(null, '', location.pathname + (t ? '?' + t : '')); }
 
   Promise.all([T.data(), fetch('/varandia/bestiary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })]).then(function (r) {
     D = r[0]; B = r[1]; B.byKey = {}; B.creatures.forEach(function (c) { B.byKey[c.key] = c; });
@@ -128,7 +138,10 @@
       state.pick = b.dataset.key; drawList(); drawCard(); sync();
       if (window.innerWidth < 1020) T.$('#card').scrollIntoView({ behavior: 'smooth' });
     });
-    if (!state.pick && B.creatures.length === 1) state.pick = B.creatures[0].key;
+    if (state.pick && B.byKey[state.pick]) state.g = B.byKey[state.pick].srd ? 'srd' : 'own';
+    T.$('#nOwn').textContent = B.creatures.filter(function (c) { return !c.srd; }).length;
+    T.$('#nSrd').textContent = B.creatures.filter(function (c) { return c.srd; }).length;
+    T.$('#groups').addEventListener('click', function (e) { var b = e.target.closest('[data-g]'); if (!b) return; state.g = b.dataset.g; state.pick = ''; drawList(); drawCard(); sync(); });
     drawList(); drawCard();
   }).catch(function () { T.$('#card').innerHTML = '<p>The pages are stuck together. Try reloading.</p>'; });
 })();
