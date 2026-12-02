@@ -80,6 +80,14 @@ c.poly([(6, 18), (1, 15), (2, 21), (7, 21)], 'h')
 c.line(28, 14, 30, 20, 'A'); c.p(29, 16, 'a'); c.p(30, 18, 'a'); c.p(28, 19, 'a')
 add('dove', c, 'under')
 
+# your data: an open folder with papers
+c = C('general')
+c.poly([(3, 8), (12, 8), (14, 11), (28, 11), (28, 26), (3, 26)], 'G'); c.r(3, 8, 12, 9, 'Y')
+c.r(7, 6, 25, 20, 'h'); c.r(7, 6, 25, 6, '1'); c.r(24, 6, 25, 20, 't')
+for y in (9, 12, 15): c.r(10, y, 21, y, 'S')
+c.poly([(2, 14), (29, 14), (27, 27), (4, 27)], 'g'); c.r(2, 14, 29, 15, 'Y'); c.r(4, 26, 27, 27, 'G')
+add('folder', c, 'general')
+
 for k, cv in I.items(): cv.im.resize((128, 128), Image.NEAREST).save(os.path.join(OUT, f'rc_{k}.png'))
 sheet = Image.new('RGBA', (len(I) * 140 + 10, 150), (49, 51, 56, 255))
 for i, (k, cv) in enumerate(I.items()):

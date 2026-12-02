@@ -62,7 +62,7 @@
   "general": {
    "label": "General",
    "emoji": "ℹ️",
-   "count": 9
+   "count": 10
   },
   "admin": {
    "label": "Moderators",
@@ -121,6 +121,18 @@
      "required": false
     }
    ]
+  },
+  {
+   "name": "mydata",
+   "aliases": [
+    "data",
+    "whatdoyouknow",
+    "privacy"
+   ],
+   "description": "Everything the bot keeps about you, and what it's for",
+   "section": "general",
+   "slash": "/mydata",
+   "options": []
   },
   {
    "name": "daily",
@@ -6469,6 +6481,7 @@
   "fishing",
   "fixed",
   "floppy",
+  "folder",
   "fortune_cookie",
   "freight",
   "fuel",
