@@ -35,6 +35,12 @@
   .sblock dt { font: 13px/1 var(--sc); color: var(--faded); letter-spacing: .08em; }
   .sblock dd { margin: 4px 0 0; font: 22px/1 var(--hand); white-space: nowrap; }
   .sblock .hi dd { color: var(--red); }
+  .atk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .atk li { border-top: 1px dashed rgba(42, 29, 18, 0.35); padding: 10px 0 4px; }
+  .atk .ah { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .atk .ah b { font: 400 22px/1.2 var(--fell); }
+  .atk .ah span { font: 22px/1 var(--hand); color: var(--red); white-space: nowrap; }
+  .atk p { margin: 4px 0 0; font-size: 16px; }
   @media (max-width: 560px) { .sblock { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>
 </head>
@@ -103,10 +109,13 @@
       '<div style="font:14px/1 var(--sc);letter-spacing:.12em;color:var(--faded)">' + T.esc(c.kind || 'Creature') + '</div>' +
       '<h2 style="font-style:normal;font-size:46px;margin:0">' + T.esc(c.name) + '</h2>' +
       '<p style="font-style:italic;font-size:19px;margin:0">' + T.esc(c.look) + '</p>' +
-      '<div class="vitals"><div class="inked"><b>' + c.health + '</b><span>Health</span></div><div class="inked"><b>' + c.stamina + '</b><span>Stamina</span></div></div>' +
+      '<div class="vitals"><div class="inked"><b>' + c.health + '</b><span>Health</span></div><div class="inked"><b>' + c.stamina + '</b><span>Stamina</span></div>' + (c.defense != null ? '<div class="inked"><b>' + T.esc(String(c.defense)) + '</b><span>Defense</span></div>' : '') + '</div>' +
       '<dl class="sblock" style="margin:0">' + stats + '</dl>' +
       (c.statNote ? '<p class="pencil" style="margin:0">' + T.esc(c.statNote) + '</p>' : '') +
-      '<div>' + para(c.text) + '</div>';
+      '<div>' + para(c.text) + '</div>' +
+      (c.attacks && c.attacks.length ? '<h3 class="sc" style="margin:4px 0 0;font-size:16px;letter-spacing:.14em;color:var(--faded)">Attacks</h3><ul class="atk">' + c.attacks.map(function (a) {
+        return '<li><div class="ah"><b>' + T.esc(a.name) + '</b><span>' + T.esc(a.dice || '') + '</span></div><p>' + T.esc(a.text) + '</p></li>';
+      }).join('') + '</ul>' : '');
   }
   function sync() { history.replaceState(null, '', location.pathname + (state.pick ? '?c=' + state.pick : '')); }
 
