@@ -72,6 +72,53 @@
   }
 
   // ---------------------------------------------------------------- closing the book onto its cover (and opening it again)
+  // a real book: the left board swings over the spine onto the right page, then the closed book slides to the middle
+  var EASE = 'cubic-bezier(.45,.05,.25,1)';
+  function still() { return !document.body.animate || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function boxAt(el, r, cls, inner) {
+    var d = document.createElement('div'); d.className = cls; d.innerHTML = inner || '';
+    d.style.left = r.left + 'px'; d.style.top = r.top + 'px'; d.style.width = r.width + 'px'; d.style.height = r.height + 'px';
+    document.body.appendChild(d); return d;
+  }
+  function slide(el, from, to, ms) {   // move el (sitting at "to") so it starts at "from"
+    var dx = from.left - to.left, dy = from.top - to.top, sx = from.width / to.width, sy = from.height / to.height;
+    return el.animate([{ transformOrigin: '0 0', transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')' }, { transformOrigin: '0 0', transform: 'none' }], { duration: ms, easing: EASE });
+  }
+  function coverHTML() { var c = document.querySelector('.cover'); return c ? c.innerHTML : ''; }
+  function closeAnim(go, done) {
+    var L = document.querySelector('.page.left'), Rp = document.querySelector('.page.right'), cover = document.querySelector('.cover');
+    if (still() || !L || !Rp) { go(); done(); return; }
+    var l = L.getBoundingClientRect(), r = Rp.getBoundingClientRect();
+    if (Math.abs(l.top - r.top) > 4) {   // pages stacked on a phone: just fold away
+      go(); cover.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE }); done(); return;
+    }
+    var flap = boxAt(null, l, 'tome-flap', '<div class="flap-paper"></div><div class="flap-cover cover-look">' + coverHTML() + '</div>');
+    document.body.classList.add('folding'); rustle();
+    var a = flap.animate([{ transform: 'perspective(2600px) rotateY(0deg)' }, { transform: 'perspective(2600px) rotateY(-180deg)' }], { duration: 760, easing: EASE, fill: 'forwards' });
+    a.onfinish = function () {
+      document.body.classList.remove('folding'); go();
+      var c = cover.getBoundingClientRect();
+      flap.remove();
+      slide(cover, r, c, 420).onfinish = done;
+    };
+  }
+  function openAnim(go, done) {
+    var cover = document.querySelector('.cover');
+    if (still() || !cover) { go(); done(); return; }
+    var c = cover.getBoundingClientRect();
+    go();   // the spread is back; work out where its pages sit
+    var L = document.querySelector('.page.left'), Rp = document.querySelector('.page.right');
+    var l = L.getBoundingClientRect(), r = Rp.getBoundingClientRect();
+    if (Math.abs(l.top - r.top) > 4) { document.querySelector('.spread').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); done(); return; }
+    document.body.classList.add('folding');
+    var ghost = boxAt(null, r, 'tome-ghost cover-look', coverHTML());
+    slide(ghost, c, r, 380).onfinish = function () {
+      ghost.remove(); rustle();
+      var flap = boxAt(null, l, 'tome-flap', '<div class="flap-paper"></div><div class="flap-cover cover-look">' + coverHTML() + '</div>');
+      var a = flap.animate([{ transform: 'perspective(2600px) rotateY(-180deg)' }, { transform: 'perspective(2600px) rotateY(0deg)' }], { duration: 760, easing: EASE, fill: 'forwards' });
+      a.onfinish = function () { document.body.classList.remove('folding'); flap.remove(); L.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220 }); done(); };
+    };
+  }
   function isContents() { return location.pathname.replace(/index\.html$/, '') === '/varandia/'; }
   function makeCover(bar) {
     var book = document.querySelector('main.book');
@@ -85,14 +132,15 @@
       paint(); return;
     }
     var cover = document.createElement('div');
-    cover.className = 'cover'; cover.setAttribute('role', 'button'); cover.tabIndex = 0; cover.setAttribute('aria-label', 'Open the book');
+    cover.className = 'cover cover-look'; cover.setAttribute('role', 'button'); cover.tabIndex = 0; cover.setAttribute('aria-label', 'Open the book');
     cover.innerHTML = '<div class="cv-frame"><span class="cv-the">The</span><span class="cv-title">Story of Varandia</span>' +
       '<svg class="cv-rune" viewBox="0 0 280 280" aria-hidden="true" fill="none"><circle cx="140" cy="140" r="128" stroke-width="2.5"/><circle cx="140" cy="140" r="112" stroke-width="1.2"/><circle cx="140" cy="140" r="62" stroke-width="2"/><path d="M140 28 L237 196 L43 196 Z" stroke-width="1.8"/><path d="M140 252 L43 84 L237 84 Z" stroke-width="1.2"/><path d="M140 12v16M140 252v16M12 140h16M252 140h16M49 49l11 11M220 220l11 11M231 49l-11 11M60 220l-11 11" stroke-width="2"/></svg>' +
       '<span class="cv-by">Grahnt Falzey</span></div>';
     book.insertBefore(cover, book.firstChild);
+    var moving = false;
     var setShut = function (shut, animate) {
       var go = function () { document.body.classList.toggle('closed', shut); paint(); };
-      if (animate && Tome.flip) Tome.flip(go, shut); else go();
+      if (animate && !moving) { moving = true; (shut ? closeAnim : openAnim)(go, function () { moving = false; }); } else if (!moving) go();
       try { history.replaceState(null, '', location.pathname + location.search + (shut ? '#closed' : '')); } catch (e) {}
       if (!shut) setTimeout(function () { var h = document.querySelector('.page.left h1'); if (h) h.setAttribute('tabindex', '-1'); }, 0);
     };
