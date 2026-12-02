@@ -18,7 +18,7 @@
     "sta": "1–4"
    },
    "statNote": "Older Hattian are sharper: the older the creature, the higher its Intelligence.",
-   "text": "Hattian work like a pseudo-hivemind, often grouping together to overwhelm their prey.\n\nAlone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma.",
+   "text": "Hattian work like a pseudo-hivemind, often grouping together to overwhelm their prey.\n\nAlone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma (Bludgeoning).",
    "defense": "4–8",
    "attacks": [
     {
@@ -28,8 +28,8 @@
     },
     {
      "name": "Charge",
-     "dice": "1d4 Blunt",
-     "text": "The Hattian runs at you as fast as it can and slams into your body for 1d4 Blunt damage."
+     "dice": "1d4 Bludgeoning",
+     "text": "The Hattian runs at you as fast as it can and slams into your body for 1d4 Bludgeoning damage."
     },
     {
      "name": "Call of the Mind",
