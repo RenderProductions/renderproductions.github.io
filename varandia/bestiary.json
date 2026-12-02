@@ -18,7 +18,7 @@
     "sta": "1–4"
    },
    "statNote": "Older Hattian are sharper: the older the creature, the higher its Intelligence.",
-   "text": "Hattian work like a pseudo-hivemind, often grouping together to overwhelm their prey.\n\nAlone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma (Bludgeoning).",
+   "text": "Hattian work like a pseudo-hivemind, grouping together to overwhelm their prey. Alone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma.",
    "defense": "4–8",
    "attacks": [
     {
@@ -45,7 +45,7 @@
    "key": "lookalike",
    "name": "The Lookalike",
    "kind": "Stalker",
-   "look": "A humanoid figure without any major identifiers.",
+   "look": "A humanoid figure without any major identifiers, and an impeccable mimic.",
    "health": "38–59",
    "stamina": "48–50",
    "defense": "15–18",
@@ -68,14 +68,14 @@
     "sta"
    ],
    "statNote": "Its stats start at a flat 1. As it learns what its target does, it copies their stat profile, until it matches them as closely as it can.",
-   "text": "Its gimmick is impeccable impersonation.\n\nThe Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
+   "text": "The Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
   },
   {
    "key": "forgotten",
    "name": "The Forgotten",
    "kind": "Dormant",
    "draft": true,
-   "look": "Something that survived being Erased. Its shape is hard to hold in your mind: the edges keep sliding, as if the world is still trying to unmake it.",
+   "look": "Its shape is hard to hold in your mind: the edges keep sliding, as if the world is still trying to unmake it.",
    "health": "45–60",
    "stamina": 40,
    "defense": "13–15",
@@ -92,7 +92,7 @@
     "cha"
    ],
    "statNote": "Charisma 1: nobody remembers it well enough to be swayed by it.",
-   "text": "Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are mostly passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past without ever noticing them. They only stir when they're disturbed.",
+   "text": "It survived being Erased. Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past them. They only stir when disturbed.",
    "attacks": [
     {
      "name": "Out of Mind",
@@ -102,7 +102,7 @@
     {
      "name": "Unmaking Touch",
      "dice": "2d8 Force",
-     "text": "Only if it's disturbed. Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
+     "text": "Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
     }
    ]
   },
@@ -124,14 +124,14 @@
     "per": "3–5",
     "sta": "1"
    },
-   "text": "The last remnant of the long-extinct Lunians.\n\nThe moth is entirely passive. It never attacks."
+   "text": "The last remnant of the long-extinct Lunians. Entirely passive."
   },
   {
    "key": "frostkit",
    "name": "Frostkit",
    "kind": "Pack creature",
    "draft": true,
-   "look": "A small white snow fox from the Glacian north, all fluff, black button eyes and attitude.",
+   "look": "A small white snow fox from the Glacian north, all fluff and black button eyes.",
    "health": "4–6",
    "stamina": 4,
    "defense": "6–9",
@@ -144,7 +144,7 @@
     "per": "3–5",
     "sta": "1–4"
    },
-   "text": "An arrogant little fox. Alone, a Frostkit is all bark. Frostkits run like a pack of wolves: they circle, test and wear their prey down, and the boldest bite first.",
+   "text": "An arrogant little fox. Frostkits run like a pack of wolves: they circle, test and wear their prey down, and the boldest bite first.",
    "attacks": [
     {
      "name": "Nip",
@@ -176,7 +176,7 @@
     "per": "2–4",
     "sta": "1–2"
    },
-   "text": "A dangerous little creature. Hard to hit and easy to miss, and one bite is all it takes.",
+   "text": "A dangerous little creature: easy to miss, hard to hit, and one bite is all it takes.",
    "attacks": [
     {
      "name": "Paralysing Bite",
@@ -203,7 +203,7 @@
     "per": "3–5",
     "sta": "6–8"
    },
-   "text": "An artificial beast, made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nA Steelmonger always starts the fight: the moment one sees the party, combat begins and everyone rolls initiative.",
+   "text": "Made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nThe moment a Steelmonger sees the party, combat begins and everyone rolls initiative.",
    "attacks": [
     {
      "name": "Trample",
