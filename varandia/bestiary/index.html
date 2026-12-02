@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bestiary | Story of Varandia</title>
+<meta name="description" content="The creatures of Story of Varandia: what they look like, how tough they are, and how they hunt.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Render Productions">
+<meta property="og:title" content="The Bestiary | Story of Varandia">
+<meta property="og:description" content="The creatures of Varandia, and how they hunt.">
+<meta property="og:url" content="https://renderproductions.github.io/varandia/bestiary/">
+<meta property="og:image" content="https://renderproductions.github.io/og/varandia-bestiary.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#3a2214">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="/varandia/tome.css">
+<style>
+  .ilist { list-style: none; margin: 0; padding: 0 6px 0 0; max-height: 600px; overflow-y: auto; border-top: 1.5px solid rgba(42, 29, 18, 0.55); border-bottom: 1.5px solid rgba(42, 29, 18, 0.55); }
+  .ilist button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 4px 6px; background: transparent; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); text-align: left; }
+  .ilist button:hover { background: rgba(110, 31, 23, 0.07); }
+  .ilist button[aria-current="true"] { background: rgba(110, 31, 23, 0.13); }
+  .ilist .nm { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .ilist .nm b { font: 400 18px/1.2 var(--fell); }
+  .ilist .nm small { font: 13px/1.2 var(--sc); color: var(--faded); }
+  .ilist .v { font: 20px/1 var(--hand); color: var(--red); white-space: nowrap; }
+  .vitals { display: flex; gap: 14px; }
+  .vitals .inked { flex: 1; padding: 10px 14px; display: flex; flex-direction: column; align-items: center; }
+  .vitals b { font: 400 36px/1 var(--fell); }
+  .vitals span { font: 13px/1.2 var(--sc); color: var(--faded); letter-spacing: .08em; }
+  .sblock { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; }
+  .sblock div { border-top: 1.5px solid rgba(42, 29, 18, 0.55); padding-top: 6px; }
+  .sblock dt { font: 13px/1 var(--sc); color: var(--faded); letter-spacing: .08em; }
+  .sblock dd { margin: 4px 0 0; font: 22px/1 var(--hand); white-space: nowrap; }
+  .sblock .hi dd { color: var(--red); }
+  .atk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .atk li { border-top: 1px dashed rgba(42, 29, 18, 0.35); padding: 10px 0 4px; }
+  .atk .ah { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .atk .ah b { font: 400 22px/1.2 var(--fell); }
+  .atk .ah span { font: 22px/1 var(--hand); color: var(--red); white-space: nowrap; }
+  .atk p { margin: 4px 0 0; font-size: 16px; }
+  @media (max-width: 560px) { .sblock { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+</style>
+</head>
+<body class="tome">
+
+<div class="desk-bar">
+  <a href="/">← Render Productions</a>
+  <a href="/varandia/">Story of Varandia</a>
+  <span class="beta">beta: the rules are still being written</span>
+</div>
+
+<main class="book">
+  <nav class="ribbons" aria-label="Bookmarks">
+    <a href="/varandia/" style="--rib:#6e1f17">Contents</a>
+    <a href="/varandia/races/" style="--rib:#2f4a3a">Races</a>
+    <a href="/varandia/spells/" style="--rib:#3e3466">Spells</a>
+    <a href="/varandia/characters/" style="--rib:#8a6a2a">Characters</a>
+  </nav>
+  <div class="spread">
+
+    <section class="page left" aria-labelledby="title">
+      <div class="leaf" style="gap: 20px">
+        <div class="kicker">Chapter XI</div>
+        <h1 id="title">The Bestiary</h1>
+        <p style="font-size: 17px; margin: 0">The creatures of Varandia: what they look like, how much it takes to bring them down, and how they hunt.</p>
+        <label class="field"><span>Search</span><input type="text" id="q" autocomplete="off" placeholder="hattian…"></label>
+        <ul class="ilist" id="list" aria-label="Creatures"></ul>
+        <p class="pencil" id="count" aria-live="polite" style="margin: 0"></p>
+      </div>
+      <span class="folio">— 21 —</span>
+    </section>
+
+    <section class="page right" aria-live="polite">
+      <div class="leaf" id="card" style="gap: 18px"><p class="pencil">pick a creature</p></div>
+      <span class="folio">— 22 —</span>
+    </section>
+
+  </div>
+</main>
+
+<script src="/varandia/tome.js?v=20261202a"></script>
+<script>
+(function () {
+  var T = Tome, D, B, params = new URLSearchParams(location.search);
+  var state = { q: '', pick: params.get('c') || '' };
+
+  function drawList() {
+    var list = B.creatures.filter(function (c) { return !state.q || c.name.toLowerCase().indexOf(state.q) >= 0; });
+    T.$('#list').innerHTML = list.map(function (c) {
+      return '<li><button type="button" data-key="' + c.key + '"' + (c.key === state.pick ? ' aria-current="true"' : '') + '><span class="nm"><b>' + T.esc(c.name) + '</b><small>' + T.esc(c.kind || '') + '</small></span><span class="v">' + T.esc(String(c.health)) + ' hp</span></button></li>';
+    }).join('');
+    T.$('#count').textContent = list.length + (list.length === 1 ? ' creature' : ' creatures') + (B.creatures.length < 5 ? ' so far' : '');
+  }
+  function para(t) { return T.esc(t).split(/\n\s*\n/).map(function (p) { return '<p style="margin:0 0 .6em;font-size:17px">' + p.trim().replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</p>'; }).join(''); }
+  function drawCard() {
+    var c = B.byKey[state.pick];
+    if (!c) {
+      T.$('#card').innerHTML = '<h2 style="font-style:normal;font-size:42px">The Bestiary</h2><p style="font-size:18px">Every creature has its Health and Stamina, and its stats as a range: roll or pick within it when one turns up. Read each one’s habits: most are more dangerous than they look.</p><p class="pencil">pick a creature from the list</p>';
+      return;
+    }
+    var stats = D.stats.map(function (s) {
+      var v = c.stats && c.stats[s.key] != null ? c.stats[s.key] : '—', hi = c.statHi && c.statHi.indexOf(s.key) >= 0;
+      return '<div' + (hi ? ' class="hi"' : '') + '><dt>' + T.esc(s.short || s.name) + '</dt><dd>' + T.esc(String(v)) + '</dd></div>';
+    }).join('');
+    T.$('#card').innerHTML =
+      '<div style="font:14px/1 var(--sc);letter-spacing:.12em;color:var(--faded)">' + T.esc(c.kind || 'Creature') + '</div>' +
+      '<h2 style="font-style:normal;font-size:46px;margin:0">' + T.esc(c.name) + '</h2>' +
+      '<p style="font-style:italic;font-size:19px;margin:0">' + T.esc(c.look) + '</p>' +
+      '<div class="vitals"><div class="inked"><b>' + c.health + '</b><span>Health</span></div><div class="inked"><b>' + c.stamina + '</b><span>Stamina</span></div>' + (c.defense != null ? '<div class="inked"><b>' + T.esc(String(c.defense)) + '</b><span>Defense</span></div>' : '') + '</div>' +
+      '<dl class="sblock" style="margin:0">' + stats + '</dl>' +
+      (c.statNote ? '<p class="pencil" style="margin:0">' + T.esc(c.statNote) + '</p>' : '') +
+      '<div>' + para(c.text) + '</div>' +
+      (c.attacks && c.attacks.length ? '<h3 class="sc" style="margin:4px 0 0;font-size:16px;letter-spacing:.14em;color:var(--faded)">Attacks</h3><ul class="atk">' + c.attacks.map(function (a) {
+        return '<li><div class="ah"><b>' + T.esc(a.name) + '</b><span>' + T.esc(a.dice || '') + '</span></div><p>' + T.esc(a.text) + '</p></li>';
+      }).join('') + '</ul>' : '');
+  }
+  function sync() { history.replaceState(null, '', location.pathname + (state.pick ? '?c=' + state.pick : '')); }
+
+  Promise.all([T.data(), fetch('/varandia/bestiary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })]).then(function (r) {
+    D = r[0]; B = r[1]; B.byKey = {}; B.creatures.forEach(function (c) { B.byKey[c.key] = c; });
+    B.creatures.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    T.$('#q').addEventListener('input', function () { state.q = this.value.trim().toLowerCase(); drawList(); });
+    T.$('#list').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-key]'); if (!b) return;
+      state.pick = b.dataset.key; drawList(); drawCard(); sync();
+      if (window.innerWidth < 1020) T.$('#card').scrollIntoView({ behavior: 'smooth' });
+    });
+    if (!state.pick && B.creatures.length === 1) state.pick = B.creatures[0].key;
+    drawList(); drawCard();
+  }).catch(function () { T.$('#card').innerHTML = '<p>The pages are stuck together. Try reloading.</p>'; });
+})();
+</script>
+<script src="/rv.js" defer></script>
+</body>
+</html>

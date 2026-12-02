@@ -93,7 +93,7 @@
   // Going from chapter to chapter (and between spreads on one page) turns the page: the right-hand
   // page lifts and folds over the spine, and the new left-hand page lands. Two-page layouts only;
   // nothing moves for people who ask for less motion, or in browsers without view transitions.
-  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'sheet'];
+  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'bestiary', 'sheet'];
   function chapterOf(url) { var m = String(url || '').match(/\/varandia\/([^\/?#]*)/); return m ? ORDER.indexOf(m[1]) : -1; }
   function turnable() { return window.matchMedia && matchMedia('(min-width: 1021px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function nameSpread(on) {
@@ -119,7 +119,7 @@
   // between pages: the old page names its spread, the new page decides which way the leaf turns
   // ← → (and a swipe on phones) turn the pages. A page can handle the turn itself first:
   // Tome.pager = { prev: fn, next: fn }, each returning true if it turned (the sheet's tabs, the builder's steps).
-  var CHAPTERS = ['/varandia/', '/varandia/races/', '/varandia/classes/', '/varandia/stats/', '/varandia/magic/', '/varandia/spells/', '/varandia/items/', '/varandia/characters/', '/varandia/builder/', '/varandia/campaigns/'];
+  var CHAPTERS = ['/varandia/', '/varandia/races/', '/varandia/classes/', '/varandia/stats/', '/varandia/magic/', '/varandia/spells/', '/varandia/items/', '/varandia/characters/', '/varandia/builder/', '/varandia/campaigns/', '/varandia/bestiary/'];
   function turnChapter(dir) {
     if (Tome.pager && Tome.pager[dir] && Tome.pager[dir]()) return;
     var here = location.pathname.replace(/index\.html$/, '');
