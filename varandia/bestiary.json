@@ -1,5 +1,5 @@
 {
- "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, defense (number or range), stats (a number or a range per stat key; statNote explains any), text (how it behaves; blank lines split paragraphs), attacks [{name, dice, text}].",
+ "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, defense (number or range), stats (a number or a range per stat key; statNote explains any; statHi lists stats to mark in red), text (how it behaves; blank lines split paragraphs), attacks [{name, dice, text}].",
  "creatures": [
   {
    "key": "hattian",
@@ -35,6 +35,197 @@
      "name": "Call of the Mind",
      "dice": "1d4 Psychic",
      "text": "The Hattian lets out a sound wave for three turns to tell other Hattian where it is. You take 1d4 Psychic damage each turn. On its third turn, up to 3 more Hattian join the fight."
+    }
+   ],
+   "statHi": [
+    "int"
+   ]
+  },
+  {
+   "key": "lookalike",
+   "name": "The Lookalike",
+   "kind": "Stalker",
+   "look": "A humanoid figure without any major identifiers.",
+   "health": "38–59",
+   "stamina": "48–50",
+   "defense": "15–18",
+   "stats": {
+    "str": "1",
+    "dur": "1",
+    "spd": "1",
+    "cha": "1",
+    "int": "1",
+    "per": "1",
+    "sta": "1"
+   },
+   "statHi": [
+    "str",
+    "dur",
+    "spd",
+    "cha",
+    "int",
+    "per",
+    "sta"
+   ],
+   "statNote": "Its stats start at a flat 1. As it learns what its target does, it copies their stat profile, until it matches them as closely as it can.",
+   "text": "Its gimmick is impeccable impersonation.\n\nThe Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
+  },
+  {
+   "key": "forgotten",
+   "name": "The Forgotten",
+   "kind": "Chaos-touched",
+   "draft": true,
+   "look": "Something that survived being Erased. Its shape is hard to hold in your mind: the edges keep sliding, as if the world is still trying to unmake it.",
+   "health": "45–60",
+   "stamina": 40,
+   "defense": "13–15",
+   "stats": {
+    "str": "4–7",
+    "dur": "5–8",
+    "spd": "3–6",
+    "cha": "1",
+    "int": "3–6",
+    "per": "6–9",
+    "sta": "6–9"
+   },
+   "statHi": [
+    "cha"
+   ],
+   "statNote": "Charisma 1: nobody remembers it well enough to be swayed by it.",
+   "text": "Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nIt doesn't hunt so much as linger, and it hates being looked at.",
+   "attacks": [
+    {
+     "name": "Out of Mind",
+     "dice": "Int save vs 14",
+     "text": "At the end of each of your turns, if you can't see it, make an Intelligence save. On a failure you forget it was ever there: you won't attack it or warn anyone about it until something reminds you."
+    },
+    {
+     "name": "Unmaking Touch",
+     "dice": "2d8 Force",
+     "text": "Its touch peels at you the way Erase peeled at it: 2d8 Force damage. Something about you (the GM picks) goes fuzzy in everyone's memory for an hour."
+    }
+   ]
+  },
+  {
+   "key": "lunian-moth",
+   "name": "Lunian Moth",
+   "kind": "Echo",
+   "draft": true,
+   "look": "A huge, pale moth, its wings as wide as a man is tall, patterned like faces.",
+   "health": "20–30",
+   "stamina": 25,
+   "defense": "10–12",
+   "stats": {
+    "str": "2–4",
+    "dur": "2–4",
+    "spd": "6–9",
+    "cha": "4–6",
+    "int": "3–5",
+    "per": "7–9",
+    "sta": "5–8"
+   },
+   "text": "They only appear where the Lunians died in the Great War. They don't attack unless they're attacked, and they seem to want to be seen.\n\nA sad, eerie fight more than a hard one.",
+   "attacks": [
+    {
+     "name": "Last Memories",
+     "dice": "2d6 Psychic",
+     "text": "Its wings open and show the Lunians' last moments. Everyone who can see it makes a Perception save against 13. On a failure they take 2d6 Psychic damage and spend their next turn weeping or frozen."
+    },
+    {
+     "name": "Moonlit Dust",
+     "dice": "Blinded",
+     "text": "A beat of its wings throws pale dust in a 10-foot cone. Anyone in it is Blinded until the end of their next turn."
+    }
+   ]
+  },
+  {
+   "key": "frostkit",
+   "name": "Frostkit",
+   "kind": "Pack creature",
+   "draft": true,
+   "look": "A small white snow fox from the Glacian north, all fluff and black button eyes. Cute, until there are six of them.",
+   "health": "4–6",
+   "stamina": 4,
+   "defense": "6–9",
+   "stats": {
+    "str": "1–3",
+    "dur": "1–4",
+    "spd": "4–7",
+    "cha": "1–4",
+    "int": "1–4",
+    "per": "3–5",
+    "sta": "1–4"
+   },
+   "text": "Like the Hattian, a Frostkit alone is harmless. They hunt in packs, circling until their prey is buried.",
+   "attacks": [
+    {
+     "name": "Nip",
+     "dice": "1d4 Piercing",
+     "text": "A quick bite at the ankles."
+    },
+    {
+     "name": "Bury",
+     "dice": "1d4 Cold",
+     "text": "If three or more Frostkit are next to you, they kick snow over you. You're buried: your movement is 0 and you take 1d4 Cold damage each turn until you or an ally use an action to dig you out."
+    }
+   ]
+  },
+  {
+   "key": "flora-tick",
+   "name": "Flora-tick",
+   "kind": "Parasite",
+   "draft": true,
+   "look": "A green tick the size of a thumbnail, with a tiny leaf on its back. Found in the Floralian forests.",
+   "health": 2,
+   "stamina": 2,
+   "defense": "10–12",
+   "stats": {
+    "str": "1",
+    "dur": "1–2",
+    "spd": "3–5",
+    "cha": "1",
+    "int": "1",
+    "per": "2–4",
+    "sta": "1–2"
+   },
+   "text": "Hard to hit and easy to miss. Its bite carries something that makes you, very briefly, a true believer.",
+   "attacks": [
+    {
+     "name": "Bite of Faith",
+     "dice": "1 Piercing",
+     "text": "1 Piercing damage, and you make a Perception save against 12. On a failure you spend your next turn praying to the Tree of Wisdom. Floralians are unaffected: they already believe."
+    }
+   ]
+  },
+  {
+   "key": "steelmonger",
+   "name": "Steelmonger",
+   "kind": "War beast",
+   "draft": true,
+   "look": "A huge armoured beast the size of a carriage, plated like a crab. Escaped ones still carry rusted Imperial saddles and a cannon or two.",
+   "health": "90–120",
+   "stamina": 60,
+   "defense": "16–18",
+   "stats": {
+    "str": "8–10",
+    "dur": "8–10",
+    "spd": "2–4",
+    "cha": "1–2",
+    "int": "2–3",
+    "per": "3–5",
+    "sta": "6–8"
+   },
+   "text": "The Imperium Homini tried to tame them as war mounts. Some escaped, and they remember who put the saddles on.",
+   "attacks": [
+    {
+     "name": "Trample",
+     "dice": "2d8 Bludgeoning",
+     "text": "It charges in a straight line. Everything in its path takes 2d8 Bludgeoning damage and is knocked prone."
+    },
+    {
+     "name": "Rusted Cannon",
+     "dice": "3d10 Bludgeoning",
+     "text": "One of its old saddle cannons still fires: 3d10 Bludgeoning to one target. It takes a turn to reload, and on a natural 1 it backfires into the Steelmonger instead."
     }
    ]
   }

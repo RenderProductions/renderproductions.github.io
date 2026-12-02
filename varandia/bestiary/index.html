@@ -90,7 +90,7 @@
   function drawList() {
     var list = B.creatures.filter(function (c) { return !state.q || c.name.toLowerCase().indexOf(state.q) >= 0; });
     T.$('#list').innerHTML = list.map(function (c) {
-      return '<li><button type="button" data-key="' + c.key + '"' + (c.key === state.pick ? ' aria-current="true"' : '') + '><span class="nm"><b>' + T.esc(c.name) + '</b><small>' + T.esc(c.kind || '') + '</small></span><span class="v">' + c.health + ' hp</span></button></li>';
+      return '<li><button type="button" data-key="' + c.key + '"' + (c.key === state.pick ? ' aria-current="true"' : '') + '><span class="nm"><b>' + T.esc(c.name) + '</b><small>' + T.esc(c.kind || '') + '</small></span><span class="v">' + T.esc(String(c.health)) + ' hp</span></button></li>';
     }).join('');
     T.$('#count').textContent = list.length + (list.length === 1 ? ' creature' : ' creatures') + (B.creatures.length < 5 ? ' so far' : '');
   }
@@ -102,7 +102,7 @@
       return;
     }
     var stats = D.stats.map(function (s) {
-      var v = c.stats && c.stats[s.key] != null ? c.stats[s.key] : '—', hi = /int/.test(s.key) && c.statNote;
+      var v = c.stats && c.stats[s.key] != null ? c.stats[s.key] : '—', hi = c.statHi && c.statHi.indexOf(s.key) >= 0;
       return '<div' + (hi ? ' class="hi"' : '') + '><dt>' + T.esc(s.short || s.name) + '</dt><dd>' + T.esc(String(v)) + '</dd></div>';
     }).join('');
     T.$('#card').innerHTML =
