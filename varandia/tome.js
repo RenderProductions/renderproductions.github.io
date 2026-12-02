@@ -215,18 +215,22 @@
         stamina: (sp.stamina != null ? sp.stamina : lv === 0 ? r.cantripStamina : r.staminaPerLevel * lv) + (at - lv) * (r.upcastStamina || 2), blood: 0,
         need: Math.max(r.needBase + lv, need), chaotic: ch,
         fail: sp.fail || (lv === 0 ? r.failCantrip : lv + r.failDie),
-        at: at, dice: Tome.spellDice(sp, at)
+        at: at, dice: Tome.spellDice(sp, at, c)
       };
     }
     if (c && c.cls && sp.classes && sp.classes.indexOf(c.cls) >= 0) { out.need -= (d.classRules || {}).classListNeed || 0; out.favored = true; }
+    if (sp.noRoll) { out.need = '—'; out.noRoll = true; out.chaotic = false; }   // always works: no d20 at all
     return out;
   };
   /** The highest level a spell can be cast at: the caster's own level (at least the spell's). */
   Tome.maxCastLevel = function (c, sp) { return sp.level > 0 ? Math.max(sp.level, Math.min(20, (c && c.level) || sp.level)) : 0; };
   /** A spell's dice at a cast level: { expr: "4d6", what: "Fire", heal: false } (null if it has none we can read).
       The dice added per level come from "scale", or D&D's "increases by 1d6 for each spell slot level above 1". */
-  Tome.spellDice = function (sp, at) {
-    var src = sp.heal || sp.damage, m = src && String(src).match(/^(\d+)d(\d+)\s*([+-]\s*\d+)?\s*(.*)$/);
+  Tome.spellDice = function (sp, at, c) {
+    var src = sp.heal || sp.damage;
+    // dice that grow with the caster's own level: "byLevel": [[5, "3d4"], [12, "6d4"]]
+    if (sp.byLevel) sp.byLevel.forEach(function (b) { if (((c && c.level) || 1) >= b[0]) src = b[1]; });
+    var m = src && String(src).match(/^(\d+)d(\d+)\s*([+-]\s*\d+)?\s*(.*)$/);
     if (!m) return null;
     var n = +m[1], sides = +m[2], mod = (m[3] || '').replace(/\s/g, ''), what = sp.heal ? (sp.healWhat || 'Health') : m[4];
     var per = sp.scale || ((String(sp.higher || '').match(/increases by (\d+d\d+) for each (?:spell slot )?level above/i) || [])[1]), extra = '';
