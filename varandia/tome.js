@@ -219,11 +219,14 @@
       };
     }
     if (c && c.cls && sp.classes && sp.classes.indexOf(c.cls) >= 0) { out.need -= (d.classRules || {}).classListNeed || 0; out.favored = true; }
+    if (sp.need != null && !sp.own) { out.need = sp.need; out.favored = false; }   // a fixed Need: no class or level discounts
+    if (sp.failDamage) { out.fail = sp.failDamage; out.failAlways = true; }       // any miss backfires, not just a natural 1
+    if (sp.minLevel) out.minLevel = sp.minLevel;
     if (sp.noRoll) { out.need = '—'; out.noRoll = true; out.chaotic = false; }   // always works: no d20 at all
     return out;
   };
   /** The highest level a spell can be cast at: the caster's own level (at least the spell's). */
-  Tome.maxCastLevel = function (c, sp) { return sp.level > 0 ? Math.max(sp.level, Math.min(20, (c && c.level) || sp.level)) : 0; };
+  Tome.maxCastLevel = function (c, sp) { return sp.minLevel || sp.need != null ? sp.level : sp.level > 0 ? Math.max(sp.level, Math.min(20, (c && c.level) || sp.level)) : 0; };
   /** A spell's dice at a cast level: { expr: "4d6", what: "Fire", heal: false } (null if it has none we can read).
       The dice added per level come from "scale", or D&D's "increases by 1d6 for each spell slot level above 1". */
   Tome.spellDice = function (sp, at, c) {
