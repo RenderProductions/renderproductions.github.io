@@ -181,7 +181,7 @@
     {
      "name": "Paralysing Bite",
      "dice": "1d12 Poison",
-     "text": "One bite paralyses you and deals 1d12 Poison damage."
+     "text": "One bite paralyses you and deals 1d12 Poison damage. You stay paralysed until the tick is pulled off you, or someone casts Draw the Venom on you."
     }
    ]
   },
@@ -203,7 +203,7 @@
     "per": "3–5",
     "sta": "6–8"
    },
-   "text": "An artificial beast, made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nA Steelmonger always starts the fight.",
+   "text": "An artificial beast, made by the Imperium Homini to serve in the Great War. Bloodshed kept them tame. When the war ended and the bloodshed stopped, they went rampant and broke free.\n\nA Steelmonger always starts the fight: the moment one sees the party, combat begins and everyone rolls initiative.",
    "attacks": [
     {
      "name": "Trample",
