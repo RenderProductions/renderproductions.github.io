@@ -23,13 +23,13 @@
    "attacks": [
     {
      "name": "Bite",
-     "dice": "1d4",
-     "text": "The Hattian rips its face open, revealing rows of sharp teeth, and sinks them into your flesh for 1d4 damage. Then it starts eating away at you: 1d6 Poison damage every turn until you manage to remove it."
+     "dice": "1d4 Piercing",
+     "text": "The Hattian rips its face open, revealing rows of sharp teeth, and sinks them into your flesh for 1d4 Piercing damage. Then it starts eating away at you: 1d6 Poison damage every turn until you manage to remove it."
     },
     {
      "name": "Charge",
-     "dice": "1d4",
-     "text": "The Hattian runs at you as fast as it can and slams into your body for 1d4 damage."
+     "dice": "1d4 Blunt",
+     "text": "The Hattian runs at you as fast as it can and slams into your body for 1d4 Blunt damage."
     },
     {
      "name": "Call of the Mind",
