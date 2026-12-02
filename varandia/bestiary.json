@@ -17,7 +17,6 @@
     "per": "1–4",
     "sta": "1–4"
    },
-   "statNote": "Older Hattian are sharper: the older the creature, the higher its Intelligence.",
    "text": "Hattian work like a pseudo-hivemind, grouping together to overwhelm their prey. Alone, a Hattian is easy prey. Together, they're a terrifying predator.\n\nMost of their attacks are blunt force trauma.",
    "defense": "4–8",
    "attacks": [
@@ -36,9 +35,6 @@
      "dice": "1d4 Psychic",
      "text": "The Hattian lets out a sound wave for three turns to tell other Hattian where it is. You take 1d4 Psychic damage each turn. On its third turn, up to 3 more Hattian join the fight."
     }
-   ],
-   "statHi": [
-    "int"
    ]
   },
   {
@@ -58,17 +54,7 @@
     "per": "1",
     "sta": "1"
    },
-   "statHi": [
-    "str",
-    "dur",
-    "spd",
-    "cha",
-    "int",
-    "per",
-    "sta"
-   ],
-   "statNote": "Its stats start at a flat 1. As it learns what its target does, it copies their stat profile, until it matches them as closely as it can.",
-   "text": "The Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
+   "text": "The Lookalike chooses one person to stalk, kill, and replace. It studies its target for months, analysing everything they do, how they act, what they say.\n\nIts stats start at a flat 1. As it learns what its target does, it copies their stat profile, until it matches them as closely as it can.\n\nWhen it finally attacks, the kill is almost guaranteed. Only one person has ever survived."
   },
   {
    "key": "forgotten",
@@ -88,10 +74,6 @@
     "per": "6–9",
     "sta": "6–9"
    },
-   "statHi": [
-    "cha"
-   ],
-   "statNote": "Charisma 1: nobody remembers it well enough to be swayed by it.",
    "text": "It survived being Erased. Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past them. They only stir when disturbed.",
    "attacks": [
     {
