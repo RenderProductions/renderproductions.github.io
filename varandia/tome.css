@@ -279,3 +279,7 @@ body.closed .cover::before { content: ''; position: absolute; left: 14px; top: 0
 .cover:hover .cv-frame, .cover:focus-visible .cv-frame { border-color: #d6b46c; }
 .cover:focus-visible { outline: 2px solid #d6b46c; outline-offset: 4px; }
 @media (max-width: 700px) { body.closed .cover { min-height: 78vh; } .cover .cv-title { font-size: 46px; } .cover .cv-frame { padding: 50px 18px 40px; } }
+.tome-foot { max-width: 1320px; margin: 34px auto 0; text-align: center; font: 14px/1.4 var(--sc); letter-spacing: 0.25em; }
+.tome-foot a { color: #8f7a58; text-decoration: none; }
+.tome-foot a:hover { color: #e8d7b2; }
+@media print { .tome-foot { display: none; } }

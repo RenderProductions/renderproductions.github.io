@@ -63,6 +63,12 @@
       paint(); bar.appendChild(sb);
     }
     makeCover(bar);
+    var bookEl = document.querySelector('main.book');
+    if (bookEl && !document.querySelector('.tome-foot')) {   // the book is Grahnt Falzey's; the site is ours
+      var ft = document.createElement('footer'); ft.className = 'tome-foot';
+      ft.innerHTML = '<a href="/">Render Productions</a>';
+      bookEl.after(ft);
+    }
   }
 
   // ---------------------------------------------------------------- closing the book onto its cover (and opening it again)
@@ -82,7 +88,7 @@
     cover.className = 'cover'; cover.setAttribute('role', 'button'); cover.tabIndex = 0; cover.setAttribute('aria-label', 'Open the book');
     cover.innerHTML = '<div class="cv-frame"><span class="cv-the">The</span><span class="cv-title">Story of Varandia</span>' +
       '<svg class="cv-rune" viewBox="0 0 280 280" aria-hidden="true" fill="none"><circle cx="140" cy="140" r="128" stroke-width="2.5"/><circle cx="140" cy="140" r="112" stroke-width="1.2"/><circle cx="140" cy="140" r="62" stroke-width="2"/><path d="M140 28 L237 196 L43 196 Z" stroke-width="1.8"/><path d="M140 252 L43 84 L237 84 Z" stroke-width="1.2"/><path d="M140 12v16M140 252v16M12 140h16M252 140h16M49 49l11 11M220 220l11 11M231 49l-11 11M60 220l-11 11" stroke-width="2"/></svg>' +
-      '<span class="cv-by">Render Productions</span></div>';
+      '<span class="cv-by">Grahnt Falzey</span></div>';
     book.insertBefore(cover, book.firstChild);
     var setShut = function (shut, animate) {
       var go = function () { document.body.classList.toggle('closed', shut); paint(); };
@@ -99,6 +105,7 @@
       next: function () { if (document.body.classList.contains('closed')) { setShut(false, true); return true; } return false; }
     };
     setShut(location.hash === '#closed', false);
+    window.addEventListener('hashchange', function () { var want = location.hash === '#closed'; if (want !== document.body.classList.contains('closed')) setShut(want, true); });
   }
 
   // ---------------------------------------------------------------- the sound of paper (made on the spot, no files)
