@@ -222,6 +222,10 @@
     if (sp.need != null && !sp.own) { out.need = sp.need; out.favored = false; }   // a fixed Need: no class or level discounts
     if (sp.failDamage) { out.fail = sp.failDamage; out.failAlways = true; }       // any miss backfires, not just a natural 1
     if (sp.minLevel) out.minLevel = sp.minLevel;
+    if (sp.staminaLeaves != null) {   // costs everything but what it leaves you with ("will reduce Stamina to 1")
+      out.leaves = sp.staminaLeaves;
+      out.stamina = c ? Math.max(1, (c.sta == null ? 0 : c.sta) - sp.staminaLeaves) : 'All but ' + sp.staminaLeaves;
+    }
     if (sp.noRoll) { out.need = '—'; out.noRoll = true; out.chaotic = false; }   // always works: no d20 at all
     return out;
   };

@@ -98,7 +98,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261201b"></script>
+<script src="/varandia/tome.js?v=20261201c"></script>
 <script>
 (function () {
   var T = Tome, D, S, params = new URLSearchParams(location.search);
@@ -123,7 +123,7 @@
       return '<li><button type="button" data-key="' + sp.key + '"' + (sp.key === state.pick ? ' aria-current="true"' : '') + '>' +
         '<span class="nm"><i style="background:' + (colorOf[sp.element] || '#5a4632') + '"></i><span>' + T.esc(sp.name) + (isOwn(sp) && state.el.indexOf('own') !== 0 ? ' <b class="own" title="Varandia\u2019s own">◆</b>' : '') + '</span></span>' +
         '<span class="lv">' + (sp.own ? 'Evil' : sp.minLevel ? 'Lv ' + sp.minLevel + '+' : sp.level === 0 ? 'Cantrip' : 'Lv ' + sp.level) + '</span>' +
-        '<span class="num">' + c.stamina + (c.blood ? '<small style="font-size:15px;color:var(--red)"> +' + c.blood + '♥</small>' : '') + '</span>' +
+        '<span class="num">' + (c.leaves != null ? '<small style="font-size:15px" title="Will reduce Stamina to ' + c.leaves + '">→' + c.leaves + '</small>' : c.stamina) + (c.blood ? '<small style="font-size:15px;color:var(--red)"> +' + c.blood + '♥</small>' : '') + '</span>' +
         '<span class="num">' + c.need + '</span></button></li>';
     }).join('');
     T.$('#count').textContent = list.length + ' spell' + (list.length === 1 ? '' : 's') + (state.el || state.lv || state.q || state.cls ? ' match' : ' in the book');
@@ -144,7 +144,7 @@
       (sp.own ? ' · Varandia' : ' · ' + (sp.minLevel ? 'Level ' + sp.minLevel + ' only' : T.levelName(sp.level)) + ' · ' + (sp.varandia ? 'Varandia' : T.esc(sp.school))) + '</div>' +
       '<h2 style="font-style:normal;font-size:44px">' + T.esc(sp.name) + '</h2>' +
       '<div class="costs">' +
-        '<div class="inked"><b>' + c.stamina + (c.blood ? ' <span style="font:28px/1 var(--hand);color:var(--red)">+' + c.blood + ' hp</span>' : '') + '</b><span>Stamina' + (c.blood ? ' + blood' : '') + '</span></div>' +
+        '<div class="inked"><b' + (c.leaves != null ? ' style="font-size:22px;padding-top:4px"' : '') + '>' + c.stamina + (c.blood ? ' <span style="font:28px/1 var(--hand);color:var(--red)">+' + c.blood + ' hp</span>' : '') + '</b><span>' + (c.leaves != null ? 'Will reduce Stamina to ' + c.leaves : 'Stamina' + (c.blood ? ' + blood' : '')) + '</span></div>' +
         '<div class="inked"><b>' + c.need + '</b><span>' + (c.noRoll ? 'No roll needed' : 'Need (d20 + ½ INT)') + '</span></div>' +
         '<div class="inked"><b style="font-size:' + (String(c.fail).length > 8 ? 17 : 30) + 'px;padding-top:' + (String(c.fail).length > 8 ? 6 : 0) + 'px">' + T.esc(c.fail) + '</b><span>' + (c.noRoll ? 'It always works' : sp.own || c.failAlways ? 'On a failed roll' : /[a-z]/i.test(String(c.fail).replace(/^\d*d?\d+$/, '')) ? 'On a natural 1' : 'Health lost on a natural 1') + '</span></div>' +
       '</div>';
