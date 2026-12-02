@@ -1,0 +1,24 @@
+{
+ "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, stats (a number or a range per stat key; 'notes' explains any), text (how it behaves; blank lines split paragraphs).",
+ "creatures": [
+  {
+   "key": "hattian",
+   "name": "Hattian",
+   "kind": "Pack creature",
+   "look": "A small, rotund creature with two bulbous eyes and a pair of stumpy legs.",
+   "health": 3,
+   "stamina": 3,
+   "stats": {
+    "str": "1–4",
+    "dur": "1–4",
+    "spd": "1–4",
+    "cha": "1–4",
+    "int": "6–8",
+    "per": "1–4",
+    "sta": "1–4"
+   },
+   "statNote": "Older Hattian are sharper: the older the creature, the higher its Intelligence.",
+   "text": "Hattian work like a pseudo-hivemind, often grouping together to overwhelm their prey.\n\nAlone, a Hattian is easy prey. Together, they're a terrifying predator."
+  }
+ ]
+}
