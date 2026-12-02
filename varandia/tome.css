@@ -33,6 +33,9 @@ body.tome { margin: 0; min-height: 100vh; background: var(--desk); color: var(--
 .book { position: relative; max-width: 1320px; margin: 0 auto; padding: 12px; background: var(--leather); border-radius: 10px;
   box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 2px var(--leather-dark), inset 0 0 30px rgba(0, 0, 0, 0.5); }
 .spread { position: relative; display: flex; flex-wrap: wrap; }
+/* behind the fold: the shadowed paper, so the torn inner edges of the two pages don't leave a pale seam */
+.spread::before { content: ''; position: absolute; left: 50%; top: 10px; bottom: 10px; width: 30px; transform: translateX(-50%); background: linear-gradient(90deg, #6f5838, #5a4529 50%, #6f5838); pointer-events: none; }
+@media (max-width: 1019px) { .spread::before { display: none; } }
 .spread[hidden], .tome [hidden] { display: none !important; }
 .spine { position: absolute; top: 0; bottom: 0; left: 50%; width: 46px; transform: translateX(-50%); pointer-events: none; z-index: 2;
   background: linear-gradient(90deg, transparent, rgba(30, 15, 5, 0.45) 45%, rgba(30, 15, 5, 0.62) 50%, rgba(30, 15, 5, 0.45) 55%, transparent); }
@@ -50,9 +53,10 @@ body.tome { margin: 0; min-height: 100vh; background: var(--desk); color: var(--
 .page > .paper { position: absolute; z-index: -4; background: var(--paper); filter: url(#tome-edge); }
 .page.left > .paper { inset: 4px 0 4px 4px; box-shadow: inset -60px 0 60px -30px rgba(70, 40, 10, 0.65), inset 0 0 90px rgba(95, 60, 20, 0.45); }
 .page.right > .paper { inset: 4px 4px 4px 0; box-shadow: inset 60px 0 60px -30px rgba(70, 40, 10, 0.65), inset 0 0 90px rgba(95, 60, 20, 0.45); }
-.page > svg.crease, .page > svg.grain { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -3; pointer-events: none; }
+.page > svg.crease, .page > svg.grain { position: absolute; inset: 4px 0 4px 4px; width: calc(100% - 4px); height: calc(100% - 8px); filter: url(#tome-edge); z-index: -3; pointer-events: none; }
 .page > svg.crease { mix-blend-mode: multiply; opacity: 0.55; }
 .page > svg.grain { opacity: 0.35; }
+.page.right > svg.crease, .page.right > svg.grain { inset: 4px 4px 4px 0; }   /* same box and torn edge as the paper under them */
 .page > .stains { position: absolute; inset: 0; z-index: -2; pointer-events: none;
   background: radial-gradient(ellipse at 50% 0%, rgba(80, 45, 15, 0.25), transparent 30%), radial-gradient(ellipse at 50% 100%, rgba(80, 45, 15, 0.3), transparent 28%); }
 .page.left > .stains { background:
