@@ -102,6 +102,8 @@ export const ONE_AT_A_TIME = new Set(['kit', 'coffee', 'megaphone', 'rushorder',
 /** The Mystery box (Refined Everything! balance pass: it used to pay out more than it cost). */
 export const MYSTERY = { jackpotChance: 0.05, jackpot: polygons(500), overtimeChance: 0.25, cash: [20, 100] as [number, number] };
 export const BULK_MAX = 25;
+/** Items the inventory's Use panel offers: anything /use handles on its own (not the net or a Rush Order, which need more). */
+export const usable = (id: string): boolean => !!USES[id] && id !== 'net';
 
 /**
  * Uses several of an item in one go (Refined Everything!, Kine's idea): `/use mystery 10`. Returns one line per

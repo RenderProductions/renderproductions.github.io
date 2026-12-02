@@ -29,16 +29,16 @@ function setup() {
 
 test('players cannot use moderator commands', async () => {
   const { run } = setup();
-  assert.match(text(await run('give', { player: P1, amount: '100', reason: 'x' }, P2, 'player')), /restricted to moderators/);
+  assert.match(text(await run('give', { player: P1, polygons: '100', reason: 'x' }, P2, 'player')), /restricted to moderators/);
   assert.match(text(await run('wipe', { scope: 'server' }, MOD, 'mod')), /restricted to the bot owner/);
 });
 
 test('give and take move money with the Reserve and need a reason', async () => {
   const { db, run } = setup();
-  assert.match(text(await run('give', { player: P1, amount: '250' })), /A reason is required/);
-  assert.match(text(await run('give', { player: P1, amount: '250', reason: 'event prize' })), /received \*\*⬡250\.00\*\*/);
+  assert.match(text(await run('give', { player: P1, polygons: '250' })), /A reason is required/);
+  assert.match(text(await run('give', { player: P1, polygons: '250', reason: 'event prize' })), /received \*\*⬡250\.00\*\*/);
   assert.equal(balance(db, wallet(G, P1)), polygons(750));
-  assert.match(text(await run('take', { player: P1, amount: 'all', reason: 'exploit' })), /⬡750\.00/);
+  assert.match(text(await run('take', { player: P1, polygons: 'all', reason: 'exploit' })), /⬡750\.00/);
   assert.equal(balance(db, wallet(G, P1)), 0);
   assert.ok(audit(db).ok);
 });

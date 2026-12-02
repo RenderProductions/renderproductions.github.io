@@ -28,15 +28,15 @@ test('bulk use: one message for many, "all" caps at 25, one-at-a-time items refu
   const { db, run } = setup();
   await run('balance');
   addItem(db, G, A, 'mystery', 30);
-  const r = text(await run('use', { item: 'mystery', amount: '5' }));
+  const r = text(await run('use', { item: 'mystery', quantity: '5' }));
   assert.match(r, /Mystery × 5/);
   assert.equal(count(db, G, A, 'mystery'), 25);
   await run('use', { item: 'mystery all' });
   assert.equal(count(db, G, A, 'mystery'), 0, '"all" in the item text works too, up to 25');
   addItem(db, G, A, 'coffee', 3);
-  assert.match(text(await run('use', { item: 'coffee', amount: '2' })), /one at a time/);
+  assert.match(text(await run('use', { item: 'coffee', quantity: '2' })), /one at a time/);
   assert.equal(count(db, G, A, 'coffee'), 3);
-  assert.match(text(await run('use', { item: 'coffee', amount: '9' })), /one at a time|You have 3/);
+  assert.match(text(await run('use', { item: 'coffee', quantity: '9' })), /one at a time|You have 3/);
   assert.ok(audit(db).ok);
 });
 
@@ -48,13 +48,13 @@ test('a Rush Order restocks one item for everyone in the server', async () => {
   assert.equal(stockOf(db, G, 'coffee'), 0);
   addItem(db, G, A, 'rushorder', 2);
   assert.match(text(await run('use', { item: 'rush order' })), /Which item/);
-  assert.match(text(await run('use', { item: 'rush order', amount: 'col_nacho' })), /can't rush|doesn't|Which item/);
+  assert.match(text(await run('use', { item: 'rush order', quantity: 'col_nacho' })), /can't rush|doesn't|Which item/);
   const r = text(await run('use', { item: 'rush order coffee' }));
   assert.match(r, /\d+ Coffee\*\* back on the shelf/);
   assert.ok(stockOf(db, G, 'coffee') > 0);
   assert.equal(count(db, G, A, 'rushorder'), 1);
   assert.ok(has(db, A, 'rush_order'));
-  assert.match(text(await run('use', { item: 'rush order', amount: 'coffee' })), /already fully stocked/);
+  assert.match(text(await run('use', { item: 'rush order', quantity: 'coffee' })), /already fully stocked/);
   assert.equal(count(db, G, A, 'rushorder'), 1, 'kept when nothing needed restocking');
 });
 
@@ -84,12 +84,12 @@ test('sell items back to Marquez, throw them away, clear your title', async () =
   assert.match(text(await run('sellitem', { item: 'coffee 3' })), /gives you \*\*⬡120(\.00)?\*\*/);
   assert.equal(balance(db, wallet(G, A)) - b0, polygons(120), '40% of ⬡100, three times');
   assert.equal(count(db, G, A, 'coffee'), 1);
-  assert.match(text(await run('sellitem', { item: 'coffee', amount: '5' })), /You have 1/);
+  assert.match(text(await run('sellitem', { item: 'coffee', quantity: '5' })), /You have 1/);
   addItem(db, G, A, 'col_nacho', 1);
   assert.match(text(await run('sellitem', { item: 'golden nacho' })), /doesn't buy collectibles/);
   assert.match(text(await run('discard', { item: 'golden nacho' })), /Gone/);
   assert.equal(count(db, G, A, 'col_nacho'), 0);
-  assert.match(text(await run('discard', { item: 'coffee', amount: 'all' })), /Gone[\s\S]*would have paid ⬡40/);
+  assert.match(text(await run('discard', { item: 'coffee', quantity: 'all' })), /Gone[\s\S]*would have paid ⬡40/);
   assert.match(text(await run('discard', { item: 'coffee' })), /don't have any/);
   addItem(db, G, A, 'title', 1);
   await run('settitle', { title: 'Big Cheese' });

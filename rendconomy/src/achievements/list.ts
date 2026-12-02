@@ -119,6 +119,8 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['elected', 'Elected!', 'Win an election and become mayor', 'city', 'epic'],
   ['re_elected', 'Four More Years', 'Win a second term in a row', 'city', 'legendary'],
   ['landslide', 'Landslide', 'Win an election with 70% of the votes or more', 'city', 'epic'],
+  ['key_to_the_city', 'Key to the City', 'Be given the Key to the City by the mayor', 'city', 'legendary'],
+  ['bounty_hunter', 'Bounty Hunter', 'Claim a bounty posted by City Hall', 'city', 'rare'],
   ['trustbuster', 'Trustbuster', 'Block a takeover or merger as mayor', 'city', 'rare'],
   ['public_works', 'Public Works', 'Fund a public work', 'city', 'rare'],
   ['impeached', 'Impeached', 'Get voted out of office', 'city', 'rare', true],

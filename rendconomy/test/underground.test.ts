@@ -219,11 +219,11 @@ test('contraband elsewhere: Loaded Dice in the casino, a Fake ID past TODD, a Sm
   db.run('INSERT OR IGNORE INTO casino (guild_id, user_id) VALUES (?, ?)', G, A);
   db.run('UPDATE casino SET ban_until = ? WHERE guild_id = ? AND user_id = ?', c.now + HOUR, G, A);
   db.run('UPDATE underground SET fake_id = 1 WHERE guild_id = ? AND user_id = ?', G, A);
-  const flip = text(await execute(find('coinflip')!, ctx(), { amount: '10', side: 'heads' }));
+  const flip = text(await execute(find('coinflip')!, ctx(), { bet: '10', side: 'heads' }));
   assert.match(flip, /Fake ID/);
   // Smoke Bomb
   db.run('UPDATE underground SET smoke = 1 WHERE guild_id = ? AND user_id = ?', G, A);
-  const p = (action: string, lot: string, amount: string, u = A) => execute(find('property')!, ctx(u), { action, lot, amount });
+  const p = (action: string, lot: string, amount: string, u = A) => execute(find('property')!, ctx(u), { action, lot, details: amount });
   await p('build', 'A1', 'shack');
   await execute(find('balance')!, ctx(B), {}); transfer(db, { from: RESERVE, to: wallet(G, B), cents: polygons(10_000), reason: 'mod.give' });
   await p('bid', 'A1', '5000', B);

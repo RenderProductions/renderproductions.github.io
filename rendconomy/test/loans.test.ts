@@ -32,23 +32,23 @@ test('TODD bails out only the broke, blocks gambling and gifts until repaid', as
   transfer(db, { from: wallet(G, A), to: RESERVE, cents: polygons(450), reason: 'mod.take' });
   assert.match(text(await run('bailout')), /\+⬡500\.00[\s\S]*owe TODD \*\*⬡600\.00/);
   assert.match(text(await run('bailout')), /STILL owe me ⬡600\.00/);
-  assert.match(text(await run('coinflip', { amount: '10' })), /With MY money/);
-  assert.match(text(await run('gift', { player: B, amount: '10' })), /Pay me back first/);
+  assert.match(text(await run('coinflip', { bet: '10' })), /With MY money/);
+  assert.match(text(await run('gift', { player: B, polygons: '10' })), /Pay me back first/);
   const bal = text(await run('balance'));
   assert.match(bal, /What you owe[\s\S]*Owed to TODD: \*\*−⬡600\.00/, 'balance shows the debt');
   assert.match(bal, /Net worth: −⬡[\s\S]*In debt: you owe \*\*⬡600\.00\*\*[\s\S]*`r!repay` pays TODD back/, 'and explains the net worth');
   assert.match(text(await run('balance', { player: A }, B)), /What they owe[\s\S]*In debt: they owe/, 'someone else\'s balance says "they"');
-  assert.match(text(await run('repay', { amount: '200' })), /Still owed to TODD: \*\*⬡400\.00/);
+  assert.match(text(await run('repay', { polygons: '200' })), /Still owed to TODD: \*\*⬡400\.00/);
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(400), reason: 'mod.give' });
-  assert.match(text(await run('repay', { amount: 'all' })), /PAID IN FULL/);
-  assert.match(text(await run('coinflip', { amount: '10' })), /Coinflip/);
+  assert.match(text(await run('repay', { polygons: 'all' })), /PAID IN FULL/);
+  assert.match(text(await run('coinflip', { bet: '10' })), /Coinflip/);
   assert.ok(audit(db).ok);
 });
 
 test('player loans: request, accept, interest, overdue garnishing, payback', async () => {
   const { db, run, ctx, later } = setup();
   await run('balance', {}, B);
-  const req = await run('loan', { lender: B, amount: '200', rate: '10' });
+  const req = await run('loan', { lender: B, polygons: '200', rate: '10' });
   assert.match(text(req), /asks to borrow \*\*⬡200\.00\*\* at \*\*10%/);
   assert.match(press(ctx(A), sessions.buttonId(req.session!, 'yes')).notice!, /Only the player asked/);
   assert.match(text(press(ctx(B), sessions.buttonId(req.session!, 'yes')).update), /Loan issued/);
@@ -65,17 +65,17 @@ test('player loans: request, accept, interest, overdue garnishing, payback', asy
   const daily = await run('daily');
   assert.match(text(daily), /⬡125\.00 of that went to <@222222222222222222> for an overdue loan/);
   assert.equal(balance(db, wallet(G, B)) - before, polygons(125));
-  assert.match(text(await run('gift', { player: B, amount: '10' })), /overdue loan/);
-  assert.match(text(await run('payback', { lender: B, amount: 'all' })), /repaid in full|Still owed/);
+  assert.match(text(await run('gift', { player: B, polygons: '10' })), /overdue loan/);
+  assert.match(text(await run('payback', { lender: B, polygons: 'all' })), /repaid in full|Still owed/);
   assert.ok(audit(db).ok);
 });
 
 test('declining and forgiving', async () => {
   const { run, ctx } = setup();
   await run('balance', {}, B);
-  const req = await run('loan', { lender: B, amount: '50' });
+  const req = await run('loan', { lender: B, polygons: '50' });
   assert.match(text(press(ctx(B), sessions.buttonId(req.session!, 'no')).update), /declined/);
-  const req2 = await run('loan', { lender: B, amount: '50' });
+  const req2 = await run('loan', { lender: B, polygons: '50' });
   press(ctx(B), sessions.buttonId(req2.session!, 'yes'));
   assert.match(text(await run('forgive', { borrower: A }, B)), /no longer owes you ⬡50\.00/);
   assert.match(text(await run('loans')), /You owe\*\*\nNothing/);
@@ -86,7 +86,7 @@ test('asking the bot itself for a loan is an instant no', async () => {
   const BOT = '999999999999999999';
   const ctx: Ctx = { db, config: botConfig(), rng: seededRng(1), now: Date.now(), guildId: G, channelId: 'c', user: { id: A, name: 'Nacho' }, isOwner: false, isMod: false, notes: [], botId: BOT };
   await execute(find('balance')!, ctx, {});
-  const r = await execute(find('loan')!, ctx, { lender: BOT, amount: '10000', rate: '0' });
+  const r = await execute(find('loan')!, ctx, { lender: BOT, polygons: '10000', rate: '0' });
   const text = [r.content ?? '', ...(r.embeds ?? []).map((e) => e.description ?? '')].join('\n');
   assert.match(text, /The house doesn't lend[\s\S]*bailout/);
   assert.equal(r.buttons, undefined, 'no Accept button that nobody can press');
@@ -98,7 +98,7 @@ test('collections: 3 days past due, the lender takes it from what the borrower o
   const { loanNotices } = await import('../src/discord/background.js');
   const { db, run, ctx, later } = setup();
   await run('balance', {}, B);
-  const req = await run('loan', { lender: B, amount: '400', rate: '0' });
+  const req = await run('loan', { lender: B, polygons: '400', rate: '0' });
   press(ctx(B), sessions.buttonId(req.session!, 'yes'));
   // A spends it all on coffee and stops playing
   transfer(db, { from: wallet(G, A), to: RESERVE, cents: balance(db, wallet(G, A)), reason: 'mod.take' });
@@ -122,7 +122,7 @@ test('collections: 3 days past due, the lender takes it from what the borrower o
 test('collections with nothing to take', async () => {
   const { db, run, ctx, later } = setup();
   await run('balance', {}, B);
-  const req = await run('loan', { lender: B, amount: '400', rate: '0' });
+  const req = await run('loan', { lender: B, polygons: '400', rate: '0' });
   press(ctx(B), sessions.buttonId(req.session!, 'yes'));
   transfer(db, { from: wallet(G, A), to: RESERVE, cents: balance(db, wallet(G, A)), reason: 'mod.take' });
   later(10 * DAY + 1);

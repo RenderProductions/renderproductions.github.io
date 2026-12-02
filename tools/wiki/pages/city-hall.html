@@ -42,8 +42,16 @@
 <p>The cost is the rate × the size × the days × the server's active players (at least 5).</p>
 <h3>Decrees and appointments</h3>
 <ul>
-<li><strong>Decrees:</strong> anything the mayor wants to say goes on the record (<code>r!mayor decree &lt;text&gt;</code>). Once a day a decree can also do something: Happy Hour for 2 hours, no heists for 24 hours, double dailies until midnight, a market holiday for player companies until midnight, or an amnesty (everyone's Heat drops by 25).</li>
-<li><strong>Appointments:</strong> a <strong>Treasurer</strong> (funds public works and bailouts) and a <strong>Police Chief</strong> (investigates and freezes). <code>r!mayor appoint chief @player</code>.</li>
+<li><strong>Decrees:</strong> anything the mayor wants to say goes on the record (<code>r!mayor decree &lt;text&gt;</code>). Once a day a decree can also do something: Happy Hour for 2 hours, no heists for 24 hours, double dailies until midnight, a market holiday for player companies until midnight, or an amnesty (everyone's Heat is cut in half; also <code>r!mayor amnesty &lt;reason&gt;</code>).</li>
+<li><strong>Pardons:</strong> lift one player's Rend-Sino ban or clear their Heat. <code>r!mayor pardon @player heat &lt;reason&gt;</code>. Two a term.</li>
+<li><strong>Crackdowns:</strong> for 24 hours the Connector stays away and raids are twice as likely. <code>r!mayor crackdown &lt;reason&gt;</code>. Two a term.</li>
+<li><strong>Bounties:</strong> the city puts up ⬡100 to ⬡10,000 for the first to catch a fish species, pull off a heist or finish a Fishdex page. The money waits in escrow for a week, then goes back. The mayor can't claim one. <code>r!mayor bounty fish Bluegill 500 &lt;reason&gt;</code>.</li>
+<li><strong>The Key to the City:</strong> an honor with a title, on the player's profile for good. One a term. <code>r!mayor key @player Hero of the Docks</code>.</li>
+<li><strong>Stimulus:</strong> an amount from the treasury split evenly across everyone who played this week (never the mayor). One a term.</li>
+<li><strong>A City Holiday:</strong> double dailies and double chat pay until midnight, for ⬡150 per active player. One a term. <code>r!mayor holiday Founders' Day</code>.</li>
+<li><strong>Price relief:</strong> 10% to 50% off one of Marquez's items for a day; the city pays him the difference while the treasury lasts. <code>r!mayor relief Coffee 25 &lt;reason&gt;</code>.</li>
+<li><strong>Zoning:</strong> ban a building type on a tile (or all building), or make an empty tile a city park, which counts as a Park for its neighbors. Four changes a term. <code>r!mayor zone C4 factory</code>, <code>r!mayor zone D4 park</code>.</li>
+<li><strong>Appointments:</strong> a <strong>Treasurer</strong> (funds public works, bailouts, bounties, relief and stimulus) and a <strong>Police Chief</strong> (investigates, freezes, pardons and cracks down). <code>r!mayor appoint chief @player</code>.</li>
 </ul>
 
 <h2 id="limits">The limits</h2>

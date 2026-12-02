@@ -1,4 +1,5 @@
 // Farming commands: /farm, /plant, /water, /harvest, /sellcrops, /fertilize, /compost, /buyplot.
+import { bigNumber } from '../discord/icons';
 import { cakeHere } from '../birthday/birthday';
 import { addRevenue, alive, getCompany } from '../companies/companies';
 import { awardHere, bump, getProgress, sameDay, setProgress } from '../achievements/achievements';
@@ -162,15 +163,16 @@ function news(ctx: Ctx, events: FarmEvent[]): string[] {
 }
 
 function plotLine(p: Plot | undefined, slot: number, now: number): string {
-  const n = `**${slot + 1}.**`;
+  // slim since the December 2nd, 2026 Patch: the plot's number in gold digits, the crop's art, and when it's ready
+  const n = bigNumber(String(slot + 1)) ?? `**${slot + 1}.**`;
   if (!p) return `${n} Empty`;
   const c = CROPS[p.crop]!, s = stageOf(p);
-  const extra = [p.fert ? '🧪' : null, c.harvests > 1 ? `${p.harvests_left} of ${c.harvests} harvests left` : null].filter(Boolean).join(' · ');
+  const extra = [p.fert ? '🧪' : null, c.harvests > 1 ? `${p.harvests_left}/${c.harvests}` : null].filter(Boolean).join(' ');
   const tail = extra ? ` · ${extra}` : '';
-  if (s === 'wilted') return `${n} ${cropE(p.crop)} ${c.name}: 🥀 wilted`;
-  if (s === 'ready') return `${n} ${cropE(p.crop)} ${c.name}: ${emoji('yes')} **ready to harvest**${tail}`;
+  if (s === 'wilted') return `${n} ${cropE(p.crop)} 🥀`;
+  if (s === 'ready') return `${n} ${cropE(p.crop)} ${emoji('yes')} **ready**${tail}`;
   const est = readyEstimate(p, now);
-  return `${n} ${cropE(p.crop)} ${c.name}: ${s === 'sprout' ? 'sprouting' : 'growing'} · ${p.watered ? `${emoji('wateringcan')} watered · ready ${discordTime(est!)}` : '**needs water**'}${tail}`;
+  return `${n} ${cropE(p.crop)} ${p.watered ? `${emoji('wateringcan')} ${discordTime(est!, 'R')}` : '**needs water**'}${tail}`;
 }
 
 /** A Warehouse's Cold Storage: sell at the best price of the last few days. */

@@ -56,11 +56,11 @@ function busView(s: sessions.Session<Bus>, line = '', done = false, color: numbe
 
 export const bus: Command = {
   name: 'bus', aliases: ['ridethebus', 'rtb'], description: 'Ride the Bus: four guesses, cash out any time after the first', system: 'casino', guildOnly: true,
-  options: [{ name: 'amount', type: 'string', description: `Your bet, ${format(CASINO.minBet)} to ${format(polygons(2500))}, or "max"`, required: true }],
+  options: [{ name: 'bet', type: 'string', description: `Your bet, ${format(CASINO.minBet)} to ${format(polygons(2500))}, or "max"`, required: true }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'hilo', args.amount);
+      const bet = takeBet(ctx, guildId, 'hilo', args.bet);
       const d = deck((l) => ctx.rng.shuffle(l));
       const s = sessions.create<Bus>(ctx.db, { kind: 'casino.bus', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { bet, cards: d.slice(0, 4), round: 1, mult: 1 }, ttlMs: CASINO.sessionMs, now: ctx.now });
       return { ...busView(s), session: s.id };
@@ -184,7 +184,7 @@ function derbyView(st: Derby, line = ''): ReplyObject {
 
 export const derby: Command = {
   name: 'derby', aliases: ['race', 'horses'], description: 'The Polygon Derby: start a race or bet on a horse', system: 'casino', guildOnly: true,
-  options: [{ name: 'horse', type: 'string', description: 'A horse (name, number or ticker) to bet on; leave out to start a race' }, { name: 'amount', type: 'string', description: 'Your bet' }],
+  options: [{ name: 'horse', type: 'string', description: 'A horse (name, number or ticker) to bet on; leave out to start a race' }, { name: 'bet', type: 'string', description: 'Your bet' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     const live = ctx.db.get<{ id: string }>("SELECT id FROM sessions WHERE kind = 'derby' AND channel_id = ? AND expires_at > ?", ctx.channelId, ctx.now);
@@ -232,7 +232,7 @@ export const derby: Command = {
     if (horse < 0) throw new GameError('derby.horse', `Choose a horse: ${HORSES.map(([e, n], i) => `${i + 1} ${e} ${n}`).join(', ')}.`);
     if (s.state.bets.some((b) => b.user === ctx.user.id)) throw new GameError('derby.once', 'One bet per race.');
     return ctx.db.tx(() => {
-      const bet = parseAmount(args.amount, { all: Math.min(balance(ctx.db, wallet(guildId, ctx.user.id)), polygons(2500)), max: polygons(2500), min: CASINO.minBet });
+      const bet = parseAmount(args.bet, { all: Math.min(balance(ctx.db, wallet(guildId, ctx.user.id)), polygons(2500)), max: polygons(2500), min: CASINO.minBet });
       transfer(ctx.db, { from: wallet(guildId, ctx.user.id), to: RESERVE, cents: bet, reason: 'casino.bet', guildId, actorId: ctx.user.id, now: ctx.now, note: { game: 'derby' } });
       s.state.bets.push({ user: ctx.user.id, name: ctx.user.name, horse, bet });
       sessions.save(ctx.db, s.id, s.state);

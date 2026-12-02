@@ -1,5 +1,6 @@
 // The Fishy Deep: r!fish. Cast at one of six places, reel in the big ones, fill the Fishdex, chase records, mount
 // a trophy, enter the Saturday tournament, and shop at Chuck Alfrey's. See src/fishing/.
+import { claimBounties } from '../city/powers';
 import { BIRTHDAY, cakeHere, isParty, partyDid } from '../birthday/birthday';
 import { awardHere, bump, sameDay } from '../achievements/achievements';
 import { workBonus } from '../city/state';
@@ -197,14 +198,17 @@ function record(ctx: Ctx, g: string, id: string, lb: number, place: Place, using
   if (SPECIES[using] && f.size > SPECIES[using]!.size) awardHere('bigger_fish');
   if (using === 'carrot') awardHere('full_circle');
   if (id === 'fih') awardHere('fih_calling');
-  return { b, log };
+  // the mayor's bounties: a species, or finishing a Fishdex page
+  const bounty = [...claimBounties(ctx.db, g, [ctx.user.id], 'fish', f.name, ctx.now),
+    ...(log.placeDone ? claimBounties(ctx.db, g, [ctx.user.id], 'fishdex', PLACES[log.placeDone].name, ctx.now) : [])];
+  return { b, log, bounty };
 }
 /** A fish comes in: record() it, and the text. */
 function land(ctx: Ctx, g: string, id: string, lb: number, giant: boolean, place: Place, using: string): string {
   const f = SPECIES[id]!;
-  const { b, log } = record(ctx, g, id, lb, place, using);
+  const { b, log, bounty } = record(ctx, g, id, lb, place, using);
   const P = ctx.config.prefix;
-  return [
+  return [...bounty, ...(bounty.length ? [''] : []),
     `${fishE(id)} **You caught a${giant ? ' GIANT' : /^[AEIOU]/.test(f.name) ? 'n' : ''} ${f.name}!** ${fmtLb(lb)}, ${SIZE_NAMES[f.size]!.toLowerCase()}, worth about ${format(Math.floor(b.value * dailyPrice(id, ctx.now)))} today.${LINES.fishBig[f.size] ?? ''}`,
     giant ? '😲 That is *not* a normal size for one of those.' : null,
     log.first ? `📖 **New in your Fishdex!**` : null,
@@ -266,7 +270,8 @@ function netCast(ctx: Ctx, g: string, words: string[]): ReplyObject {
     const extra: string[] = [];
     const lines = kept.map((h) => {
       const f = SPECIES[h.id]!;
-      const { b, log } = record(ctx, g, h.id, h.lb, place, 'net');
+      const { b, log, bounty } = record(ctx, g, h.id, h.lb, place, 'net');
+      extra.push(...bounty);
       const value = Math.floor(b.value * dailyPrice(h.id, ctx.now));
       total += value;
       if (log.placeDone) extra.push(`🎉 **${PLACES[log.placeDone].name} is complete in your Fishdex!** ${format(PLACES[log.placeDone].dexReward)} from ${CHUCK.name}.`);

@@ -221,7 +221,7 @@ export const underground: Command = {
   options: [
     { name: 'action', type: 'string', description: 'Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat' },
     { name: 'target', type: 'string', description: 'An item, a loot #, an amount, or a player' },
-    { name: 'extra', type: 'string', description: 'More for the item (a ticker, up/down, a lot)' }
+    { name: 'details', type: 'string', description: 'More for the item (a ticker, up/down, a lot)' }
   ],
   run(ctx, args) {
     const { guildId: g, wallet: w } = me(ctx);
@@ -229,7 +229,7 @@ export const underground: Command = {
     const action = String(args.action ?? '').trim();
     const verb = action.toLowerCase();
     const target = String(args.target ?? '').trim();
-    const extra = String(args.extra ?? '').trim();
+    const extra = String(args.details ?? '').trim();
     return ctx.db.tx(() => {
       const done = settledLines(settlePlayer(ctx.db, g, ctx.user.id, ctx.now));
 

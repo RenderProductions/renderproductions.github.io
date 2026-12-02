@@ -31,7 +31,7 @@ test('Redeem yourself: offered after a losing spin, one free spin, 7 of a kind w
   let offers = 0, wins = 0;
   for (let n = 0; n < 400 && (offers < 40 || !wins); n++) {
     seed = n + 7; now += 10_000;
-    const spin = await execute(find('slots')!, ctx(), { amount: '10' });
+    const spin = await execute(find('slots')!, ctx(), { bet: '10' });
     const button = spin.buttons?.flat().find((b) => b.label === 'Redeem yourself');
     if (!/No match/.test(all(spin))) { assert.equal(button, undefined, 'only after a loss'); continue; }
     assert.ok(button, 'a losing spin offers Redeem yourself');
@@ -41,7 +41,7 @@ test('Redeem yourself: offered after a losing spin, one free spin, 7 of a kind w
       assert.match(press(ctx(B), button!.id).notice ?? '', /another player/);
       // the offer doesn't block the next spin
       now += 10_000;
-      const again = await execute(find('slots')!, ctx(), { amount: '10' });
+      const again = await execute(find('slots')!, ctx(), { bet: '10' });
       assert.doesNotMatch(all(again), /Finish your current game/);
       // a new loss replaces the offer: only the latest loss can be redeemed
       if (/No match/.test(all(again))) { assert.match(press(ctx(), button!.id).notice ?? '', /expired/); continue; }

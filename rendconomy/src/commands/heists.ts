@@ -1,4 +1,5 @@
 import { emojiOr } from '../discord/emoji';
+import { claimBounties } from '../city/powers';
 import { UG } from '../underground/underground';
 import { economy } from '../config';
 import { player } from '../core/economy';
@@ -90,7 +91,9 @@ export function onHeistButton(ctx: Ctx, s: sessions.Session<Lobby>, value: strin
       : r.outcome === 'clean' ? `**Clean getaway.** The haul: ${format(r.haul)}, ${format(r.each)} each.`
       : r.outcome === 'escaped' ? '**It went wrong**, but the driver got everyone out. Stakes are lost; no fines.'
       : `**TODD caught the crew.** Stakes are lost, and each member was fined up to ${format(TARGETS[st.target].stake * HEIST.fine)}.`;
+    const bounty = r.outcome === 'clean' ? claimBounties(ctx.db, g, r.crew.map((m) => m.id), 'heist', '', ctx.now) : [];
     const extra = [
+      ...bounty,
       ...(r.loot ?? []).map((l) => `${emojiOr(l.emoji, '🔥')} **${l.who}** also grabbed ${l.name} (hot, worth about ${format(l.value)}). Marquez won't touch it. Somebody else might. \`${ctx.config.prefix}underground\``),
       r.picked ? `-# ${emojiOr('lockpick', '🔓')} A Lockpick Set helped: +${Math.round(UG.lockpickOdds * 100)}% odds.` : null
     ].filter(Boolean).join('\n');

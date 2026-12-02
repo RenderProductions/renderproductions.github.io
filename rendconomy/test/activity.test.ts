@@ -18,7 +18,7 @@ test('the Trading Floor plays button games: buttons come through, presses and li
   await execute(find('balance')!, ctx(), {});
 
   // Blackjack: the reply carries its buttons, and pressing one updates it
-  const bj = toRelay(await execute(find('blackjack')!, ctx(), { amount: '20' }), now);
+  const bj = toRelay(await execute(find('blackjack')!, ctx(), { bet: '20' }), now);
   const buttons = (bj.buttons ?? []).flat();
   if (buttons.length) {
     const stand = buttons.find((b) => /stand/i.test(b.label ?? '')) ?? buttons[0]!;
@@ -29,7 +29,7 @@ test('the Trading Floor plays button games: buttons come through, presses and li
 
   // Rocket: a live key to poll, frames while it flies, and a cash-out at the moment of the click
   const t = now + 60_000;
-  const rk = toRelay(await execute(find('rocket')!, ctx(t), { amount: '20' }), t);
+  const rk = toRelay(await execute(find('rocket')!, ctx(t), { bet: '20' }), t);
   assert.ok(rk.live, 'the rocket is live: ' + JSON.stringify(rk).slice(0, 300));
   assert.ok((rk.everyMs ?? 0) >= 1500, 'polled no faster than every 1.5s');
   const frame = pollRelay(db, rk.live!, t + 1500);

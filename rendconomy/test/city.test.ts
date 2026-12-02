@@ -112,24 +112,24 @@ test('business powers: freeze, fine, block, and no conflicts of interest', async
   await run('approve', { ticker: 'PREY' }, OWNER, true);
   await run('invest', { amount: '30000' }, B); await run('upgrade', {}, B); await run('upgrade', {}, B); await run('ipo', {}, B);
   // C starts crashing it; the mayor freezes trading
-  await run('buy', { ticker: 'PREY', amount: '100' }, C);
+  await run('buy', { ticker: 'PREY', shares: '100' }, C);
   assert.match(text(await run('mayor', { action: 'freeze', details: 'PREY' })), /Give a reason/);
   assert.match(text(await run('mayor', { action: 'freeze', details: 'PREY Someone is dumping shares' })), /can't be traded until/);
-  assert.match(text(await run('sell', { ticker: 'PREY', amount: '100' }, C)), /froze trading in PREY/);
+  assert.match(text(await run('sell', { ticker: 'PREY', shares: '100' }, C)), /froze trading in PREY/);
   // fines: 15% of the treasury at most
   const t = treasury(db, getCompany(db, 'PREY')!);
   assert.match(text(await run('mayor', { action: 'fine', details: `PREY ${Math.ceil(t * 0.2 / 100)} too much` })), /The most you can fine PREY/);
   assert.match(text(await run('mayor', { action: 'fine', details: `<@${C}> 100 market manipulation` })), /Fined <@333333333333333333> \*\*⬡100/);
   // a takeover bid, blocked and refunded
   s.later(2 * DAY);
-  for (let i = 0; i < 2; i++) await run('buy', { ticker: 'PREY', amount: '50' }, C);
+  for (let i = 0; i < 2; i++) await run('buy', { ticker: 'PREY', shares: '50' }, C);
   const c0 = balance(db, wallet(G, C));
   await run('takeover', { action: 'bid PREY' }, C);
   assert.ok(balance(db, wallet(G, C)) < c0, 'the premium went into escrow');
   // a mayor holding PREY shares can't touch it
-  await run('buy', { ticker: 'PREY', amount: '1' });
+  await run('buy', { ticker: 'PREY', shares: '1' });
   assert.match(text(await run('mayor', { action: 'block', details: 'PREY hostile' })), /Conflict of interest/);
-  await run('sell', { ticker: 'PREY', amount: '1' });
+  await run('sell', { ticker: 'PREY', shares: '1' });
   assert.match(text(await run('mayor', { action: 'block', details: 'PREY hostile takeover' })), /takeover bid is off and refunded/);
   assert.equal(balance(db, wallet(G, C)), c0, 'C got the premium back');
   assert.match(text(await run('mayor', { action: 'log' })), /Blocked a takeover bid on PREY: hostile takeover[\s\S]*Fined/);

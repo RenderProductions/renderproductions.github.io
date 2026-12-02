@@ -46,11 +46,11 @@ test('found, approve or reject, invest, upgrade, go public, trade shares, salary
   assert.match(text(await run('chart', { ticker: 'MEOW' })), /private company/);
   assert.match(text(await run('ipo')), /Cat Corp is public[\s\S]*Opening price/);
   assert.match(text(await run('chart', { ticker: 'MEOW' })), /Cat Corp \(MEOW\)[\s\S]*24h high[\s\S]*really worth/);
-  assert.match(text(await run('buy', { ticker: 'MEOW', amount: '10' })), /cannot own shares of your own company/);
+  assert.match(text(await run('buy', { ticker: 'MEOW', shares: '10' })), /cannot own shares of your own company/);
   const before = treasury(db, getCompany(db, 'MEOW')!);
-  assert.match(text(await run('buy', { ticker: 'MEOW', amount: '10' }, B)), /Bought 10 MEOW/);
+  assert.match(text(await run('buy', { ticker: 'MEOW', shares: '10' }, B)), /Bought 10 MEOW/);
   assert.ok(treasury(db, getCompany(db, 'MEOW')!) > before, 'IPO shares fund the treasury');
-  assert.match(text(await run('sell', { ticker: 'MEOW', amount: '10' }, B)), /Sold 10 MEOW/);
+  assert.match(text(await run('sell', { ticker: 'MEOW', shares: '10' }, B)), /Sold 10 MEOW/);
   assert.match(text(await run('salary', { amount: 'max' })), /Salary paid/);
   assert.match(text(await run('salary', { amount: '1' })), /once a day/);
   assert.match(text(await run('exchange')), /MEOW\*\* · Cat Corp · Firm/);
@@ -97,7 +97,7 @@ test('takeover: a controlling stake bids; with no defense it completes', async (
   await run('approve', { ticker: 'PREY' }, OWNER, true);
   await run('invest', { amount: '20000' }); await run('upgrade'); await run('upgrade'); await run('ipo');
   assert.match(text(await run('takeover', { action: 'bid PREY' }, B)), /needs 200 of the 400/);
-  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'PREY', amount: '20' }, B);
+  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'PREY', shares: '20' }, B);
   assert.equal(holding(db, G, B, 'PREY'), 200);
   assert.match(text(await run('takeover', { action: 'bid PREY' }, B)), /Takeover bid: Prey Inc/);
   companiesTick(db, now() + DAY + 1000, () => 0.5);
@@ -111,7 +111,7 @@ test('takeover: a poison pill costs the bidder a break fee and shields the compa
   await run('found', { ticker: 'PREY', name: 'Prey Inc' });
   await run('approve', { ticker: 'PREY' }, OWNER, true);
   await run('invest', { amount: '20000' }); await run('upgrade'); await run('upgrade'); await run('ipo');
-  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'PREY', amount: '20' }, B);
+  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'PREY', shares: '20' }, B);
   const bidder0 = balance(db, wallet(G, B));
   await run('takeover', { action: 'bid PREY' }, B);
   const premium = bidder0 - balance(db, wallet(G, B));
@@ -141,7 +141,7 @@ test('the one-time REND fix: removes the bid, refunds the bidder in full, shield
   await run('found', { ticker: 'REND', name: 'Render Co' });
   await run('approve', { ticker: 'REND' }, OWNER, true);
   await run('invest', { amount: '20000' }); await run('upgrade'); await run('upgrade'); await run('ipo');
-  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'REND', amount: '20' }, B);
+  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'REND', shares: '20' }, B);
   const before = balance(db, wallet(G, B));
   await run('takeover', { action: 'bid REND' }, B);
   assert.ok(bidOn(db, 'REND'));
@@ -202,7 +202,7 @@ test('closing a public company buys out its shareholders first', async () => {
   await run('approve', { ticker: 'MEOW' }, OWNER, true);
   await run('invest', { amount: '20000' });
   await run('upgrade'); await run('upgrade'); await run('ipo');
-  await run('buy', { ticker: 'MEOW', amount: '10' }, B);
+  await run('buy', { ticker: 'MEOW', shares: '10' }, B);
   const price = Math.round(getCompany(db, 'MEOW')!.price * 100);
   const b0 = balance(db, wallet(G, B));
   assert.match(text(await run('closecompany')), /1 shareholder get bought out/);
@@ -218,7 +218,7 @@ test('a company that dies with a takeover bid on it gives the bidder their premi
   await run('found', { ticker: 'PREY', name: 'Prey Inc' });
   await run('approve', { ticker: 'PREY' }, OWNER, true);
   await run('invest', { amount: '20000' }); await run('upgrade'); await run('upgrade'); await run('ipo');
-  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'PREY', amount: '20' }, B);
+  for (let i = 0; i < 10; i++) await run('buy', { ticker: 'PREY', shares: '20' }, B);
   await run('takeover', { action: 'bid PREY' }, B);
   const premium = bidOn(db, 'PREY')!.premium;
   const b0 = balance(db, wallet(G, B));

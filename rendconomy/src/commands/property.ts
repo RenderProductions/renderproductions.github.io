@@ -1,5 +1,6 @@
 // Oh My God, 2 in 1!: r!property. The city map, building, upgrading, selling and tearing down, repairs, buyout bids,
 // auctions, Storefronts, the Ballroom, freight trains, Goods, and the server's landmarks.
+import { zonesOf } from '../city/powers';
 import { addMoment, compact } from '../core/moments';
 import { award, awardHere, bump } from '../achievements/achievements';
 import { alive, getCompany } from '../companies/companies';
@@ -36,6 +37,14 @@ const nameOf = (db: Ctx['db'], guildId: string, id: string | null, meId?: string
   if (id === meId) return 'you';
   return db.get<{ name: string }>('SELECT name FROM players WHERE guild_id = ? AND user_id = ?', guildId, id)?.name ?? 'someone';
 };
+/** The mayor's zoning, under the map. */
+function zoneLine(db: Ctx['db'], g: string): string | null {
+  const z = zonesOf(db, g);
+  if (!z.length) return null;
+  const parks = z.filter((x) => x.ban === 'park').map((x) => tileName(x.tile)), rules = z.filter((x) => x.ban !== 'park');
+  return [parks.length ? `${emojiOr('prop_park', '🌳')} City parks: ${parks.join(', ')}` : null,
+    rules.length ? `${emojiOr('city_hall', '🏛️')} Zoned: ${rules.map((x) => `${tileName(x.tile)} ${x.ban === 'any' ? 'no building' : `no ${KINDS[x.ban as Kind]?.plural ?? x.ban}`}`).join(', ')}` : null].filter(Boolean).join(' · ');
+}
 /** A tile on the map. */
 export function tile(l: Lot | undefined, now: number): string {
   if (!l) return emojiOr('tile_empty', '🟩');
@@ -278,6 +287,7 @@ function mapView(ctx: Ctx, guildId: string, lots: Lot[], news: string[]): ReplyO
     gridText(lots, ctx.now), '',
     lots.length ? `${lots.length} of ${TILES} tiles built on, by ${owners.size} ${owners.size === 1 ? 'player' : 'players'}: ${counts.map(([k, n]) => `${kindE(k)} ${n}`).join(' ')}` : `Open land, all ${TILES} tiles. Be the first to build: \`${P}property build C4 shack\`.`,
     ...auctions.map((l) => `${emojiOr('auction', '🔨')} ${where(l)} condemned ${KINDS[l.kind].name} at auction: ${l.bidder_id ? `top bid ${format(l.bid_cents)}` : `from ${format(minBid(l))}`}, ends ${discordTime(l.auction_until!)}`),
+    zoneLine(ctx.db, guildId),
     trains.length ? `${emojiOr('freight', '🚂')} ${trains.length} freight ${trains.length === 1 ? 'train is' : 'trains are'} on the rails right now.` : null,
     '',
     `-# \`${P}property info <tile>\` · \`${P}property build <tile> <building>\` · \`${P}property buildings\` · \`${P}property landmark\``
@@ -360,14 +370,14 @@ export const property: Command = {
   options: [
     { name: 'action', type: 'string', description: 'Blank for yours, or: map, buildings, build, upgrade, sell, teardown, repair, wholesale, evict, bid, accept, refuse, storefront, party, freight, goods, landmark, info' },
     { name: 'lot', type: 'string', description: 'A tile like C4 (or "all" for repair)' },
-    { name: 'amount', type: 'string', description: 'For build or teardown: the building. For bid or donate: Polygons. For storefront: a company ticker' }
+    { name: 'details', type: 'string', description: 'For build or teardown: the building. For bid or donate: Polygons. For storefront: a company ticker' }
   ],
   run(ctx, args) {
     const { guildId, wallet } = me(ctx);
     const P = ctx.config.prefix;
     let action = String(args.action ?? '').trim().toLowerCase();
     // "r!property c4" or "r!build c4 park"
-    if (parseTile(action)) { args = { ...args, amount: args.lot ?? args.amount, lot: action }; action = args.amount ? 'build' : 'info'; }
+    if (parseTile(action)) { args = { ...args, details: args.lot ?? args.details, lot: action }; action = args.details ? 'build' : 'info'; }
     return ctx.db.tx(() => {
       const { lots, news } = catchUp(ctx, guildId);
       const at = (raw: unknown) => { const t = tileArg(ctx, raw); return { t, l: lotAt(lots, t) }; };
@@ -380,10 +390,12 @@ export const property: Command = {
 
       if (action === 'build' || action === 'buy' || action === 'construct') {
         const { t, l } = at(args.lot);
-        const k = findKind(String(args.amount ?? ''));
+        const k = findKind(String(args.details ?? ''));
         if (!k) throw new GameError('estate.kind', `Build what? ${KIND_ORDER.map((x) => `\`${x}\``).join(', ')}. Like \`${P}property build ${tileName(t)} shack\`. See them all: \`${P}property buildings\`.`);
         if (l) throw new GameError('estate.taken', l.status === 'auction' ? `${tileName(t)} is a condemned ${KINDS[l.kind].name} at auction. Bid on it: \`${P}property bid ${tileName(t)} <amount>\`.`
           : l.owner_id === ctx.user.id ? `${tileName(t)} is already yours.` : `${tileName(t)} belongs to ${nameOf(ctx.db, guildId, l.owner_id)}. Make them an offer: \`${P}property bid ${tileName(t)} <amount>\` (at least ${format(minBid(l))}).`);
+        const z = zonesOf(ctx.db, guildId).find((x) => x.tile === t);
+        if (z && (z.ban === 'park' || z.ban === 'any' || z.ban === k)) throw new GameError('estate.zoned', z.ban === 'park' ? `${tileName(t)} is a city park. Nobody can build on it.` : `City Hall zoned ${tileName(t)}: ${z.ban === 'any' ? 'no building at all' : `no ${KINDS[k].plural}`}.`);
         if (k === 'lighthouse' && !isEdge(t)) throw new GameError('estate.edge', 'A Lighthouse has to go on the edge of the map (column A or H, or row 1 or 8).');
         if (k === 'barn' && ownedBy(lots, ctx.user.id).some((x) => x.kind === 'barn')) throw new GameError('estate.barn', 'You already have a Barn. One is all a farm needs.');
         const cost = KINDS[k].price + ESTATE.land;
@@ -427,7 +439,7 @@ export const property: Command = {
       // Refined Everything!: tear down and build something else, keeping the land
       if (action === 'teardown' || action === 'demolish' || action === 'raze' || action === 'bulldoze' || action === 'rebuild') {
         const { t, l } = at(args.lot); const x = mineOnly(ctx, l, t);
-        const k = findKind(String(args.amount ?? ''));
+        const k = findKind(String(args.details ?? ''));
         const salvage = salvagePrice(x);
         if (!k) throw new GameError('estate.kind', `Tear down your ${KINDS[x.kind].name} and build what instead? Like \`${P}property teardown ${tileName(t)} shack\`. The crew pays **${format(salvage)}** in salvage and you keep the land. (Or sell it all to the bank for ${format(sellPrice(x))}: \`${P}property sell ${tileName(t)}\`.)`);
         if (k === x.kind) throw new GameError('estate.same', `It's already a ${KINDS[k].name}. Fix it up instead: \`${P}property repair ${tileName(t)}\`.`);
@@ -507,7 +519,7 @@ export const property: Command = {
         if (l.owner_id === ctx.user.id) throw new GameError('estate.own', `${tileName(t)} is already yours.`);
         if (l.bidder_id === ctx.user.id) throw new GameError('estate.already', `You already have the top bid on ${tileName(t)} (${format(l.bid_cents)}).`);
         const min = minBid(l);
-        const cents = parseAmount(args.amount as string | undefined, { all: balance(ctx.db, wallet) });
+        const cents = parseAmount(args.details as string | undefined, { all: balance(ctx.db, wallet) });
         if (cents < min) throw new GameError('estate.low', `The bid has to be at least **${format(min)}**.`);
         if (balance(ctx.db, wallet) < cents) throw new GameError('funds.short', `You have ${format(balance(ctx.db, wallet))}.`);
         if (l.status === 'auction') {
@@ -558,7 +570,7 @@ export const property: Command = {
       if (action === 'storefront') {
         const { t, l } = at(args.lot); const x = mineOnly(ctx, l, t);
         if (x.kind !== 'shop') throw new GameError('estate.notshop', 'Only Corner Shops have a storefront.');
-        const tk = String(args.amount ?? '').trim().toUpperCase();
+        const tk = String(args.details ?? '').trim().toUpperCase();
         if (!tk || tk === 'NONE' || tk === 'OFF') { x.storefront = null; saveLot(ctx.db, x); return done('Storefront', [`${tileName(t)}'s storefront is empty again.`]); }
         const c = getCompany(ctx.db, tk);
         if (!alive(c)) throw new GameError('estate.company', `No player company called ${tk}. See them: \`${P}exchange\`.`);
@@ -605,7 +617,7 @@ export const property: Command = {
       // Refined Everything follow-up (KorbedOut's idea): Wholesale seeds from your Warehouse
       if (action === 'wholesale' || action === 'seeds' || action === 'supplier') {
         const lv = perkLevel(ctx.db, guildId, ctx.user.id, 'warehouse', ctx.now);
-        const words = [String(args.lot ?? ''), String(args.amount ?? '')].join(' ').trim();
+        const words = [String(args.lot ?? ''), String(args.details ?? '')].join(' ').trim();
         const m = /^(.*?)\s*(\d+)?$/.exec(words)!;
         const c = m[1] ? findCrop(m[1]) : null;
         if (!c) return wholesaleView(ctx, guildId, { guildId, pick: null });
@@ -630,7 +642,7 @@ export const property: Command = {
 
       if (action === 'landmark' || action === 'landmarks' || action === 'donate') {
         const sub = action === 'donate' ? 'donate' : String(args.lot ?? '').trim().toLowerCase();
-        const amount = action === 'donate' ? (args.lot ?? args.amount) : args.amount;
+        const amount = action === 'donate' ? (args.lot ?? args.details) : args.details;
         if (sub !== 'donate' && sub !== 'give') return landmarkView(ctx, guildId, news);
         const c = current(ctx.db, guildId);
         if (!c) throw new GameError('estate.landmarks', 'Every landmark is already built here.');
@@ -653,7 +665,7 @@ export const landmark: Command = {
   options: [{ name: 'action', type: 'string', description: 'Blank to look, or: donate <amount>' }],
   run(ctx, args) {
     const [verb = '', ...rest] = String(args.action ?? '').trim().split(/\s+/);
-    return property.run(ctx, { action: 'landmark', lot: verb, amount: rest.join(' ') });
+    return property.run(ctx, { action: 'landmark', lot: verb, details: rest.join(' ') });
   }
 };
 

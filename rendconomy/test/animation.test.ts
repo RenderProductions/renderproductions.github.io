@@ -34,7 +34,7 @@ test('slots: the reels stop one at a time, ending on the result', async () => {
   await run('balance', {});
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(5000), reason: 'mod.give' });
   for (let k = 0; k < 10; k++) {
-    const r = await run('slots', { amount: '10' });
+    const r = await run('slots', { bet: '10' });
     const final = /## \[ (\S+) \| (\S+) \| (\S+) \]/.exec(desc(r))!;
     const [f1, f2] = r.teaser!.frames!.map((f) => /## \[ (\S+) \| (\S+) \| (\S+) \]/.exec(desc(f))!);
     assert.equal(f1![1], final[1], 'reel one has stopped on its symbol');
@@ -47,7 +47,7 @@ test('roulette: the ball slows down along the real wheel and lands in the middle
   const { db, run } = setup();
   await run('balance', {});
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(5000), reason: 'mod.give' });
-  const r = await run('roulette', { amount: '10', on: 'red' });
+  const r = await run('roulette', { bet: '10', on: 'red' });
   const landed = /The ball drops into\.\.\. \*\*\S+ (\d+)!\*\*/.exec(desc(r))![1];
   assert.match(desc(r), new RegExp(`\\*\\*\\[ \\S+ ${landed} \\]\\*\\*`), 'the final strip centres on the pocket');
   assert.equal(r.teaser!.frames!.length, 2);
@@ -71,7 +71,7 @@ test('slots show the bot\'s own reel emojis once they are uploaded', async () =>
   const { db, run } = setup();
   await run('balance', {});
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(5000), reason: 'mod.give' });
-  const r = await run('slots', { amount: '10' });
+  const r = await run('slots', { bet: '10' });
   assert.match(desc(r), /^## \[ <:rc_\w+:\d+> \| <:rc_\w+:\d+> \| <:rc_\w+:\d+> \]/);
   assert.doesNotMatch(desc(r.teaser!), /🍒|🍋|🔔|🔺|💎/);
 });
@@ -82,14 +82,14 @@ test('roulette pockets, cards and mines tiles use the bot\'s emojis once uploade
   const { db, run } = setup();
   await run('balance', {});
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(5000), reason: 'mod.give' });
-  const r = await run('roulette', { amount: '10', on: '17' });
+  const r = await run('roulette', { bet: '10', on: '17' });
   assert.match(desc(r), /You bet on \*\*<:rc_r17:\d+>\*\*/);
   assert.match(desc(r), /\*\*\[ <:rc_r\d+:\d+> \]\*\*/, 'the strip is made of pockets');
   assert.match(desc(r), /drops into\.\.\. \*\*<:rc_r\d+:\d+>!\*\*/);
   assert.match(cardText({ r: 14, suit: 'hearts', icon: '♥️', red: true }), /^<:rc_cah:\d+>$/);
   assert.equal(cardText({ r: 13, suit: 'clubs', icon: '♣️', red: false }), '`K♣️`', 'not uploaded yet: text');
   assert.match(cardBack(), /^<:rc_cardback:\d+>$/);
-  const m = await run('mines', { amount: '10', bombs: '3' });
+  const m = await run('mines', { bet: '10', bombs: '3' });
   const b = m.buttons![0]![0]!;
   assert.equal(b.label, '');
   assert.match(b.emoji!, /^<:rc_tile:\d+>$/, 'hidden tiles show the tile emoji');
@@ -122,10 +122,10 @@ test('big numbers: gold digits for wins, dice rolls and the Rocket, once uploade
   const { db, run } = setup();
   await run('balance', {});
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(5000), reason: 'mod.give' });
-  const d = await run('dice', { amount: '10', call: 'over 50' });
+  const d = await run('dice', { bet: '10', call: 'over 50' });
   assert.match(desc(d), /## (<:rc_n\d:\d+>)+/, 'the roll in big digits, in the card');
   // a big enough win shows its amount above the result
   let big = false;
-  for (let i = 0; i < 40 && !big; i++) { const r = await run('coinflip', { amount: '200' }); big = /^## <:rc_nplus:\d+>/.test(desc(r)); }
+  for (let i = 0; i < 40 && !big; i++) { const r = await run('coinflip', { bet: '200' }); big = /^## <:rc_nplus:\d+>/.test(desc(r)); }
   assert.ok(big, 'a ⬡190 coinflip win shows +190 in big digits');
 });

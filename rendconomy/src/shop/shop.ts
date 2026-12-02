@@ -90,19 +90,29 @@ export function priceOf(db: Db, g: string, id: string): Cents {
   return it.price ?? (Number(db.meta(`shop.mystery:${g}`)) || polygons(SHOP_RULES.mystery[0]));
 }
 
-export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number; sale: Sale | null; loyalty: number }
+export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number; sale: Sale | null; loyalty: number; relief?: Cents }
+/** The mayor's price relief on this item today (December 2nd, 2026 Patch), as a share off; the city pays the rest. */
+function reliefOff(db: Db, g: string, id: string, now: number): number {
+  try { const r = JSON.parse(db.meta(`city.relief:${g}`) || 'null') as { item: string; off: number; until: number } | null; return r && r.item === id && r.until > now ? r.off : 0; } catch { return 0; }
+}
 /** What one costs this player right now: the list price, moved by demand, then the best sale, then their
  *  loyalty discount. Collectibles, the Mystery box and the Title are never discounted. */
 export function quote(db: Db, g: string, id: string, userId: string | null, now = Date.now()): Quote {
   const base = priceOf(db, g, id);
   const it = ITEMS[id];
-  if (!regular(it) || !TUNING.prices) return { base, shelf: base, each: base, factor: 1, sale: null, loyalty: 0 };
+  if (!regular(it) || !TUNING.prices) {
+    const off = regular(it) ? reliefOff(db, g, id, now) : 0;
+    const each = off ? Math.max(1, Math.floor(base * (1 - off))) : base;
+    return { base, shelf: base, each, factor: 1, sale: null, loyalty: 0, ...(off ? { relief: base - each } : {}) };
+  }
   const factor = factorOf(db, g, id);
   const shelf = Math.round(base * factor);
   const sale = saleOn(it, now);
   const loyalty = userId ? levelOf(db, g, userId).off : 0;
-  const each = Math.max(1, Math.floor(shelf * (1 - (sale?.off ?? 0)) * (1 - loyalty)));
-  return { base, shelf, each, factor, sale, loyalty };
+  const full = Math.max(1, Math.floor(shelf * (1 - (sale?.off ?? 0)) * (1 - loyalty)));
+  const off = reliefOff(db, g, id, now);
+  const each = off ? Math.max(1, Math.floor(full * (1 - off))) : full;
+  return { base, shelf, each, factor, sale, loyalty, ...(off ? { relief: full - each } : {}) };
 }
 
 /** Refined Everything!: Marquez buys things back at a share of his price (well under it, so buying and selling
@@ -172,13 +182,17 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
       const when = `The truck brings more ${discordTime(nextDelivery(now))}.`;
       throw new ShopError('soldOut', left + back ? `Only ${left + back} ${it.name} left${back ? ', counting the back room' : ''}.` : `${it.name} is sold out. ${when}`);
     }
-    const q = quote(db, guildId, id, userId, now);
+    let q = quote(db, guildId, id, userId, now);
+    // price relief: the city pays Marquez the difference, while its treasury lasts
+    const subsidy = (q.relief ?? 0) * qty;
+    if (subsidy && balance(db, cityAccount(guildId)) < subsidy) { db.setMeta(`city.relief:${guildId}`, ''); q = quote(db, guildId, id, userId, now); }
     const cost = q.each * qty;
     const w = wallet(guildId, userId);
     // Under New Management: the mayor's sales tax, on top, into the city treasury
     const tax = Math.floor(cost * shopTax(db, guildId, now));
     if (balance(db, w) < cost + tax) throw new ShopError('broke', `${qty} × ${it.name} costs ${format(cost)}${tax ? ` plus ${format(tax)} sales tax` : ''}. The balance is ${format(balance(db, w))}.`);
     transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty } });
+    if (q.relief) transfer(db, { from: cityAccount(guildId), to: RESERVE, cents: q.relief * qty, reason: 'city.relief', guildId, actorId: userId, now, note: { item: id, qty } });
     if (tax > 0) { ensureAccount(db, cityAccount(guildId), 'city', guildId, null, now); transfer(db, { from: w, to: cityAccount(guildId), cents: tax, reason: 'city.tax.shop', guildId, actorId: userId, now, note: { item: id } }); }
     const fromShelf = Math.min(left, qty), fromBack = qty - fromShelf;
     db.run('UPDATE shop_stock SET stock = stock - ?, back = back - ?, sold = sold + ? WHERE guild_id = ? AND item = ?', fromShelf, fromBack, qty, guildId, id);

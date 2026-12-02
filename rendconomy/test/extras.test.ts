@@ -32,7 +32,7 @@ test('Ride the Bus: odds come from the cards left, and a wrong guess loses', asy
   assert.ok(Math.abs(busStep(st, 'red') - 1.92) < 1e-9, 'red is 26 of 52: 0.96 x 2');
   const { run, ctx } = setup();
   await run('balance');
-  const r = await run('bus', { amount: '50' });
+  const r = await run('bus', { bet: '50' });
   const out = press(ctx(), sessions.buttonId(r.session!, 'red'));
   assert.match(text(out.update), /Correct|Wrong/);
 });
@@ -59,8 +59,8 @@ test('the derby takes one bet per player while betting is open', async () => {
   const r = await run('derby');
   assert.match(text(r), /Polygon Derby[\s\S]*Modsworth/);
   assert.ok(r.live, 'the race animates itself');
-  assert.match(text(await run('derby', { horse: 'glitch', amount: '20' }, B)), /⬡20\.00 on 👾 \*\*Glitch\*\*/);
-  assert.match(text(await run('derby', { horse: '1', amount: '20' }, B)), /One bet per race/);
+  assert.match(text(await run('derby', { horse: 'glitch', bet: '20' }, B)), /⬡20\.00 on 👾 \*\*Glitch\*\*/);
+  assert.match(text(await run('derby', { horse: '1', bet: '20' }, B)), /One bet per race/);
 });
 
 test('chat pay: real messages, once a minute, daily cap; drop-ins pay the first right answer', async () => {

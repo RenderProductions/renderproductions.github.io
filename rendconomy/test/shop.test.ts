@@ -114,8 +114,8 @@ test('passive items: insurance saves shares from a wipe, a resume skips the quit
 
   addItem(db, G, A, 'wrap');
   await run('use', { item: 'gift wrap' });
-  assert.match(text(await run('gift', { player: B, amount: '10' })), /Gift Wrap: no fee/);
-  assert.match(text(await run('gift', { player: B, amount: '10' })), /Fee: ⬡0\.50/);
+  assert.match(text(await run('gift', { player: B, polygons: '10' })), /Gift Wrap: no fee/);
+  assert.match(text(await run('gift', { player: B, polygons: '10' })), /Fee: ⬡0\.50/);
 });
 
 test('mystery and floppy always do something and keep the books balanced', async () => {

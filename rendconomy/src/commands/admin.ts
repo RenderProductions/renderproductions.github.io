@@ -43,13 +43,13 @@ export const give: Command = {
   guildOnly: true,
   options: [
     { name: 'player', type: 'user', description: 'Who receives it', required: true },
-    { name: 'amount', type: 'string', description: 'How much', required: true },
+    { name: 'polygons', type: 'string', description: 'How much', required: true },
     { name: 'reason', type: 'string', description: 'Why (recorded)', required: true }
   ],
   run(ctx, args) {
     const g = needMod(ctx);
     const who = target(ctx, g, args.player);
-    const cents = parseAmount(args.amount);
+    const cents = parseAmount(args.polygons);
     const reason = reasonOf(args.reason);
     transfer(ctx.db, { from: RESERVE, to: wallet(g, who), cents, reason: 'mod.give', guildId: g, actorId: ctx.user.id, now: ctx.now, note: { reason } });
     emit('mod.action', { guildId: g, modId: ctx.user.id, action: 'give', targetId: who, cents, reason });
@@ -64,13 +64,13 @@ export const take: Command = {
   guildOnly: true,
   options: [
     { name: 'player', type: 'user', description: 'Who loses it', required: true },
-    { name: 'amount', type: 'string', description: 'How much, or "all"', required: true },
+    { name: 'polygons', type: 'string', description: 'How much, or "all"', required: true },
     { name: 'reason', type: 'string', description: 'Why (recorded)', required: true }
   ],
   run(ctx, args) {
     const g = needMod(ctx);
     const who = target(ctx, g, args.player);
-    const cents = parseAmount(args.amount, { all: balance(ctx.db, wallet(g, who)) });
+    const cents = parseAmount(args.polygons, { all: balance(ctx.db, wallet(g, who)) });
     const reason = reasonOf(args.reason);
     transfer(ctx.db, { from: wallet(g, who), to: RESERVE, cents, reason: 'mod.take', guildId: g, actorId: ctx.user.id, now: ctx.now, note: { reason } });
     emit('mod.action', { guildId: g, modId: ctx.user.id, action: 'take', targetId: who, cents, reason });

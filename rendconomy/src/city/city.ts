@@ -43,7 +43,7 @@ export const CITY = {
     noheist: { ms: DAY, label: 'No heists for 24 hours' },
     doubledaily: { ms: 0, label: 'Double dailies until midnight' },
     marketholiday: { ms: 0, label: 'Market holiday: player companies don\'t trade until midnight' },
-    amnesty: { ms: 0, label: 'Amnesty: everyone\'s Heat drops by 25' }
+    amnesty: { ms: 0, label: 'Amnesty: everyone\'s Heat is cut in half' }
   } as Record<Decree, { ms: number; label: string }>
 };
 
@@ -170,7 +170,8 @@ export function impeach(db: Db, g: string, voter: string, now = Date.now()): { y
 
 // ================================================================ who may do what
 
-export type Power = 'business' | 'freeze' | 'investigate' | 'fine' | 'bailout' | 'tax' | 'build' | 'decree' | 'appoint' | 'collect';
+export type Power = 'business' | 'freeze' | 'investigate' | 'fine' | 'bailout' | 'tax' | 'build' | 'decree' | 'appoint' | 'collect'
+  | 'pardon' | 'crackdown' | 'bounty' | 'key' | 'stimulus' | 'holiday' | 'relief' | 'zone';
 /** Throws unless this player may use this power now. Returns the term. */
 export function authorize(db: Db, g: string, u: string, power: Power, now = Date.now()): { term: Term; policy: Policy; role: 'mayor' | 'treasurer' | 'chief' } {
   const term = mayor(db, g, now);
@@ -178,7 +179,8 @@ export function authorize(db: Db, g: string, u: string, power: Power, now = Date
   const policy = policyOf(db, g, now);
   if (term.user_id === u) return { term, policy, role: 'mayor' };
   if (policy.treasurer === u && (power === 'build' || power === 'bailout')) return { term, policy, role: 'treasurer' };
-  if (policy.chief === u && (power === 'investigate' || power === 'freeze')) return { term, policy, role: 'chief' };
+  if (policy.treasurer === u && (power === 'stimulus' || power === 'relief' || power === 'bounty')) return { term, policy, role: 'treasurer' };
+  if (policy.chief === u && (power === 'investigate' || power === 'freeze' || power === 'pardon' || power === 'crackdown')) return { term, policy, role: 'chief' };
   throw new GameError('city.notmayor', policy.treasurer === u || policy.chief === u ? 'Your appointment doesn\'t cover that. Ask the mayor.' : 'Only the mayor can do that.');
 }
 
@@ -195,9 +197,9 @@ export function stakeIn(db: Db, g: string, u: string, c: Company): boolean {
 const noStake = (db: Db, g: string, u: string, c: Company): void => {
   if (stakeIn(db, g, u, c)) throw new GameError('city.conflict', `Conflict of interest: you own, hold shares in, or are bidding on ${c.ticker} (or the company it's merging with). Someone without a stake has to handle it.`);
 };
-const used = (db: Db, g: string, action: string, since: number): number =>
+export const used = (db: Db, g: string, action: string, since: number): number =>
   db.get<{ n: number }>('SELECT COUNT(*) AS n FROM city_log WHERE guild_id = ? AND action = ? AND at >= ?', g, action, since)!.n;
-const needReason = (reason: string): string => {
+export const needReason = (reason: string): string => {
   const r = reason.trim();
   if (r.length < 3) throw new GameError('city.reason', 'Give a reason: everything City Hall does is on the public record.');
   return r.slice(0, 200);
@@ -390,7 +392,7 @@ export function decree(db: Db, g: string, u: string, effect: Decree | null, text
     if (!d) throw new GameError('city.decree', `Effects: ${Object.keys(CITY.decrees).join(', ')}.`);
     if (used(db, g, 'decree.effect', now - DAY) >= CITY.decreesPerDay) throw new GameError('city.limit', 'One decree with an effect a day.');
     until = effect === 'doubledaily' || effect === 'marketholiday' ? nextReset(now) : now + d.ms;
-    if (effect === 'amnesty') db.run('UPDATE underground SET heat = MAX(0, heat - 25) WHERE guild_id = ?', g);
+    if (effect === 'amnesty') db.run('UPDATE underground SET heat = heat / 2 WHERE guild_id = ?', g);
     else db.setMeta(`city.decree:${g}:${effect}`, String(until));
     cityLog(db, g, u, 'decree.effect', `${d.label}${words ? `: "${words}"` : ''}`, 0, now);
   } else cityLog(db, g, u, 'decree', `"${words}"`, 0, now);

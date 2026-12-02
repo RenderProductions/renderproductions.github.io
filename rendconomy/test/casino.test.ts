@@ -30,9 +30,9 @@ function setup(seed = 1) {
 test('bets are checked: minimum, maximum, balance', async () => {
   const { run } = setup();
   await run('balance');
-  assert.match(text(await run('coinflip', { amount: '5' })), /at least ⬡10\.00/);
-  assert.match(text(await run('coinflip', { amount: '3000' })), /cannot exceed ⬡2,500\.00/);
-  assert.match(text(await run('coinflip', { amount: '600' })), /Insufficient/);
+  assert.match(text(await run('coinflip', { bet: '5' })), /at least ⬡10\.00/);
+  assert.match(text(await run('coinflip', { bet: '3000' })), /cannot exceed ⬡2,500\.00/);
+  assert.match(text(await run('coinflip', { bet: '600' })), /Insufficient/);
 });
 
 test('instant games return close to their stated odds over many plays, and the books balance', async () => {
@@ -44,7 +44,7 @@ test('instant games return close to their stated odds over many plays, and the b
   ] as const) {
     const before = cash();
     const n = 4000;
-    for (let i = 0; i < n; i++) await run(game, { amount: '100', ...args });
+    for (let i = 0; i < n; i++) await run(game, { bet: '100', ...args });
     db.run('UPDATE casino SET ban_until = 0'); // TODD's ban would stop a long sim
     const ret = (cash() - before + n * polygons(100)) / (n * polygons(100));
     assert.ok(Math.abs(ret - expect) < 0.06, `${game}: returned ${ret.toFixed(3)}, stated ${expect}`);
@@ -55,9 +55,9 @@ test('instant games return close to their stated odds over many plays, and the b
 test('blackjack: hit and stand with buttons; one game at a time', async () => {
   const { run, ctx, cash } = setup(3);
   await run('balance');
-  const r = await run('blackjack', { amount: '50' });
+  const r = await run('blackjack', { bet: '50' });
   if (!r.session) { assert.match(text(r), /Blackjack/); return; } // dealt a natural
-  assert.match(text(await run('coinflip', { amount: '10' })), /Finish your current game/);
+  assert.match(text(await run('coinflip', { bet: '10' })), /Finish your current game/);
   const after = press(ctx(), sessions.buttonId(r.session, 'stand'));
   assert.match(text(after.update), /TODD:.*\(\*\*\d+\*\*\)/);
   assert.deepEqual(after.update!.buttons, []);
@@ -69,7 +69,7 @@ test('mines: multipliers follow the fair odds, cash out pays, a bomb loses', asy
   assert.ok(Math.abs(minesMult(3, 1) - 0.96 * 16 / 13) < 1e-9);
   const { db, run, ctx, cash } = setup(5);
   await run('balance');
-  const r = await run('mines', { amount: '100', bombs: 3 });
+  const r = await run('mines', { bet: '100', bombs: 3 });
   const s = sessions.get<{ bombs: number[] }>(db, r.session!, 0)!;
   const safe = Array.from({ length: 16 }, (_, i) => i).find((i) => !s.state.bombs.includes(i))!;
   press(ctx(), sessions.buttonId(r.session!, String(safe)));
@@ -78,7 +78,7 @@ test('mines: multipliers follow the fair odds, cash out pays, a bomb loses', asy
   assert.match(text(out.update), /Cashed out: ⬡118\.15/);
   assert.equal(cash() - before, Math.floor(polygons(100) * minesMult(3, 1)));
 
-  const r2 = await run('mines', { amount: '100', bombs: 3 });
+  const r2 = await run('mines', { bet: '100', bombs: 3 });
   const s2 = sessions.get<{ bombs: number[] }>(db, r2.session!, 0)!;
   assert.match(text(press(ctx(), sessions.buttonId(r2.session!, String(s2.state.bombs[0]))).update), /A bomb/);
 });
@@ -91,10 +91,10 @@ test('rocket: crash points follow edge ÷ x; cashing out in time pays, too late 
   const { run, ctx, later, setRng } = setup();
   await run('balance');
   setRng({ ...seededRng(1), next: () => 0.096 } as Rng); // crashes at 10x
-  const r = await run('rocket', { amount: '10' });
+  const r = await run('rocket', { bet: '10' });
   later(20_000); // e^(0.06*20) ≈ 3.3x
   assert.match(text(press(ctx(), sessions.buttonId(r.session!, 'cash')).update), /Cashed out at 3\.\d\dx/);
-  const r2 = await run('rocket', { amount: '10' });
+  const r2 = await run('rocket', { bet: '10' });
   later(60_000);
   assert.match(text(press(ctx(), sessions.buttonId(r2.session!, 'cash')).update), /Crashed at 10\.00x/);
 });
@@ -105,9 +105,9 @@ test('TODD throws you out after 10 wins in a row', async () => {
   fund(10_000);
   setRng({ ...seededRng(1), chance: () => true } as Rng); // every coinflip lands heads
   let last: ReplyObject | undefined;
-  for (let i = 0; i < 10; i++) last = await run('coinflip', { amount: '10', side: 'heads' });
+  for (let i = 0; i < 10; i++) last = await run('coinflip', { bet: '10', side: 'heads' });
   assert.match(text(last), /TODD escorts you out/);
-  assert.match(text(await run('coinflip', { amount: '10' })), /barred you from the Rend-Sino/);
+  assert.match(text(await run('coinflip', { bet: '10' })), /barred you from the Rend-Sino/);
 });
 
 test('a Platinum Chip adds 4% to winnings', async () => {
@@ -117,7 +117,7 @@ test('a Platinum Chip adds 4% to winnings', async () => {
   await run('use', { item: 'chip' });
   setRng({ ...seededRng(1), chance: () => true } as Rng);
   const before = cash();
-  assert.match(text(await run('coinflip', { amount: '100', side: 'heads' })), /Platinum Chip: \+4%/);
+  assert.match(text(await run('coinflip', { bet: '100', side: 'heads' })), /Platinum Chip: \+4%/);
   assert.equal(cash() - before, Math.round(polygons(195) * 1.04) - polygons(100));
 });
 
@@ -137,15 +137,15 @@ test('the progressive jackpot grows with every bet and pays out on three diamond
   await run('balance');
   fund(100_000);
   assert.equal(jackpotOf(db, G), JACKPOT.seed);
-  await run('coinflip', { amount: '1000' });
+  await run('coinflip', { bet: '1000' });
   assert.equal(jackpotOf(db, G), JACKPOT.seed + polygons(10), '1% of the bet');
   startEvent(db, 'happy_hour', undefined, 1_000_000);
-  await run('coinflip', { amount: '1000' });
+  await run('coinflip', { bet: '1000' });
   assert.equal(jackpotOf(db, G), JACKPOT.seed + polygons(40), '3% in Happy Hour');
   const pot = jackpotOf(db, G);
   setRng({ ...seededRng(1), pick: <T>(l: readonly T[]) => l[l.length - 1]! } as Rng);   // 💎 💎 💎
   const before = cash();
-  const r = text(await run('slots', { amount: '500' }));
+  const r = text(await run('slots', { bet: '500' }));
   assert.match(r, /PROGRESSIVE JACKPOT/);
   assert.equal(cash() - before, polygons(500) * 25 - polygons(500) + Math.floor((pot + polygons(15)) * 0.5), 'a half-max bet wins half the jackpot (fed by its own bet too)');
   assert.ok(has(db, A, 'progressive'));
@@ -158,7 +158,7 @@ test('VIP levels come from what you have bet, with a daily free spin', async () 
   await run('balance');
   assert.match(text(await run('vip', { action: 'spin' })), /Free spins are for VIPs/);
   fund(200_000);
-  for (let i = 0; i < 10; i++) await run('coinflip', { amount: '2500' });
+  for (let i = 0; i < 10; i++) await run('coinflip', { bet: '2500' });
   assert.equal(vipOf(db, G, A).level, 0);
   assert.match(text(await run('vip')), /Bronze/);
   const before = cash();
@@ -176,7 +176,7 @@ test('the blackjack table: three players, turns, TODD plays, everyone is paid', 
   await run('balance');
   fund(10_000);
   for (const [id, name] of [[B, 'B'], [C, 'C']] as const) { await execute(find('balance')!, as(id, name), {}); transfer(db, { from: RESERVE, to: wallet(G, id), cents: polygons(5_000), reason: 'mod.give' }); }
-  const r = await run('table', { amount: '100' });
+  const r = await run('table', { bet: '100' });
   assert.match(text(r), /The Blackjack Table/);
   const id = (v: string) => sessions.buttonId(r.session!, v);
   assert.match(press(as(B, 'B'), id('deal')).notice ?? '', /host deals/);
@@ -204,7 +204,7 @@ test('Happy Hour: TODD looks the other way on a hot streak; Fun Again for every 
   startEvent(db, 'happy_hour', undefined, 1_000_000);
   setRng({ ...seededRng(1), chance: () => true } as Rng);
   let last: ReplyObject | undefined;
-  for (let i = 0; i < 11; i++) last = await run('coinflip', { amount: '10', side: 'heads' });
+  for (let i = 0; i < 11; i++) last = await run('coinflip', { bet: '10', side: 'heads' });
   assert.doesNotMatch(text(last), /escorts you out/);
   assert.ok(!has(db, A, 'fun_again'));
   assert.equal(crashPoint(0.0001, false, 100), 100, 'the Rocket landmark lifts the cap');

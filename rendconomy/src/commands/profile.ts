@@ -1,4 +1,6 @@
 import { itemE } from '../discord/icons';
+import { emojiOr } from '../discord/emoji';
+import { keyFor } from '../city/powers';
 import { unlocked } from '../achievements/achievements';
 import { ACHIEVEMENTS } from '../achievements/list';
 import { GameError } from '../core/errors';
@@ -71,6 +73,7 @@ export const profile: Command = {
         p.job ? `**Job:** ${rankName(p.job, career?.rank ?? 0)} at ${COMPANIES[p.job]?.name ?? p.job}` : '**Job:** none',
         `**Shifts worked:** ${shifts} · **Best Rend-Sino hit:** ${format(best)}`,
         `**Achievements:** ${ach.length} of ${ACHIEVEMENTS.length}`,
+        (() => { const k = keyFor(ctx.db, guildId, target); return k ? `${emojiOr('key_city', '🔑')} **Key to the City:** ${k.title}` : null; })(),
         cols.length ? `**Collectibles:** ${cols.map((c) => COLLECTIBLES[c]!.emoji).join(' ')}` : null,
         st.pin && COLLECTIBLES[st.pin] ? `**Pinned:** ${itemE(st.pin, COLLECTIBLES[st.pin]!.emoji)} ${COLLECTIBLES[st.pin]!.name}` : null,
         (() => { const t = trophyOf(ctx.db, guildId, target); return t ? `**On the wall:** ${itemE(`fish_${t.species}`, SPECIES[t.species]?.emoji ?? '🐟')} a ${fmtLb(t.lb)} ${SPECIES[t.species]?.name ?? 'fish'}` : null; })()

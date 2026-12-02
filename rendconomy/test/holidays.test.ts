@@ -88,7 +88,7 @@ test('Secret Santa: sign up, draw a loop, wrap gifts, delivered on Christmas mor
   for (const p of people) assert.match(text(await run('santa', { action: 'join' }, p)), /You're in!/);
   assert.match(text(await run('santa', { action: 'leave' }, D)), /left Secret Santa/);
   assert.match(text(await run('santa', {}, A)), /signed up, along with 2 others/);
-  assert.match(text(await run('santa', { action: 'gift', amount: '100' }, A)), /drawn on December 15/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: '100' }, A)), /drawn on December 15/);
   set('2026-12-15T08:00');
   assert.match(text(await run('santa', { action: 'join' }, D)), /closed on December 14/);
   const dms: { to: string; text: string }[] = [];
@@ -104,9 +104,9 @@ test('Secret Santa: sign up, draw a loop, wrap gifts, delivered on Christmas mor
   // A wraps Polygons and a holiday collectible; B wraps an item; C forgets
   addItem(db, G, A, 'col_snowglobe'); addItem(db, G, B, 'coffee');
   const targetOf = (u: string) => rows.find((r) => r.user_id === u)!.target_id!;
-  assert.match(text(await run('santa', { action: 'gift', amount: '500', item: 'snow globe | Merry Christmas, friend!' }, A)), /You wrap \*\*⬡500\.00\*\* and .*Snow Globe[\s\S]*Merry Christmas, friend!/);
-  assert.match(text(await run('santa', { action: 'gift', amount: 'coffee' }, B)), /You wrap .*Coffee/);
-  assert.match(text(await run('santa', { action: 'gift', amount: '50' }, A)), /already wrapped/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: '500', item: 'snow globe | Merry Christmas, friend!' }, A)), /You wrap \*\*⬡500\.00\*\* and .*Snow Globe[\s\S]*Merry Christmas, friend!/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: 'coffee' }, B)), /You wrap .*Coffee/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: '50' }, A)), /already wrapped/);
   assert.ok(has(db, A, 'secret_santa') && has(db, A, 'regift'));
   assert.equal(balance(db, 'santa:' + G), polygons(500), 'the Polygons wait in escrow');
   assert.match(text(await run('santa', {}, A)), /shopping for <@\d+>[\s\S]*Under the tree/);

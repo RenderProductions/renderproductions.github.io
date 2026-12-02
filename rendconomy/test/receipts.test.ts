@@ -28,18 +28,18 @@ test('receipts: one per trade or purchase, only after it succeeds', async () => 
   const { db, run, sent } = setup();
   await run('balance');
   sent.length = 0;
-  await run('buy', { ticker: 'BLU', amount: '2' });
+  await run('buy', { ticker: 'BLU', shares: '2' });
   assert.equal(sent.length, 1);
   assert.equal(sent[0]!.title, 'Bought 2 BLU');
   assert.deepEqual(sent[0]!.lines.map((l) => l[0]), ['Company', 'Shares', 'Price per share', 'Total cost', 'You now own', 'Balance']);
   assert.equal(sent[0]!.guildId, G);
-  await run('sell', { ticker: 'BLU', amount: 'all' });
+  await run('sell', { ticker: 'BLU', shares: 'all' });
   assert.equal(sent[1]!.title, 'Sold 2 BLU');
   await run('purchase', { item: 'coffee' });
   assert.match(sent[2]!.title, /Bought a Coffee/);
   // a refused command sends nothing
   const before = sent.length;
-  await run('buy', { ticker: 'RRM', amount: '99999' });
+  await run('buy', { ticker: 'RRM', shares: '99999' });
   await run('purchase', { item: 'nothing like this' });
   assert.equal(sent.length, before);
   assert.ok(db);
@@ -50,11 +50,11 @@ test('receipts: a gift reaches both players; the off switch is respected', async
   await run('balance'); await run('balance', {}, B);
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(1000), reason: 'mod.give' });
   sent.length = 0;
-  await run('gift', { player: B, amount: '100', note: 'for lunch' });
+  await run('gift', { player: B, polygons: '100', note: 'for lunch' });
   assert.deepEqual(sent.map((r) => [r.userId, r.title]), [[A, 'Gift to Bob'], [B, 'Gift from Alice']]);
   assert.deepEqual(sent[1]!.lines.find((l) => l[0] === 'Note'), ['Note', 'for lunch']);
   await run('receipts', { setting: 'off' }, B);
   sent.length = 0;
-  await run('gift', { player: B, amount: '100' });
+  await run('gift', { player: B, polygons: '100' });
   assert.deepEqual(sent.map((r) => r.userId), [A], 'Bob turned his off');
 });

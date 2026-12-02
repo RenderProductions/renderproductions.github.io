@@ -35,7 +35,7 @@ function outcome(ctx: Ctx, _guildId: string, bet: Cents, paid: Cents, extra: str
     : `💸 **You lose ${format(bet)}.** ${line(ctx.rng, 'loss')}`;
   return ['', verdict, ...extra];   // settle() adds the balance
 }
-const betOption = (game: Game) => ({ name: 'amount', type: 'string' as const, description: `Your bet, ${format(CASINO.minBet)} to ${format(CASINO.maxBet[game])}, or "max"`, required: true });
+const betOption = (game: Game) => ({ name: 'bet', type: 'string' as const, description: `Your bet, ${format(CASINO.minBet)} to ${format(CASINO.maxBet[game])}, or "max"`, required: true });
 
 // ---------------------------------------------------------------- instant games
 
@@ -53,7 +53,7 @@ export const slots: Command = {
   run(ctx, args) {
     const { guildId } = me(ctx);
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'slots', args.amount);
+      const bet = takeBet(ctx, guildId, 'slots', args.bet);
       const [x, y, z] = [ctx.rng.pick(SYMBOLS), ctx.rng.pick(SYMBOLS), ctx.rng.pick(SYMBOLS)];
       const win = x === y && y === z ? bet * TRIPLE[x]! : x === y || y === z || x === z ? bet : 0;
       const r = settle(ctx, guildId, 'slots', bet, win);
@@ -125,7 +125,7 @@ export const coinflip: Command = {
     const { guildId } = me(ctx);
     const side = String(args.side ?? 'heads').trim().toLowerCase().startsWith('t') ? 'tails' : 'heads';
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'coinflip', args.amount);
+      const bet = takeBet(ctx, guildId, 'coinflip', args.bet);
       const flip = ctx.rng.chance(0.5) ? 'heads' : 'tails';
       const win = flip === side ? Math.round(bet * 1.95) : 0;
       const r = settle(ctx, guildId, 'coinflip', bet, win);
@@ -148,7 +148,7 @@ export const dice: Command = {
     const chance = over ? (100 - n) / 100 : (n - 1) / 100;
     const pays = Math.floor((0.96 / chance) * 100) / 100;
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'dice', args.amount);
+      const bet = takeBet(ctx, guildId, 'dice', args.bet);
       const roll = ctx.rng.int(1, 100);
       const won = over ? roll > n : roll < n;
       const win = won ? Math.round(bet * pays) : 0;
@@ -198,7 +198,7 @@ export const roulette: Command = {
     const b = rouletteBet(String(args.on ?? ''));
     if (!b) throw new GameError('roulette.on', 'Bet on red, black, odd, even, low, high, 1st, 2nd, 3rd, or a number from 0 to 36.');
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'roulette', args.amount);
+      const bet = takeBet(ctx, guildId, 'roulette', args.bet);
       const n = ctx.rng.int(0, 36);
       const won = b.wins(n);
       const win = won ? bet * b.pays : 0;
@@ -265,7 +265,7 @@ export const blackjack: Command = {
   run(ctx, args) {
     const { guildId } = me(ctx);
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'blackjack', args.amount);
+      const bet = takeBet(ctx, guildId, 'blackjack', args.bet);
       const d = deck((l) => ctx.rng.shuffle(l));
       const s = startGame<BJ>(ctx, 'blackjack', { bet, deck: d, hand: [d.pop()!, d.pop()!], dealer: [d.pop()!, d.pop()!], doubled: false });
       sessions.save(ctx.db, s.id, s.state);
@@ -322,7 +322,7 @@ export const hilo: Command = {
   run(ctx, args) {
     const { guildId } = me(ctx);
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'hilo', args.amount);
+      const bet = takeBet(ctx, guildId, 'hilo', args.bet);
       const d = deck((l) => ctx.rng.shuffle(l));
       const s = startGame<HL>(ctx, 'hilo', { bet, deck: d, card: d.pop()!, streak: 0, mult: 1 });
       sessions.save(ctx.db, s.id, s.state);
@@ -396,7 +396,7 @@ export const mines: Command = {
     const count = args.bombs === undefined ? 3 : Number(args.bombs);
     if (!Number.isInteger(count) || count < 1 || count > 12) throw new GameError('mines.bombs', 'Choose between 1 and 12 bombs.');
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'mines', args.amount);
+      const bet = takeBet(ctx, guildId, 'mines', args.bet);
       const bombs = ctx.rng.shuffle(Array.from({ length: SIZE }, (_, i) => i)).slice(0, count);
       const s = startGame<MS>(ctx, 'mines', { bet, bombs, count, open: [] });
       return { ...msView(s), session: s.id };
@@ -457,7 +457,7 @@ export const rocket: Command = {
   run(ctx, args) {
     const { guildId } = me(ctx);
     return ctx.db.tx(() => {
-      const bet = takeBet(ctx, guildId, 'rocket', args.amount);
+      const bet = takeBet(ctx, guildId, 'rocket', args.bet);
       const fuel = useEffect(ctx.db, guildId, ctx.user.id, 'fuel');
       // Build It and They Will Come: a server with the Rocket landmark flies to 100x
       const s = startGame<RK>(ctx, 'rocket', { bet, t0: ctx.now + 1000, crashAt: crashPoint(ctx.rng.next(), fuel, isBuilt(ctx.db, guildId, 'rocket') ? 100 : ROCKET.cap) });
@@ -618,7 +618,7 @@ export const table: Command = {
     return ctx.db.tx(() => {
       if (ctx.db.get("SELECT 1 FROM sessions WHERE kind = 'table' AND channel_id = ? AND expires_at > ?", ctx.channelId, ctx.now)) throw new GameError('table.live', 'There\'s already a table open in this channel.');
       // the stake is checked like any bet (bans, limits); everyone pays it when the cards are dealt
-      const bet = checkBet(ctx, guildId, 'blackjack', args.amount);
+      const bet = checkBet(ctx, guildId, 'blackjack', args.bet);
       const s = sessions.create<TB>(ctx.db, { kind: 'table', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { bet, phase: 'lobby', seats: [{ id: ctx.user.id, name: ctx.user.name, hand: [], doubled: false, done: false }], dealer: [], deck: [], turn: 0, deadline: 0 }, ttlMs: TABLE.lobbyMs, now: ctx.now });
       return { ...tableView(s), session: s.id };
     });

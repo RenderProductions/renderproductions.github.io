@@ -99,6 +99,7 @@ export interface Night { night: string; lot: number; where: 'condemned' | 'rundo
 export function tonight(db: Db, guildId: string, now: number): Night | null {
   const night = nightKey(now);
   if (!night) return null;
+  if (Number(db.meta(`city.crackdown:${guildId}`) ?? 0) > now) return null;   // the mayor's crackdown: he stays away
   const saved = db.meta(`ug.night:${guildId}`);
   if (saved) { try { const n = JSON.parse(saved) as Night; if (n.night === night) return n; } catch { /* pick again */ } }
   const lots = lotsOf(db, guildId, now);
@@ -214,7 +215,8 @@ export function raid(db: Db, g: string, u: string, now: number): Raid {
 }
 /** After a shady action: maybe a raid. */
 export function maybeRaid(db: Db, g: string, u: string, now: number, rand: () => number): Raid | null {
-  return rand() < raidChance(heatNow(db, g, u, now)) ? raid(db, g, u, now) : null;
+  const crackdown = Number(db.meta(`city.crackdown:${g}`) ?? 0) > now ? 2 : 1;   // the mayor's crackdown
+  return rand() < raidChance(heatNow(db, g, u, now)) * crackdown ? raid(db, g, u, now) : null;
 }
 
 /** Uses one charge of a piece of contraband (for the casino, heists and property). */

@@ -33,7 +33,7 @@ function setup() {
   runFixes(db, noon);
   let now = noon;
   const ctx = (user = A): Ctx => ({ db, config: botConfig(), rng: seededRng(5), now, guildId: G, channelId: 'c', user: { id: user, name: NAMES[user]! }, isOwner: false, isMod: false, notes: [] });
-  const run = (action = '', lot = '', amount = '', user = A) => execute(find('property')!, ctx(user), { action, lot, amount });
+  const run = (action = '', lot = '', amount = '', user = A) => execute(find('property')!, ctx(user), { action, lot, details: amount });
   const fund = (u: string, p: number) => { player(db, G, u, 0, now); db.run('UPDATE players SET name = ? WHERE guild_id = ? AND user_id = ?', NAMES[u] ?? 'r', G, u); transfer(db, { from: RESERVE, to: wallet(G, u), cents: polygons(p), reason: 'mod.give' }); };
   const at = (name: string) => lotAt(lotsOf(db, G), parseTile(name)!);
   return { db, run, fund, at, ctx, later: (ms: number) => { now += ms; }, now: () => now };

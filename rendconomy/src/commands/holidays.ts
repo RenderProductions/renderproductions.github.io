@@ -50,7 +50,7 @@ export const santa: Command = {
   name: 'santa', aliases: ['secretsanta', 'ss'], description: 'Secret Santa: sign up, see who you\'re shopping for, and wrap a gift (December)', system: 'social', guildOnly: true,
   options: [
     { name: 'action', type: 'string', description: 'Blank for your status, or: join, leave, gift' },
-    { name: 'amount', type: 'string', description: 'For gift: Polygons to give (no fee)' },
+    { name: 'polygons', type: 'string', description: 'For gift: Polygons to give (no fee)' },
     { name: 'item', type: 'string', description: 'For gift: an item from your inventory, then "| a note" if you like' },
     { name: 'note', type: 'string', description: 'For gift: a note, read on Christmas morning' }
   ],
@@ -81,10 +81,10 @@ export const santa: Command = {
       if (me_.gifted_at) throw new GameError('santa.done', 'Your gift is already wrapped and under the tree.');
       if (!isHoliday(ctx.now) || day >= HOLIDAY.revealDay) throw new GameError('santa.late', 'Christmas has come and gone. Next year!');
       // "r!santa gift 500 coffee | Merry Christmas!": everything after the | is the note
-      const all = `${String(args.amount ?? '')} ${String(args.item ?? '')}`;
+      const all = `${String(args.polygons ?? '')} ${String(args.item ?? '')}`;
       const bar = all.indexOf('|');
       const note = (bar >= 0 ? all.slice(bar + 1) : String(args.note ?? '')).replace(/[`*_~]/g, '').trim().slice(0, 200);
-      const before = bar >= 0 ? all.slice(0, bar).trim().split(/\s+/) : [String(args.amount ?? '').trim(), String(args.item ?? '').trim()];
+      const before = bar >= 0 ? all.slice(0, bar).trim().split(/\s+/) : [String(args.polygons ?? '').trim(), String(args.item ?? '').trim()];
       let amountText = (before[0] ?? '').trim(), itemText = before.slice(1).join(' ').trim();
       if (amountText && !/^[\d.,]+[kmb]?$/i.test(amountText)) { itemText = `${amountText} ${itemText}`.trim(); amountText = ''; }
       const cents = amountText ? parseAmount(amountText, { min: HOLIDAY.giftMin }) : 0;

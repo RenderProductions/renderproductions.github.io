@@ -23,7 +23,7 @@ import { heatNow } from '../underground/underground';
 import { dayKey as dayKeyOf, easternHour } from '../core/time';
 import { parseTile, tileName } from '../estate/estate';
 import { tonight } from '../underground/underground';
-import { BULK_MAX, useItem, useMany } from '../shop/use';
+import { BULK_MAX, useItem, useMany, usable, ONE_AT_A_TIME } from '../shop/use';
 import { bagCount, isCatch } from '../fishing/fishing';
 import { bagMax } from '../fishing/docks';
 import { isCropItem } from '../farming/farming';
@@ -509,12 +509,12 @@ export const purchase: Command = {
   guildOnly: true,
   options: [
     { name: 'item', type: 'string', description: 'Item name, e.g. coffee or "rocket fuel"', required: true },
-    { name: 'amount', type: 'string', description: 'How many (default 1)' }
+    { name: 'quantity', type: 'string', description: 'How many (default 1)' }
   ],
   run(ctx, args) {
     const { guildId } = me(ctx);
     // "r!purchase rocket fuel 2": the last word may be the amount
-    let name = String(args.item ?? '').trim(), amount = String(args.amount ?? '').trim();
+    let name = String(args.item ?? '').trim(), amount = String(args.quantity ?? '').trim();
     const m = /^(.*\S)\s+(\d+)$/.exec(name);
     if (!amount && m) { name = m[1]!; amount = m[2]!; }
     const id = findItem(name);
@@ -538,6 +538,14 @@ export const inventory: Command = {
   guildOnly: true,
   run(ctx) {
     const { guildId } = me(ctx);
+    const s = sessions.create(ctx.db, { kind: 'inv', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 10 * 60_000, now: ctx.now });
+    return { ...invView(ctx, guildId, s.id, null), session: s.id };
+  }
+};
+
+/** The inventory, with a Use panel like the shop's (December 2nd, 2026 Patch): pick an item, then Use 1 / 5 / all. */
+function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, line?: string): ReplyObject {
+  {
     const all = invItems(ctx.db, guildId, ctx.user.id);
     const list = all.filter((r) => !isCatch(r.item) && !isCropItem(r.item));   // fish live in the bag, crops in the basket
     const crops = all.filter((r) => isCropItem(r.item)).reduce((s, r) => s + r.qty, 0);
@@ -548,10 +556,45 @@ export const inventory: Command = {
     });
     if (crops) lines.push(`${emojiOr('harvest', '🧺')} **Harvest basket** (${crops}) · \`${ctx.config.prefix}farm\``);
     if (fish || list.some((r) => r.item === 'rod')) lines.push(`${emojiOr('fishing', '🎣')} **Fishing bag** (${fish}/${bagMax(ctx.db, guildId, ctx.user.id)}) · \`${ctx.config.prefix}fish bag\``);
-    return { embeds: [embed('wallet', `Inventory: ${ctx.user.name}`, lines.length ? lines : ['Your inventory is empty. Marquez is open: `/shop`.'],
-      { footer: { text: `${ctx.config.prefix}use <item> to use one` } })] };
+    const canUse = list.filter((r) => usable(r.item));
+    const p = chosen && canUse.find((r) => r.item === chosen) ? anyItem(chosen)! : null;
+    const have = p ? count(ctx.db, guildId, ctx.user.id, p.id) : 0;
+    const buttons: Button[][] = [];
+    const sel = pick(sid, 'pick', 'Pick something to use…', canUse.map((r) => ({ label: `${anyItem(r.item)!.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, anyItem(r.item)!.emoji), description: (anyItem(r.item)!.desc ?? '').slice(0, 100), default: r.item === p?.id })));
+    if (sel.length) buttons.push(sel);
+    if (p && have) {
+      const many = !ONE_AT_A_TIME.has(p.id);
+      const row: Button[] = [{ label: 'Use 1', id: sessions.buttonId(sid, `use:${p.id}:1`), style: 'success' }];
+      if (many && have >= 5) row.push({ label: 'Use 5', id: sessions.buttonId(sid, `use:${p.id}:5`), style: 'success' });
+      if (many && have > 1) row.push({ label: `Use all (${Math.min(have, BULK_MAX)})`, id: sessions.buttonId(sid, `use:${p.id}:all`), style: 'primary' });
+      buttons.push(row);
+    }
+    return { embeds: [embed('wallet', `Inventory: ${ctx.user.name}`, [
+      ...(line ? [line, ''] : []),
+      ...(lines.length ? lines : ['Your inventory is empty. Marquez is open: `/shop`.']),
+      p ? `\n${itemE(p.id, p.emoji)} **${p.name}** · you have ${have}\n-# ${p.desc}` : null
+    ])], buttons };
   }
-};
+}
+
+export function onInvButton(ctx: Ctx, s: sessions.Session<{ pick?: string }>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `Use \`${ctx.config.prefix}inventory\` to open your own.` };
+  const g = s.guild_id!;
+  const [kind, a, b] = value.split(':') as [string, string | undefined, string | undefined];
+  if (kind === 'pick' && a) { sessions.save(ctx.db, s.id, { pick: a }); return { update: invView(ctx, g, s.id, a) }; }
+  if (kind === 'use' && a) {
+    let line: string;
+    try {
+      const it = anyItem(a)!;
+      const r = useMany(ctx, g, a, b === 'all' ? 'all' : Math.max(1, Number(b) || 1));
+      line = [`**${it.name}${r.used > 1 ? ` × ${r.used}` : ''}**`, ...r.lines.map((l) => `${itemE(it.id, it.emoji)} ${l}`)].join('\n');
+    } catch (e) { line = refusal(e, ctx); }
+    const still = count(ctx.db, g, ctx.user.id, a) > 0 ? a : null;
+    sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+    return { update: invView(ctx, g, s.id, still, line) };
+  }
+  return {};
+}
 
 export const use: Command = {
   name: 'use', aliases: ['open'],
@@ -560,12 +603,12 @@ export const use: Command = {
   guildOnly: true,
   options: [
     { name: 'item', type: 'string', description: 'Item name, e.g. coffee', required: true },
-    { name: 'amount', type: 'string', description: 'How many (up to 25, or "all"), or for a Rush Order: the item to restock' }
+    { name: 'quantity', type: 'string', description: 'How many (up to 25, or "all"), or for a Rush Order: the item to restock' }
   ],
   run(ctx, args) {
     const { guildId } = me(ctx);
     // "/use mystery 10", "/use mystery all", "/use rush order coffee"
-    let text = String(args.item ?? '').trim(), extra = String(args.amount ?? '').trim();
+    let text = String(args.item ?? '').trim(), extra = String(args.quantity ?? '').trim();
     let id = findItem(text);
     if (!id) {
       const words = text.split(/\s+/);
@@ -606,11 +649,11 @@ export const sellitem: Command = {
   guildOnly: true,
   options: [
     { name: 'item', type: 'string', description: 'Item name, e.g. coffee', required: true },
-    { name: 'amount', type: 'string', description: 'How many (default 1), or "all"' }
+    { name: 'quantity', type: 'string', description: 'How many (default 1), or "all"' }
   ],
   run(ctx, args) {
     const { guildId } = me(ctx);
-    const { id, qty } = itemAndCount(ctx, guildId, args.item, args.amount, 'sell');
+    const { id, qty } = itemAndCount(ctx, guildId, args.item, args.quantity, 'sell');
     const r = sellBack(ctx.db, guildId, ctx.user.id, id, qty, ctx.now);
     receipt(ctx.db, guildId, ctx.user.id, `Sold ${r.qty > 1 ? `${r.qty} × ` : 'a '}${r.item.name} back`, [['Paid to you', format(r.paid), '+'], ['Balance', format(r.cash)]]);
     const left = count(ctx.db, guildId, ctx.user.id, id);
@@ -628,11 +671,11 @@ export const discard: Command = {
   guildOnly: true,
   options: [
     { name: 'item', type: 'string', description: 'Item name, e.g. floppy', required: true },
-    { name: 'amount', type: 'string', description: 'How many (default 1), or "all"' }
+    { name: 'quantity', type: 'string', description: 'How many (default 1), or "all"' }
   ],
   run(ctx, args) {
     const { guildId } = me(ctx);
-    const { id, qty } = itemAndCount(ctx, guildId, args.item, args.amount, 'throw away');
+    const { id, qty } = itemAndCount(ctx, guildId, args.item, args.quantity, 'throw away');
     const it = anyItem(id)!;
     takeItem(ctx.db, guildId, ctx.user.id, id, qty);
     const back = ITEMS[id] && ITEMS[id]!.ready !== false ? sellBackPrice(ctx.db, guildId, id) * qty : 0;

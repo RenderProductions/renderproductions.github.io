@@ -106,14 +106,14 @@ test('farming: seeds from Marquez, plant, water, harvest, sell', async () => {
   assert.equal(count(db, G, A, 'seed_carrot'), 2);
   assert.match(text(await run('plant', { crop: 'carrot' })), /Every plot is in use/);
   assert.match(text(await run('harvest')), /Nothing is ready yet/);
-  assert.match(text(await run('water')), /You water 3 crops[\s\S]*watered · ready/);
+  assert.match(text(await run('water')), /You water 3 crops[\s\S]*<t:\d+:R>/);
   assert.match(text(await run('water')), /already watered/);
   later(15 * MINUTE);
-  assert.match(text(await run('farm')), /growing · \*\*needs water\*\*/, 'the second stage needs water too');
+  assert.match(text(await run('farm')), /🥕 \*\*needs water\*\*/, 'the second stage needs water too');
   await run('water');
   later(15 * MINUTE);
   const ready = text(await run('farm'));
-  assert.match(ready, /ready to harvest/);
+  assert.match(ready, /\*\*ready\*\*/);
   const h = text(await run('harvest'));
   assert.match(h, /Harvest time[\s\S]*plot 1[\s\S]*plot 3/);
   assert.match(h, /Basket: 3 crops/);
@@ -161,7 +161,7 @@ test('farming: tomatoes give three harvests, plots expand to nine, compost and f
   later(CROPS.pumpkin!.growMs / 2 / FARMING.fertRate);
   await run('water');
   later(CROPS.pumpkin!.growMs / 2 / FARMING.fertRate);
-  assert.match(text(await run('farm')), /Pumpkin: .*ready to harvest/);
+  assert.match(text(await run('farm')), /🎃.*\*\*ready\*\*/);
   assert.ok(audit(db).ok);
 });
 

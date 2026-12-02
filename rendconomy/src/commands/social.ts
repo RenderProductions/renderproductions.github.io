@@ -38,7 +38,7 @@ export const gift: Command = {
   guildOnly: true,
   options: [
     { name: 'player', type: 'user', description: 'Who receives it', required: true },
-    { name: 'amount', type: 'string', description: 'How much they receive', required: true },
+    { name: 'polygons', type: 'string', description: 'How much they receive', required: true },
     { name: 'note', type: 'string', description: 'A message to go with it' }
   ],
   run(ctx, args) {
@@ -49,7 +49,7 @@ export const gift: Command = {
     if (ctx.botId && to === ctx.botId) { awardHere('tip_the_house'); throw new GameError('gift.house', `The house does not accept gifts. To give to the Polygon Reserve, use \`${ctx.config.prefix}reserve donate <amount>\`.`); }
     if (toddDebt(ctx.db, guildId, ctx.user.id) > 0) throw new GameError('gift.todd', `TODD: "Giving away MY Polygons? Pay me back first." (\`${ctx.config.prefix}repay\`)`);
     if (activeLoans(ctx.db, guildId, { borrower: ctx.user.id }, ctx.now).some((l) => overdue(l, ctx.now))) throw new GameError('gift.overdue', 'You have an overdue loan. Repay it before sending gifts.');
-    const cents = parseAmount(args.amount, { min: GIFT.min });
+    const cents = parseAmount(args.polygons, { min: GIFT.min });
     const sent = giftedToday(ctx, guildId);
     if (sent + cents > GIFT.perDay) throw new GameError('gift.limit', `The daily gift limit is ${format(GIFT.perDay)}. Remaining today: ${format(Math.max(0, GIFT.perDay - sent))}.`);
     const wrapped = charges(ctx.db, guildId, ctx.user.id, 'wrap') > 0;

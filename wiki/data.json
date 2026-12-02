@@ -200,7 +200,7 @@
    "slash": "/repay",
    "options": [
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "How much, or \"all\"",
      "required": true
     }
@@ -221,7 +221,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "How much",
      "required": true
     },
@@ -261,7 +261,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "How much, or \"all\"",
      "required": true
     }
@@ -383,7 +383,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "quantity",
      "description": "How many (default 1)",
      "required": false
     }
@@ -416,7 +416,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "quantity",
      "description": "How many (up to 25, or \"all\"), or for a Rush Order: the item to restock",
      "required": false
     }
@@ -438,7 +438,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "quantity",
      "description": "How many (default 1), or \"all\"",
      "required": false
     }
@@ -461,7 +461,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "quantity",
      "description": "How many (default 1), or \"all\"",
      "required": false
     }
@@ -670,7 +670,7 @@
      "required": false
     },
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "For gift: Polygons to give (no fee)",
      "required": false
     },
@@ -889,7 +889,7 @@
      "required": false
     },
     {
-     "name": "amount",
+     "name": "details",
      "description": "For build or teardown: the building. For bid or donate: Polygons. For storefront: a company ticker",
      "required": false
     }
@@ -938,7 +938,7 @@
      "required": false
     },
     {
-     "name": "extra",
+     "name": "details",
      "description": "More for the item (a ticker, up/down, a lot)",
      "required": false
     }
@@ -977,7 +977,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "How much they receive",
      "required": true
     },
@@ -1155,7 +1155,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "shares",
      "description": "Number of shares, or \"max\"",
      "required": true
     }
@@ -1174,7 +1174,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "shares",
      "description": "Number of shares, or \"all\"",
      "required": true
     }
@@ -1458,7 +1458,7 @@
    "slash": "/slots",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡1,000.00, or \"max\"",
      "required": true
     }
@@ -1475,7 +1475,7 @@
    "slash": "/coinflip",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     },
@@ -1496,7 +1496,7 @@
    "slash": "/dice",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     },
@@ -1518,7 +1518,7 @@
    "slash": "/roulette",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     },
@@ -1540,7 +1540,7 @@
    "slash": "/blackjack",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     }
@@ -1557,7 +1557,7 @@
    "slash": "/hilo",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     }
@@ -1574,7 +1574,7 @@
    "slash": "/mines",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     },
@@ -1596,7 +1596,7 @@
    "slash": "/rocket",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     }
@@ -1632,7 +1632,7 @@
    "slash": "/table",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     }
@@ -1649,7 +1649,7 @@
    "slash": "/bus",
    "options": [
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
     }
@@ -1671,7 +1671,7 @@
      "required": false
     },
     {
-     "name": "amount",
+     "name": "bet",
      "description": "Your bet",
      "required": false
     }
@@ -1792,7 +1792,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "How much",
      "required": true
     },
@@ -1816,7 +1816,7 @@
      "required": true
     },
     {
-     "name": "amount",
+     "name": "polygons",
      "description": "How much, or \"all\"",
      "required": true
     },
@@ -3469,6 +3469,22 @@
    "secret": false
   },
   {
+   "id": "key_to_the_city",
+   "name": "Key to the City",
+   "desc": "Be given the Key to the City by the mayor",
+   "category": "City Hall",
+   "rarity": "legendary",
+   "secret": false
+  },
+  {
+   "id": "bounty_hunter",
+   "name": "Bounty Hunter",
+   "desc": "Claim a bounty posted by City Hall",
+   "category": "City Hall",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
    "id": "trustbuster",
    "name": "Trustbuster",
    "desc": "Block a takeover or merger as mayor",
@@ -3485,7 +3501,7 @@
    "secret": false
   },
   {
-   "id": "secret-78",
+   "id": "secret-80",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "City Hall",
@@ -3549,7 +3565,7 @@
    "secret": false
   },
   {
-   "id": "secret-86",
+   "id": "secret-88",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Main Street",
@@ -4189,22 +4205,6 @@
    "secret": false
   },
   {
-   "id": "secret-166",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-167",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
    "id": "secret-168",
    "name": "???",
    "desc": "A secret. Keep playing.",
@@ -4217,7 +4217,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4225,7 +4225,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4233,7 +4233,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4241,7 +4241,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4254,6 +4254,22 @@
   },
   {
    "id": "secret-174",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-175",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-176",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4301,7 +4317,7 @@
    "secret": false
   },
   {
-   "id": "secret-180",
+   "id": "secret-182",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",
@@ -6391,6 +6407,7 @@
   "dot_green",
   "dot_red",
   "dot_yellow",
+  "dove",
   "down",
   "eagle",
   "eightball",
@@ -6490,6 +6507,7 @@
   "jackpot",
   "jalapeno",
   "key",
+  "key_city",
   "kit",
   "lake",
   "landmark_rocket",

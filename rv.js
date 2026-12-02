@@ -328,7 +328,8 @@
     '📰': 'times', '🥾': 'fish_boot', '🥫': 'fish_can', '🛞': 'fish_tire', '🐋': 'fish_whale', '🦑': 'fish_squid', '🐊': 'fish_gator', '🦈': 'fish_hammerhead',
     '🗡': 'fish_swordfish', '🏮': 'fish_anglerfish', '🐉': 'fish_oarfish', '🐍': 'fish_eel', '⏰': 'overtime', '📄': 'resume', '🪖': 'hardhat', '⛽': 'fuel',
     '💾': 'floppy', '🧮': 'col_abacus', '🍪': 'col_gingerbread', '💂': 'col_nutcracker', '🥳': 'col_partyhat', '🕯': 'col_candle1', '🏰': 'chess_fortress',
-    '🐎': 'chess_cavalry', '◀': 'arrow_left', '▶': 'arrow_right', '↩': 'back', 'ℹ': 'info', '🥅': 'net', '📞': 'phone', '📵': 'phone_off', '🔕': 'bell_off'
+    '🐎': 'chess_cavalry', '◀': 'arrow_left', '▶': 'arrow_right', '↩': 'back', 'ℹ': 'info', '🥅': 'net', '📞': 'phone', '📵': 'phone_off', '🔕': 'bell_off',
+    '🕊': 'dove'
   };
   var PIX_RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')️?', 'g');
   var PIX_SKIP = 'script,style,textarea,input,select,option,code,pre,svg,[data-noemoji],.emoji-grid,.rv-me,.rv-bell';

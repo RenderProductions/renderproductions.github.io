@@ -62,14 +62,14 @@ export const buy: Command = {
   guildOnly: true,
   options: [
     { name: 'ticker', type: 'string', description: 'Company ticker, e.g. RRM', required: true },
-    { name: 'amount', type: 'string', description: 'Number of shares, or "max"', required: true }
+    { name: 'shares', type: 'string', description: 'Number of shares, or "max"', required: true }
   ],
   run(ctx, args) {
     const m = current(ctx.db);
     const { wallet, guildId } = me(ctx);
     const pc = playerCompany(String(args.ticker ?? ''), ctx);
     if (pc) {
-      const qty = parseCount(args.amount, { all: affordable(balance(ctx.db, wallet), Math.ceil(pc.price * 100 * 1.5)) });
+      const qty = parseCount(args.shares, { all: affordable(balance(ctx.db, wallet), Math.ceil(pc.price * 100 * 1.5)) });
       const r = buyCompanyShares(ctx.db, guildId, ctx.user.id, pc, qty, ctx.now);
       hint(ctx, 'buy');
       receipt(ctx.db, guildId, ctx.user.id, `Bought ${qty} ${pc.ticker}`, [['Company', `${pc.name} (${pc.ticker})`], ['Shares', String(qty)], ['Price per share', format(r.priceCents)], ['Total cost', format(r.cost), '-'], ['You now own', `${r.held} ${pc.ticker}`], ['Balance', format(balance(ctx.db, wallet))]]);
@@ -77,7 +77,7 @@ export const buy: Command = {
     }
     const q = tradableQuote(m, String(args.ticker ?? ''));
     const max = affordable(balance(ctx.db, wallet), q.priceCents);
-    const qty = parseCount(args.amount, { all: max, max: undefined });
+    const qty = parseCount(args.shares, { all: max, max: undefined });
     const r = buyShares(ctx.db, m, { guildId, userId: ctx.user.id, ticker: q.id, qty, now: ctx.now });
     hint(ctx, 'buy');
     receipt(ctx.db, guildId, ctx.user.id, `Bought ${r.qty} ${q.id}`, [['Company', `${q.name} (${q.id})`], ['Shares', String(r.qty)], ['Price per share', format(r.priceCents)], ['Total cost', format(r.totalCents), '-'], ['You now own', `${r.shares} ${q.id}`], ['Balance', format(r.cash)]]);
@@ -98,21 +98,21 @@ export const sell: Command = {
   guildOnly: true,
   options: [
     { name: 'ticker', type: 'string', description: 'Company ticker, e.g. RRM', required: true },
-    { name: 'amount', type: 'string', description: 'Number of shares, or "all"', required: true }
+    { name: 'shares', type: 'string', description: 'Number of shares, or "all"', required: true }
   ],
   run(ctx, args) {
     const m = current(ctx.db);
     const { guildId } = me(ctx);
     const pc = playerCompany(String(args.ticker ?? ''), ctx);
     if (pc) {
-      const qty = parseCount(args.amount, { all: companyHolding(ctx.db, guildId, ctx.user.id, pc.ticker) });
+      const qty = parseCount(args.shares, { all: companyHolding(ctx.db, guildId, ctx.user.id, pc.ticker) });
       const r = sellCompanyShares(ctx.db, guildId, ctx.user.id, pc, qty, ctx.now);
       receipt(ctx.db, guildId, ctx.user.id, `Sold ${qty} ${pc.ticker}`, [['Company', `${pc.name} (${pc.ticker})`], ['Shares', String(qty)], ['Price per share', format(r.priceCents)], ['You received', format(r.proceeds), '+'], ['You still own', `${r.held} ${pc.ticker}`]]);
       return { embeds: [embed('market', `📉 Sold ${qty} ${pc.ticker}`, [`${qty} × ${format(r.priceCents)} = **${format(r.proceeds)}**`, `Shares of ${pc.ticker} held: ${r.held}`])] };
     }
     const q = tradableQuote(m, String(args.ticker ?? ''));
     const owned = sharesOf(ctx.db, m, guildId, ctx.user.id, q.id);
-    const qty = parseCount(args.amount, { all: owned });
+    const qty = parseCount(args.shares, { all: owned });
     const r = sellShares(ctx.db, m, { guildId, userId: ctx.user.id, ticker: q.id, qty, now: ctx.now });
     const cost = (r.sold ?? []).reduce((s, l) => s + l.qty * l.price_cents, 0);
     const gain = r.totalCents - cost;

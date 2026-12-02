@@ -128,7 +128,10 @@ export const upkeepAt = (k: Kind, level: number): Cents => Math.floor(KINDS[k].u
 // ---------------------------------------------------------------- reading and saving
 /** Every building on a server's map (empty tiles have no row). */
 export function lotsOf(db: Db, guildId: string, _now = Date.now()): Lot[] {
-  return db.all<Lot>('SELECT * FROM estates WHERE guild_id = ? ORDER BY lot', guildId);
+  const lots = db.all<Lot>('SELECT * FROM estates WHERE guild_id = ? ORDER BY lot', guildId);
+  // the mayor's city parks ride along, for effects()
+  Object.defineProperty(lots, 'cityParks', { value: cityParkTiles(db, guildId), enumerable: false });
+  return lots;
 }
 export const lotAt = (lots: Lot[], t: number): Lot | undefined => lots.find((l) => l.lot === t);
 export function saveLot(db: Db, l: Lot): void {
@@ -159,12 +162,17 @@ export const hasBarn = (db: Db, guildId: string, userId: string, now = Date.now(
 
 // ---------------------------------------------------------------- neighbors
 export interface Effects { mult: number; parks: number; factories: number; rail: boolean; customers: number; watched: boolean; notes: string[] }
+/** The mayor's city parks (zoning, city/powers.ts): empty tiles that count as a Park for their neighbors. */
+const cityParkTiles = (db: Db, guildId: string): number[] => {
+  try { return (JSON.parse(db.meta(`city.zones:${guildId}`) || '[]') as { tile: number; ban: string }[]).filter((z) => z.ban === 'park').map((z) => z.tile); } catch { return []; }
+};
 /** What the tiles around a building do to it. */
-export function effects(lots: Lot[], l: Pick<Lot, 'lot' | 'kind'>, now: number): Effects {
+export function effects(lots: Lot[], l: Pick<Lot, 'lot' | 'kind'> & { guild_id?: string }, now: number): Effects {
   const done = (x: Lot) => x.status === 'owned' && x.build_until <= now && x.lot !== l.lot;
   const near = around(l.lot, 1).map((t) => lotAt(lots, t)).filter((x): x is Lot => !!x && done(x));
   const k = KINDS[l.kind];
-  const parks = Math.min(ESTATE.maxParks, near.filter((x) => x.kind === 'park').length);
+  const cityNear = ((lots as Lot[] & { cityParks?: number[] }).cityParks ?? []).filter((t) => around(l.lot, 1).includes(t) && !lotAt(lots, t)).length;
+  const parks = Math.min(ESTATE.maxParks, near.filter((x) => x.kind === 'park').length + cityNear);
   const factories = k.industrial ? 0 : near.filter((x) => x.kind === 'factory').length;
   const rail = l.kind !== 'station' && lots.some((x) => done(x) && x.kind === 'station' && distance(x.lot, l.lot) <= ESTATE.railRange);
   const customers = l.kind === 'shop' ? Math.min(ESTATE.maxCustomers, near.filter((x) => KINDS[x.kind].home).length) : 0;

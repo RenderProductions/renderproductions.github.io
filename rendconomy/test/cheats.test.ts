@@ -101,7 +101,7 @@ test('wholesale seeds: pick a seed, then Buy buttons', async () => {
   // no Warehouse: no buttons
   assert.equal((await run('property', { action: 'wholesale' })).buttons!.length, 0);
   assert.equal(perkLevel(db, G, A, 'warehouse', s.now()), 0);
-  await run('property', { action: 'build', lot: 'A1', amount: 'warehouse' });
+  await run('property', { action: 'build', lot: 'A1', details: 'warehouse' });
   s.later(DAY);
   const menu = await run('property', { action: 'wholesale' });
   const pick = menu.buttons![0]![0]!;

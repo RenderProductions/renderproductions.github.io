@@ -45,8 +45,8 @@ test('claiming a daily unlocks Day One, pays its reward, and says so on the repl
 
 test('buying a share unlocks Shareholder, once', async () => {
   const { db, run } = setup();
-  assert.match(text(await run('buy', { ticker: 'BLU', amount: '1' })), /Shareholder/);
-  assert.doesNotMatch(text(await run('buy', { ticker: 'BLU', amount: '1' })), /Shareholder/);
+  assert.match(text(await run('buy', { ticker: 'BLU', shares: '1' })), /Shareholder/);
+  assert.doesNotMatch(text(await run('buy', { ticker: 'BLU', shares: '1' })), /Shareholder/);
   assert.ok(has(db, A, 'shareholder'));
 });
 

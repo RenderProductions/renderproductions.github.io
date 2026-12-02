@@ -38,11 +38,11 @@ export const bailout: Command = {
 
 export const repay: Command = {
   name: 'repay', aliases: ['payoff'], description: 'Pay TODD back', system: 'social', guildOnly: true,
-  options: [{ name: 'amount', type: 'string', description: 'How much, or "all"', required: true }],
+  options: [{ name: 'polygons', type: 'string', description: 'How much, or "all"', required: true }],
   run(ctx, args) {
     const { guildId, wallet } = me(ctx);
     const debt = toddDebt(ctx.db, guildId, ctx.user.id);
-    const cents = parseAmount(args.amount, { all: Math.min(debt, balance(ctx.db, wallet)) });
+    const cents = parseAmount(args.polygons, { all: Math.min(debt, balance(ctx.db, wallet)) });
     const r = repayTodd(ctx.db, guildId, ctx.user.id, cents, ctx.now);
     receipt(ctx.db, guildId, ctx.user.id, 'Payment to TODD', [['Paid', format(r.paid), '-'], ['Still owed', r.left ? format(r.left) : 'Nothing'], ['Balance', format(balance(ctx.db, wallet))]]);
     if (r.left === 0) awardHere('debt_free');
@@ -60,7 +60,7 @@ export const loan: Command = {
   name: 'loan', aliases: ['borrow'], description: 'Ask another player for a loan (they accept or decline)', system: 'social', guildOnly: true,
   options: [
     { name: 'lender', type: 'user', description: 'Who you are asking', required: true },
-    { name: 'amount', type: 'string', description: 'How much', required: true },
+    { name: 'polygons', type: 'string', description: 'How much', required: true },
     { name: 'rate', type: 'string', description: `Interest per day, 0 to ${LOANS.maxRate}% (default 5)` }
   ],
   run(ctx, args) {
@@ -69,7 +69,7 @@ export const loan: Command = {
     if (lender === ctx.user.id) throw new GameError('loan.self', 'You cannot borrow from yourself.');
     // the bot can't press Accept, and nobody's money would back the loan: an instant no
     if (ctx.botId && lender === ctx.botId) throw new GameError('loan.house', `The house doesn't lend. If you're broke, TODD runs bailouts: \`${ctx.config.prefix}bailout\`. Otherwise, ask a player.`);
-    const cents = parseAmount(args.amount);
+    const cents = parseAmount(args.polygons);
     const rate = args.rate === undefined || args.rate === '' ? 5 : Number(String(args.rate).replace('%', ''));
     if (!Number.isFinite(rate) || rate < 0 || rate > LOANS.maxRate) throw new GameError('loan.rate', `The rate must be between 0 and ${LOANS.maxRate}% a day.`);
     if (between(ctx.db, guildId, lender, ctx.user.id, ctx.now)) throw new GameError('loan.exists', 'There is already an active loan between you two.');
@@ -127,13 +127,13 @@ export const loans: Command = {
 
 export const payback: Command = {
   name: 'payback', description: 'Repay a loan from another player', system: 'social', guildOnly: true,
-  options: [{ name: 'lender', type: 'user', description: 'Who you owe', required: true }, { name: 'amount', type: 'string', description: 'How much, or "all"', required: true }],
+  options: [{ name: 'lender', type: 'user', description: 'Who you owe', required: true }, { name: 'polygons', type: 'string', description: 'How much, or "all"', required: true }],
   run(ctx, args) {
     const { guildId, wallet } = me(ctx);
     const lender = userArg(args.lender, 'the lender');
     const l = activeLoans(ctx.db, guildId, { borrower: ctx.user.id, lender }, ctx.now)[0];
     if (!l) throw new GameError('loan.none', 'You have no active loan from that player.');
-    const cents = parseAmount(args.amount, { all: Math.min(l.owed, balance(ctx.db, wallet)) });
+    const cents = parseAmount(args.polygons, { all: Math.min(l.owed, balance(ctx.db, wallet)) });
     const paid = payLoan(ctx.db, l, cents, ctx.now);
     const left = l.owed - paid;
     const owed: ReceiptLine = ['Still owed', left > 0 ? format(left) : 'Nothing: repaid in full'];

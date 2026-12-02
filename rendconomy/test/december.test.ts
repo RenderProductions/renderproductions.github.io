@@ -68,9 +68,9 @@ test('December, start to finish', async () => {
   // gifts: Polygons with a note, an item, and one Santa who forgets
   set('2026-12-20T12:00');
   addItem(db, G, B, 'coffee', 1);
-  assert.match(text(await run('santa', { action: 'gift', amount: '500', item: '| Merry Christmas!' })), /wrap \*\*⬡500\.00\*\*[\s\S]*Merry Christmas!/);
-  assert.match(text(await run('santa', { action: 'gift', amount: 'coffee' }, B)), /wrap .*Coffee/);
-  assert.match(text(await run('santa', { action: 'gift', amount: '100' })), /already wrapped/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: '500', item: '| Merry Christmas!' })), /wrap \*\*⬡500\.00\*\*[\s\S]*Merry Christmas!/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: 'coffee' }, B)), /wrap .*Coffee/);
+  assert.match(text(await run('santa', { action: 'gift', polygons: '100' })), /already wrapped/);
 
   // a Snow Day: no work, double chat pay
   await run('apply', { ticker: 'RRM' }, C);

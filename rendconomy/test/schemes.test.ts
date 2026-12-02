@@ -45,7 +45,7 @@ test('a buy order sets money aside and fills when the price drops to it', async 
 
 test('sell and stop orders, and cancelling returns the money', async () => {
   const { db, run } = setup();
-  await run('buy', { ticker: 'BLU', amount: '4' });
+  await run('buy', { ticker: 'BLU', shares: '4' });
   await run('order', { action: 'sell BLU all below 30' });
   const m = load(db)!;
   checkOrders(db, at(m, 'BLU', 29), noon);

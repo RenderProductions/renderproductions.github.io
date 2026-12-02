@@ -11,6 +11,12 @@ import { discordTime } from '../core/time';
 import { emojiOr } from '../discord/emoji';
 import { embed } from '../discord/style';
 import { me } from './shared';
+import { POWERS, bounties, bountyText, crackdown, crackdownOn, giveKey, holiday, holidayNow, keysOf, pardon, postBounty, reliefOn, setRelief, stimulus, zone, type BountyKind } from '../city/powers';
+import { KINDS, KIND_ORDER, lotAt, lotsOf, parseTile, tileName, type Kind } from '../estate/estate';
+import { PLACES, SPECIES } from '../fishing/fishing';
+import { ITEMS, findItem } from '../shop/items';
+import { itemName } from './connections';
+import { findKind } from './property';
 import type { Command, Ctx, ReplyObject, SessionReply } from './types';
 import * as sessions from '../core/sessions';
 import { reasonLabel } from './shared';
@@ -35,6 +41,7 @@ function overview(ctx: Ctx, g: string): ReplyObject {
     `**Taxes:** shop ${pct(p.shop)} · property ${pct(p.property)} · casino winnings ${pct(p.casino)}${p.pending.length ? ` (from midnight: ${p.pending.map((c) => `${c.key} ${pct(c.rate)}`).join(', ')})` : ''}`,
     `**Collections:** ${pct(p.collectFee)} fee, ${p.graceDays} days' grace.`,
     works.length ? `**Public works:** ${works.map((w) => `"${w.name}" (${w.effect === 'happyhour' ? 'Happy Hour' : `+${Math.round(w.size * 100)}% ${CITY.works[w.effect].label}`}, until ${discordTime(w.ends_at, 'R')})`).join(' · ')}` : null,
+    ...cityNow(ctx, g),
     imp?.open ? `⚠️ **Impeachment vote open:** ${imp.yes} of ${imp.need} needed, until ${discordTime(imp.until, 'R')}. \`${P}impeach\` to add yours.` : null,
     '',
     phase === 'voting'
@@ -44,6 +51,21 @@ function overview(ctx: Ctx, g: string): ReplyObject {
     ...recentLog(ctx.db, g, 5).map((r) => `-# ${discordTime(r.at, 'R')} · ${r.detail}`),
     `-# \`${P}mayor help\` lists the mayor's powers · \`${P}mayor log\` is the full public record`
   ]);
+}
+
+/** What the mayor's newer powers have running right now (December 2nd, 2026 Patch). */
+function cityNow(ctx: Ctx, g: string): string[] {
+  const out: string[] = [];
+  const h = holidayNow(ctx.db, g, ctx.now);
+  if (h) out.push(`🎉 **City Holiday: ${h.name}.** Double dailies and double chat pay until ${discordTime(h.until)}.`);
+  const r = reliefOn(ctx.db, g, ctx.now);
+  if (r) out.push(`${emojiOr('deal', '🏷️')} **Price relief:** ${Math.round(r.off * 100)}% off ${itemName(r.item)} at Marquez's until ${discordTime(r.until, 'R')}, paid by the city.`);
+  if (crackdownOn(ctx.db, g, ctx.now)) out.push('🚔 **Crackdown:** the Connector stays away and raids are twice as likely.');
+  const b = bounties(ctx.db, g, ctx.now);
+  if (b.length) out.push(`💰 **Bounties:** ${b.map((x) => `${format(x.cents)} to ${bountyText(x)} (until ${discordTime(x.until, 'R')})`).join(' · ')}`);
+  const keys = keysOf(ctx.db, g);
+  if (keys.length) out.push(`${emojiOr('key_city', '🔑')} **Keys to the City:** ${keys.slice(-5).map((k) => `<@${k.userId}> (${k.title})`).join(', ')}`);
+  return out;
 }
 
 const HELP = (P: string): string[] => [
@@ -58,9 +80,19 @@ const HELP = (P: string): string[] => [
   `\`${P}mayor tax <shop|property|casino> <percent>\`: shop 0–${CITY.taxMax.shop * 100}%, property 0–${CITY.taxMax.property * 100}%, casino winnings 0–${CITY.taxMax.casino * 100}% (from midnight)`,
   `\`${P}mayor collect fee <percent>\` or \`grace <days>\`: Collect Call, ${CITY.collect.fee[0] * 100}–${CITY.collect.fee[1] * 100}% and ${CITY.collect.graceDays[0]}–${CITY.collect.graceDays[1]} days`,
   `\`${P}mayor build <effect> <size> <days> <name>\`: a public work from the city treasury. Effects: rent 5–20, chat 25–100, shifts 5–15, crops 5–20 (%), or \`happyhour <hours> <name>\` (1–6). \`${P}mayor quote <effect> <size> <days>\` prices it.`,
+  `\`${P}mayor stimulus <amount> <reason>\`: split it evenly across everyone who played this week (${POWERS.stimulus.perTerm} a term)`,
+  `\`${P}mayor relief <item> <percent> <reason>\`: ${POWERS.relief.off[0] * 100}–${POWERS.relief.off[1] * 100}% off one of Marquez's items for a day; the city pays the difference`,
+  `\`${P}mayor holiday <name>\`: a City Holiday, double dailies and chat pay until midnight (${format(POWERS.holiday.perPlayer)} per active player, ${POWERS.holiday.perTerm} a term)`,
+  `\`${P}mayor bounty <fish <species>|heist|fishdex <place>> <amount> <reason>\`: the first to do it gets paid (${format(POWERS.bounty.min)}–${format(POWERS.bounty.max)}, a week)`,
+  '**Law and order:**',
+  `\`${P}mayor pardon @player <ban|heat> <reason>\`: lift a Rend-Sino ban or clear their Heat (${POWERS.pardon.perTerm} a term)`,
+  `\`${P}mayor crackdown <reason>\`: for 24h the Connector stays away and raids are twice as likely (${POWERS.crackdown.perTerm} a term)`,
+  `\`${P}mayor amnesty <reason>\`: everyone's Heat is cut in half (counts as the day's decree)`,
+  `\`${P}mayor zone <tile> <building|any|park|clear>\`: ban a building type on a tile, or make an empty tile a city park (+15% rent next door) (${POWERS.zone.perTerm} a term)`,
   '**Everything else:**',
+  `\`${P}mayor key @player <title>\`: the Key to the City, shown on their profile for good (${POWERS.key.perTerm} a term)`,
   `\`${P}mayor decree [${Object.keys(CITY.decrees).join('|')}] <text>\`: a decree for the record; with an effect, one a day`,
-  `\`${P}mayor appoint <treasurer|chief> @player\` (or \`none\`): the Treasurer funds works and bailouts; the Police Chief investigates and freezes`,
+  `\`${P}mayor appoint <treasurer|chief> @player\` (or \`none\`): the Treasurer funds works, bailouts, bounties, relief and stimulus; the Police Chief investigates, freezes, pardons and cracks down`,
   '',
   '-# The mayor can never pay themselves from the city treasury. Everything goes on the public record, and players can impeach.'
 ];
@@ -209,6 +241,67 @@ export const mayorCmd: Command = {
           const text = effect ? after(1) : rest;
           const r = decree(ctx.db, g, ctx.user.id, effect, text, ctx.now);
           return hall(ctx, '📜 By order of the mayor', [effect ? `**${CITY.decrees[effect].label}**${r.until ? `, until ${discordTime(r.until)}` : ''}.` : null, text ? `*"${text.slice(0, 300)}"*` : null, `-# <@${ctx.user.id}>`]);
+        }
+        case 'pardon': {
+          const who = mention(words[0]);
+          const what = (words[1] ?? '').toLowerCase();
+          if (!who || (what !== 'ban' && what !== 'heat')) throw new GameError('city.pardon', `\`${P}mayor pardon @player <ban|heat> <reason>\``);
+          pardon(ctx.db, g, ctx.user.id, who, what, after(2), ctx.now);
+          return done(ctx, `<@${who}> is pardoned: ${what === 'ban' ? 'their Rend-Sino ban is lifted' : 'their Heat is cleared'}.`);
+        }
+        case 'crackdown': return done(ctx, `🚔 **Crackdown** until ${discordTime(crackdown(ctx.db, g, ctx.user.id, rest, ctx.now))}: the Connector stays away and raids are twice as likely.`);
+        case 'amnesty': {
+          decree(ctx.db, g, ctx.user.id, 'amnesty', rest, ctx.now);
+          return done(ctx, '🕊️ **Amnesty:** everyone\'s Heat is cut in half.');
+        }
+        case 'bounty': case 'bounties': {
+          if (!words.length) { const b = bounties(ctx.db, g, ctx.now); return hall(ctx, '💰 Bounties', b.length ? b.map((x) => `**${format(x.cents)}** to ${bountyText(x)}, until ${discordTime(x.until, 'R')}. *${x.reason}*`) : ['No bounties posted.']); }
+          const kind = (words[0] ?? '').toLowerCase();
+          let target = '', i = 1;
+          if (kind === 'fish') {
+            const name = words.slice(1).join(' ').toLowerCase();
+            const sp = Object.values(SPECIES).filter((s) => !s.event && s.size > 0).sort((a, b) => b.name.length - a.name.length).find((s) => name.startsWith(s.name.toLowerCase()));
+            if (!sp) throw new GameError('city.bounty', `Which fish? Like \`${P}mayor bounty fish Bluegill 500 first one wins\`.`);
+            target = sp.name; i = 1 + sp.name.split(' ').length;
+          } else if (kind === 'fishdex') {
+            const pl = Object.values(PLACES).find((x) => x.name.toLowerCase() === (words[1] ?? '').toLowerCase() || x.name.toLowerCase() === `the ${(words[1] ?? '').toLowerCase()}`);
+            if (!pl) throw new GameError('city.bounty', `Which page? ${Object.values(PLACES).map((x) => x.name).join(', ')}.`);
+            target = pl.name; i = 2;
+          } else if (kind !== 'heist') throw new GameError('city.bounty', `\`${P}mayor bounty <fish <species>|heist|fishdex <place>> <amount> <reason>\``);
+          const cents = parseAmount(words[i]);
+          const b = postBounty(ctx.db, g, ctx.user.id, kind as BountyKind, target, cents, words.slice(i + 1).join(' '), ctx.now);
+          return done(ctx, `💰 **Bounty posted:** ${format(b.cents)} to whoever is first to ${bountyText(b)}, until ${discordTime(b.until)}.`);
+        }
+        case 'key': {
+          const who = mention(words[0]);
+          if (!who) throw new GameError('city.key', `\`${P}mayor key @player <title>\``);
+          const k = giveKey(ctx.db, g, ctx.user.id, who, after(1), ctx.now);
+          return hall(ctx, `${emojiOr('key_city', '🔑')} The Key to the City`, [`By order of the mayor, <@${who}> receives the Key to the City: **${k.title}**.`, `-# <@${ctx.user.id}>`]);
+        }
+        case 'stimulus': {
+          const r = stimulus(ctx.db, g, ctx.user.id, parseAmount(words[0]), after(1), ctx.now);
+          return done(ctx, `💸 **Stimulus:** ${format(r.each)} to each of ${r.players} players.`);
+        }
+        case 'holiday': {
+          const r = holiday(ctx.db, g, ctx.user.id, rest, ctx.now);
+          return done(ctx, `🎉 **${rest.trim()}** is a City Holiday: double dailies and double chat pay until ${discordTime(r.until)}. It cost the city ${format(r.cost)}.`);
+        }
+        case 'relief': {
+          // <item words> <percent> <reason>
+          const at = words.findIndex((w) => /^\d+(\.\d+)?%?$/.test(w));
+          const id = at > 0 ? findItem(words.slice(0, at).join(' ')) : null;
+          if (!id || !ITEMS[id]) throw new GameError('city.relief', `Which of Marquez's items, and how much off? \`${P}mayor relief Coffee 25 cheaper mornings\``);
+          const r = setRelief(ctx.db, g, ctx.user.id, id, Number(words[at]!.replace('%', '')) / 100, words.slice(at + 1).join(' '), ctx.now);
+          return done(ctx, `${emojiOr('deal', '🏷️')} **Price relief:** ${Math.round(r.off * 100)}% off ${itemName(r.item)} at Marquez's until ${discordTime(r.until)}. The city pays him the difference.`);
+        }
+        case 'zone': case 'zoning': {
+          const t = parseTile(words[0]);
+          const what = (words[1] ?? '').toLowerCase();
+          if (t === null || !what) throw new GameError('city.zone', `\`${P}mayor zone <tile> <building|any|park|clear>\`, like \`${P}mayor zone C4 factory\``);
+          const k = what === 'any' || what === 'park' || what === 'clear' || what === 'none' ? what : findKind(what);
+          if (!k) throw new GameError('city.zone', `Buildings: ${KIND_ORDER.join(', ')}; or \`any\`, \`park\`, \`clear\`.`);
+          const z = zone(ctx.db, g, ctx.user.id, t, k === 'clear' || k === 'none' ? null : k, !!lotAt(lotsOf(ctx.db, g), t), ctx.now);
+          return done(ctx, z ? (z.ban === 'park' ? `${emojiOr('prop_park', '🌳')} ${tileName(t)} is a city park: nobody builds there, and the buildings around it get +15% rent.` : `${tileName(t)} is zoned: ${z.ban === 'any' ? 'nothing can be built there' : `no ${KINDS[z.ban as Kind].plural}`}.`) : `${tileName(t)} has no zoning now.`);
         }
         case 'appoint': case 'fire': {
           const role = (words[0] ?? '').toLowerCase().replace(/^police$/, 'chief') as 'treasurer' | 'chief';

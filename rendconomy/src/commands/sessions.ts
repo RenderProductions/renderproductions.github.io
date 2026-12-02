@@ -4,7 +4,7 @@ import * as shift from '../work/shift';
 import { onWipeButton } from './admin';
 import { onAchievementsButton } from './achievements';
 import { onLeaderboardButton } from './social';
-import { onShopButton } from './shop';
+import { onShopButton, onInvButton } from './shop';
 import { casinoHandlers } from './casino';
 import { onLoanButton } from './loans';
 import { onBrokerButton } from './schemes';
@@ -43,6 +43,7 @@ export const handlers: Record<string, SessionHandler> = {
   cofile: { onButton: onFileButton as SessionHandler['onButton'] },
   remind: { onButton: onRemindButton as SessionHandler['onButton'] },
   fih: { onButton: onFihButton as SessionHandler['onButton'] },
+  inv: { onButton: onInvButton as SessionHandler['onButton'] },
   [RUN_KIND]: { onButton: onRunButton as SessionHandler['onButton'] },
   wholesale: { onButton: onWholesaleButton as SessionHandler['onButton'] },
   reel: { onButton: onReelButton as SessionHandler['onButton'] },

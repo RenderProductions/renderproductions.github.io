@@ -31,12 +31,12 @@ test('gifts: 5% fee to the Reserve, a daily limit, and the recipient gets the fu
   const { db, run } = setup();
   await run('balance', {}, A);
   const reserveBefore = balance(db, RESERVE);
-  assert.match(text(await run('gift', { player: B, amount: '100', note: 'thanks' })), /received \*\*⬡100\.00\*\*[\s\S]*Fee: ⬡5\.00/);
+  assert.match(text(await run('gift', { player: B, polygons: '100', note: 'thanks' })), /received \*\*⬡100\.00\*\*[\s\S]*Fee: ⬡5\.00/);
   assert.equal(balance(db, wallet(G, A)), polygons(395));
   assert.equal(balance(db, wallet(G, B)), polygons(600), 'new recipients get their starting balance too');
   assert.equal(balance(db, RESERVE), reserveBefore + polygons(5) - polygons(500));
-  assert.match(text(await run('gift', { player: A, amount: '1' })), /yourself/);
-  assert.match(text(await run('gift', { player: B, amount: '400' })), /costs ⬡420\.00/);
+  assert.match(text(await run('gift', { player: A, polygons: '1' })), /yourself/);
+  assert.match(text(await run('gift', { player: B, polygons: '400' })), /costs ⬡420\.00/);
   assert.ok(audit(db).ok);
 });
 
@@ -44,10 +44,10 @@ test('gift limit is per Eastern day', async () => {
   const { db, run, later } = setup();
   await run('balance');
   transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(20_000), reason: 'mod.give' });
-  await run('gift', { player: B, amount: '5000' });
-  assert.match(text(await run('gift', { player: B, amount: '1' })), /daily gift limit/);
+  await run('gift', { player: B, polygons: '5000' });
+  assert.match(text(await run('gift', { player: B, polygons: '1' })), /daily gift limit/);
   later(DAY);
-  assert.match(text(await run('gift', { player: B, amount: '1' })), /Gift sent/);
+  assert.match(text(await run('gift', { player: B, polygons: '1' })), /Gift sent/);
 });
 
 test('leaderboard ranks by net worth and switches boards with buttons', async () => {
