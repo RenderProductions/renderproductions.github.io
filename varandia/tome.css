@@ -266,20 +266,29 @@ body.gm-view .desk-bar #savedWhere { color: #e3a07a; }
 .cover { display: none; }
 body.closed .book { max-width: 660px; padding: 0; background: none; box-shadow: none; }
 body.closed .book > .spread, body.closed .book > .ribbons { display: none; }
-body.closed .cover { display: flex; position: relative; min-height: 900px; padding: 34px 34px 34px 46px; cursor: pointer; border-radius: 6px 14px 14px 6px;
+body.closed .cover { display: flex; position: relative; min-height: 900px; cursor: pointer; }
+.cover-look { padding: 34px 34px 34px 46px; border-radius: 6px 14px 14px 6px;
   background: radial-gradient(ellipse at 38% 28%, #5c3820 0%, #3a2214 55%, #1f110a 100%);
-  box-shadow: inset 18px 0 22px -10px rgba(0, 0, 0, 0.75), inset 0 0 90px rgba(0, 0, 0, 0.55), 0 30px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px #140b06; view-transition-name: tome-right; }
-body.closed .cover::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: rgba(0, 0, 0, 0.45); box-shadow: 3px 0 0 rgba(255, 220, 160, 0.06); }
-.cover .cv-frame { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; padding: 70px 30px 56px; border: 2px solid #a8823f; border-radius: 4px; color: #d6b46c; }
-.cover .cv-frame::after { content: ''; position: absolute; inset: 9px; border: 1px solid rgba(168, 130, 63, 0.6); border-radius: 2px; pointer-events: none; }
-.cover .cv-the { font: 18px/1 var(--sc); letter-spacing: 0.4em; text-transform: uppercase; }
-.cover .cv-title { font: 64px/1.02 var(--sc); max-width: 460px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 -1px 0 rgba(255, 230, 170, 0.15); }
-.cover .cv-rune { width: 260px; max-width: 70%; stroke: #a8823f; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)); }
-.cover .cv-by { font: 16px/1 var(--sc); letter-spacing: 0.25em; color: #a8823f; }
+  box-shadow: inset 18px 0 22px -10px rgba(0, 0, 0, 0.75), inset 0 0 90px rgba(0, 0, 0, 0.55), 0 30px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px #140b06; }
+.cover-look::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: rgba(0, 0, 0, 0.45); box-shadow: 3px 0 0 rgba(255, 220, 160, 0.06); }
+.cover-look .cv-frame { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; padding: 70px 30px 56px; border: 2px solid #a8823f; border-radius: 4px; color: #d6b46c; }
+.cover-look .cv-frame::after { content: ''; position: absolute; inset: 9px; border: 1px solid rgba(168, 130, 63, 0.6); border-radius: 2px; pointer-events: none; }
+.cover-look .cv-the { font: 18px/1 var(--sc); letter-spacing: 0.4em; text-transform: uppercase; }
+.cover-look .cv-title { font: 64px/1.02 var(--sc); max-width: 460px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 -1px 0 rgba(255, 230, 170, 0.15); }
+.cover-look .cv-rune { width: 260px; max-width: 70%; stroke: #a8823f; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)); }
+.cover-look .cv-by { font: 16px/1 var(--sc); letter-spacing: 0.25em; color: #a8823f; }
 .cover:hover .cv-frame, .cover:focus-visible .cv-frame { border-color: #d6b46c; }
 .cover:focus-visible { outline: 2px solid #d6b46c; outline-offset: 4px; }
-@media (max-width: 700px) { body.closed .cover { min-height: 78vh; } .cover .cv-title { font-size: 46px; } .cover .cv-frame { padding: 50px 18px 40px; } }
+@media (max-width: 700px) { body.closed .cover { min-height: 78vh; } .cover-look .cv-title { font-size: 46px; } .cover-look .cv-frame { padding: 50px 18px 40px; } }
 .tome-foot { max-width: 1320px; margin: 34px auto 0; text-align: center; font: 14px/1.4 var(--sc); letter-spacing: 0.25em; }
 .tome-foot a { color: #8f7a58; text-decoration: none; }
 .tome-foot a:hover { color: #e8d7b2; }
 @media print { .tome-foot { display: none; } }
+/* the moving parts while the book closes or opens */
+.tome-flap { position: fixed; z-index: 50; transform-origin: 100% 50%; transform-style: preserve-3d; pointer-events: none; will-change: transform; }
+.tome-flap > div { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; }
+.tome-flap .flap-paper { background: var(--paper); border-radius: 4px 0 0 4px; box-shadow: inset -60px 0 60px -30px rgba(70, 40, 10, 0.65), inset 0 0 90px rgba(95, 60, 20, 0.45); }
+.tome-flap .flap-cover { transform: rotateY(180deg); }
+.tome-ghost { position: fixed; z-index: 50; pointer-events: none; display: flex; will-change: transform; }
+body.folding .book { background: none; box-shadow: none; }
+body.folding .page.left, body.folding .spine { opacity: 0; }
