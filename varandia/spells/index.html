@@ -98,7 +98,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261201a"></script>
+<script src="/varandia/tome.js?v=20261201b"></script>
 <script>
 (function () {
   var T = Tome, D, S, params = new URLSearchParams(location.search);
@@ -122,7 +122,7 @@
       var c = cost(sp);
       return '<li><button type="button" data-key="' + sp.key + '"' + (sp.key === state.pick ? ' aria-current="true"' : '') + '>' +
         '<span class="nm"><i style="background:' + (colorOf[sp.element] || '#5a4632') + '"></i><span>' + T.esc(sp.name) + (isOwn(sp) && state.el.indexOf('own') !== 0 ? ' <b class="own" title="Varandia\u2019s own">◆</b>' : '') + '</span></span>' +
-        '<span class="lv">' + (sp.own ? 'Evil' : sp.level === 0 ? 'Cantrip' : 'Lv ' + sp.level) + '</span>' +
+        '<span class="lv">' + (sp.own ? 'Evil' : sp.minLevel ? 'Lv ' + sp.minLevel + '+' : sp.level === 0 ? 'Cantrip' : 'Lv ' + sp.level) + '</span>' +
         '<span class="num">' + c.stamina + (c.blood ? '<small style="font-size:15px;color:var(--red)"> +' + c.blood + '♥</small>' : '') + '</span>' +
         '<span class="num">' + c.need + '</span></button></li>';
     }).join('');
@@ -141,18 +141,20 @@
     var c = cost(sp), el = D.elements.filter(function (e) { return e.key === sp.element; })[0];
     var html = '<div style="display:flex;align-items:center;gap:12px;font:14px/1 var(--sc);color:var(--faded);letter-spacing:.12em">' +
       '<span style="width:12px;height:12px;border-radius:50%;background:' + (el ? el.color : '#5a4632') + '"></span>' + (el && el.kind === 'chaotic' ? 'Chaotic magic' : el && el.kind === 'pending' ? T.esc(el.name) : T.esc(el ? el.name : '') + ' · Controlled') +
-      (sp.own ? ' · Varandia' : ' · ' + T.levelName(sp.level) + ' · ' + (sp.varandia ? 'Varandia' : T.esc(sp.school))) + '</div>' +
+      (sp.own ? ' · Varandia' : ' · ' + (sp.minLevel ? 'Level ' + sp.minLevel + ' only' : T.levelName(sp.level)) + ' · ' + (sp.varandia ? 'Varandia' : T.esc(sp.school))) + '</div>' +
       '<h2 style="font-style:normal;font-size:44px">' + T.esc(sp.name) + '</h2>' +
       '<div class="costs">' +
         '<div class="inked"><b>' + c.stamina + (c.blood ? ' <span style="font:28px/1 var(--hand);color:var(--red)">+' + c.blood + ' hp</span>' : '') + '</b><span>Stamina' + (c.blood ? ' + blood' : '') + '</span></div>' +
         '<div class="inked"><b>' + c.need + '</b><span>' + (c.noRoll ? 'No roll needed' : 'Need (d20 + ½ INT)') + '</span></div>' +
-        '<div class="inked"><b style="font-size:' + (String(c.fail).length > 8 ? 17 : 30) + 'px;padding-top:' + (String(c.fail).length > 8 ? 6 : 0) + 'px">' + T.esc(c.fail) + '</b><span>' + (c.noRoll ? 'It always works' : sp.own ? 'On a failed roll' : /[a-z]/i.test(String(c.fail).replace(/^\d*d?\d+$/, '')) ? 'On a natural 1' : 'Health lost on a natural 1') + '</span></div>' +
+        '<div class="inked"><b style="font-size:' + (String(c.fail).length > 8 ? 17 : 30) + 'px;padding-top:' + (String(c.fail).length > 8 ? 6 : 0) + 'px">' + T.esc(c.fail) + '</b><span>' + (c.noRoll ? 'It always works' : sp.own || c.failAlways ? 'On a failed roll' : /[a-z]/i.test(String(c.fail).replace(/^\d*d?\d+$/, '')) ? 'On a natural 1' : 'Health lost on a natural 1') + '</span></div>' +
       '</div>';
-    if (c.chaotic) html += '<div class="inked dashed note" style="padding:14px 16px"><b class="sc">Chaotic.</b> Need starts at ' + c.need + ' and drops by 1 at levels 3, 5 and so on, down to ' + (D.spells.needBase + sp.level) + '. Roll a natural ' + D.spells.chaotic.surgeOn + ' or lower and it <b>surges</b>: <a href="/varandia/magic/#surge">roll on the Chaos Surge table</a>.</div>';
+    if (c.chaotic && sp.need != null) html += '<div class="inked dashed note" style="padding:14px 16px"><b class="sc">Chaotic.</b> Its Need is always ' + c.need + ', whatever your level. Roll a natural ' + D.spells.chaotic.surgeOn + ' or lower and it <b>surges</b> as well.</div>';
+    else if (c.chaotic) html += '<div class="inked dashed note" style="padding:14px 16px"><b class="sc">Chaotic.</b> Need starts at ' + c.need + ' and drops by 1 at levels 3, 5 and so on, down to ' + (D.spells.needBase + sp.level) + '. Roll a natural ' + D.spells.chaotic.surgeOn + ' or lower and it <b>surges</b>: <a href="/varandia/magic/#surge">roll on the Chaos Surge table</a>.</div>';
     if (sp.own) {
       html += '<div class="spelltext">' + para(sp.text) + '</div>' + evilRulesHtml();
     } else {
       html += '<dl class="facts">' +
+        (sp.minLevel ? '<div><dt>Who can cast it</dt><dd>Level ' + sp.minLevel + ' only</dd></div>' : '') +
         '<div><dt>Casting time</dt><dd>' + T.esc(sp.time) + (sp.ritual ? ' (ritual)' : '') + '</dd></div>' +
         '<div><dt>Range</dt><dd>' + T.esc(sp.range) + '</dd></div>' +
         '<div><dt>Duration</dt><dd>' + T.esc(sp.duration) + (sp.conc ? ', concentration' : '') + '</dd></div>' +

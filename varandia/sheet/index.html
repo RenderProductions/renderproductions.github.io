@@ -433,7 +433,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261201a"></script>
+<script src="/varandia/tome.js?v=20261201b"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -712,7 +712,7 @@
     var self = cc.dice && cc.dice.heal ? '<label class="castat"><input type="checkbox" id="onSelf"' + (onSelf ? ' checked' : '') + '> on myself</label>' : '';
     T.$('#spellCard').innerHTML = '<div style="font:14px/1 var(--sc);letter-spacing:.12em;color:var(--faded)">' + (el ? (el.kind === 'chaotic' ? 'Chaotic magic' : T.esc(el.name)) : '') + (sp.own ? '' : ' · ' + T.levelName(sp.level)) + '</div>' +
       '<h2 style="font-style:normal;font-size:38px;margin:6px 0 10px">' + T.esc(sp.name) + '</h2>' +
-      '<p style="margin:0 0 10px;font-size:16px"><b class="sc">' + cc.stamina + ' Stamina</b>' + (cc.blood ? ' + <b class="sc">' + cc.blood + ' health</b>' : '') + (cc.noRoll ? ' · <b>no roll</b>: it always works' : ' · Need <b>' + cc.need + '</b> · ' + (sp.own ? 'on a fail: ' : 'on a natural 1: ') + T.esc(cc.fail)) + '</p>' +
+      '<p style="margin:0 0 10px;font-size:16px"><b class="sc">' + cc.stamina + ' Stamina</b>' + (cc.blood ? ' + <b class="sc">' + cc.blood + ' health</b>' : '') + (cc.noRoll ? ' · <b>no roll</b>: it always works' : ' · Need <b>' + cc.need + '</b> · ' + (sp.own || cc.failAlways ? 'on a fail: ' : 'on a natural 1: ') + T.esc(cc.fail)) + (cc.minLevel ? ' · <b>level ' + cc.minLevel + ' only</b>' : '') + '</p>' +
       (sp.own ? '' : '<p class="faded" style="margin:0 0 10px;font-size:15px">' + T.esc(sp.time) + ' · ' + T.esc(sp.range) + ' · ' + T.esc(sp.duration) + (cc.dice ? ' · ' + (cc.dice.heal ? 'restores ' : '') + T.esc(cc.dice.expr + ' ' + cc.dice.what) : sp.damage ? ' · ' + T.esc(sp.damage) : '') + '</p>') +
       (picker || self ? '<div>' + picker + self + '</div>' : '') +
       '<div class="spelltext" style="max-height:420px;overflow-y:auto;padding-right:6px">' + para(sp.text) + '</div>' +
@@ -727,6 +727,7 @@
       if (!(x > 0)) return;
       blood = x;
     }
+    if (cc.minLevel && (c.level || 1) < cc.minLevel) { T.$('#spellNote').textContent = sp.name + ' needs level ' + cc.minLevel; return; }
     if (cc.stamina > c.sta) { T.$('#spellNote').textContent = 'not enough Stamina for ' + sp.name; return; }
     if (cc.noRoll) {   // no d20: it just works. Pay, and roll what it restores
       c.sta -= cc.stamina;
@@ -740,7 +741,11 @@
     var w = rollWith(sp.name, T.half(T.stat(c, D.spells.stat, D)), false), r = w.r, nat1 = r.die === 1, ok = r.total >= cc.need && !nat1;
     c.sta -= cc.stamina;
     var lost = blood || 0, extra = '';
-    if (!ok) {
+    if (!ok && cc.failAlways) {   // the spell turns on its caster: roll every part of its backfire
+      var parts = String(cc.fail).split('+').map(function (x) { return x.trim(); }), said = [], hurt = 0;
+      parts.forEach(function (pt) { var pm = pt.match(/^(\d+d\d+)\s*(.*)$/), pr = pm && T.rollExpr(pm[1]); if (pr) { hurt += pr.total; said.push(pr.total + ' ' + pm[2].toLowerCase()); } });
+      lost += hurt; extra = ', it backfires: ' + said.join(' + ') + ' damage';
+    } else if (!ok) {
       if (sp.own) {
         var m = String(cc.fail).match(/Lose\s+([\dd+]+)(\s*[×x]\s*(\d+))?\s+health/i);
         if (m && T.dice(m[1]) != null) { var f2 = T.dice(m[1]) * (m[3] ? +m[3] : 1); lost += f2; extra = ', lost ' + f2 + ' health'; }
