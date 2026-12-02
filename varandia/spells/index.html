@@ -98,7 +98,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261130a"></script>
+<script src="/varandia/tome.js?v=20261201a"></script>
 <script>
 (function () {
   var T = Tome, D, S, params = new URLSearchParams(location.search);
@@ -145,8 +145,8 @@
       '<h2 style="font-style:normal;font-size:44px">' + T.esc(sp.name) + '</h2>' +
       '<div class="costs">' +
         '<div class="inked"><b>' + c.stamina + (c.blood ? ' <span style="font:28px/1 var(--hand);color:var(--red)">+' + c.blood + ' hp</span>' : '') + '</b><span>Stamina' + (c.blood ? ' + blood' : '') + '</span></div>' +
-        '<div class="inked"><b>' + c.need + '</b><span>Need (d20 + ½ INT)</span></div>' +
-        '<div class="inked"><b style="font-size:' + (String(c.fail).length > 8 ? 17 : 30) + 'px;padding-top:' + (String(c.fail).length > 8 ? 6 : 0) + 'px">' + T.esc(c.fail) + '</b><span>' + (sp.own ? 'On a failed roll' : /[a-z]/i.test(String(c.fail).replace(/^\d*d?\d+$/, '')) ? 'On a natural 1' : 'Health lost on a natural 1') + '</span></div>' +
+        '<div class="inked"><b>' + c.need + '</b><span>' + (c.noRoll ? 'No roll needed' : 'Need (d20 + ½ INT)') + '</span></div>' +
+        '<div class="inked"><b style="font-size:' + (String(c.fail).length > 8 ? 17 : 30) + 'px;padding-top:' + (String(c.fail).length > 8 ? 6 : 0) + 'px">' + T.esc(c.fail) + '</b><span>' + (c.noRoll ? 'It always works' : sp.own ? 'On a failed roll' : /[a-z]/i.test(String(c.fail).replace(/^\d*d?\d+$/, '')) ? 'On a natural 1' : 'Health lost on a natural 1') + '</span></div>' +
       '</div>';
     if (c.chaotic) html += '<div class="inked dashed note" style="padding:14px 16px"><b class="sc">Chaotic.</b> Need starts at ' + c.need + ' and drops by 1 at levels 3, 5 and so on, down to ' + (D.spells.needBase + sp.level) + '. Roll a natural ' + D.spells.chaotic.surgeOn + ' or lower and it <b>surges</b>: <a href="/varandia/magic/#surge">roll on the Chaos Surge table</a>.</div>';
     if (sp.own) {
