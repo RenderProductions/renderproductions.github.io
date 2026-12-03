@@ -48,3 +48,9 @@ test('pixText swaps emojis for the art, outside code, within the limit', () => {
   assert.equal(pixOne('🛡️'), '<:rc_shield:1>');
   assert.equal(pixOne('🐠'), '🐠');
 });
+
+test('webhook posts get standard emojis back (webhooks can\'t show the bot\'s own)', async () => {
+  const { unpix, unpixDeep } = await import('../src/discord/emoji');
+  assert.equal(unpix('<:rc_snowday:1> Snow Day · <:rc_fishing:2> Fish Frenzy'), '❄️ Snow Day · 🎣 Fish Frenzy');
+  assert.deepEqual(unpixDeep({ embeds: [{ description: '<:rc_shield:3> ok' }] }), { embeds: [{ description: '🛡 ok' }] });
+});

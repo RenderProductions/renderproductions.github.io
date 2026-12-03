@@ -116,7 +116,7 @@ export function updateEmbed(u: UpdateEntry): APIEmbed {
     description: [u.hotfix && `${emoji('hotfix')} **Hotfix**`, u.quick && `${emoji('quickadd')} **Quick Add**`, u.intro, u.outro && `\n${u.outro}`].filter(Boolean).join('\n').slice(0, 1500) || undefined,
     color: 0xffe600,
     fields,
-    footer: { text: [u.date, 'Full notes: renderproductions.github.io/patch-notes'].filter(Boolean).join(' · ') }
+    ...(u.date ? { footer: { text: u.date } } : {})
   };
 }
 

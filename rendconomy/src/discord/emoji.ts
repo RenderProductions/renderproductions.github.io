@@ -117,3 +117,22 @@ export function pixText(s: string, limit = Infinity): string {
   const out = s.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, i) => (i % 2 ? part : part.replace(PIX_RE, (m, k: string) => custom[PIX[k]!] ?? m))).join('');
   return out.length > limit ? s : out;
 }
+
+/**
+ * Text with the bot's own emojis turned back into standard ones, for webhook posts (the news feed, cheat
+ * announcements): webhooks can't show an app's emojis, so Discord would print them as ":rc_snowday:".
+ */
+export function unpix(s: string): string {
+  return s.replace(/<a?:rc_(\w+):\d+>/g, (_m, name: string) => {
+    const std = Object.keys(PIX).find((k) => PIX[k] === name) ?? (FALLBACK as Record<string, string>)[name] ?? UNPIX_EXTRA[name];
+    return std ?? '';
+  });
+}
+const UNPIX_EXTRA: Record<string, string> = { snowday: '❄️', snowman: '☃️', fishing: '🎣', social: '💬' };
+/** A whole webhook body (content and embeds) with unpix() applied to every string in it. */
+export function unpixDeep<T>(v: T): T {
+  if (typeof v === 'string') return unpix(v) as T;
+  if (Array.isArray(v)) return v.map(unpixDeep) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unpixDeep(x)])) as T;
+  return v;
+}

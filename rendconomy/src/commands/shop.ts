@@ -550,10 +550,30 @@ function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, 
     const list = all.filter((r) => !isCatch(r.item) && !isCropItem(r.item));   // fish live in the bag, crops in the basket
     const crops = all.filter((r) => isCropItem(r.item)).reduce((s, r) => s + r.qty, 0);
     const fish = all.filter((r) => isCatch(r.item)).reduce((s, r) => s + r.qty, 0) + bagCount(ctx.db, guildId, ctx.user.id);
-    const lines = list.map(({ item, qty }) => {
+    // two tiers (December 3rd, 2026 Patch): what you can do with it, then the shelf it came from
+    const tierOf = (id: string, it: Item | undefined): string => !it ? 'Everything else' : isCollectible(id) || it.shelf === 'rare' ? 'Collection'
+      : usable(id) ? 'Ready to use' : it.passive ? 'Works on its own' : 'Everything else';
+    const TIERS = ['Ready to use', 'Works on its own', 'Collection', 'Everything else'];
+    const grouped = new Map<string, Map<Shelf | '', string[]>>();
+    for (const { item, qty } of list) {
       const it = anyItem(item);
-      return it ? `${itemE(it.id, it.emoji)} **${it.name}** × ${qty}${it.passive ? ' · works on its own' : ''}` : `${item} × ${qty}`;
-    });
+      const tier = tierOf(item, it);
+      const byShelf = grouped.get(tier) ?? new Map<Shelf | '', string[]>();
+      const shelf = (it?.shelf ?? '') as Shelf | '';
+      byShelf.set(shelf, [...(byShelf.get(shelf) ?? []), it ? `${itemE(it.id, it.emoji)} ${it.name}${qty > 1 ? ` ×${qty}` : ''}` : `${item} ×${qty}`]);
+      grouped.set(tier, byShelf);
+    }
+    const lines: string[] = [];
+    for (const tier of TIERS) {
+      const byShelf = grouped.get(tier);
+      if (!byShelf) continue;
+      if (lines.length) lines.push('');
+      lines.push(`**${tier}**`);
+      for (const [shelf, items] of [...byShelf].sort(([a], [b]) => Object.keys(SHELVES).indexOf(a) - Object.keys(SHELVES).indexOf(b))) {
+        lines.push(`${shelf && !(tier === 'Collection' && shelf === 'rare') ? `${shelfE(shelf)} ${SHELVES[shelf].label}: ` : ''}${items.join(' · ')}`);
+      }
+    }
+    if (crops || fish || list.some((r) => r.item === 'rod')) lines.push('', '**Kept elsewhere**');
     if (crops) lines.push(`${emojiOr('harvest', '🧺')} **Harvest basket** (${crops}) · \`${ctx.config.prefix}farm\``);
     if (fish || list.some((r) => r.item === 'rod')) lines.push(`${emojiOr('fishing', '🎣')} **Fishing bag** (${fish}/${bagMax(ctx.db, guildId, ctx.user.id)}) · \`${ctx.config.prefix}fish bag\``);
     const canUse = list.filter((r) => usable(r.item));

@@ -2,6 +2,7 @@
 // Discord allows 10 publishes per channel per hour (people and bots together), so the bot keeps to
 // PUBLISH.perHour and leaves the rest for a person to publish by hand. Messages it can't publish stay posted
 // in the channel as normal; only followers miss them.
+import { unpixDeep } from './emoji';
 import { ChannelType, Routes, type Client } from 'discord.js';
 
 export const PUBLISH = { perHour: 8, windowMs: 3_600_000 };
@@ -39,7 +40,8 @@ export async function publish(channelId: string, messageId: string): Promise<boo
 
 /** Posts to a webhook and publishes the message. Webhooks can't publish their own posts; the bot does it. */
 export async function postHook(url: string, body: unknown): Promise<boolean> {
-  const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'wait=true', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // webhooks can't show the bot's own emojis: send standard ones instead
+  const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'wait=true', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(unpixDeep(body)) });
   if (!res.ok) throw new Error(`Webhook replied ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const msg = (await res.json().catch(() => null)) as { id?: string; channel_id?: string } | null;
   if (msg?.id && msg.channel_id) void publish(msg.channel_id, msg.id);
