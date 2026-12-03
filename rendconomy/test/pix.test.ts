@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { EMOJI_DIR, PIX, pixOne, pixText, setCustomEmojis } from '../src/discord/emoji';
+import { EMOJI_DIR, PIX, pixOne, pixText, setCustomEmojis, unpix, unpixDeep } from '../src/discord/emoji';
 
 const SRC = path.join(__dirname, '..', '..', 'src');
 // Not covered on purpose: TODD's eerie reactions stay stock, and 🐠 stands in for several fish that each have their own art.
@@ -49,8 +49,7 @@ test('pixText swaps emojis for the art, outside code, within the limit', () => {
   assert.equal(pixOne('🐠'), '🐠');
 });
 
-test('webhook posts get standard emojis back (webhooks can\'t show the bot\'s own)', async () => {
-  const { unpix, unpixDeep } = await import('../src/discord/emoji');
+test('webhook posts get standard emojis back (webhooks can\'t show the bot\'s own)', () => {
   assert.equal(unpix('<:rc_snowday:1> Snow Day · <:rc_fishing:2> Fish Frenzy'), '❄️ Snow Day · 🎣 Fish Frenzy');
   assert.deepEqual(unpixDeep({ embeds: [{ description: '<:rc_shield:3> ok' }] }), { embeds: [{ description: '🛡 ok' }] });
 });
