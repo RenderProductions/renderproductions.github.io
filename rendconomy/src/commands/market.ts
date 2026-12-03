@@ -156,7 +156,7 @@ export const money: Command = {
     const worth = netWorth(ctx.db, m, guildId, userId);
     const gain = (d: number) => `${emoji(d >= 0 ? 'up' : 'down')} ${format(Math.abs(d))}`;
     const icon = (k: string) => (k in FALLBACK ? emoji(k as EmojiKey) : emojiOr(k, '•'));
-    const row = (l: WorthLine) => `${icon(l.emoji)} ${l.label}: **${l.cents < 0 ? '−' : ''}${format(Math.abs(l.cents))}**${l.note ? `\n-# ${l.note}` : ''}`;
+    const row = (l: WorthLine) => `${icon(l.emoji)} ${l.label}: **${l.cents < 0 ? '−' : ''}${format(Math.abs(l.cents))}**${l.note ? `\n-# ${l.note}` : ''}${(l.details ?? []).map((d) => `\n-# ${d}`).join('')}`;
     const holdings = list.map((p) => `-# **${p.quote.id}** · ${p.shares} × ${format(p.quote.priceCents)} = ${format(p.valueCents)}${p.costCents > 0 ? ` · ${gain(p.valueCents - p.costCents)}` : ''}`);
     const owed = minus.reduce((s, l) => s - l.cents, 0);
     const why = worth < 0 ? `In debt: ${other ? 'they owe' : 'you owe'} **${format(owed)}**, ${format(-worth)} more than everything ${other ? 'they have' : 'you have'} (${format(worth + owed)}).`

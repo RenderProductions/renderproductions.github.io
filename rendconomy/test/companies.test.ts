@@ -50,6 +50,7 @@ test('found, approve or reject, invest, upgrade, go public, trade shares, salary
   const before = treasury(db, getCompany(db, 'MEOW')!);
   assert.match(text(await run('buy', { ticker: 'MEOW', shares: '10' }, B)), /Bought 10 MEOW/);
   assert.ok(treasury(db, getCompany(db, 'MEOW')!) > before, 'IPO shares fund the treasury');
+  assert.match(text(await run('balance', {}, B)), /Player company shares[\s\S]*\*\*MEOW\*\* · 10 × ⬡[\d,.]+ = ⬡/, 'each player company has its own line on /bal');
   assert.match(text(await run('sell', { ticker: 'MEOW', shares: '10' }, B)), /Sold 10 MEOW/);
   assert.match(text(await run('salary', { amount: 'max' })), /Salary paid/);
   assert.match(text(await run('salary', { amount: '1' })), /once a day/);

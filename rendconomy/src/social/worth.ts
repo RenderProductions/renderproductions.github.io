@@ -6,7 +6,7 @@ import type { MarketData } from '../market/engine';
 import { portfolio } from '../market/trading';
 
 /** One labeled piece of net worth, so /balance can show where it comes from. Negative cents are debts. */
-export interface WorthLine { label: string; emoji: string; cents: Cents; note?: string }
+export interface WorthLine { label: string; emoji: string; cents: Cents; note?: string; /** A line each, under it on /bal. */ details?: string[] }
 export type WorthPart = (db: Db, m: MarketData | null, guildId: string, userId: string) => WorthLine[];
 
 /** Systems that change net worth register here (e.g. loans subtract what you owe). */
