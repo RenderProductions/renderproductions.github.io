@@ -821,7 +821,7 @@ export default {
     const url = new URL(req.url);
     // Discord's proxy may add /.proxy in front of paths
     const path = url.pathname.replace(/^\/\.proxy/, '') || '/';
-    const cors = req.headers.get('Origin') === SITE && (path === '/api/run' || path === '/api/result' || path.startsWith('/api/v/'))
+    const cors = req.headers.get('Origin') === SITE && (path === '/api/run' || path === '/api/result' || path.startsWith('/api/v/') || path === '/api/wiki' || path.startsWith('/api/wiki/'))
       ? { 'Access-Control-Allow-Origin': SITE, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Vary': 'Origin' }
       : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: cors['Access-Control-Allow-Origin'] ? 204 : 403, headers: cors });
@@ -847,7 +847,7 @@ export default {
       const ext = file.split('.').pop().toLowerCase();
       return new Response(r.body, { headers: { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === 'html' ? 'no-cache' : 'public, max-age=300' } });
     } catch (e) {
-      return json({ error: 'server error', detail: String(e && e.message || e) }, 500);
+      return json({ error: 'server error', detail: String(e && e.message || e) }, 500, cors);   // with cors, so the site can show what went wrong
     }
   }
 };
