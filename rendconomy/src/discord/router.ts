@@ -4,11 +4,12 @@
 import { isParty, partyGuest } from '../birthday/birthday';
 import {
   ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type StringSelectMenuInteraction, MessageFlags, PermissionFlagsBits, type PermissionsBitField,
-  type APIEmbed, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody
+  type APIEmbed, type APIMessageTopLevelComponent, ComponentType, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody
 } from 'discord.js';
 import { commands, find, suggest } from '../commands';
 import { checkMillionaire } from '../achievements/listeners';
 import { pixOne, pixText } from './emoji';
+import { hasDropdown, swapControls, toCard } from './card';
 import { handlers } from '../commands/sessions';
 import type { Args, Button, Command, Ctx, Reply, ReplyObject, SessionReply } from '../commands/types';
 import type { BotConfig } from '../config';
@@ -180,14 +181,37 @@ function rows(buttons: Button[][]) {
   });
 }
 
-/** A ReplyObject as a Discord message payload. Fields left out stay as they are when editing. */
-function payload(r: ReplyObject) {
-  const out: { content?: string; embeds?: ReplyObject['embeds']; components?: ReturnType<typeof rows>; allowedMentions: { parse: []; repliedUser: boolean } } =
+/** The message an edit lands on: is it a card (see card.ts), and what's on it now. */
+type Target = { flags: { has(f: number): boolean }; components: { toJSON(): unknown }[] } | null | undefined;
+const isCard = (m: Target): boolean => !!m?.flags.has(MessageFlags.IsComponentsV2);
+
+/** A ReplyObject as a Discord message payload. Fields left out stay as they are when editing.
+ *  New messages with a dropdown become cards; an edit keeps whatever the message already is (`target`). */
+function payload(r: ReplyObject, target?: Target, ephemeral = false) {
+  const out: { content?: string; embeds?: ReplyObject['embeds']; components?: (ReturnType<typeof rows>[number] | APIMessageTopLevelComponent)[]; flags?: number; allowedMentions: { parse: []; repliedUser: boolean } } =
     { allowedMentions: { parse: [], repliedUser: false } };
-  if (r.content !== undefined) out.content = pixText(r.content, 2000);
-  if (r.embeds !== undefined) out.embeds = r.embeds.map(pixEmbed);
-  if (r.buttons !== undefined) out.components = rows(r.buttons);
+  const card = target === undefined ? hasDropdown(r.buttons) : isCard(target);
+  if (!card) {
+    if (r.content !== undefined) out.content = pixText(r.content, 2000);
+    if (r.embeds !== undefined) out.embeds = r.embeds.map(pixEmbed);
+    if (r.buttons !== undefined) out.components = rows(r.buttons);
+    if (ephemeral) out.flags = MessageFlags.Ephemeral;
+    return out;
+  }
+  out.flags = MessageFlags.IsComponentsV2 | (ephemeral ? MessageFlags.Ephemeral : 0);
+  const now = (target?.components ?? []).map((c) => c.toJSON() as APIMessageTopLevelComponent);
+  const controls = r.buttons !== undefined ? rows(r.buttons).map((row) => row.toJSON()) : null;
+  if (r.content !== undefined || r.embeds !== undefined) {
+    // new text: build the card again (keeping the controls it has unless the reply brings new ones)
+    const keep = controls ?? cardControls(now);
+    out.components = toCard(r.content, r.embeds ?? [], keep, pixText);
+  } else if (controls) out.components = swapControls(now, controls);
   return out;
+}
+/** The dropdowns and buttons inside a card. */
+function cardControls(components: APIMessageTopLevelComponent[]) {
+  const box = [...components].reverse().find((c) => c.type === ComponentType.Container) as { components: { type: number }[] } | undefined;
+  return (box?.components ?? []).filter((c) => c.type === ComponentType.ActionRow) as ReturnType<ReturnType<typeof rows>[number]['toJSON']>[];
 }
 
 /** An embed with its standard emojis as the bot's art (see pixText). Footers can't show custom emojis. */
@@ -242,7 +266,9 @@ async function clearButtons(msg: Message, sessionMessageId: string | null): Prom
   if (!sessionMessageId) return;
   try {
     const m = await msg.channel.messages.fetch(sessionMessageId);
-    if (m.components.length) await m.edit({ components: [] });
+    // a card keeps its text; only its dropdowns and buttons go
+    if (isCard(m)) await m.edit({ components: swapControls(m.components.map((c) => c.toJSON() as APIMessageTopLevelComponent), []), flags: MessageFlags.IsComponentsV2 });
+    else if (m.components.length) await m.edit({ components: [] });
   } catch { /* deleted or no access: nothing to clear */ }
 }
 
@@ -257,7 +283,7 @@ export async function onMessage(deps: Deps, msg: Message): Promise<void> {
     if (!t) { if (deps.onChat && msg.guildId) await deps.onChat(ctx, msg); return; }
     await clearButtons(msg, t.session.message_id);
     const sent = await msg.reply(payload(t.reply));
-    afterSend(deps, t.reply, sent, (p) => sent.edit(payload(p)));
+    afterSend(deps, t.reply, sent, (p) => sent.edit(payload(p, sent)));
     return;
   }
   if ('unknown' in parsed) {
@@ -271,7 +297,7 @@ export async function onMessage(deps: Deps, msg: Message): Promise<void> {
   if (reply.dm) msg.author.send({ content: reply.dm, allowedMentions: { parse: [] } }).catch(() => { /* DMs closed */ });
   if (reply.silent) return;
   const sent = await msg.reply(payload(firstOf(reply)));
-  revealThen(deps, reply, sent, (p) => sent.edit(payload(p)));
+  revealThen(deps, reply, sent, (p) => sent.edit(payload(p, sent)));
 }
 
 /** What to send first: the teaser if there is one, else the reply. */
@@ -318,9 +344,9 @@ export async function onSlash(deps: Deps, i: ChatInputCommandInteraction): Promi
     }
   }
   const reply = await execute(cmd, ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions), args);
-  const res = await i.reply({ ...payload(firstOf(reply)), ...(reply.ephemeral ? { flags: MessageFlags.Ephemeral as const } : {}), withResponse: true });
+  const res = await i.reply({ ...payload(firstOf(reply), undefined, !!reply.ephemeral), withResponse: true });
   const sent = res.resource?.message;
-  if (sent) revealThen(deps, reply, sent, (p) => i.editReply(payload(p)));
+  if (sent) revealThen(deps, reply, sent, (p) => i.editReply(payload(p, sent)));
 }
 
 export async function onButton(deps: Deps, i: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
@@ -329,14 +355,14 @@ export async function onButton(deps: Deps, i: ButtonInteraction | StringSelectMe
   const id = i.isStringSelectMenu() ? `${i.customId}:${i.values[0] ?? ''}` : i.customId;
   const r = press(ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions), id);
   if (r.update) {
-    await i.update(payload(r.update));
-    if (r.update.live || r.update.later) afterSend(deps, r.update, i.message, (p) => i.editReply(payload(p)));   // e.g. reels that keep spinning
+    await i.update(payload(r.update, i.message));
+    if (r.update.live || r.update.later) afterSend(deps, r.update, i.message, (p) => i.editReply(payload(p, i.message)));   // e.g. reels that keep spinning
   } else if (r.notice && !r.followUp) { await i.reply({ content: r.notice, flags: MessageFlags.Ephemeral }); return; }
   else await i.deferUpdate();
   if (r.notice) await i.followUp({ content: r.notice, flags: MessageFlags.Ephemeral });
   if (r.followUp) {
-    const sent = await i.followUp({ ...payload(r.followUp), ...(r.followUp.ephemeral ? { flags: MessageFlags.Ephemeral as const } : {}) });
-    afterSend(deps, r.followUp, sent, (p) => sent.edit(payload(p)));
+    const sent = await i.followUp(payload(r.followUp, undefined, !!r.followUp.ephemeral));
+    afterSend(deps, r.followUp, sent, (p) => sent.edit(payload(p, sent)));
   }
 }
 
