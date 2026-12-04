@@ -1,6 +1,6 @@
 // The Community Hub: the site's navigation, in a panel you can drag anywhere (from the old Varandia fandom wiki).
 // Loaded on every public page by rv.js. It replaces the top bar: style.css hides .nav and wiki.css hides .topbar,
-// and the hub carries the same links, the notification bell, your profile and (on the wiki) the wiki search.
+// and the hub carries the same links, the notification bell, your profile and (on the wiki) the wiki search. Nothing else.
 // Drag it by the header; click the header to fold it; double-click to send it back to its corner.
 // Where it sits and whether it's folded are remembered in this browser (localStorage "rp_hub").
 // Takes each page's colors (--bright on the site, --accent on the wiki).
@@ -11,7 +11,6 @@
   var path = location.pathname;
   if (/^\/(backstage|activity|console|redirect)\//.test(path)) return;
 
-  var DATA = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/player-companies.json';
   var NAV = [
     ['Home', '/'], ['Play', '/play/'],
     ['Rend-Conomy', '/rend-conomy/', [['Market', '/rend-conomy/'], ['Exchange', '/rend-conomy/exchange/'], ['City map', '/rend-conomy/map/'],
@@ -51,9 +50,7 @@
     '#rpHub.closed .hub-head{border-bottom-color:transparent}' +
     '#rpHub.closed .hub-fold{transform:rotate(-90deg)}' +
     '#rpHub.closed .hub-body{display:none}' +
-    '#rpHub .hub-bar{display:flex;align-items:center;gap:6px;padding:5px 10px;border-bottom:1px dotted var(--line,rgba(255,230,0,.2))}' +
-    '#rpHub .hub-time{font-size:10px;color:var(--lime,var(--accent,#d4bc00));margin-right:auto;white-space:nowrap}' +
-    '#rpHub .hub-acct{display:flex;align-items:center;gap:2px;margin:0;padding:0;list-style:none}' +
+    '#rpHub .hub-acct{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:0;padding:0;list-style:none}' +
     '#rpHub .hub-acct li{position:relative;list-style:none;margin:0;padding:0}' +
     '#rpHub .hub-acct li:before{content:none}' +
     '#rpHub .hub-acct a{display:inline-flex;align-items:center;padding:0;color:var(--grey,#8a93ab);border:0;background:none}' +
@@ -62,18 +59,14 @@
     '#rpHub .hub-search{padding:6px 10px;border-bottom:1px dotted var(--line,rgba(255,230,0,.2))}' +
     '#rpHub .hub-search .topsearch input{width:100%;max-width:none;box-sizing:border-box;font-size:12px}' +
     '#rpHub .hub-content{max-height:calc(100vh - 140px);overflow-y:auto;padding:8px 10px;scrollbar-color:var(--dim,#a08c00) transparent;scrollbar-width:thin}' +
-    '#rpHub nav{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-bottom:10px}' +
+    '#rpHub nav{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}' +
+    '#rpHub .hub-you{margin-top:8px;padding-top:6px;border-top:1px dotted var(--line,rgba(255,230,0,.2))}' +
     '#rpHub nav a{display:block;padding:3px 6px;color:var(--grey,#8a93ab);text-decoration:none;border-left:2px solid transparent;background:none}' +
     '#rpHub nav a:hover{color:' + B + ';background:rgba(var(--accent-rgb,255,230,0),.07)}' +
     '#rpHub nav a[aria-current]{color:' + B + ';border-left-color:' + B + ';background:rgba(var(--accent-rgb,255,230,0),.08)}' +
     '#rpHub nav .sub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px;margin:1px 0 3px 8px;padding-left:6px;border-left:1px dotted var(--line,rgba(255,230,0,.2))}' +
     '#rpHub nav .sub a{padding:1px 6px;font-size:11px;border:1px solid var(--line,rgba(255,230,0,.2))}' +
     '#rpHub nav .sub a[aria-current]{border-color:' + B + '}' +
-    '#rpHub .hub-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:10px}' +
-    '#rpHub .hub-stats a{display:block;padding:4px 2px;border:1px solid var(--line,rgba(255,230,0,.2));text-align:center;color:var(--grey,#8a93ab);font-size:8.5px;letter-spacing:.4px;text-transform:uppercase;text-decoration:none;background:none}' +
-    '#rpHub .hub-stats a:hover{border-color:' + B + ';color:' + B + '}' +
-    '#rpHub .hub-stats b{display:block;color:' + B + ';font-family:var(--display,monospace);font-weight:400;font-size:19px;line-height:1}' +
-    '#rpHub h4{margin:0 0 3px;color:var(--grey,#8a93ab);font-family:inherit;font-weight:500;font-size:10px;letter-spacing:1px;text-transform:uppercase}' +
     '#rpHub ul.hub-list{margin:0 0 10px;padding:0;list-style:none}' +
     '#rpHub ul.hub-list:last-child{margin-bottom:0}' +
     '#rpHub ul.hub-list li{margin:2px 0;padding-left:12px;position:relative}' +
@@ -99,7 +92,7 @@
       var on = s[1] === '/rend-conomy/' ? /^\/rend-conomy\/((rrm|nach|blu|bnw|bstg)\/)?(index\.html)?$/.test(path) : here(s[1]);
       return '<a href="' + s[1] + '"' + cur(on) + '>' + esc(s[0]) + '</a>';
     }).join('');
-    return '<a href="' + n[1] + '"' + cur(RC.test(path)) + '>' + esc(n[0]) + '</a><span></span><div class="sub">' + subs + '</div>';
+    return '<a href="' + n[1] + '"' + cur(RC.test(path)) + '>' + esc(n[0]) + '</a><ul class="hub-acct"></ul><div class="sub">' + subs + '</div>';
   }).join('');
 
   var hub = document.createElement('aside');
@@ -109,19 +102,9 @@
     '<button type="button" class="hub-head" aria-expanded="true" aria-controls="rpHubBody">' +
       '<div class="hub-shine"></div><span>&#9776; COMMUNITY HUB</span><span class="hub-fold" aria-hidden="true">&#9662;</span></button>' +
     '<div class="hub-body" id="rpHubBody">' +
-      '<div class="hub-bar"><span class="hub-time"></span><ul class="hub-acct"></ul></div>' +
       '<div class="hub-content">' +
         '<nav aria-label="Main">' + navHtml + '</nav>' +
-        '<div class="hub-stats">' +
-          '<a href="/wiki/"><b data-k="pages">…</b>Wiki</a>' +
-          '<a href="/patch-notes/"><b data-k="updates">…</b>Updates</a>' +
-          '<a href="/bot/"><b data-k="servers">…</b>Servers</a>' +
-          '<a href="/profile/"><b data-k="players">…</b>Players</a>' +
-        '</div>' +
-        '<div class="hub-you" hidden><h4>For you</h4><ul class="hub-list"></ul></div>' +
-        '<h4>Community</h4>' +
-        '<ul class="hub-list"><li><a href="/discord/">Join The Render Room</a></li><li>Ideas go in the suggestions forum!</li>' +
-          '<li><a href="/wiki/first-day/">Your first day</a></li><li><a href="/wiki/" data-random>Random wiki page</a></li></ul>' +
+        '<div class="hub-you" hidden><ul class="hub-list"></ul></div>' +
       '</div>' +
     '</div>';
   document.body.appendChild(hub);
@@ -144,7 +127,7 @@
   var ts = document.querySelector('.topbar .topsearch');
   if (ts) {
     var box = document.createElement('div'); box.className = 'hub-search'; box.appendChild(ts);
-    hub.querySelector('.hub-bar').insertAdjacentElement('afterend', box);
+    hub.querySelector('.hub-content').insertAdjacentElement('beforebegin', box);
   }
 
   // ---- where it sits ----
@@ -159,11 +142,9 @@
   function home() { place(window.innerWidth - hub.offsetWidth - 16, document.querySelector('.rp-lights') ? 40 : 16); }
 
   // ---- folding ----
-  var stats = false;
   function fold(closed, keep) {
     hub.classList.toggle('closed', closed);
     head.setAttribute('aria-expanded', String(!closed));
-    if (!closed && !stats) { stats = true; loadStats(); }
     if (keep) { saved.closed = closed; store.set(saved); }
   }
   fold(saved.closed != null ? saved.closed : small, false);
@@ -205,44 +186,6 @@
   head.addEventListener('mouseenter', function () { hub.classList.add('hot'); });
   head.addEventListener('mouseleave', function () { hub.classList.remove('hot'); });
   window.addEventListener('resize', function () { if (saved.x != null) place(saved.x, saved.y); else home(); });
-
-  // ---- the clock ----
-  var clock = hub.querySelector('.hub-time');
-  function tick() { if (!hub.classList.contains('closed')) clock.textContent = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' }); }
-  tick();
-  setInterval(tick, 1000);
-
-  // ---- the numbers (fetched the first time it's open) ----
-  var search = null;
-  function getSearch() {
-    if (!search) search = fetch('/wiki/search.json').then(function (r) { return r.json(); }).catch(function () { return []; });
-    return search;
-  }
-  function set(k, v) { var e = hub.querySelector('[data-k="' + k + '"]'); if (e) e.textContent = v == null ? '?' : Number(v).toLocaleString(); }
-  function loadStats() {
-    getSearch().then(function (l) {
-      var seen = {};
-      l.forEach(function (p) { seen[String(p.url).split('#')[0]] = 1; });
-      set('pages', Object.keys(seen).length || null);
-    });
-    fetch('/patch-notes/').then(function (r) { return r.text(); })
-      .then(function (t) { set('updates', (t.match(/<article class="log release"/g) || []).length || null); })
-      .catch(function () { set('updates', null); });
-    fetch(DATA + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
-      .then(function (d) { var b = (d && d.bot) || {}; set('servers', b.servers); set('players', b.players); })
-      .catch(function () { set('servers', null); set('players', null); });
-  }
-
-  // ---- random page ----
-  hub.querySelector('[data-random]').addEventListener('click', function (e) {
-    e.preventDefault();
-    getSearch().then(function (l) {
-      var urls = {};
-      l.forEach(function (p) { var u = String(p.url).split('#')[0]; if (u !== path) urls[u] = 1; });
-      var k = Object.keys(urls);
-      location.href = k.length ? k[Math.floor(Math.random() * k.length)] : '/wiki/';
-    });
-  });
 
   // ---- for other scripts ----
   var you = hub.querySelector('.hub-you');
