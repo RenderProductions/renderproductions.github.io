@@ -19,7 +19,7 @@
   .map-tools select { font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .35rem .5rem; margin-left: .3rem; }
   .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1abc9c; box-shadow: 0 0 8px #1abc9c; margin-right: .4rem; animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
-  .city { display: grid; grid-template-columns: 22px repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 760px; }
+  .city { display: grid; grid-template-columns: 22px repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 1000px; }
   .city .lab { display: flex; align-items: center; justify-content: center; color: var(--grey); font: 12px var(--mono); }
   .tile { position: relative; aspect-ratio: 1; background: #12301f; border: 1px solid rgba(26,188,156,.18); display: flex; align-items: center; justify-content: center; cursor: default; transition: border-color .3s; }
   .tile.empty { background: repeating-linear-gradient(45deg, #11281b 0 6px, #133020 6px 12px); }
@@ -33,7 +33,7 @@
   .tile .hp i { display: block; height: 100%; background: #1abc9c; } .tile .hp.mid i { background: #ffd166; } .tile .hp.low i { background: #ff6b6b; }
   .tile.flash { animation: flash 1.2s ease-out; }
   @keyframes flash { 0% { border-color: #1abc9c; box-shadow: 0 0 18px rgba(26,188,156,.5); } 100% { box-shadow: none; } }
-  .tip { margin-top: .9rem; min-height: 3.2em; font-size: 14px; color: var(--grey); max-width: 760px; }
+  .tip { margin-top: .9rem; min-height: 3.2em; font-size: 14px; color: var(--grey); max-width: 1000px; }
   .tip b { color: var(--bright); }
   .skyline { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 1rem; }
   .skyline div { background: var(--panel); border: 1px solid var(--line); padding: .55rem .75rem; display: flex; gap: .6rem; align-items: center; font-size: 14px; }
