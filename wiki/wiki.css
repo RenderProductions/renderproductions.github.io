@@ -41,6 +41,8 @@ p { margin: 0 0 1em; }
 .brand:hover { color: #ffe600; background: none; }
 .brand i { width: 12px; height: 12px; background: #ffd400; }
 .brand span { color: var(--accent); }
+/* The Community Hub (/hub.js) carries the links and the search now */
+.topbar { display: none !important; }
 .topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; }
 .topbar nav a { color: var(--grey); }
 .topbar nav a { padding: 2px 4px; }

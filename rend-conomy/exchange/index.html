@@ -196,6 +196,7 @@
 
     function renderLevels(levels) {
       var body = $('levels-body');
+      if (!body) return;   // the levels table moved to the wiki
       body.innerHTML = '';
       levels.forEach(function (l, i) {
         var tr = el('tr');
