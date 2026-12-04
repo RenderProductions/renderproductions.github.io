@@ -128,7 +128,7 @@ def article(p, pages):
 </div>
 {FOOT}
 </div>
-<script src="/wiki/wk.js?v=5"></script>
+<script src="/wiki/wk.js?v=6"></script>
 <script src="/wiki/wiki.js"></script>
 <script src="/rv.js" defer></script>
 </body>
@@ -140,7 +140,7 @@ def home(p):
 {p['body']}
 {FOOT}
 </div>
-<script src="/wiki/wk.js?v=5"></script>
+<script src="/wiki/wk.js?v=6"></script>
 <script src="/wiki/wiki.js"></script>
 <script src="/rv.js" defer></script>
 </body>

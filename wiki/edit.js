@@ -125,7 +125,6 @@
     ed.innerHTML = '<div class="wk-ed-head"><b>' + what + '</b><span>' + (add ? 'Headings, lists, tip boxes, tables, charts and emojis work here.' : 'One line: bold, italics, code, links, emojis and live numbers.') + '</span>' +
       '<button class="wk-btn x" data-x aria-label="Close">&#10005;</button></div>' +
       '<div class="wk-panes"><div><textarea aria-label="Text"></textarea></div><div class="wk-prev"></div></div>' +
-      '<p class="wk-hint">**bold** · *italic* · `code` · [text](/wiki/page) · :fish: for an emoji · {{economy.daily}} is a live number that keeps itself up to date</p>' +
       '<div class="wk-foot"><button class="wk-btn go" data-keep>Keep this change</button>' +
       (changes[k] !== undefined ? '<button class="wk-btn" data-undo>Undo my change</button>' : '') +
       '<button class="wk-btn no" data-remove>' + (add ? 'Remove this section' : 'Remove this text') + '</button>' +

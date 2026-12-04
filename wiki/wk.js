@@ -333,7 +333,7 @@
 
   // contributors get the editor (it checks their role first); logged out, the hub offers a login
   if (WK.token()) {
-    var s = document.createElement('script'); s.src = '/wiki/edit.js?v=3'; s.defer = true; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/wiki/edit.js?v=4'; s.defer = true; document.head.appendChild(s);
   } else {
     var offer = function () {
       RPHub.add('<a href="#">Log in to edit the wiki</a>').querySelector('a').addEventListener('click', function (e) {
