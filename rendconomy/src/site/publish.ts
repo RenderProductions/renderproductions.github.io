@@ -16,7 +16,7 @@ import { netWorth } from '../social/worth';
 import { activeEvent } from '../events/world';
 import { rankName } from '../work/jobs';
 import { BANNERS, FRAMES, PAINTS, PRESETS, getStyle, looksFor } from '../profile/styles';
-import { CO, LEVELS, change, employees, fairValue, listCompanies, levelOf, sharesHeld, treasury } from '../companies/companies';
+import { CO, LEVELS, change, employees, fairValue, listCompanies, levelOf, sharesHeld, treasury, newsOf } from '../companies/companies';
 
 /** Lookups only the live Discord client can answer (server names, avatars). */
 export interface Directory { wiki?: (id: string) => 'admin' | 'contributor' | null; serverName?: (id: string) => string | null; user?: (id: string) => { name: string; avatar: string | null } | null; servers?: () => number | null; botId?: () => string | null }
@@ -115,7 +115,9 @@ export function companiesSnapshot(db: Db, now = Date.now()) {
     fair: c.status === 'public' ? Math.round(fairValue(db, c) * 100) / 100 : null,
     next: LEVELS[c.level] ? { name: LEVELS[c.level]!.name, cost: LEVELS[c.level]!.cost / 100 } : null,
     payMult: levelOf(c).payMult, totalShares: CO.totalShares, float: CO.float,
-    fullHistory: c.status === 'public' ? c.history : []
+    fullHistory: c.status === 'public' ? c.history : [],
+    divRate: c.status === 'public' ? c.div_rate ?? 0 : 0,
+    news: newsOf(db, c.ticker).map((n) => ({ time: new Date(n.at).toISOString(), kind: n.kind, headline: n.headline, move: n.move }))
   });
   return {
     companies: listCompanies(db, ['public', 'private']).map(card),
