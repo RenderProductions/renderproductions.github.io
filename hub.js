@@ -55,7 +55,8 @@
     '#rpHub .hub-acct li:before{content:none}' +
     '#rpHub .hub-acct a{display:inline-flex;align-items:center;padding:0;color:var(--grey,#8a93ab);border:0;background:none}' +
     '#rpHub .hub-acct a:hover{color:' + B + '}' +
-    '#rpHub .hub-acct .rv-epop{right:0;left:auto;top:1.9rem}' +
+    '#rpHub .hub-acct a.rv-bell{position:relative;margin-right:12px}' +   // room for its red count
+    '#rpHub .hub-acct .rv-epop{position:fixed;z-index:60;right:auto;top:0;left:0}' +   // placed by placePop(), outside the hub's scroll box
     '#rpHub .hub-search{padding:6px 10px;border-bottom:1px dotted var(--line,rgba(255,230,0,.2))}' +
     '#rpHub .hub-search .topsearch input{width:100%;max-width:none;box-sizing:border-box;font-size:12px}' +
     '#rpHub .hub-content{max-height:calc(100vh - 140px);overflow-y:auto;padding:8px 10px;scrollbar-color:var(--dim,#a08c00) transparent;scrollbar-width:thin}' +
@@ -119,6 +120,19 @@
     });
   }
   grabAccount();
+  // The bell's inbox pops out of the hub, next to the bell, and stays on screen
+  function placePop() {
+    var pop = acct.querySelector('.rv-epop'), bell = acct.querySelector('.rv-bell');
+    if (!pop || !bell) return;
+    var b = bell.getBoundingClientRect(), w = Math.min(360, window.innerWidth - 16);
+    pop.style.width = w + 'px';
+    var x = Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8));
+    var h = pop.offsetHeight, y = b.bottom + 8;
+    if (y + h > window.innerHeight - 8) y = Math.max(8, b.top - h - 8);   // not enough room below: open upward
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  }
+  if (window.MutationObserver) new MutationObserver(placePop).observe(acct, { childList: true, subtree: true });
+  window.addEventListener('resize', placePop);
   // rv.js may add them after this runs (the bell waits for a login check)
   var oldNav = document.querySelector('.nav ul');
   if (oldNav && window.MutationObserver) new MutationObserver(grabAccount).observe(oldNav, { childList: true });
