@@ -22,6 +22,12 @@
   .cp-form .wk-prev { min-height: 360px; }
   .cp-msg { margin: 12px 0 0; color: var(--grey); }
   .cp-by { color: var(--grey); font-size: 13px; }
+  .ac { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 10px 0 26px; }
+  .ac a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); background: var(--card); }
+  .ac a:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .ac b { display: block; color: var(--head); }
+  .ac small { display: block; color: var(--grey); font-size: 12px; line-height: 1.4; }
+  .ac .hot { color: var(--ok); }
   .cm { margin-top: 34px; }
   .cm-item { display: flex; gap: 12px; padding: 12px 0; border-top: 1px dotted var(--line); }
   .cm-item:first-child { border-top: 0; }
@@ -79,10 +85,30 @@
     var slugs = Object.keys(pages).sort(function (a, b) { return pages[b].updated - pages[a].updated; });
     body.innerHTML = '<p>Pages written by the players of The Render Room. Anyone with the <b>Wiki Contributor</b> role can write one or rewrite any page on the wiki; the Wiki Owner approves it first.</p>' +
       '<p id="write"></p>' +
+      '<section id="active" hidden><h2>Active contributors</h2><div class="ac"></div></section>' +
+      '<h2>Every community page</h2>' +
       (slugs.length ? '<div class="cp-list">' + slugs.map(function (s) {
         return '<a href="?p=' + s + '"><b>' + esc(pages[s].title) + '</b><small>by ' + esc(pages[s].by || 'someone') + ' · ' + date(pages[s].updated) + '</small></a>';
       }).join('') + '</div>' : '<p class="note"><b>EMPTY</b><span>No community pages yet. Be the first!</span></p>');
     isContributor(function (me) { if (me && me.contributor) $('write').innerHTML = '<a class="wk-btn go" href="?new">+ Write a new page</a>'; });
+    contributors();
+  }
+
+  // ---- the people writing the wiki: approved pages and edits, busiest this month first
+  function contributors() {
+    fetch(WK.API + '/api/wiki/contributors').then(function (r) { return r.json(); }).then(function (d) {
+      var list = d.contributors || [];
+      if (!list.length) return;
+      var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+      $('active').querySelector('.ac').innerHTML = list.map(function (c) {
+        var bits = [c.pages ? plural(c.pages, 'page') : '', c.edits ? plural(c.edits, 'edit') : ''].filter(Boolean).join(' · ');
+        return '<a href="/profile/?id=' + encodeURIComponent(c.user_id) + '"><span class="cm-av">' +
+          (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="" loading="lazy">' : esc(String(c.username || '?').charAt(0).toUpperCase())) + '</span>' +
+          '<span><b>' + esc(c.username || 'Someone') + '</b><small>' + bits + '</small>' +
+          '<small' + (c.recent ? ' class="hot"' : '') + '>' + (c.recent ? plural(c.recent, 'contribution') + ' this month' : 'last ' + date(c.last)) + '</small></span></a>';
+      }).join('');
+      $('active').hidden = false;
+    }).catch(function () {});
   }
 
   function view(slug, p) {

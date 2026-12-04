@@ -378,6 +378,8 @@ async function wSetup(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL, user_id TEXT NOT NULL, username TEXT, avatar TEXT, body TEXT NOT NULL, created INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS wiki_comments_page ON wiki_comments (slug, deleted, id)')
   ]);
+  // added later: the contributor's Discord picture, for the Active contributors list
+  await env.DB.prepare('ALTER TABLE wiki_subs ADD COLUMN avatar TEXT').run().catch(() => {});
   wReady = true;
 }
 
@@ -421,6 +423,17 @@ async function wiki(req, env, path, out) {
     if (!WIKI_SLUG.test(slug)) return out({ comments: [] });
     const { results = [] } = await env.DB.prepare('SELECT id, user_id, username, avatar, body, created FROM wiki_comments WHERE slug = ? AND deleted = 0 ORDER BY id LIMIT 300').bind(slug).all();
     return out({ comments: results });
+  }
+  // Active contributors (public): everyone with an approved edit or page, busiest in the last 30 days first
+  if (path === '/api/wiki/contributors' && req.method === 'GET') {
+    await wSetup(env);
+    const since = Date.now() - 30 * 86_400_000;
+    const { results = [] } = await env.DB.prepare(`SELECT user_id,
+        (SELECT w.username FROM wiki_subs w WHERE w.user_id = s.user_id ORDER BY w.id DESC LIMIT 1) AS username,
+        (SELECT w.avatar FROM wiki_subs w WHERE w.user_id = s.user_id AND w.avatar IS NOT NULL ORDER BY w.id DESC LIMIT 1) AS avatar,
+        SUM(kind = 'page') AS pages, SUM(kind = 'blocks') AS edits, SUM(reviewed_at > ?) AS recent, MAX(reviewed_at) AS last
+      FROM wiki_subs s WHERE status = 'approved' GROUP BY user_id ORDER BY recent DESC, (pages + edits) DESC, last DESC LIMIT 24`).bind(since).all();
+    return out({ contributors: results });
   }
   const u = await user(req);
   if (!u) return out({ error: 'Log in with Discord first.' }, 401);
@@ -485,8 +498,8 @@ async function wiki(req, env, path, out) {
       }
       kind = 'page'; payload = JSON.stringify({ md, isNew: !!b.isNew });
     } else return out({ error: 'Unknown kind of edit.' }, 400);
-    const r = await env.DB.prepare('INSERT INTO wiki_subs (user_id, username, kind, slug, title, payload, summary, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(u.id, u.username, kind, b.slug, title, payload, summary, Date.now()).run();
+    const r = await env.DB.prepare('INSERT INTO wiki_subs (user_id, username, avatar, kind, slug, title, payload, summary, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(u.id, u.username, u.avatar || null, kind, b.slug, title, payload, summary, Date.now()).run();
     return out({ ok: true, id: r.meta.last_row_id });
   }
 
