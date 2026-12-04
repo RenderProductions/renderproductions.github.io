@@ -35,6 +35,10 @@
   @keyframes flash { 0% { border-color: #1abc9c; box-shadow: 0 0 18px rgba(26,188,156,.5); } 100% { box-shadow: none; } }
   .tip { margin-top: .9rem; min-height: 3.2em; font-size: 14px; color: var(--grey); max-width: 1000px; }
   .tip b { color: var(--bright); }
+  /* the same note, following the mouse (the map is too big to look down at the bottom while pointing) */
+  #maptip { position: fixed; z-index: 45; max-width: 300px; padding: .55rem .75rem; font-size: 13px; line-height: 1.45; color: var(--grey); background: var(--panel); border: 1px solid var(--line-strong); box-shadow: 0 10px 28px rgba(0, 0, 0, .55); pointer-events: none; }
+  #maptip[hidden] { display: none; }
+  #maptip b { color: var(--bright); }
   .skyline { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 1rem; }
   .skyline div { background: var(--panel); border: 1px solid var(--line); padding: .55rem .75rem; display: flex; gap: .6rem; align-items: center; font-size: 14px; }
   .skyline img { width: 40px; height: 40px; image-rendering: pixelated; }
@@ -78,6 +82,7 @@
   <div id="skyline" class="skyline"></div>
   <div id="city" class="city" aria-label="The city map"></div>
   <div id="tip" class="tip">Point at a tile to see what's there.</div>
+  <div id="maptip" hidden aria-hidden="true"></div>
 
   <section style="margin-top: 2.5rem;">
     <div class="section-head"><h2>Who owns the city</h2><span>Most buildings first</span></div>
@@ -133,6 +138,24 @@
     return m >= 60 ? Math.round(m / 60) + 'h' : m + 'm';
   }
   var name = function (t) { return String.fromCharCode(65 + (t - 1) % 8) + (Math.floor((t - 1) / 8) + 1); };
+  // ---- the note that follows the mouse (or sits beside a tile picked with the keyboard)
+  var hover = { el: null, at: {} };
+  function floatTip(el, byKey) {
+    var box = $('maptip'), t = Number(el.getAttribute('data-t'));
+    box.innerHTML = describe(hover.at[t], t); box.hidden = false; hover.el = el;
+    if (byKey) { var r = el.getBoundingClientRect(); place(r.right + 10, r.top); }
+  }
+  function place(x, y) {
+    var box = $('maptip'), w = box.offsetWidth, h = box.offsetHeight;
+    if (x + w > window.innerWidth - 8) x = Math.max(8, x - w - 28);   // flip to the left of the pointer near the edge
+    if (y + h > window.innerHeight - 8) y = Math.max(8, window.innerHeight - h - 8);
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+  }
+  $('city').addEventListener('mousemove', function (e) { if (!$('maptip').hidden) place(e.clientX + 16, e.clientY + 14); });
+  $('city').addEventListener('mouseleave', function () { $('maptip').hidden = true; hover.el = null; });
+  $('city').addEventListener('focusout', function (e) { if (!$('city').contains(e.relatedTarget)) $('maptip').hidden = true; });
+  window.addEventListener('scroll', function () { $('maptip').hidden = true; }, { passive: true });
+
   function describe(l, t) {
     if (!l) return '<b>' + name(t) + '</b> · open land. Build here with <code>r!property build ' + name(t) + ' &lt;building&gt;</code>.';
     var who = me && l.owner_id === me.id ? 'you' : (l.owner || 'someone');
@@ -175,15 +198,19 @@
           if (!l.building && l.status === 'owned') inner += '<span class="hp ' + (l.condition < 40 ? 'low' : l.condition < 75 ? 'mid' : '') + '"><i style="width:' + Math.max(0, l.condition) + '%"></i></span>';
           if (l.status === 'owned') { own[l.owner_id] = own[l.owner_id] || { name: l.owner, n: 0 }; own[l.owner_id].n++; }
         }
-        html += '<div class="' + cls + '" data-t="' + t + '" tabindex="0" title="' + name(t) + '">' + inner + '</div>';
+        html += '<div class="' + cls + '" data-t="' + t + '" tabindex="0" aria-label="' + name(t) + '">' + inner + '</div>';
       }
     }
     $('city').innerHTML = html;
     Array.prototype.forEach.call($('city').querySelectorAll('.tile'), function (el) {
       var show = function () { var t = Number(el.getAttribute('data-t')); $('tip').innerHTML = describe(at[t], t); };
       el.addEventListener('mouseenter', show); el.addEventListener('focus', show); el.addEventListener('click', show);
+      el.addEventListener('mouseenter', function () { floatTip(el); });
+      el.addEventListener('focus', function () { floatTip(el, true); });
     });
+    hover.at = at;
     var list = Object.keys(own).map(function (id) { return own[id]; }).sort(function (a, b) { return b.n - a.n; });
+    if (hover.el && !document.contains(hover.el)) $('maptip').hidden = true;   // the map redrew under the mouse
     $('owners').innerHTML = list.length ? list.map(function (o) { return '<div><b>' + RV.esc(o.name || 'someone') + '</b><span>' + o.n + ' ' + (o.n === 1 ? 'building' : 'buildings') + '</span></div>'; }).join('')
       : '<div><span class="rv-dim">Open land, all of it. Be the first: <code>r!property build C4 shack</code></span></div>';
   }
