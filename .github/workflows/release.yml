@@ -7,9 +7,7 @@ name: Release an update
 # merged, it does nothing.
 
 on:
-  schedule:
-    - cron: '11 16 11 11 *'
-  workflow_dispatch:
+  workflow_dispatch:   # by hand only now (the Nov 11 launch schedule was removed in the Dec 4 cleanup)
     inputs:
       branch:
         description: 'Branch to release into main'

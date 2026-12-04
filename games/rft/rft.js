@@ -1793,7 +1793,7 @@ window.addEventListener('keydown', e => {
    Reads /prices.json (updated by the GitHub Action). Each file type is bought
    by one company; payouts scale with that company's price vs. its starting price.
    Keep `base` in sync with the `start` values in .github/scripts/tick.js. */
-const MARKET_URL='/prices.json';
+const MARKET_URL='https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/prices.json';   // the bot publishes the market here
 const MARKET_REFRESH_MS=60*1000;
 const TICKERS={
   BNW: {base:12.80, types:['Document','Database']},
