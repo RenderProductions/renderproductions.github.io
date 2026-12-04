@@ -19,7 +19,7 @@ import { BANNERS, FRAMES, PAINTS, PRESETS, getStyle, looksFor } from '../profile
 import { CO, LEVELS, change, employees, fairValue, listCompanies, levelOf, sharesHeld, treasury } from '../companies/companies';
 
 /** Lookups only the live Discord client can answer (server names, avatars). */
-export interface Directory { serverName?: (id: string) => string | null; user?: (id: string) => { name: string; avatar: string | null } | null; servers?: () => number | null; botId?: () => string | null }
+export interface Directory { wiki?: (id: string) => 'admin' | 'contributor' | null; serverName?: (id: string) => string | null; user?: (id: string) => { name: string; avatar: string | null } | null; servers?: () => number | null; botId?: () => string | null }
 
 export function reserveSnapshot(db: Db) {
   const cents = balance(db, RESERVE);
@@ -79,6 +79,9 @@ export function profilesSnapshot(db: Db, dir: Directory = {}) {
     if (sc.length) (u as { showcase?: string[] }).showcase = sc;
     const home = db.get<{ guild_id: string }>('SELECT guild_id FROM players WHERE user_id = ? ORDER BY joined_at LIMIT 1', id);
     if (home) (u as { guild?: string }).guild = home.guild_id;
+    // Wiki Admin / Wiki Contributor in The Render Room (see site/wikirole.ts)
+    const wiki = dir.wiki?.(id);
+    if (wiki) (u as { wiki?: string }).wiki = wiki;
     // Their profile look, as checked names only (the site maps them to its own CSS)
     const st = getStyle(db, id), style: Record<string, string> = {};
     if (st.theme && (PRESETS[st.theme] || PAINTS[st.theme])) style.theme = st.theme;

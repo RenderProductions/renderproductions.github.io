@@ -398,7 +398,8 @@
     chips.textContent = '';
     var legend = u.achievements.filter(function (x) { var d = byId(data, x[0]); return d && d.rarity === 'legendary'; }).length;
     [['🏆 ' + u.achievements.length + ' / ' + data.achievements.length + ' achievements'], [u.servers.length > 1 ? '🌐 ' + u.servers.length + ' servers' : null], [legend ? '🟡 ' + legend + ' legendary' : null],
-      [u.achievements.length ? '📅 Playing since ' + new Date(Math.min.apply(null, u.achievements.map(function (x) { return x[1]; }))).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null]]
+      [u.achievements.length ? '📅 Playing since ' + new Date(Math.min.apply(null, u.achievements.map(function (x) { return x[1]; }))).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null],
+      [u.wiki === 'admin' ? '📝 Wiki Admin' : u.wiki === 'contributor' ? '📝 Wiki Contributor' : null]]
       .forEach(function (c) { if (c[0]) chips.appendChild(el('span', 'chip', c[0])); });
 
     // Each server they play in: tabs, then stat tiles
@@ -534,7 +535,7 @@
       var line = 228;
       if (top.title) { g.fillStyle = C.lime; g.font = 'italic 24px ' + MONO; g.fillText(fit('“' + top.title + '”', 'italic 24px ' + MONO, W - nx - 60), nx, line); line += 34; }
       g.fillStyle = C.grey; g.font = '20px ' + MONO;
-      g.fillText(fit((top.server || 'Rend-Conomy') + (top.job ? '  ·  ' + top.job.rank + ' at ' + top.job.ticker : ''), '20px ' + MONO, W - nx - 60), nx, line);
+      g.fillText(fit((top.server || 'Rend-Conomy') + (top.job ? '  ·  ' + top.job.rank + ' at ' + top.job.ticker : '') + (u.wiki === 'admin' ? '  ·  Wiki Admin' : u.wiki === 'contributor' ? '  ·  Wiki Contributor' : ''), '20px ' + MONO, W - nx - 60), nx, line);
 
       // stats
       var sy = 312, sh = 112, gap = 16, sw = (W - 120 - gap * 3) / 4;
@@ -576,11 +577,6 @@
         icCol.forEach(function (im, i) { if (im) g.drawImage(im, cx0 + 14 + i * step, by + 24, 44, 44); });
         if (cols.length > 6) { g.fillStyle = C.bright; g.font = '600 16px ' + MONO; g.textAlign = 'right'; g.fillText('+' + (cols.length - 6), cx0 + cwid - 12, by + 84); g.textAlign = 'left'; }
       }
-
-      // footer
-      g.fillStyle = C.dim; g.fillRect(60, 580, W - 120, 1);
-      g.fillStyle = C.grey; g.font = '15px ' + MONO; g.fillText('renderproductions.github.io/profile', 60, 606);
-      g.textAlign = 'right'; g.fillStyle = C.lime; g.fillText('Play: r!help in The Render Room', W - 60, 606); g.textAlign = 'left';
 
       // finish: a light vignette and the frame (no scanlines: they turn to mush once the image is resized)
       var vg = g.createRadialGradient(W / 2, H / 2, H * .55, W / 2, H / 2, W * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);

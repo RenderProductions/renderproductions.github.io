@@ -9,7 +9,7 @@
   'use strict';
   if (window.RPHub || !document.body) return;
   var path = location.pathname;
-  if (/^\/(backstage|activity|console|redirect)\//.test(path)) return;
+  if (/^\/(backstage|activity|console|redirect|varandia)\//.test(path)) return;   // Varandia keeps its own book look
 
   var NAV = [
     ['Home', '/'], ['Play', '/play/'],
@@ -29,7 +29,7 @@
   var B = 'var(--bright,var(--accent,#ffe600))';
   var css = document.createElement('style');
   css.textContent =
-    '#rpHub{position:fixed;z-index:9000;width:250px;max-width:calc(100vw - 16px);text-align:left;line-height:1.4;letter-spacing:0;' +
+    '#rpHub{position:fixed;z-index:40;width:250px;max-width:calc(100vw - 16px);text-align:left;line-height:1.4;letter-spacing:0;' +
       'background:var(--panel,var(--card,#090e1a));border:1px solid var(--line-strong,var(--line-2,rgba(255,230,0,.45)));color:var(--grey,#8a93ab);' +
       'font-family:var(--mono,monospace);font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);transition:box-shadow .25s ease,border-color .25s ease;' +
       (still ? '' : 'animation:hubIn .35s ease-out;') + '}' +

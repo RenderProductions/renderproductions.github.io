@@ -41,6 +41,7 @@ import { runInRequest } from './core/request';
 import { importOnStartup, oldDbFile } from './achievements/import';
 import { runFixes } from './fixes';
 import { addInbox } from './social/inbox';
+import { startWikiBadges } from './site/wikirole';
 
 async function main(): Promise<void> {
   loadEnv();
@@ -244,7 +245,8 @@ async function main(): Promise<void> {
       serverName: (id: string) => c.guilds.cache.get(id)?.name ?? null,
       user: (id: string) => { const u = c.users.cache.get(id); return u ? { name: u.globalName ?? u.username, avatar: u.displayAvatarURL({ size: 128 }) } : null; },
       servers: () => c.guilds.cache.size,
-      botId: () => c.user.id
+      botId: () => c.user.id,
+      wiki: config.publish ? startWikiBadges(c, config, () => db.all<{ user_id: string }>('SELECT DISTINCT user_id FROM players').map((r) => r.user_id)) : undefined
     };
     startPublishing(db, config, dir);
     if (config.publish) startProfilesFeed(db, dir);   // live profiles: main bot only, like the data branch

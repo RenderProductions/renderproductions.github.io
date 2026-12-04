@@ -20,3 +20,31 @@ export async function wikiRoleOf(client: Client, config: BotConfig, userId: stri
   const member = guild ? await guild.members.fetch(userId).catch(() => null) : null;
   return wikiAccess(member ? member.roles.cache.map((r) => r.name) : [], config.ownerIds.includes(userId));
 }
+
+export type WikiBadge = 'admin' | 'contributor' | null;
+/** What a profile shows: "Wiki Admin" for owners/administrators, "Wiki Contributor" for contributors. */
+export const wikiBadge = (a: WikiAccess): WikiBadge => (a.owner ? 'admin' : a.contributor ? 'contributor' : null);
+
+/** Keeps every player's wiki badge for their profile, checked every 10 minutes (one member lookup each, a little
+ *  apart). Returns the lookup the profile snapshot uses. */
+export function startWikiBadges(client: Client, config: BotConfig, players: () => string[]): (id: string) => WikiBadge {
+  const badges = new Map<string, WikiBadge>();
+  let busy = false;
+  const refresh = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const guild = config.homeGuildId ? client.guilds.cache.get(config.homeGuildId) : undefined;
+      for (const id of players()) {
+        const member = guild ? await guild.members.fetch({ user: id, force: true }).catch(() => null) : null;
+        const b = wikiBadge(wikiAccess(member ? member.roles.cache.map((r) => r.name) : [], config.ownerIds.includes(id)));
+        if (b) badges.set(id, b); else badges.delete(id);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    } catch (e) { console.error('[wiki badges]', e); }
+    busy = false;
+  };
+  void refresh();
+  setInterval(() => void refresh(), 10 * 60_000).unref();
+  return (id) => badges.get(id) ?? null;
+}
