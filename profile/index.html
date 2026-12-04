@@ -512,11 +512,11 @@
       // header: brand
       g.textBaseline = 'alphabetic';
       g.fillStyle = C.bright; g.font = '600 15px ' + MONO; g.letterSpacing = '4px';
-      g.fillText('RENDER PRODUCTIONS', 60, 58);
-      g.textAlign = 'right'; g.fillStyle = C.grey; g.fillText('REND-CONOMY · PLAYER CARD', W - 60, 58); g.textAlign = 'left'; g.letterSpacing = '0px';
+      g.fillText('RENDER PRODUCTIONS', 60, 62);
+      g.textAlign = 'right'; g.fillStyle = C.grey; g.fillText('REND-CONOMY · PLAYER CARD', W - 60, 62); g.textAlign = 'left'; g.letterSpacing = '0px';
 
       // avatar
-      var ax = 60, ay = 100, as = 176;
+      var ax = 60, ay = 110, as = 176;
       g.save();
       if (st.frame === 'glow') { g.shadowColor = A(0.8); g.shadowBlur = 36; }
       box(ax - 6, ay - 6, as + 12, as + 12, C.bright);
@@ -531,51 +531,51 @@
       var nx = 282;
       g.save(); g.shadowColor = A(0.65); g.shadowBlur = 22; g.fillStyle = C.bright;
       var ns = 128; g.font = ns + 'px ' + DISP; while (ns > 72 && g.measureText(u.name || 'Player').width > W - nx - 60) { ns -= 4; g.font = ns + 'px ' + DISP; }
-      g.fillText(fit(u.name || 'Player', ns + 'px ' + DISP, W - nx - 60), nx, 186); g.restore();
-      var line = 228;
+      g.fillText(fit(u.name || 'Player', ns + 'px ' + DISP, W - nx - 60), nx, 196); g.restore();
+      var line = 238;
       if (top.title) { g.fillStyle = C.lime; g.font = 'italic 24px ' + MONO; g.fillText(fit('“' + top.title + '”', 'italic 24px ' + MONO, W - nx - 60), nx, line); line += 34; }
       g.fillStyle = C.grey; g.font = '20px ' + MONO;
       g.fillText(fit((top.server || 'Rend-Conomy') + (top.job ? '  ·  ' + top.job.rank + ' at ' + top.job.ticker : '') + (u.wiki === 'admin' ? '  ·  Wiki Admin' : u.wiki === 'contributor' ? '  ·  Wiki Contributor' : ''), '20px ' + MONO, W - nx - 60), nx, line);
 
       // stats
-      var sy = 312, sh = 112, gap = 16, sw = (W - 120 - gap * 3) / 4;
+      var sy = 326, sh = 120, gap = 16, sw = (W - 120 - gap * 3) / 4;
       var stats = [[icPoly, 'NET WORTH', '⬡' + money(top.worth)], [icAch, 'ACHIEVEMENTS', got + '/' + all], [icSlots, 'BEST HIT', '⬡' + money(top.bestHit)], [icWork, 'SHIFTS WORKED', money(top.shifts)]];
       stats.forEach(function (s, i) {
         var x = 60 + i * (sw + gap);
         box(x, sy, sw, sh, C.panel, A(0.35));
         box(x, sy, 4, sh, C.bright);
-        if (s[0]) g.drawImage(s[0], x + 20, sy + 18, 28, 28);
-        g.fillStyle = C.grey; g.font = '600 13px ' + MONO; g.letterSpacing = '2px'; g.fillText(s[1], x + 58, sy + 38); g.letterSpacing = '0px';
+        if (s[0]) g.drawImage(s[0], x + 20, sy + 20, 28, 28);
+        g.fillStyle = C.grey; g.font = '600 13px ' + MONO; g.letterSpacing = '2px'; g.fillText(s[1], x + 58, sy + 42); g.letterSpacing = '0px';
         var val = s[2], vx = x + 20;
         g.fillStyle = C.bright;
-        if (val.charAt(0) === '⬡') { g.font = '600 26px ' + MONO; g.fillText('⬡', vx, sy + 92); vx += g.measureText('⬡').width + 6; val = val.slice(1); }
-        g.font = '58px ' + DISP; g.fillText(fit(val, '58px ' + DISP, x + sw - 16 - vx), vx, sy + 94);
-        if (i === 1) { var pct = all ? got / all : 0; g.fillStyle = C.grey; g.font = '600 15px ' + MONO; g.textAlign = 'right'; g.fillText(Math.round(pct * 100) + '%', x + sw - 18, sy + 90); g.textAlign = 'left';
+        if (val.charAt(0) === '⬡') { g.font = '600 26px ' + MONO; g.fillText('⬡', vx, sy + 100); vx += g.measureText('⬡').width + 6; val = val.slice(1); }
+        g.font = '58px ' + DISP; g.fillText(fit(val, '58px ' + DISP, x + sw - 16 - vx), vx, sy + 102);
+        if (i === 1) { var pct = all ? got / all : 0; g.fillStyle = C.grey; g.font = '600 15px ' + MONO; g.textAlign = 'right'; g.fillText(Math.round(pct * 100) + '%', x + sw - 18, sy + 98); g.textAlign = 'left';
           box(x + 6, sy + sh - 9, sw - 9, 5, A(0.15)); box(x + 6, sy + sh - 9, Math.max(3, (sw - 9) * pct), 5, C.bright); }
       });
 
       // showcase
-      var by = 474;
+      var by = 488;
       g.fillStyle = C.grey; g.font = '600 13px ' + MONO; g.letterSpacing = '3px'; g.fillText('SHOWCASE', 60, by - 10);
       var hasCols = cols.length > 0, cw = hasCols ? 780 : W - 120, mw = (cw - gap * 2) / 3;
-      if (!show.length) { g.letterSpacing = '0px'; g.fillStyle = C.dim; g.font = '18px ' + MONO; g.fillText('No achievements yet. Everyone starts somewhere.', 60, by + 48); }
+      if (!show.length) { g.letterSpacing = '0px'; g.fillStyle = C.dim; g.font = '18px ' + MONO; g.fillText('No achievements yet. Everyone starts somewhere.', 60, by + 52); }
       show.forEach(function (s, i) {
         var x = 60 + i * (mw + gap), rc = RC[s.d.rarity];
-        box(x, by, mw, 92, C.panel, rc);
-        g.save(); g.shadowColor = rc; g.shadowBlur = 16; if (icRar[i]) g.drawImage(icRar[i], x + 16, by + 22, 48, 48); g.restore();
+        box(x, by, mw, 98, C.panel, rc);
+        g.save(); g.shadowColor = rc; g.shadowBlur = 16; if (icRar[i]) g.drawImage(icRar[i], x + 16, by + 25, 48, 48); g.restore();
         g.letterSpacing = '0px';
-        g.fillStyle = '#f2f2f2'; g.font = '600 17px ' + MONO; g.fillText(fit(s.d.secret ? s.x[2] : s.d.name, '600 17px ' + MONO, mw - 92), x + 78, by + 42);
-        g.fillStyle = rc; g.font = '14px ' + MONO; g.fillText(RARITY[s.d.rarity], x + 78, by + 66); g.fillStyle = C.grey; g.textAlign = 'right'; g.fillText((s.d.pct < 1 ? '<1' : s.d.pct) + '%', x + mw - 14, by + 66); g.textAlign = 'left';
+        g.fillStyle = '#f2f2f2'; g.font = '600 17px ' + MONO; g.fillText(fit(s.d.secret ? s.x[2] : s.d.name, '600 17px ' + MONO, mw - 92), x + 78, by + 45);
+        g.fillStyle = rc; g.font = '14px ' + MONO; g.fillText(RARITY[s.d.rarity], x + 78, by + 70); g.fillStyle = C.grey; g.textAlign = 'right'; g.fillText((s.d.pct < 1 ? '<1' : s.d.pct) + '%', x + mw - 14, by + 70); g.textAlign = 'left';
       });
 
       // collectibles
       if (hasCols) {
         var cx0 = 60 + cw + gap * 2, cwid = W - 60 - cx0;
         g.fillStyle = C.grey; g.font = '600 13px ' + MONO; g.letterSpacing = '3px'; g.fillText('COLLECTIBLES', cx0, by - 10); g.letterSpacing = '0px';
-        box(cx0, by, cwid, 92, C.panel, A(0.35));
+        box(cx0, by, cwid, 98, C.panel, A(0.35));
         var shown = cols.slice(0, 6).length, step = Math.min(58, (cwid - 24) / Math.max(shown, 1));
-        icCol.forEach(function (im, i) { if (im) g.drawImage(im, cx0 + 14 + i * step, by + 24, 44, 44); });
-        if (cols.length > 6) { g.fillStyle = C.bright; g.font = '600 16px ' + MONO; g.textAlign = 'right'; g.fillText('+' + (cols.length - 6), cx0 + cwid - 12, by + 84); g.textAlign = 'left'; }
+        icCol.forEach(function (im, i) { if (im) g.drawImage(im, cx0 + 14 + i * step, by + 27, 44, 44); });
+        if (cols.length > 6) { g.fillStyle = C.bright; g.font = '600 16px ' + MONO; g.textAlign = 'right'; g.fillText('+' + (cols.length - 6), cx0 + cwid - 12, by + 88); g.textAlign = 'left'; }
       }
 
       // finish: a light vignette and the frame (no scanlines: they turn to mush once the image is resized)
