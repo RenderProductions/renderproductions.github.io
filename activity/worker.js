@@ -424,15 +424,17 @@ async function wiki(req, env, path, out) {
     const { results = [] } = await env.DB.prepare('SELECT id, user_id, username, avatar, body, created FROM wiki_comments WHERE slug = ? AND deleted = 0 ORDER BY id LIMIT 300').bind(slug).all();
     return out({ comments: results });
   }
-  // Active contributors (public): everyone with an approved edit or page, busiest in the last 30 days first
+  // Active contributors (public): everyone with an approved edit or page, busiest in the last 30 days first.
+  // A page counts once (its first version); rewriting a page counts as an edit.
   if (path === '/api/wiki/contributors' && req.method === 'GET') {
     await wSetup(env);
     const since = Date.now() - 30 * 86_400_000;
     const { results = [] } = await env.DB.prepare(`SELECT user_id,
         (SELECT w.username FROM wiki_subs w WHERE w.user_id = s.user_id ORDER BY w.id DESC LIMIT 1) AS username,
         (SELECT w.avatar FROM wiki_subs w WHERE w.user_id = s.user_id AND w.avatar IS NOT NULL ORDER BY w.id DESC LIMIT 1) AS avatar,
-        SUM(kind = 'page') AS pages, SUM(kind = 'blocks') AS edits, SUM(reviewed_at > ?) AS recent, MAX(reviewed_at) AS last
-      FROM wiki_subs s WHERE status = 'approved' GROUP BY user_id ORDER BY recent DESC, (pages + edits) DESC, last DESC LIMIT 24`).bind(since).all();
+        COUNT(DISTINCT CASE WHEN kind = 'page' AND json_extract(payload, '$.isNew') THEN slug END) AS pages,
+        SUM(kind = 'blocks' OR (kind = 'page' AND NOT COALESCE(json_extract(payload, '$.isNew'), 0))) AS edits, SUM(reviewed_at > ?) AS recent, MAX(reviewed_at) AS last
+      FROM wiki_subs s WHERE status = 'approved' GROUP BY user_id ORDER BY recent DESC, COUNT(*) DESC, last DESC LIMIT 24`).bind(since).all();
     return out({ contributors: results });
   }
   const u = await user(req);
