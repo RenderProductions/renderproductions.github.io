@@ -327,7 +327,7 @@
         var me = { id: u.id, name: u.global_name || u.username, avatar: u.avatar ? 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=128' : null };
         store.set('rv_me', me);
         // kept for this browser session only, so the customizer can act as you
-        try { sessionStorage.setItem('rv_token', JSON.stringify({ t: h.get('access_token'), until: Date.now() + (Number(h.get('expires_in')) || 3600) * 1000 })); } catch (e) {}
+        try { localStorage.setItem('rv_token', JSON.stringify({ t: h.get('access_token'), until: Date.now() + (Number(h.get('expires_in')) || 3600) * 1000 })); } catch (e) {}
         return me;
       })
       .catch(function () { $('status').textContent = "Discord didn't log you in. Try again?"; return null; });
@@ -362,7 +362,7 @@
     }
     if (mine) {
       var out = el('a', 'btn', 'Log out'); out.href = '#';
-      out.onclick = function (e) { e.preventDefault(); store.del('rv_me'); try { sessionStorage.removeItem('rv_token'); } catch (x) {} location.href = '/profile/'; };
+      out.onclick = function (e) { e.preventDefault(); store.del('rv_me'); try { localStorage.removeItem('rv_token'); } catch (x) {} location.href = '/profile/'; };
       actions.appendChild(out);
     } else {
       var back = el('a', 'btn', me ? 'My profile' : 'Log in'); back.href = '/profile/';
@@ -663,7 +663,7 @@
     ['candycane', 'Candy Cane', 'repeating-linear-gradient(135deg,#ff4d5e 0 6px,#fff4f4 6px 12px)'], ['frost', 'Frost', 'linear-gradient(180deg,#d9f4ff,#9fe3ff)']];
   var BANNER_LIST = [['gradient', 'Gradient'], ['scanlines', 'Scanlines'], ['honeycomb', 'Honeycomb'], ['grid', 'Grid'], ['stars', 'Stars'], ['crown', 'Crown']];
   function token() {
-    try { var t = JSON.parse(sessionStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
+    try { var t = JSON.parse(localStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
   }
   function relay(guild, line) {
     var headers = { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' };
@@ -784,7 +784,7 @@
         })
         .catch(function (e) {
           msg.className = 'ed-msg bad';
-          if (e.message === 'login') { try { sessionStorage.removeItem('rv_token'); } catch (x) {} msg.textContent = 'Your login ran out. Press Customize to log in again.'; }
+          if (e.message === 'login') { try { localStorage.removeItem('rv_token'); } catch (x) {} msg.textContent = 'Your login ran out. Press Customize to log in again.'; }
           else if (e instanceof TypeError) msg.textContent = "Couldn't reach the bot's relay. Try again in a minute.";
           else msg.textContent = e.message;
         })

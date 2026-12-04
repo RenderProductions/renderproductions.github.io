@@ -24,7 +24,7 @@
   // ---------------------------------------------------------------- who
   RV.me = function () { return ls.get('rv_me'); };
   RV.token = function () {
-    try { var t = JSON.parse(sessionStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
+    try { var t = JSON.parse(localStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
   };
   /** Discord sends players back to /profile/, which sends them on to where they started. */
   RV.login = function () {
@@ -82,7 +82,7 @@
     if (!guild) return Promise.reject(new Error('Pick a server first.'));
     var auth = { Authorization: 'Bearer ' + token };
     return fetch(RELAY + '/api/run', { method: 'POST', headers: { Authorization: auth.Authorization, 'Content-Type': 'application/json' }, body: JSON.stringify({ guild_id: guild, line: line }) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401) throw new Error('login'); if (!r.ok) throw new Error(j.error === 'slow down' ? 'Slow down a little.' : j.error || 'The bot could not be reached.'); return j; }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 401) { try { localStorage.removeItem('rv_token'); } catch (e) {} throw new Error('login'); } if (!r.ok) throw new Error(j.error === 'slow down' ? 'Slow down a little.' : j.error || 'The bot could not be reached.'); return j; }); })
       .then(function (j) {
         // the bot is connected live: the reply came back with the request
         if (j.status === 'done') return j.result || {};
