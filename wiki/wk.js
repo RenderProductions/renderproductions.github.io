@@ -78,7 +78,22 @@
   }
   // ---- tables: | a | b | rows; a |---| row under the first makes it the heading
   function table(rows) {
-    var cells = function (l) { return l.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); }); };
+    // split on | between cells, but not inside {{live.number|pct}} or `code`, and not \| (a real bar)
+    var cells = function (l) {
+      var out = [], cur = '', curly = 0, tick = false;
+      l = l.replace(/^\|/, '').replace(/\|\s*$/, '');
+      for (var i = 0; i < l.length; i++) {
+        var ch = l.charAt(i), two = l.substr(i, 2);
+        if (two === '\\|') { cur += '|'; i++; continue; }
+        if (!tick && two === '{{') { curly++; cur += two; i++; continue; }
+        if (!tick && two === '}}' && curly) { curly--; cur += two; i++; continue; }
+        if (ch === '`') tick = !tick;
+        if (ch === '|' && !curly && !tick) { out.push(cur.trim()); cur = ''; continue; }
+        cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    };
     var head = rows.length > 1 && /^\|?\s*:?-{2,}/.test(rows[1]) ? cells(rows[0]) : null;
     var body = rows.slice(head ? 2 : 0).map(cells);
     var isNum = function (c) { return /^[⬡$-]?[\d,.]+%?$/.test(c); };
