@@ -12,7 +12,7 @@
   // ---- the lights ----
   var css = document.createElement('style');
   css.textContent =
-    '.rp-lights{position:fixed;left:0;right:0;top:0;height:22px;pointer-events:none;z-index:9998;display:flex;justify-content:space-around;overflow:hidden}' +
+    '.rp-lights{position:fixed;left:0;right:0;top:0;height:36px;pointer-events:none;z-index:9998;display:flex;justify-content:space-around;overflow:hidden}' +
     '.rp-lights:before{content:"";position:absolute;left:0;right:0;top:5px;border-top:1.5px solid rgba(20,40,20,.85)}' +
     '.rp-lights i{position:relative;top:6px;width:7px;height:11px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 2px 9px 1px var(--c);opacity:.95}' +
     '.rp-lights i:before{content:"";position:absolute;left:1px;top:-3px;width:5px;height:4px;background:#2b3a2b;border-radius:1px}' +

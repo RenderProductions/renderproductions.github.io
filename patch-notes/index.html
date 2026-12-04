@@ -25,7 +25,8 @@
   .release h2 { font-size: 18px; color: var(--bright); margin: 0.25rem 0 0.9rem; }
   .release h3 { font-size: 13px; letter-spacing: 1px; color: var(--grey); font-weight: 500; margin: 1.1rem 0 0.4rem; }
   .release ul { list-style: none; padding: 0; margin: 0; }
-  .release li { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.75rem; padding: 0.35rem 0; font-size: 14px; color: var(--lime); }
+  .release li { padding: 0.35rem 0; font-size: 14px; color: var(--lime); }
+  .release li:has(> .tag, > img.emoji) { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.75rem; }
   .release li + li { border-top: 1px dotted var(--line); }
   .release li .tag { justify-self: start; align-self: start; margin-top: 2px; }
   .release code { color: var(--bright); }
@@ -36,7 +37,7 @@
   .log img.emoji { width: 22px; height: 22px; image-rendering: pixelated; align-self: start; }
   .log li span img.emoji { vertical-align: -5px; margin: 0 1px; }
   @media (max-width: 640px) {
-    .release li { grid-template-columns: 1fr; gap: 0.3rem; }
+    .release li:has(> .tag, > img.emoji) { grid-template-columns: 1fr; gap: 0.3rem; }
   }
 </style>
 </head>
