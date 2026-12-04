@@ -366,6 +366,10 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  function start() { bell(); account(); pixelEmoji(); }
+  function hub() {
+    if (document.querySelector('script[src^="/hub.js"]')) return;
+    var s = document.createElement('script'); s.src = '/hub.js?v=1'; s.defer = true; document.head.appendChild(s);
+  }
+  function start() { bell(); account(); pixelEmoji(); hub(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
