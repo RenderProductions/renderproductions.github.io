@@ -8,6 +8,7 @@ import { cheatStatus, useCheat } from '../cheats/cheats';
 import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
 import { wikiSnapshot } from '../site/wikivote';
+import { wikiRoleOf } from '../site/wikirole';
 import { me } from '../commands/shared';
 import { change, listCompanies, treasury } from '../companies/companies';
 import { profilesSnapshot, type Directory } from '../site/publish';
@@ -354,6 +355,8 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       if (!config.ownerIds.includes(a.user_id)) return { content: 'ACCESS DENIED', denied: true };
       return { content: await consoleFromDm(String(a.line).slice(10)) };
     }
+    // the wiki on the site: does this player have Wiki Contributor / Wiki Owner in The Render Room? (asked by the Worker)
+    if (String(a.line) === '__wikirole') return { content: '', wiki: await wikiRoleOf(client, config, a.user_id) };
     const guild = client.guilds.cache.get(a.guild_id);
     if (!guild) return { content: 'The bot is not in this server.' };
     const member = await guild.members.fetch(a.user_id).catch(() => null);

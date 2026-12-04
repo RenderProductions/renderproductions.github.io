@@ -302,6 +302,10 @@ async function api(req, env, path, cors, ctx) {
     return out({ status: row.status, result: row.result ? JSON.parse(row.result) : null });
   }
 
+  // ---- the wiki's contributors ----
+  if (path === '/api/wiki' && req.method === 'GET') return out(await wikiBundle(env));
+  if (path.startsWith('/api/wiki/')) return await wiki(req, env, path, out);
+
   // ---- Story of Varandia ----
   if (path.startsWith('/api/v/')) return await varandia(req, env, path, out);
 
@@ -352,6 +356,142 @@ async function api(req, env, path, cors, ctx) {
 
 
 // ---------------------------------------------------------------- Story of Varandia
+// ---- The wiki's contributors (wiki/wk.js, wiki/edit.js, /wiki/community/, /wiki/review/) ----
+// Players with the Wiki Contributor role in The Render Room send rewrites of any wiki block, new sections, and
+// community pages. Nothing goes live until someone with Wiki Owner / Wiki Administrator approves it on /wiki/review/.
+// The bot answers "__wikirole" (which roles this player has); the answer is kept here for 10 minutes.
+// What's live is in wiki_live: (slug, '') is a community page; (slug, 'b:<key>') rewrites a block of an official
+// page and (slug, 'a:<key>') is a section added after one. Keys hash the official text (see wk.js).
+const WIKI_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const WIKI_KEY = /^[ab]:[0-9a-z]{4,20}(-\d{1,3})?$/;
+let wReady = false;
+async function wSetup(env) {
+  if (wReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS wiki_subs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, username TEXT, kind TEXT NOT NULL,
+      slug TEXT NOT NULL, title TEXT, payload TEXT NOT NULL, summary TEXT, status TEXT NOT NULL DEFAULT 'pending', note TEXT,
+      created INTEGER NOT NULL, reviewed_by TEXT, reviewed_at INTEGER)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS wiki_subs_status ON wiki_subs (status, id)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS wiki_subs_user ON wiki_subs (user_id, id)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_live (slug TEXT NOT NULL, key TEXT NOT NULL, md TEXT NOT NULL, title TEXT, by_name TEXT, at INTEGER NOT NULL, PRIMARY KEY (slug, key))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_roles (user_id TEXT PRIMARY KEY, contributor INTEGER NOT NULL, owner INTEGER NOT NULL, at INTEGER NOT NULL)')
+  ]);
+  wReady = true;
+}
+
+async function wikiRole(env, u) {
+  await wSetup(env);
+  const row = await env.DB.prepare('SELECT contributor, owner, at FROM wiki_roles WHERE user_id = ?').bind(u.id).first();
+  if (row && Date.now() - row.at < 10 * 60_000) return { contributor: !!row.contributor, owner: !!row.owner };
+  let ans = null;
+  if (env.HUB) {
+    try {
+      const r = await hub(env).fetch('https://hub/run', { method: 'POST', body: JSON.stringify({ user_id: u.id, username: u.username, guild_id: '0', line: '__wikirole' }) });
+      if (r.ok) { const j = await r.json(); ans = j && j.result && j.result.wiki; }
+    } catch { /* the bot is away */ }
+  }
+  if (!ans) return row ? { contributor: !!row.contributor, owner: !!row.owner } : null;   // bot away: the last answer stands
+  await env.DB.prepare('INSERT INTO wiki_roles (user_id, contributor, owner, at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET contributor = excluded.contributor, owner = excluded.owner, at = excluded.at')
+    .bind(u.id, ans.contributor ? 1 : 0, ans.owner ? 1 : 0, Date.now()).run();
+  return { contributor: !!ans.contributor, owner: !!ans.owner };
+}
+
+/** Everything approved, for every visitor. */
+async function wikiBundle(env) {
+  await wSetup(env);
+  const { results = [] } = await env.DB.prepare('SELECT slug, key, md, title, by_name, at FROM wiki_live').all();
+  const pages = {}, blocks = {};
+  for (const r of results) {
+    if (r.key === '') pages[r.slug] = { title: r.title, md: r.md, by: r.by_name, updated: r.at };
+    else (blocks[r.slug] = blocks[r.slug] || {})[r.key] = r.md;
+  }
+  return { pages, blocks };
+}
+
+const oneLine = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+
+async function wiki(req, env, path, out) {
+  const u = await user(req);
+  if (!u) return out({ error: 'Log in with Discord first.' }, 401);
+  const role = await wikiRole(env, u);
+  if (!role) return out({ error: "Couldn't check your roles: the bot is offline. Try again in a bit." }, 503);
+  const post = req.method === 'POST';
+
+  if (path === '/api/wiki/me') {
+    const mine = await env.DB.prepare("SELECT COUNT(*) AS n FROM wiki_subs WHERE user_id = ? AND status = 'pending'").bind(u.id).first();
+    const all = role.owner ? await env.DB.prepare("SELECT COUNT(*) AS n FROM wiki_subs WHERE status = 'pending'").first() : null;
+    return out({ ...role, name: u.username, mine: mine ? mine.n : 0, waiting: all ? all.n : 0 });
+  }
+
+  if (path === '/api/wiki/submit' && post) {
+    if (!role.contributor) return out({ error: 'You need the Wiki Contributor role in The Render Room.' }, 403);
+    const b = await req.json().catch(() => null);
+    if (!b || !WIKI_SLUG.test(String(b.slug || ''))) return out({ error: 'Which page?' }, 400);
+    const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM wiki_subs WHERE user_id = ? AND status = 'pending'").bind(u.id).first();
+    if (waiting && waiting.n >= 15) return out({ error: 'You have 15 edits waiting for review already. Give it a little time.' }, 429);
+    const summary = oneLine(b.summary, 200);
+    let kind, title = null, payload;
+    if (b.kind === 'blocks') {
+      const ch = b.changes && typeof b.changes === 'object' ? b.changes : {};
+      const keys = Object.keys(ch);
+      if (!keys.length || keys.length > 60) return out({ error: 'No changes to send.' }, 400);
+      for (const k of keys) {
+        if (!WIKI_KEY.test(k) || typeof ch[k] !== 'string' || ch[k].length > 6000) return out({ error: 'One of the changes is too long or broken.' }, 400);
+      }
+      kind = 'blocks'; payload = JSON.stringify(Object.fromEntries(keys.map((k) => [k, ch[k].replace(/\r/g, '')])));
+    } else if (b.kind === 'page') {
+      title = oneLine(b.title, 80);
+      const md = typeof b.md === 'string' ? b.md.replace(/\r/g, '') : '';
+      if (!title || !md.trim()) return out({ error: 'A page needs a title and some text.' }, 400);
+      if (md.length > 40000) return out({ error: 'That page is too long (40,000 characters at most).' }, 400);
+      if (b.isNew) {
+        const taken = await env.DB.prepare("SELECT 1 FROM wiki_live WHERE slug = ? AND key = ''").bind(b.slug).first();
+        if (taken) return out({ error: 'A community page already has that name. Pick another, or edit that one.' }, 409);
+      }
+      kind = 'page'; payload = JSON.stringify({ md, isNew: !!b.isNew });
+    } else return out({ error: 'Unknown kind of edit.' }, 400);
+    const r = await env.DB.prepare('INSERT INTO wiki_subs (user_id, username, kind, slug, title, payload, summary, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(u.id, u.username, kind, b.slug, title, payload, summary, Date.now()).run();
+    return out({ ok: true, id: r.meta.last_row_id });
+  }
+
+  if (path === '/api/wiki/queue') {
+    const cols = 'id, user_id, username, kind, slug, title, payload, summary, status, note, created, reviewed_by, reviewed_at';
+    const list = async (sql, ...args) => ((await env.DB.prepare(sql).bind(...args).all()).results || []).map((r) => ({ ...r, payload: JSON.parse(r.payload) }));
+    const mine = await list(`SELECT ${cols} FROM wiki_subs WHERE user_id = ? ORDER BY id DESC LIMIT 40`, u.id);
+    if (!role.owner) return out({ ...role, mine });
+    const pending = await list(`SELECT ${cols} FROM wiki_subs WHERE status = 'pending' ORDER BY id LIMIT 100`);
+    const recent = await list(`SELECT ${cols} FROM wiki_subs WHERE status IN ('approved', 'denied') ORDER BY reviewed_at DESC LIMIT 25`);
+    return out({ ...role, mine, pending, recent });
+  }
+
+  if (path === '/api/wiki/review' && post) {
+    if (!role.owner) return out({ error: 'Only the Wiki Owner role can approve edits.' }, 403);
+    const b = await req.json().catch(() => ({}));
+    const s = await env.DB.prepare("SELECT * FROM wiki_subs WHERE id = ? AND status = 'pending'").bind(Number(b.id) || 0).first();
+    if (!s) return out({ error: 'That edit was already handled.' }, 404);
+    const now = Date.now(), note = oneLine(b.note, 300) || null, steps = [];
+    if (b.approve) {
+      const p = JSON.parse(s.payload);
+      const put = (key, md, title) => env.DB.prepare('INSERT INTO wiki_live (slug, key, md, title, by_name, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (slug, key) DO UPDATE SET md = excluded.md, title = excluded.title, by_name = excluded.by_name, at = excluded.at')
+        .bind(s.slug, key, md, title, s.username, now);
+      if (s.kind === 'blocks') for (const [k, md] of Object.entries(p)) steps.push(put(k, md, null));
+      else steps.push(put('', p.md, s.title));
+    }
+    steps.push(env.DB.prepare('UPDATE wiki_subs SET status = ?, note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?').bind(b.approve ? 'approved' : 'denied', note, u.username, now, s.id));
+    await env.DB.batch(steps);
+    return out({ ok: true });
+  }
+
+  if (path === '/api/wiki/withdraw' && post) {
+    const b = await req.json().catch(() => ({}));
+    const r = await env.DB.prepare("UPDATE wiki_subs SET status = 'withdrawn', reviewed_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'").bind(Date.now(), Number(b.id) || 0, u.id).run();
+    return out({ ok: !!(r.meta && r.meta.changes) });
+  }
+
+  return out({ error: 'not found' }, 404);
+}
+
 // Characters belong to whoever saved them first (their Discord id). A character can sit in one campaign;
 // that campaign's GM can read and edit it too. Campaigns are joined with a six-letter code. A campaign can
 // have a Discord webhook (kept here, never sent back to players): rolls from its characters are posted there.

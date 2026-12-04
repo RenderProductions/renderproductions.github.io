@@ -14,7 +14,18 @@
 
   // ---------------------------------------------------------------- search
   var index = null;
-  function loadIndex() { return index || (index = fetch(BASE + 'search.json').then(function (r) { return r.json(); }).catch(function () { return []; })); }
+  function loadIndex() {
+    if (index) return index;
+    var own = fetch(BASE + 'search.json').then(function (r) { return r.json(); }).catch(function () { return []; });
+    // community pages (approved on /wiki/review/) are searchable too
+    var theirs = window.WK ? WK.bundle.then(function (b) {
+      return Object.keys(b.pages || {}).map(function (slug) {
+        var p = b.pages[slug], text = String(p.md || '').replace(/[#*`>\[\]()_{}|!-]+/g, ' ');
+        return { title: p.title, section: 'Community', url: '/wiki/community/?p=' + slug, summary: text.slice(0, 140).trim(), heads: [], text: text.slice(0, 6000) };
+      });
+    }) : Promise.resolve([]);
+    return (index = Promise.all([own, theirs]).then(function (l) { return l[0].concat(l[1]); }));
+  }
   function score(e, words) {
     var t = e.title.toLowerCase(), h = (e.heads || []).join(' ').toLowerCase(), b = (e.text || '').toLowerCase(), s = 0;
     for (var i = 0; i < words.length; i++) {
@@ -78,8 +89,9 @@
   }
 
   // ---------------------------------------------------------------- tables from data.json
-  var holders = $$('[data-table], [data-v]');
-  if (!holders.length) return;
+  // approved community edits (wk.js) go in first, so their live numbers get filled too
+  (window.WK ? WK.ready : Promise.resolve()).then(function () {
+  if (!$$('[data-table], [data-v]').length) return;
   fetch(BASE + 'data.json').then(function (r) { return r.json(); }).then(function (D) {
     var get = function (path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, D); };
     $$('[data-v]').forEach(function (el) {
@@ -240,6 +252,7 @@
     });
   }).catch(function () {
     $$('[data-table]').forEach(function (el) { el.innerHTML = '<p class="note warn"><b>OOPS</b><span>The numbers didn\'t load. Refresh to try again.</span></p>'; });
+  });
   });
 })();
 

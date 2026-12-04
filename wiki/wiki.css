@@ -202,3 +202,40 @@ footer.foot { display: flex; flex-wrap: wrap; justify-content: space-between; ga
 .area h2 { margin: 0; font: 40px/1 var(--display); color: var(--accent); }
 .area p { margin: 0; color: var(--grey); font-size: 13px; }
 @media (max-width: 860px) { .toprow { grid-template-columns: 1fr; } }
+
+/* ---- Wiki contributors (wk.js, edit.js, /wiki/community/, /wiki/review/) ---- */
+.wk-ins { margin: 0 0 1em; }
+body.wk-editing article .wk-ed { outline: 1px dashed var(--line-2); outline-offset: 3px; cursor: text; }
+body.wk-editing article .wk-ed:hover { outline-color: var(--accent); background: var(--accent-soft); }
+body.wk-editing article .wk-changed { outline: 1px solid var(--ok); outline-offset: 3px; }
+body.wk-editing article .wk-ed[hidden] { display: block; opacity: 0.35; text-decoration: line-through; }
+.wk-plus { display: block; width: 100%; margin: -0.4em 0 0.9em; padding: 2px 0; font: 11px var(--mono); letter-spacing: 1px; color: var(--grey); background: none; border: 1px dashed var(--line); cursor: pointer; opacity: 0.55; }
+.wk-plus:hover { opacity: 1; color: var(--accent); border-color: var(--accent); }
+#wkBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8000; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--card-2); border-top: 1px solid var(--accent); font-size: 13px; }
+#wkBar b { color: var(--accent); font: 400 20px var(--display); letter-spacing: 1px; }
+#wkBar input { flex: 1 1 220px; min-width: 0; }
+#wkBar .msg { flex-basis: 100%; color: var(--grey); font-size: 12px; }
+#wkBar .msg:empty { display: none; }
+.wk-btn { font: 13px var(--mono); padding: 6px 12px; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--line-2); cursor: pointer; }
+.wk-btn:hover { border-color: var(--accent); }
+.wk-btn.go { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.wk-btn.no { color: #ff8a8a; background: none; border-color: rgba(255, 107, 107, 0.4); }
+.wk-btn[disabled] { opacity: 0.5; cursor: default; }
+#wkEd { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 8100; width: min(1100px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; padding: 12px 14px; background: var(--card); border: 1px solid var(--accent); box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6); }
+#wkEd[hidden] { display: none; }
+.wk-ed-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.wk-ed-head b { color: var(--accent); }
+.wk-ed-head span { color: var(--grey); font-size: 12px; }
+.wk-ed-head .x { margin-left: auto; }
+.wk-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.wk-tools button { font: 12px var(--mono); padding: 3px 8px; color: var(--text); background: var(--card-2); border: 1px solid var(--line); cursor: pointer; }
+.wk-tools button:hover { color: var(--accent); border-color: var(--accent); }
+.wk-panes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wk-panes textarea { width: 100%; min-height: 160px; resize: vertical; box-sizing: border-box; font: 14px/1.6 var(--mono); }
+.wk-prev { padding: 8px 12px; border: 1px dotted var(--line-2); min-height: 160px; overflow: auto; }
+.wk-prev:empty::before { content: 'Preview'; color: var(--grey); }
+.wk-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.wk-hint { color: var(--grey); font-size: 12px; margin: 6px 0 0; }
+@media (max-width: 720px) { .wk-panes { grid-template-columns: 1fr; } #wkEd { bottom: 110px; } }
+#wkBar input, .wk-panes textarea, .wk-field { background: var(--card); border: 1px solid var(--line-2); color: var(--head); padding: 6px 10px; font: 14px var(--sans); box-sizing: border-box; }
+#wkBar input:focus, .wk-panes textarea:focus, .wk-field:focus { outline: none; border-color: var(--accent); }

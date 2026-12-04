@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Community pages | Render Productions Wiki</title>
+<meta name="description" content="Wiki pages written by the players of The Render Room.">
+<meta property="og:title" content="Community pages">
+<meta property="og:description" content="Wiki pages written by the players of The Render Room.">
+<meta name="theme-color" content="#070b15">
+<link rel="icon" href="/bot/emojis/rc_achievement.png">
+<link rel="stylesheet" href="/wiki/wiki.css">
+<style>
+  .cp-list { display: grid; gap: 8px; margin: 18px 0; }
+  .cp-list a { display: block; padding: 12px 14px; border: 1px solid var(--line); background: var(--card); }
+  .cp-list a:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .cp-list b { display: block; color: var(--head); }
+  .cp-list small { color: var(--grey); }
+  .cp-form label { display: block; margin: 14px 0 4px; color: var(--grey); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .cp-form .wk-field { width: 100%; }
+  .cp-form .wk-panes textarea { min-height: 360px; }
+  .cp-form .wk-prev { min-height: 360px; }
+  .cp-msg { margin: 12px 0 0; color: var(--grey); }
+  .cp-by { color: var(--grey); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="crumbs"><a href="/wiki/">Wiki</a> / <a href="/wiki/community/">Community</a><span id="crumb"></span></div>
+<header class="ahead"><img src="/bot/emojis/rc_achievement.png" alt=""><div><h1 id="title">Community pages</h1><div class="meta" id="meta"></div></div></header>
+<div class="layout">
+<nav class="toc" aria-label="On this page" id="toc" hidden></nav>
+<article id="body"><p>Loading…</p></article>
+</div>
+<footer class="foot"><span>Render Productions · the Wiki</span><span>Community pages are written by players with the Wiki Contributor role and approved before they go up.</span></footer>
+</div>
+<script src="/wiki/wk.js?v=1"></script>
+<script src="/wiki/wiki.js"></script>
+<script>
+// /wiki/community/            every community page
+// /wiki/community/?p=<slug>   one page
+// /wiki/community/?new        write a new one (Wiki Contributors)
+// /wiki/community/?edit=<slug> rewrite one (Wiki Contributors); either way it waits for the Wiki Owner on /wiki/review/
+(function () {
+  var q = new URLSearchParams(location.search), $ = function (id) { return document.getElementById(id); };
+  var body = $('body'), esc = WK.esc;
+  var date = function (t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+  var slugOf = function (t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48); };
+  var isContributor = function (fn) {
+    if (WK.me) return fn(WK.me);
+    if (!WK.token()) return fn(null);
+    document.addEventListener('wkme', function () { fn(WK.me); }, { once: true });
+  };
+
+  WK.bundle.then(function (b) {
+    var pages = b.pages || {};
+    if (q.has('new') || q.has('edit')) return editor(q.get('edit'), pages);
+    if (q.get('p')) return view(q.get('p'), pages[q.get('p')]);
+    list(pages);
+  });
+
+  function list(pages) {
+    var slugs = Object.keys(pages).sort(function (a, b) { return pages[b].updated - pages[a].updated; });
+    body.innerHTML = '<p>Pages written by the players of The Render Room. Anyone with the <b>Wiki Contributor</b> role can write one or rewrite any page on the wiki; the Wiki Owner approves it first.</p>' +
+      '<p id="write"></p>' +
+      (slugs.length ? '<div class="cp-list">' + slugs.map(function (s) {
+        return '<a href="?p=' + s + '"><b>' + esc(pages[s].title) + '</b><small>by ' + esc(pages[s].by || 'someone') + ' · ' + date(pages[s].updated) + '</small></a>';
+      }).join('') + '</div>' : '<p class="note"><b>EMPTY</b><span>No community pages yet. Be the first!</span></p>');
+    isContributor(function (me) { if (me && me.contributor) $('write').innerHTML = '<a class="wk-btn go" href="?new">+ Write a new page</a>'; });
+  }
+
+  function view(slug, p) {
+    if (!p) { $('title').textContent = 'Page not found'; body.innerHTML = '<p>There\'s no community page here (yet). <a href="/wiki/community/">See them all</a>.</p>'; return; }
+    document.title = p.title + ' | Render Productions Wiki';
+    $('title').textContent = p.title;
+    $('crumb').textContent = ' / ' + p.title;
+    $('meta').innerHTML = '<span class="cp-by">Written by ' + esc(p.by || 'someone') + ' · updated ' + date(p.updated) + '</span>';
+    body.innerHTML = WK.md(p.md) + '<div class="pager"><span></span><span id="editlink">Written by the community. Something wrong? Tell us in the Discord.</span><span></span></div>';
+    WK.fill(body);
+    var heads = body.querySelectorAll('h2');
+    if (heads.length) {
+      $('toc').hidden = false;
+      $('toc').innerHTML = '<div class="lbl">On this page</div>' + Array.prototype.map.call(heads, function (h) { return '<a href="#' + h.id + '">' + esc(h.textContent) + '</a>'; }).join('');
+    }
+    isContributor(function (me) { if (me && me.contributor) $('editlink').innerHTML = '<a href="?edit=' + slug + '">&#9998; Rewrite this page</a>'; });
+  }
+
+  function editor(slug, pages) {
+    var old = slug ? pages[slug] : null;
+    if (slug && !old) { view(slug, null); return; }
+    $('title').textContent = old ? 'Rewriting: ' + old.title : 'A new page';
+    $('crumb').textContent = old ? ' / ' + old.title : ' / New page';
+    if (!WK.token()) {
+      body.innerHTML = '<p>Writing for the wiki needs the <b>Wiki Contributor</b> role in The Render Room. Log in with Discord so we can check.</p><p><a class="wk-btn go" href="#" id="login">Log in with Discord</a></p>';
+      $('login').onclick = function (e) { e.preventDefault(); if (window.RV) RV.login(); else location.href = '/profile/'; };
+      return;
+    }
+    body.innerHTML = '<p>Checking your roles…</p>';
+    isContributor(function (me) {
+      if (me && me.error) { body.innerHTML = '<p>' + esc(me.error) + '</p>'; return; }
+      if (!me || !me.contributor) { body.innerHTML = '<p>Writing for the wiki needs the <b>Wiki Contributor</b> role in The Render Room. Ask about it in the Discord!</p>'; return; }
+      var KEY = 'wk_page_draft:' + (slug || 'new'), d = {};
+      try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+      body.innerHTML = '<form class="cp-form" id="f">' +
+        '<label for="t">Title</label><input class="wk-field" id="t" maxlength="80" required>' +
+        '<p class="cp-by" id="addr"></p>' +
+        '<label for="x">The page</label><div class="wk-panes"><div><textarea id="x" aria-label="The page"></textarea></div><div class="wk-prev" id="pv"></div></div>' +
+        '<p class="wk-hint">## Heading · ### Small heading · - list · 1. numbered · &gt; TIP: a tip box · **bold** · *italic* · `code` · [text](/wiki/page) · ![picture](/bot/emojis/rc_fish.png) · {{economy.daily}} for a live number</p>' +
+        '<label for="s">What is this? (for the reviewer, optional)</label><input class="wk-field" id="s" maxlength="200">' +
+        '<div class="wk-foot"><button class="wk-btn go" type="submit">Send for review</button><a class="wk-btn" href="' + (old ? '?p=' + slug : './') + '">Cancel</a></div>' +
+        '<p class="cp-msg" id="msg">Saved in this browser as you type. Nothing goes up until the Wiki Owner approves it.</p></form>';
+      var t = $('t'), x = $('x'), s = $('s');
+      t.value = d.title != null ? d.title : old ? old.title : '';
+      x.value = d.md != null ? d.md : old ? old.md : '';
+      s.value = d.summary || '';
+      var draw = function () {
+        $('pv').innerHTML = WK.md(x.value); WK.fill($('pv'));
+        $('addr').textContent = old ? '' : t.value ? 'Its address: /wiki/community/?p=' + slugOf(t.value) : '';
+        try { localStorage.setItem(KEY, JSON.stringify({ title: t.value, md: x.value, summary: s.value })); } catch (e) {}
+      };
+      WK.toolbar(x, true, draw);
+      [t, x, s].forEach(function (el) { el.addEventListener('input', draw); });
+      draw();
+      $('f').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var target = slug || slugOf(t.value), msg = $('msg'), btn = $('f').querySelector('[type=submit]');
+        if (!target) { msg.textContent = 'Give it a title with some letters in it.'; return; }
+        btn.disabled = true; msg.textContent = 'Sending…';
+        WK.api('/api/wiki/submit', { kind: 'page', slug: target, title: t.value, md: x.value, summary: s.value, isNew: !old })
+          .then(function () {
+            try { localStorage.removeItem(KEY); } catch (e) {}
+            body.innerHTML = '<p>Sent! It goes up once the Wiki Owner approves it. Follow it on <a href="/wiki/review/">your edits</a>.</p>';
+          })
+          .catch(function (err) { btn.disabled = false; msg.textContent = err.message; });
+      });
+    });
+  }
+})();
+</script>
+<script src="/rv.js" defer></script>
+</body>
+</html>
