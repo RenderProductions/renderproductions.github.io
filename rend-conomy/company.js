@@ -1,20 +1,25 @@
-// Draws the live parts of a company page from /prices.json.
+// Draws the live parts of a company page from the market's prices (the bot publishes them to the data branch).
 // The page says which company it is with <body data-ticker="BLU">.
+// Player companies (the Exchange) use the same page: <body data-player> and ?t=TICKER in the address. Their data
+// comes from player-companies.json, shaped like a house company's, and the goal's place shows the company itself
+// (treasury, worth, share value, shares, staff, level).
 // Live parts go into <div id="co-top"> (header, chart, stats, goal) and
 // <div id="co-bottom"> (news, other companies, trading). Everything else on the
 // page, like the Overview / History / Key people writing, is plain HTML and is never touched.
 (function () {
   'use strict';
 
-  var DATA_URL = '/prices.json';
+  var PLAYER = document.body.hasAttribute('data-player');
+  var PC_URL = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/player-companies.json';
   var REFRESH_MS = 60 * 1000;
   var TZ = 'America/Detroit';
   var OPEN_HOUR = 3, CLOSE_HOUR = 21;
-  var RANGES = [['1H', 1], ['6H', 6], ['12H', 12], ['24H', 24], ['7D', 168]];
+  var RANGES = [['1H', 1], ['6H', 6], ['12H', 12], ['24H', 24]].concat(PLAYER ? [] : [['7D', 168]]);   // no week of history for player companies
   // Hourly prices for the past week, published by the bot (Heists & Schemes)
   var WEEK_URL = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/history-7d.json';
   var week = null;
-  var ticker = (document.body.getAttribute('data-ticker') || '').toUpperCase();
+  var ticker = PLAYER ? (new URLSearchParams(location.search).get('t') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+    : (document.body.getAttribute('data-ticker') || '').toUpperCase();
   var top = document.getElementById('co-top');
   var bottom = document.getElementById('co-bottom');
   if (!top) return;
@@ -38,6 +43,18 @@
     halt:      ['TRADING HALTED', 'warn'],
     brink:     ['ON THE BRINK', 'warn'],
     bankrupt:  ['BANKRUPT', 'down'],
+    // player companies
+    founded:   ['NEW COMPANY', 'muted'],
+    invest:    ['CEO INVESTS', 'up'],
+    upgrade:   ['LEVEL UP', 'up'],
+    ipo:       ['IPO', 'up'],
+    salary:    ['CEO SALARY', 'down'],
+    missed:    ['MISSED UPKEEP', 'down'],
+    sold:      ['SOLD', 'muted'],
+    takeover:  ['TAKEOVER', 'warn'],
+    shield:    ['POISON PILL', 'warn'],
+    merger:    ['MERGER', 'warn'],
+    closed:    ['CLOSED', 'down'],
     appeal:    ['BAILOUT APPEAL', 'muted'],
     appealDenied: ['APPEAL DENIED', 'down'],
     bailout:   ['TODD BAILOUT', 'up'],
@@ -97,21 +114,28 @@
       '<div class="co-sub"></div>' +
     '</header>' +
     '<section aria-label="Price chart">' +
-      '<div class="section-head"><h2>Price</h2><span>Hover the chart · diamonds are news</span></div>' +
+      '<div class="section-head"><h2>' + (PLAYER ? 'Share price' : 'Price') + '</h2><span>Hover the chart · diamonds are news' + (PLAYER ? ' · dashed line: what a share is really worth' : '') + '</span></div>' +
       '<div class="co-chart-wrap"><div class="co-tabs" role="group" aria-label="Chart range"></div>' +
         '<div class="chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
           '<g class="nights"></g><g class="grids"></g><line class="base" x1="0" x2="100"/>' +
-          '<polygon class="area"/><polyline class="line"/></svg>' +
+          '<polygon class="area"/><polyline class="line"/><line class="fair" x1="0" x2="100" style="display:none"/></svg>' +
           '<div class="labels"></div><div class="evts"></div>' +
           '<div class="cross" hidden></div><div class="dot" hidden></div><div class="tip" hidden></div>' +
         '</div></div>' +
       '<div class="stats"></div>' +
       '<p class="empty co-note">Loading prices...</p>' +
     '</section>' +
-    '<section class="co-section" aria-label="Current goal">' +
-      '<div class="section-head"><h2>Current goal</h2><span class="goal-side"></span></div>' +
-      '<div class="goal-card idle"><div class="goal-text">Loading...</div></div>' +
-    '</section>';
+    (PLAYER
+      ? '<section class="co-section" aria-label="The company">' +
+          '<div class="section-head"><h2>The company</h2><span class="co-founded"></span></div>' +
+          '<div class="stats co-facts"></div>' +
+          '<div class="section-head"><h2>Level</h2><span class="co-lvl-side"></span></div>' +
+          '<div class="co-ladder"></div><div class="co-next"></div>' +
+        '</section>'
+      : '<section class="co-section" aria-label="Current goal">' +
+          '<div class="section-head"><h2>Current goal</h2><span class="goal-side"></span></div>' +
+          '<div class="goal-card idle"><div class="goal-text">Loading...</div></div>' +
+        '</section>');
 
   if (bottom) {
     bottom.innerHTML =
@@ -122,15 +146,19 @@
       '<section class="co-section" aria-label="Other companies">' +
         '<div class="section-head"><h2>Other companies</h2></div><div class="peers"></div>' +
       '</section>' +
-      '<section class="co-section" aria-label="Trade">' +
-        '<div class="section-head"><h2>Trade ' + ticker + '</h2><span>in The Render Room</span></div>' +
-        '<div class="panel prose trade-panel"><div class="tp"></div><p>Or in Discord with the <a href="/bot/">Rend-Conomy bot</a>, 3 AM to 9 PM Eastern, every day.</p>' +
+      '<section class="co-section co-trade" aria-label="Trade">' +
+        '<div class="section-head"><h2>Trade ' + ticker + '</h2><span>' + (PLAYER ? 'as you, in your server' : 'in The Render Room') + '</span></div>' +
+        '<div class="panel prose trade-panel"><div class="tp"></div><p>Or in Discord with the <a href="/bot/">Rend-Conomy bot</a>' + (PLAYER ? '.' : ', 3 AM to 9 PM Eastern, every day.') + '</p>' +
         '<div class="cmds"></div></div>' +
-      '</section>';
+      '</section>' +
+      (PLAYER ? '<section class="co-section co-private" aria-label="Not public yet" hidden>' +
+        '<div class="section-head"><h2>Not public yet</h2></div>' +
+        '<div class="panel prose"><p>This company is private, so its shares can\'t be bought yet. Once it reaches <strong>Firm</strong> level its owner can list it with <code>r!ipo</code>.</p>' +
+        '<p>You can still work here: <code>r!apply ' + ticker + '</code></p></div></section>' : '');
     var cmds = [
       ['r!buy ' + ticker + ' 5', 'Buy 5 shares'],
       ['r!sell ' + ticker + ' all', 'Sell every share you own'],
-      ['r!chart ' + ticker, 'This chart, in Discord'],
+      PLAYER ? ['r!company ' + ticker, 'Its details, in Discord'] : ['r!chart ' + ticker, 'This chart, in Discord'],
       ['r!dividends', 'Collect what your shares have earned']
     ];
     var box = bottom.querySelector('.cmds');
@@ -190,7 +218,9 @@
     var w = windowOf(c);
     var h = w.h, t = w.t;
     if (h.length < 2) return;
-    var min = Math.min.apply(null, h), max = Math.max.apply(null, h);
+    var fair = PLAYER && typeof c.fair === 'number' && c.fair > 0 ? c.fair : null;   // what a share is really worth
+    var vals = fair ? h.concat([fair]) : h;
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
     var pad = (max - min) * 0.1 || max * 0.02 || 1;
     var lo = Math.max(0, min - pad), hi = max + pad;
     var t0 = t[0], t1 = t[t.length - 1], span = t1 - t0 || 1;
@@ -283,6 +313,17 @@
     rangeLabel.textContent = 'H ' + price(max) + ' · L ' + price(min) + ' · ';
     var ch = el('span', up ? 'up' : 'down', pct(change));
     rangeLabel.appendChild(ch);
+    // player companies: a dashed line at what a share is really worth (the price drifts toward it)
+    var fl = $('.fair', chart);
+    if (fl) {
+      fl.style.display = fair ? '' : 'none';
+      if (fair) {
+        fl.setAttribute('y1', Y(fair).toFixed(2)); fl.setAttribute('y2', Y(fair).toFixed(2));
+        var lab = el('span', 'ylab fair-lab', 'worth ' + money(fair));
+        lab.style.top = Y(fair) + '%';
+        $('.labels', chart).appendChild(lab);
+      }
+    }
   }
   function hideEvtTip() { var t = $('.evt-tip', chart); if (t) t.remove(); }
 
@@ -359,7 +400,7 @@
           : rate !== 1 ? ' · ' + (rate < 1 ? 'cut' : 'raised') + ' to ' + Math.round(rate * 100) + '%' : '');
     box.appendChild(stat('DIVIDEND', y ? (eff * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '--', divLine));
     // the company's own treasury: what pays the dividend (free money, after dividends already owed)
-    if (typeof c.treasury === 'number') box.appendChild(stat('TREASURY', '⬡' + Math.max(0, Math.round(c.treasury)).toLocaleString('en-US'), c.treasury < 0 ? 'Owes more than it holds' : 'Pays the dividend'));
+    if (!PLAYER && typeof c.treasury === 'number') box.appendChild(stat('TREASURY', '⬡' + Math.max(0, Math.round(c.treasury)).toLocaleString('en-US'), c.treasury < 0 ? 'Owes more than it holds' : 'Pays the dividend'));
   }
 
   // ---------- Goal ----------
@@ -432,7 +473,7 @@
     var list = Array.isArray(c.newsLog) ? c.newsLog : (data.news || []).filter(function (n) { return n.id === ticker; });
     tl.innerHTML = '';
     $('.news-count', bottom).textContent = list.length ? list.length + ' latest' : '';
-    if (!list.length) { tl.appendChild(el('p', 'empty', 'No news yet. Goals, rumors and breaking stories will show up here.')); return; }
+    if (!list.length) { tl.appendChild(el('p', 'empty', PLAYER ? 'No news yet. Investments, upgrades and big moments will show up here.' : 'No news yet. Goals, rumors and breaking stories will show up here.')); return; }
     list.forEach(function (n) {
       var kd = kindOf(n);
       var item = el('div', 'tl-item ' + kd.tone);
@@ -472,7 +513,7 @@
     data.companies.forEach(function (o) {
       if (o.id === ticker) return;
       var a = el('a', 'peer');
-      a.href = '/rend-conomy/' + String(o.id).toLowerCase() + '/';
+      a.href = PLAYER ? '/rend-conomy/exchange/co/?t=' + encodeURIComponent(o.id) : '/rend-conomy/' + String(o.id).toLowerCase() + '/';
       var tt = el('div', 'pt');
       tt.appendChild(el('span', null, o.id));
       tt.appendChild(el('span', o.change >= 0 ? 'up' : 'down', pct(o.change)));
@@ -515,6 +556,7 @@
 
     var chips = $('.co-chips', top);
     chips.innerHTML = '';
+    if (PLAYER) { playerHead(c, data, chips); return; }
     var m = data.market || { status: 'open' };
     var st = el('span', 'tag' + (m.status === 'open' ? ' live' : m.status === 'closed' ? ' off' : ''),
       m.status === 'after-hours' ? 'AFTER HOURS' : m.status === 'closed' ? 'CLOSED' : 'MARKET OPEN');
@@ -536,17 +578,116 @@
   function show(data) {
     var c = (data.companies || []).filter(function (x) { return x.id === ticker; })[0];
     if (!c) {
-      $('.co-note', top).textContent = 'This company is not on the market right now.';
+      $('.co-note', top).textContent = PLAYER ? '' : 'This company is not on the market right now.';
+      if (PLAYER) gone(data);
       return;
     }
     last = { c: c, data: data };
     drawHead(c, data);
-    drawChart(c);
-    drawStats(c, data);
-    drawGoal(c);
+    var trading = !PLAYER || c.status === 'public';
+    $('.co-chart-wrap', top).hidden = !trading;
+    $('[aria-label="Price chart"] .section-head', top).hidden = !trading;
+    $('.stats', top).hidden = !trading;
+    if (trading) { drawChart(c); drawStats(c, data); }
+    if (PLAYER) drawFacts(c, data); else drawGoal(c);
     drawNews(c, data);
     drawPeers(data);
-    $('.co-note', top).textContent = 'Shaded stretches are after hours (9 PM to 3 AM Eastern), when prices only drift.';
+    if (PLAYER) {
+      $('.co-trade', bottom).hidden = !trading;
+      $('.co-private', bottom).hidden = trading;
+      $('.co-note', top).textContent = c.raw.strikes > 0
+        ? (trading ? 'This company missed its upkeep. Each missed day knocks the share price down, and a share price of zero closes it.' : 'This company missed its upkeep. Three missed days in a row and it closes.')
+        : trading ? 'Shaded stretches are after hours (9 PM to 3 AM Eastern), when prices only drift.' : '';
+    } else $('.co-note', top).textContent = 'Shaded stretches are after hours (9 PM to 3 AM Eastern), when prices only drift.';
+  }
+
+  // ---------- Player companies (the Exchange) ----------
+  var LEVELS = [];
+  var amt = function (n) { return '⬡ ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var day = function (iso) { return iso ? new Date(iso).toLocaleDateString([], { dateStyle: 'medium' }) : '--'; };
+  var escHtml = function (x) { return String(x).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); };
+
+  /** player-companies.json, shaped like the market's prices so the rest of the page draws it the same way */
+  function shape(d) {
+    LEVELS = d.levels || LEVELS;
+    var updated = typeof d.updated === 'number' ? d.updated : Date.parse(d.updated) || Date.now();
+    var end = Math.floor(updated / 1000);
+    return {
+      updated: new Date(updated).toISOString(),
+      closed: d.closed || [],
+      companies: (d.companies || []).map(function (c) {
+        var h = (c.fullHistory && c.fullHistory.length ? c.fullHistory : c.history) || [];
+        return {
+          id: c.ticker, name: c.name, status: c.status === 'public' ? 'public' : 'private',
+          price: c.price || 0, change: c.change || 0, history: h,
+          times: h.map(function (_, i) { return end - (h.length - 1 - i) * 300; }),   // a price every 5 minutes, the newest just now
+          yield: c.divRate || 0, divRate: c.divRate ? 1 : 0, fair: c.fair, treasury: c.treasury,
+          newsLog: (c.news || []).map(function (n) { return { type: n.kind, headline: n.headline, time: n.time, move: typeof n.move === 'number' ? n.move : undefined }; }),
+          raw: c
+        };
+      }).filter(function (c) { return c.status === 'public' || c.id === ticker; })   // other companies: the public ones
+    };
+  }
+
+  function playerHead(c, data, chips) {
+    var raw = c.raw, pub = c.status === 'public';
+    document.title = c.name + ' (' + c.id + ') | The Exchange | Render Productions';
+    var desc = $('.co-desc', top);
+    desc.hidden = false; desc.innerHTML = '';
+    desc.appendChild(document.createTextNode('Run by '));
+    if (raw.ownerId) { var a = el('a', null, raw.owner); a.href = '/profile/?id=' + encodeURIComponent(raw.ownerId); desc.appendChild(a); }
+    else desc.appendChild(document.createTextNode(raw.owner));
+    desc.appendChild(document.createTextNode(' · a ' + raw.levelName));
+    $('.co-quote', top).hidden = !pub;
+    chips.appendChild(el('span', 'tag' + (pub ? ' live' : ''), pub ? 'PUBLIC' : 'PRIVATE'));
+    chips.appendChild(el('span', 'tag', String(raw.levelName).toUpperCase()));
+    if (raw.strikes > 0) chips.appendChild(el('span', 'tag bk', 'BEHIND ON UPKEEP (' + raw.strikes + ')'));
+    if (raw.offeringLeft > 0) chips.appendChild(el('span', 'tag', 'IPO SHARES LEFT: ' + raw.offeringLeft));
+    if (c.yield) chips.appendChild(el('span', 'tag live', 'PAYS DIVIDENDS'));
+    $('.co-sub', top).textContent = 'Updated ' + ago(data.updated) + (pub ? ' · the price is live' : '');
+  }
+
+  function drawFacts(c) {
+    var raw = c.raw, pub = c.status === 'public';
+    $('.co-founded', top).textContent = 'Founded ' + day(raw.founded) + (raw.ipo ? ' · public since ' + day(raw.ipo) : '');
+    var box = $('.co-facts', top);
+    box.innerHTML = '';
+    box.appendChild(stat('TREASURY', amt(raw.treasury), 'Upkeep ' + amt(raw.upkeep) + ' a day'));
+    box.appendChild(stat('WORTH', amt(raw.worth != null ? raw.worth : raw.treasury), 'Treasury + ' + amt(raw.levelValue || 0) + ' for its level'));
+    if (pub) {
+      box.appendChild(stat('SHARE VALUE', raw.fair != null ? amt(raw.fair) : '--', 'Worth ÷ ' + (raw.totalShares || 1000) + ' shares; the price drifts toward it'));
+      box.appendChild(stat('PUBLIC SHARES', (raw.available != null ? raw.available : '--') + ' / ' + (raw.float || 400), 'still available to buy'));
+    }
+    box.appendChild(stat('STAFF', String(raw.employees), 'Pay ×' + (raw.payMult || 1).toFixed(2) + ' per shift'));
+    var lad = $('.co-ladder', top);
+    lad.innerHTML = '';
+    LEVELS.forEach(function (l, i) { lad.appendChild(el('div', i + 1 < raw.level ? 'done' : i + 1 === raw.level ? 'here' : '', l.name)); });
+    $('.co-lvl-side', top).textContent = 'Level ' + raw.level + ' of ' + (LEVELS.length || 5);
+    var nx = $('.co-next', top);
+    nx.innerHTML = '';
+    if (raw.next) {
+      var p = Math.max(0, Math.min(100, (raw.treasury / raw.next.cost) * 100));
+      var bar = el('div', 'co-bar'), fill = el('i');
+      fill.style.width = p.toFixed(1) + '%'; bar.appendChild(fill); nx.appendChild(bar);
+      nx.appendChild(el('p', 'empty', 'Next: ' + raw.next.name + ' for ' + amt(raw.next.cost) + ' from the treasury (' + Math.floor(p) + '% there).'));
+    } else nx.appendChild(el('p', 'empty', 'Top level. It doesn\u2019t get bigger than this.'));
+  }
+
+  /** A ticker that isn't open: closed recently, or never existed. */
+  function gone(data) {
+    var dead = (data.closed || []).filter(function (x) { return x.ticker === ticker; })[0];
+    $('.co-name', top).textContent = !ticker ? 'No company picked' : dead ? dead.name : 'Not on the Exchange';
+    $('.co-badge', top).textContent = ticker || '--';
+    $('.co-quote', top).hidden = true;
+    var chartSec = top.querySelector('[aria-label="Price chart"]'); if (chartSec) chartSec.hidden = true;
+    var desc = $('.co-desc', top);
+    desc.hidden = false;
+    desc.innerHTML = !ticker ? 'Pick one from <a href="/rend-conomy/exchange/">the Exchange</a>.'
+      : dead ? 'Closed ' + day(dead.died) + '. ' + (dead.cause ? escHtml(dead.cause) : '')
+      : 'No open company has the ticker ' + ticker + '. It may have closed or never existed.';
+    if (dead) $('.co-chips', top).innerHTML = '<span class="tag off">CLOSED</span>';
+    var sec = top.querySelector('[aria-label="The company"]'); if (sec) sec.hidden = true;
+    if (bottom) bottom.hidden = true;
   }
 
   // ---- Trading from the page (Connections pt. 2): through RendConomy, as you, in your server ----
@@ -580,8 +721,10 @@
   function liveFeed() {
     if (!window.RV) return;
     RV.live(function (f) {
-      var p = f.prices && f.prices[ticker];
+      var pl = PLAYER && f.players && f.players[ticker];
+      var p = PLAYER ? (pl && pl.price) : f.prices && f.prices[ticker];
       if (p == null) return;
+      if (PLAYER) { f = { changes: {} }; f.changes[ticker] = pl.change || 0; }
       var px = bottom && bottom.querySelector('.tp-px');
       if (px) px.textContent = Number(p).toFixed(2);
       var num = $('.co-num', top);
@@ -596,17 +739,13 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { tradePanel(); liveFeed(); });
   else setTimeout(function () { tradePanel(); liveFeed(); }, 0);
 
-  function newestPrices(url) {
-    // The market's prices live in two places: /prices.json (the GitHub Action) and the data branch (when the
-    // bot runs the market). Whichever was updated last wins, so the site keeps working through the switch.
-    var BOT = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/prices.json';
-    var get = function (u) { return fetch(u + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(function () { return null; }); };
-    return Promise.all([get(url || '/prices.json'), get(BOT)]).then(function (l) {
-      var a = l[0], b = l[1];
-      if (!a && !b) throw new Error('no prices');
-      if (!a || !b) return a || b;
-      return Date.parse(b.updated) > Date.parse(a.updated) ? b : a;
-    });
+  // The bot publishes the market (and the Exchange) to the data branch.
+  function fetchJson(url) {
+    return fetch(url + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function newestPrices() {
+    return PLAYER ? fetchJson(PC_URL).then(shape)
+      : fetchJson('https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/prices.json');
   }
 
   function loadWeek() {
@@ -617,8 +756,8 @@
   }
 
   function load() {
-    loadWeek();
-    newestPrices(DATA_URL)
+    if (!PLAYER) loadWeek();
+    newestPrices()
       .then(show)
       .catch(function () { $('.co-note', top).textContent = 'Live prices could not be loaded right now.'; })
       .then(function () { setTimeout(load, REFRESH_MS); });

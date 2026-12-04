@@ -798,5 +798,14 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE companies ADD COLUMN div_index REAL NOT NULL DEFAULT 0;
   ALTER TABLE company_holdings ADD COLUMN div_index REAL NOT NULL DEFAULT 0;
   ALTER TABLE company_holdings ADD COLUMN div_owed REAL NOT NULL DEFAULT 0;
+  `,
+
+  /* v29: player company news (their Exchange pages show it like a house company's): founding, IPO, level-ups, CEO
+     investments and salaries, missed upkeep, dividends, sales, takeovers, mergers and closing. */ `
+  CREATE TABLE company_news (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, at INTEGER NOT NULL,
+    kind TEXT NOT NULL, headline TEXT NOT NULL, move REAL
+  );
+  CREATE INDEX company_news_ticker ON company_news (ticker, id);
   `
 ];

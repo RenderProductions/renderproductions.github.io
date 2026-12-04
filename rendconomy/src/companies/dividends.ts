@@ -6,7 +6,7 @@ import type { Db } from '../core/db';
 import { GameError } from '../core/errors';
 import { format } from '../core/money';
 import { addInbox } from '../social/inbox';
-import { getCompany, listCompanies, sharesHeld, treasury, type Company } from './companies';
+import { addNews, getCompany, listCompanies, sharesHeld, treasury, type Company } from './companies';
 
 export const MAX_RATE = 0.03;
 const OPEN_MS_PER_DAY = 18 * 3_600_000;   // the market is open 3 AM to 9 PM Eastern (engine.js OPEN_HOUR / CLOSE_HOUR)
@@ -22,6 +22,7 @@ export function setDividend(db: Db, c: Company, userId: string, percent: number)
   const held = sharesHeld(db, c.ticker), perDay = Math.round(held * c.price * rate * 100);
   if (rate > 0 && perDay > treasury(db, c)) throw new GameError('co.div', `At ${percent}% the treasury pays ${format(perDay)} a day and holds ${format(treasury(db, c))}. Invest more first, or pick a lower rate.`);
   db.run('UPDATE companies SET div_rate = ? WHERE ticker = ?', rate, c.ticker);
+  if (rate !== (c.div_rate ?? 0)) addNews(db, c.ticker, 'dividend', rate ? `${c.name} now pays ${percent}% of its share price a day.` : `${c.name} stops paying dividends.`);
   return rate ? `${c.ticker} now pays **${percent}%** of its share price a day (${format(Math.round(c.price * rate * 100))} a share, ${format(perDay)} a day to shareholders right now).` : `${c.ticker} has stopped paying dividends.`;
 }
 
@@ -36,6 +37,7 @@ export function accrue(db: Db, open: boolean, now = Date.now()): void {
     const held = sharesHeld(db, c.ticker), perDay = Math.round(held * c.price * c.div_rate * 100);
     if (held > 0 && perDay > treasury(db, c)) {
       db.run('UPDATE companies SET div_rate = 0 WHERE ticker = ?', c.ticker);
+      addNews(db, c.ticker, 'dividend', `${c.name}'s treasury runs short: dividends paused.`, null, now);
       addInbox(db, c.owner_id, c.owner_guild, `${c.ticker} dividends paused`, `${c.name}'s treasury can't cover a day of dividends (${format(perDay)}), so they're paused. Invest in the treasury and set them again with \`r!company dividend\`.`);
       continue;
     }

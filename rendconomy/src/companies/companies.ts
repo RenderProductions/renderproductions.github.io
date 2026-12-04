@@ -91,7 +91,21 @@ export function found(db: Db, g: string, u: string, uname: string, ticker: strin
   });
 }
 
-export function approve(db: Db, t: string, now = Date.now()): void { update(db, t, { status: 'private', approved_at: now, last_upkeep: now }); }
+// ---------------------------------------------------------------- news (the company's Exchange page shows it)
+/** Adds a headline to a company's news (the latest 40 are kept). `move` is the price change in percent, if any. */
+export function addNews(db: Db, ticker: string, kind: string, headline: string, move: number | null = null, now = Date.now()): void {
+  db.run('INSERT INTO company_news (ticker, at, kind, headline, move) VALUES (?, ?, ?, ?, ?)', ticker, now, kind, headline, move === null ? null : Math.round(move * 100) / 100);
+  db.run('DELETE FROM company_news WHERE ticker = ? AND id NOT IN (SELECT id FROM company_news WHERE ticker = ? ORDER BY id DESC LIMIT 40)', ticker, ticker);
+}
+export const newsOf = (db: Db, ticker: string, limit = 15) =>
+  db.all<{ at: number; kind: string; headline: string; move: number | null }>('SELECT at, kind, headline, move FROM company_news WHERE ticker = ? ORDER BY id DESC LIMIT ?', ticker, limit);
+const pctMove = (from: number, to: number): number => (from ? ((to - from) / Math.abs(from)) * 100 : 0);
+
+export function approve(db: Db, t: string, now = Date.now()): void {
+  update(db, t, { status: 'private', approved_at: now, last_upkeep: now });
+  const c = getCompany(db, t);
+  if (c) addNews(db, t, 'founded', `${c.name} opens for business, run by ${c.owner_name ?? 'its founder'}.`, null, now);
+}
 
 export function reject(db: Db, c: Company, reason: string, now = Date.now()): void {
   db.tx(() => {
@@ -103,6 +117,7 @@ export function reject(db: Db, c: Company, reason: string, now = Date.now()): vo
 
 export function invest(db: Db, c: Company, g: string, u: string, cents: Cents, now = Date.now()): void {
   transfer(db, { from: wallet(g, u), to: treasuryId(c.ticker), cents, reason: 'company.invest', guildId: g, actorId: u, now, note: { ticker: c.ticker } });
+  if (cents >= polygons(100)) addNews(db, c.ticker, 'invest', `The CEO puts ${format(cents)} into ${c.name}.`, null, now);
 }
 
 export function upgrade(db: Db, c: Company, now = Date.now()): Company {
@@ -112,6 +127,7 @@ export function upgrade(db: Db, c: Company, now = Date.now()): Company {
   return db.tx(() => {
     transfer(db, { from: treasuryId(c.ticker), to: RESERVE, cents: next.cost, reason: 'company.upgrade', now, note: { ticker: c.ticker } });
     update(db, c.ticker, { level: c.level + 1 });
+    addNews(db, c.ticker, 'upgrade', `${c.name} grows into a ${next.name}.`, null, now);
     if (c.level + 1 === LEVELS.length) award(db, c.owner_guild, c.owner_id, 'conglomerate', now);
     return getCompany(db, c.ticker)!;
   });
@@ -128,6 +144,7 @@ export function ipo(db: Db, c: Company, now = Date.now()): number {
     db.setMeta(`co.ipo_price:${c.ticker}`, String(price));
     award(db, c.owner_guild, c.owner_id, 'going_public', now);
     addMoment(`🔔 ${c.ticker} just went public at ⬡${price.toFixed(2)}`, now);
+    addNews(db, c.ticker, 'ipo', `${c.name} goes public at ⬡${price.toFixed(2)} a share.`, null, now);
     return price;
   });
 }
@@ -137,6 +154,7 @@ export function die(db: Db, c: Company, reason: string, now = Date.now()): void 
     const left = treasury(db, c);
     if (left > 0) transfer(db, { from: treasuryId(c.ticker), to: RESERVE, cents: left, reason: 'company.closed', now, note: { ticker: c.ticker } });
     update(db, c.ticker, { status: 'dead', price: 0, died_at: now, note: reason });
+    addNews(db, c.ticker, 'closed', `${c.name} closes. ${reason}.`.replace(/\.\.$/, '.'), c.status === 'public' ? -100 : null, now);
     db.run('DELETE FROM workers WHERE ticker = ?', c.ticker);   // NPC staff go home
     db.run('DELETE FROM company_holdings WHERE ticker = ?', c.ticker);
     db.run('UPDATE players SET job = NULL WHERE job = ?', c.ticker);
@@ -219,6 +237,7 @@ export function acceptSale(db: Db, c: Company, g: string, u: string, uname: stri
     if (s.price > 0) transfer(db, { from: wallet(g, u), to: wallet(c.owner_guild, c.owner_id), cents: s.price, reason: 'company.sale', guildId: g, actorId: u, now, note: { ticker: c.ticker } });
     db.run('UPDATE players SET job = NULL WHERE guild_id = ? AND user_id = ? AND job = ?', g, u, c.ticker);
     update(db, c.ticker, { owner_id: u, owner_guild: g, owner_name: uname, last_salary: null });
+    addNews(db, c.ticker, 'sold', `${c.owner_name ?? 'The owner'} sells ${c.name} to ${uname}.`, null, now);
     cancelSale(db, c.ticker);
     db.setMeta(`merger:${c.ticker}`, 'null');
     return s;
@@ -231,7 +250,9 @@ export function salary(db: Db, c: Company, cents: Cents, now = Date.now()): void
   if (cents > Math.floor(t * CO.salaryMaxPct)) throw new GameError('co.salary', `At most ${Math.round(CO.salaryMaxPct * 100)}% of the treasury a day: ${format(Math.floor(t * CO.salaryMaxPct))}.`);
   db.tx(() => {
     transfer(db, { from: treasuryId(c.ticker), to: wallet(c.owner_guild, c.owner_id), cents, reason: 'company.salary', guildId: c.owner_guild, actorId: c.owner_id, now });
-    update(db, c.ticker, { last_salary: now, ...(c.status === 'public' ? { price: Math.max(0.01, c.price * (1 - 0.5 * cents / t)) } : {}) });
+    const price = c.status === 'public' ? Math.max(0.01, c.price * (1 - 0.5 * cents / t)) : c.price;
+    update(db, c.ticker, { last_salary: now, ...(c.status === 'public' ? { price } : {}) });
+    addNews(db, c.ticker, 'salary', `The CEO pays themselves ${format(cents)} from ${c.name}'s treasury.`, c.status === 'public' ? pctMove(c.price, price) : null, now);
   });
 }
 
@@ -300,7 +321,12 @@ export function companiesTick(db: Db, now: number, random: () => number): { tick
     while (now >= last + DAY && days < 7) {
       const due = levelOf(c).upkeep;
       if (treasury(db, c) >= due) { transfer(db, { from: treasuryId(c.ticker), to: RESERVE, cents: due, reason: 'company.upkeep', now, note: { ticker: c.ticker } }); strikes = 0; }
-      else { strikes++; events.push({ ticker: c.ticker, type: 'missed' }); if (c.status === 'public') price -= Math.max(price * 0.4, 0.5); }
+      else {
+        strikes++; events.push({ ticker: c.ticker, type: 'missed' });
+        const was = price;
+        if (c.status === 'public') price -= Math.max(price * 0.4, 0.5);
+        addNews(db, c.ticker, 'missed', `${c.name} can't pay its upkeep${strikes > 1 ? ` (${strikes} days running)` : ''}.`, c.status === 'public' ? pctMove(was, Math.max(0, price)) : null, last + DAY);
+      }
       last += DAY; days++;
     }
     if (days === 7 && now >= last + DAY) last = now;
@@ -356,6 +382,7 @@ export function completeBid(db: Db, b: Bid, now = Date.now()): void {
     transfer(db, { from: escrow(b.bidder_guild, b.bidder_id), to: wallet(c.owner_guild, c.owner_id), cents: b.premium, reason: 'takeover.premium.paid', guildId: c.owner_guild, now, note: { ticker: c.ticker } });
     db.run('DELETE FROM company_holdings WHERE guild_id = ? AND user_id = ? AND ticker = ?', b.bidder_guild, b.bidder_id, b.ticker);
     db.run('UPDATE companies SET owner_id = ?, owner_guild = ? WHERE ticker = ?', b.bidder_id, b.bidder_guild, b.ticker);
+    addNews(db, b.ticker, 'takeover', `${c.name} falls to a hostile takeover.`, null, now);
     award(db, b.bidder_guild, b.bidder_id, 'hostile', now);
   });
 }
@@ -376,6 +403,7 @@ export function poisonPill(db: Db, c: Company, now = Date.now()): { cost: Cents;
     transfer(db, { from: escrow(b.bidder_guild, b.bidder_id), to: wallet(b.bidder_guild, b.bidder_id), cents: b.premium - fee, reason: 'takeover.refund', now });
     db.run('DELETE FROM takeovers WHERE ticker = ?', c.ticker);
     db.setMeta(`takeover.shield:${c.ticker}`, String(shield));
+    addNews(db, c.ticker, 'shield', `${c.name} swallows a poison pill and fights off a takeover.`, null, now);
     award(db, c.owner_guild, c.owner_id, 'poison_pill', now);
     return { cost, fee, shield };
   });
@@ -421,6 +449,8 @@ export function merge(db: Db, a: Company, b: Company, now = Date.now()): Company
     db.run('UPDATE players SET job = ? WHERE job = ?', big.ticker, small.ticker);
     update(db, big.ticker, { level: Math.max(big.level, small.level) });
     update(db, small.ticker, { status: 'dead', price: 0, died_at: now, note: `Merged into ${big.ticker}` });
+    addNews(db, big.ticker, 'merger', `${small.name} merges into ${big.name}.`, null, now);
+    addNews(db, small.ticker, 'merger', `${small.name} merges into ${big.name}.`, null, now);
     db.setMeta(`merger:${a.ticker}`, 'null'); db.setMeta(`merger:${b.ticker}`, 'null');
     award(db, a.owner_guild, a.owner_id, 'merger', now);
     award(db, b.owner_guild, b.owner_id, 'merger', now);

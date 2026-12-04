@@ -187,3 +187,17 @@
 .goal-card.bankrupt .goal-text { color: #ffb3b3; }
 .goal-card.bankrupt .goal-clock { color: #ff6b6b; }
 .goal-card.bankrupt .goal-bar span { background: #57f287; }
+
+/* ---- Player companies (the Exchange uses this page too) ---- */
+.chart .fair { stroke: var(--lime); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.chart .ylab.fair-lab { color: var(--lime); white-space: nowrap; }
+.co-ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: .5rem; }
+.co-ladder div { padding: .55rem .5rem; border: 1px solid var(--line); background: var(--panel); font-size: 12px; color: var(--grey); text-align: center; }
+.co-ladder div.done { color: var(--bright); border-color: rgba(var(--accent-rgb), .5); }
+.co-ladder div.here { color: var(--on-accent); background: var(--bright); border-color: var(--bright); }
+.co-bar { height: 8px; background: var(--bg); border: 1px solid var(--line); margin: .6rem 0 .3rem; }
+.co-bar i { display: block; height: 100%; background: var(--bright); }
+.co-desc a { color: var(--bright); }
+.co-facts { margin-bottom: 1.4rem; }
+@media (max-width: 600px) { .co-ladder { grid-template-columns: repeat(3, 1fr); } }
+#co-top [hidden], #co-bottom [hidden], #co-bottom[hidden] { display: none !important; }
