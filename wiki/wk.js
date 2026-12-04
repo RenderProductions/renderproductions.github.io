@@ -184,6 +184,7 @@
 
   // ------------------------------------------------------------------ talking to the Worker
   WK.token = function () {
+    try { if (!localStorage.getItem('rv_token') && sessionStorage.getItem('rv_token')) localStorage.setItem('rv_token', sessionStorage.getItem('rv_token')); } catch (e) {}
     try { var t = JSON.parse(localStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
   };
   WK.api = function (path, body) {

@@ -23,6 +23,8 @@
 
   // ---------------------------------------------------------------- who
   RV.me = function () { return ls.get('rv_me'); };
+  // logins used to live in sessionStorage (gone when the tab closed); move one over if it's still there
+  try { if (!localStorage.getItem('rv_token') && sessionStorage.getItem('rv_token')) { localStorage.setItem('rv_token', sessionStorage.getItem('rv_token')); sessionStorage.removeItem('rv_token'); } } catch (e) {}
   RV.token = function () {
     try { var t = JSON.parse(localStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
   };
