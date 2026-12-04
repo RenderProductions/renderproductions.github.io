@@ -32,7 +32,7 @@
   "market": {
    "label": "Stock market",
    "emoji": "📈",
-   "count": 22
+   "count": 23
   },
   "casino": {
    "label": "Rend-Sino",
@@ -1339,6 +1339,23 @@
     {
      "name": "amount",
      "description": "How much",
+     "required": true
+    }
+   ]
+  },
+  {
+   "name": "payout",
+   "aliases": [
+    "codividend",
+    "setdividend"
+   ],
+   "description": "Set your company's dividend (percent of the share price a day)",
+   "section": "market",
+   "slash": "/company dividend",
+   "options": [
+    {
+     "name": "percent",
+     "description": "0 to 3 (0 stops it)",
      "required": true
     }
    ]

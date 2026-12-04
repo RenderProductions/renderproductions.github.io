@@ -9,6 +9,7 @@ import { polygons } from './core/money';
 import { addInbox } from './social/inbox';
 import { award } from './achievements/achievements';
 import { SPECIES, addToBag } from './fishing/fishing';
+import { SEED, seedTreasuries } from './market/treasury';
 
 interface Fix { id: string; run: (db: Db, now: number) => string }
 export const FIXES: Fix[] = [
@@ -132,6 +133,11 @@ export const FIXES: Fix[] = [
     // reminder of Global Reminders, in each server where the player has a job.
     id: '2026-12-01-shift-reminders',
     run(db, now) { return `${migrateShiftReminders(db, now)} shift reminders moved`; }
+  },
+  {
+    // Company treasuries: each house company gets its starting treasury from the Reserve (dividends come from it now).
+    id: '2026-12-treasuries',
+    run(db, now) { seedTreasuries(db, now); return Object.keys(SEED).map((t) => `${t} ${format(balance(db, `company:${t}`))}`).join(', '); }
   }
 ];
 

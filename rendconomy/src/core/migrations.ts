@@ -788,5 +788,15 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX museum_guild ON museum_donations (guild_id, item);
   CREATE INDEX museum_user ON museum_donations (user_id, item);
+  `,
+
+  /* v28: company treasuries pay dividends. A house holding keeps what it has earned (div_owed, Polygons) until it's
+     collected from that company's treasury; player companies get a dividend rate their CEO sets (a day, as a share of
+     the price: 0.02 = 2%), a dividend index like the house companies', and owed dividends per holding. */ `
+  ALTER TABLE holdings ADD COLUMN div_owed REAL NOT NULL DEFAULT 0;
+  ALTER TABLE companies ADD COLUMN div_rate REAL NOT NULL DEFAULT 0;
+  ALTER TABLE companies ADD COLUMN div_index REAL NOT NULL DEFAULT 0;
+  ALTER TABLE company_holdings ADD COLUMN div_index REAL NOT NULL DEFAULT 0;
+  ALTER TABLE company_holdings ADD COLUMN div_owed REAL NOT NULL DEFAULT 0;
   `
 ];

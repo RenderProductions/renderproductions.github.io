@@ -1,11 +1,13 @@
-// Buying and selling house company shares. The house (the Reserve) is the other side of every trade:
-// buying pays the Reserve, selling is paid by it. Both fill at the current price, and a trade never
-// moves the price, so buying and selling straight back can never make money.
+// Buying and selling house company shares. The company is the other side of every trade: buying pays into
+// its treasury, selling is paid out of it (and the Reserve covers whatever the treasury can't, which makes the
+// news). Both fill at the current price, and a trade never moves the price, so buying and selling straight back
+// can never make money.
 import type { Db } from '../core/db';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { takeItem } from '../shop/inventory';
 import { RESERVE, balance, transfer, wallet } from '../core/ledger';
+import { houseTreasury, markStrapped } from './treasury';
 import { format, type Cents } from '../core/money';
 import { closedReason, quote, type Quote } from './market';
 import type { MarketData } from './engine';
@@ -51,11 +53,13 @@ function setShares(db: Db, m: MarketData, guildId: string, userId: string, ticke
 // ---------------------------------------------------------------- dividends
 // Each company's dividend index (Polygons paid per share, ever) only goes up. A holding earns
 // (index now - index when last settled) x shares. Settling happens before every trade and on claim,
-// so new shares start earning at once and sold shares keep what they earned.
+// so new shares start earning at once and sold shares keep what they earned. What a holding has earned
+// waits on it (div_owed) until it's collected, because it's paid from that company's treasury.
+// (Dividends earned before treasuries are in players.div_pending, and the Reserve pays those.)
 
 export const divIndexOf = (m: MarketData, ticker: string): number => Number(m.dividends?.[ticker] ?? 0) || 0;
 
-/** Moves what a holding has earned into the player's pending dividends. Returns Polygons earned. */
+/** Adds what a holding has earned since it was last settled to what it's owed. Returns Polygons earned. */
 export function settleDividends(db: Db, m: MarketData, guildId: string, userId: string, ticker: string): number {
   const shares = sharesOf(db, m, guildId, userId, ticker);
   const h = db.get<{ div_index: number }>('SELECT div_index FROM holdings WHERE guild_id = ? AND user_id = ? AND ticker = ?', guildId, userId, ticker);
@@ -63,17 +67,20 @@ export function settleDividends(db: Db, m: MarketData, guildId: string, userId: 
   const now = divIndexOf(m, ticker);
   const earned = shares > 0 ? Math.max(0, (now - h.div_index) * shares) : 0;
   db.run('UPDATE holdings SET div_index = ? WHERE guild_id = ? AND user_id = ? AND ticker = ?', now, guildId, userId, ticker);
-  if (earned > 0) db.run('UPDATE players SET div_pending = div_pending + ? WHERE guild_id = ? AND user_id = ?', earned, guildId, userId);
+  if (earned > 0) db.run('UPDATE holdings SET div_owed = div_owed + ? WHERE guild_id = ? AND user_id = ? AND ticker = ?', earned, guildId, userId, ticker);
   return earned;
 }
 
-/** Unclaimed dividends in Polygons (settles every holding first). */
-export function pendingDividends(db: Db, m: MarketData, guildId: string, userId: string): { total: number; byTicker: Record<string, number> } {
+/** Unclaimed dividends in Polygons (settles every holding first): what each company owes, plus any from before
+ *  treasuries (`legacy`, owed by the Reserve). */
+export function pendingDividends(db: Db, m: MarketData, guildId: string, userId: string): { total: number; byTicker: Record<string, number>; owed: Record<string, number>; legacy: number } {
   return db.tx(() => {
     const byTicker: Record<string, number> = {};
     for (const c of m.companies) byTicker[c.id] = settleDividends(db, m, guildId, userId, c.id);
-    const total = db.get<{ div_pending: number }>('SELECT div_pending FROM players WHERE guild_id = ? AND user_id = ?', guildId, userId)?.div_pending ?? 0;
-    return { total, byTicker };
+    const owed: Record<string, number> = {};
+    for (const h of db.all<{ ticker: string; div_owed: number }>('SELECT ticker, div_owed FROM holdings WHERE guild_id = ? AND user_id = ? AND div_owed > 0', guildId, userId)) owed[h.ticker] = h.div_owed;
+    const legacy = db.get<{ div_pending: number }>('SELECT div_pending FROM players WHERE guild_id = ? AND user_id = ?', guildId, userId)?.div_pending ?? 0;
+    return { total: legacy + Object.values(owed).reduce((a, b) => a + b, 0), byTicker, owed, legacy };
   });
 }
 
@@ -119,7 +126,7 @@ export function buy(db: Db, m: MarketData, input: TradeInput): TradeResult {
   return db.tx(() => {
     settleDividends(db, m, input.guildId, input.userId, q.id);
     const shares = sharesOf(db, m, input.guildId, input.userId, q.id) + input.qty;
-    transfer(db, { from: w, to: RESERVE, cents: total, reason: 'stock.buy', guildId: input.guildId, actorId: input.userId, now, note: { ticker: q.id, qty: input.qty, price: q.priceCents } });
+    transfer(db, { from: w, to: houseTreasury(db, q.id), cents: total, reason: 'stock.buy', guildId: input.guildId, actorId: input.userId, now, note: { ticker: q.id, qty: input.qty, price: q.priceCents } });
     setShares(db, m, input.guildId, input.userId, q.id, shares);
     db.run('INSERT INTO lots (guild_id, user_id, ticker, qty, price_cents, bought_at) VALUES (?, ?, ?, ?, ?, ?)', input.guildId, input.userId, q.id, input.qty, q.priceCents, now);
     emit('stock.bought', { guildId: input.guildId, userId: input.userId, ticker: q.id, qty: input.qty, priceCents: q.priceCents });
@@ -137,7 +144,11 @@ export function sell(db: Db, m: MarketData, input: TradeInput): TradeResult {
     const owned = sharesOf(db, m, input.guildId, input.userId, q.id);
     if (owned < input.qty) throw new GameError('stock.short', `You hold ${owned} ${owned === 1 ? 'share' : 'shares'} of ${q.id}.`);
     const total = input.qty * q.priceCents;
-    transfer(db, { from: RESERVE, to: w, cents: total, reason: 'stock.sell', guildId: input.guildId, actorId: input.userId, now, note: { ticker: q.id, qty: input.qty, price: q.priceCents } });
+    // the company buys its shares back; if its treasury is short, the Reserve covers the rest (and that's news)
+    const t = houseTreasury(db, q.id), fromCompany = Math.min(total, balance(db, t)), fromReserve = total - fromCompany;
+    const note = { ticker: q.id, qty: input.qty, price: q.priceCents };
+    if (fromCompany > 0) transfer(db, { from: t, to: w, cents: fromCompany, reason: 'stock.sell', guildId: input.guildId, actorId: input.userId, now, note });
+    if (fromReserve > 0) { transfer(db, { from: RESERVE, to: w, cents: fromReserve, reason: 'stock.sell', guildId: input.guildId, actorId: input.userId, now, note: { ...note, covered: true } }); markStrapped(db, q.id); }
     setShares(db, m, input.guildId, input.userId, q.id, owned - input.qty);
     const sold = takeLots(db, input.guildId, input.userId, q.id, input.qty);
     emit('stock.sold', { guildId: input.guildId, userId: input.userId, ticker: q.id, qty: input.qty, priceCents: q.priceCents, costCents: sold.reduce((s, l) => s + l.qty * l.price_cents, 0), lots: sold });

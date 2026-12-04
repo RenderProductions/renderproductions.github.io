@@ -8,6 +8,8 @@ import { current, load, quote } from '../market/market';
 import { affordable, buy as buyShares, pendingDividends, portfolio as positions, sell as sellShares, sharesOf, tradableQuote } from '../market/trading';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
+import { payOwed } from '../market/treasury';
+import { companyOwed } from '../companies/dividends';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { guildOf, me } from './shared';
@@ -193,11 +195,21 @@ export const dividends: Command = {
     const { wallet, guildId } = me(ctx);
     return ctx.db.tx(() => {
       const p = pendingDividends(ctx.db, m, guildId, ctx.user.id);
-      const cents = Math.floor(p.total * 100 + 1e-9);
-      ctx.db.run('UPDATE players SET div_pending = ? WHERE guild_id = ? AND user_id = ?', Math.max(0, p.total - cents / 100), guildId, ctx.user.id);
+      // anything earned before company treasuries is owed by the Reserve
+      const legacyCents = Math.floor(p.legacy * 100 + 1e-9);
+      ctx.db.run('UPDATE players SET div_pending = ? WHERE guild_id = ? AND user_id = ?', Math.max(0, p.legacy - legacyCents / 100), guildId, ctx.user.id);
+      const legacy = legacyCents > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: legacyCents, reason: 'dividends', guildId, actorId: ctx.user.id, now: ctx.now }) : 0;
+      // the rest comes from each company's treasury, house and player alike
+      const owedRows = [...Object.entries(p.owed).map(([ticker, owed]) => ({ table: 'holdings' as const, ticker, owed })), ...companyOwed(ctx.db, guildId, ctx.user.id)];
+      const byCompany = payOwed(ctx.db, guildId, ctx.user.id, owedRows, ctx.now);
+      const base = legacy + Object.values(byCompany).reduce((a, b) => a + b, 0);
+      // the Dividend Booster's extra half comes from the Reserve
       const boosted = timedUntil(ctx.db, guildId, ctx.user.id, 'divBoost', ctx.now) > 0;
-      const paid = cents > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: boosted ? Math.round(cents * 1.5) : cents, reason: 'dividends', guildId, actorId: ctx.user.id, now: ctx.now }) : 0;
+      const bonus = boosted && base > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: Math.round(base * 0.5), reason: 'dividends.boost', guildId, actorId: ctx.user.id, now: ctx.now }) : 0;
+      const paid = base + bonus;
       if (paid > 0) emit('dividends.claimed', { guildId, userId: ctx.user.id, cents: paid });
+      // a company whose treasury couldn't pay everything still owes the rest
+      const stillOwed = owedRows.map((o) => ({ ticker: o.ticker, left: o.owed - (byCompany[o.ticker] ?? 0) / 100 })).filter((o) => o.left >= 0.01);
       const lines = m.companies.map((c) => {
         const held = sharesOf(ctx.db, m, guildId, ctx.user.id, c.id);
         const text = plain((m.divText as Record<string, string> | undefined)?.[c.id] ?? '');
@@ -205,13 +217,14 @@ export const dividends: Command = {
       }).filter(Boolean) as string[];
       return { embeds: [embed('market', 'Dividends', [
         paid > 0 ? `**${format(paid)}** has been collected.` : 'No dividends are due.',
-        paid > 0 && boosted ? 'Dividend Booster: +50%.' : null,
-        paid > 0 && paid < cents ? 'The Polygon Reserve is low. Payouts are reduced.' : null,
+        bonus > 0 ? `Dividend Booster: +${format(bonus)}.` : null,
+        legacy > 0 && legacy < legacyCents ? 'The Polygon Reserve is low. Older dividends are reduced.' : null,
+        ...stillOwed.map((o) => `${o.ticker}'s treasury is short: **${format(Math.round(o.left * 100))}** is still owed to you.`),
         '',
         ...(lines.length ? lines : ['No shares held. Shares earn dividends from the moment they are bought.']),
         '',
         `Balance: ${format(balance(ctx.db, wallet))}`
-      ], { footer: { text: 'Dividends accumulate until collected. Smaller companies pay higher yields.' } })] };
+      ], { footer: { text: 'Dividends accumulate until collected and are paid from each company\'s treasury.' } })] };
     });
   }
 };

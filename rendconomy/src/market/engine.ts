@@ -34,10 +34,10 @@ export interface MarketData {
 
 export type MarketPost = { kind: string; [key: string]: unknown };
 
-export interface TickResult { skip?: boolean; data: MarketData; state: unknown; posts: MarketPost[] }
+export interface TickResult { skip?: boolean; data: MarketData; state: unknown; posts: MarketPost[]; moves?: { id: string; kind: 'revenue' | 'invest' | 'withdraw'; polys: number }[] }
 
 interface EngineModule {
-  tick(input: { old?: Partial<MarketData>; state?: unknown; now?: number; rand?: () => number; nudges?: Record<string, number> }): TickResult;
+  tick(input: { old?: Partial<MarketData>; state?: unknown; now?: number; rand?: () => number; nudges?: Record<string, number>; treasuries?: Record<string, number>; held?: Record<string, number>; strapped?: string[] }): TickResult;
   configure(settings: { crash?: unknown; boost?: unknown }): void;
   COMPANIES: (EngineCompany & { start: number })[];
   TICK_MS: number;

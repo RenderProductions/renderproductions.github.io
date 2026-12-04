@@ -5,6 +5,8 @@ import { GameError } from '../core/errors';
 import type { Cents } from '../core/money';
 import type { Rng } from '../core/rng';
 import { ENGINE, TICK_MS, type MarketData, type MarketPost } from './engine';
+import { applyMoves, takeStrapped, treasuryView } from './treasury';
+import { accrue as accrueCompanyDividends } from '../companies/dividends';
 
 export const KEY = { data: 'market.data', state: 'market.state', crash: 'market.crash', boost: 'market.boost', nudges: 'market.nudges' } as const;
 
@@ -33,9 +35,12 @@ export const onTick = (fn: TickHook): void => { tickHooks.push(fn); };
 /** Moves the market forward one step. Returns the news posts it produced (empty if nothing changed). */
 export function tick(db: Db, rng: Rng, now = Date.now()): MarketPost[] {
   ENGINE.configure({ crash: readJson(db, KEY.crash) ?? {}, boost: readJson(db, KEY.boost) ?? {} });
+  // the engine sees each company's treasury and the shares players hold, so its board can tell what it can afford
+  const view = treasuryView(db, load(db));
   const r = ENGINE.tick({
     old: load(db) ?? {}, state: readJson(db, KEY.state), now,
-    rand: () => rng.next(), nudges: readJson<Record<string, number>>(db, KEY.nudges) ?? {}
+    rand: () => rng.next(), nudges: readJson<Record<string, number>>(db, KEY.nudges) ?? {},
+    treasuries: view.treasuries, held: view.held, strapped: takeStrapped(db)
   });
   if (r.skip) return [];
   db.tx(() => {
@@ -46,6 +51,8 @@ export function tick(db: Db, rng: Rng, now = Date.now()): MarketPost[] {
     const hour = Math.floor(now / 3_600_000) * 3_600_000;
     for (const [t, p] of Object.entries(r.data.prices)) if (Number.isFinite(Number(p))) db.run('INSERT OR REPLACE INTO price_history (ticker, hour, price) VALUES (?, ?, ?)', t, hour, Number(p));
     db.run('DELETE FROM price_history WHERE hour < ?', now - 7 * 24 * 3_600_000);
+    applyMoves(db, r.moves, now);                                       // revenue and CEO moves the engine decided on
+    accrueCompanyDividends(db, !!r.data.market?.open, now);             // player company dividends grow while the market's open
   });
   for (const fn of tickHooks) {
     try { db.tx(() => fn(db, r.data, now, rng)); } catch (e) { console.error('[market] tick hook failed:', e); }

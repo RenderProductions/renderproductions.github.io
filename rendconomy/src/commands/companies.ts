@@ -12,6 +12,7 @@ import { me } from './shared';
 import { frozenUntil } from '../city/state';
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
 import { withRunButtons } from './runbuttons';
+import { MAX_RATE, setDividend } from '../companies/dividends';
 import type { Command, Ctx, ReplyObject } from './types';
 
 const canApprove = (ctx: Ctx) => ctx.isOwner || (!!ctx.config.homeGuildId && ctx.guildId === ctx.config.homeGuildId && ctx.isMod);
@@ -29,6 +30,7 @@ const card = (ctx: Ctx, t: string) => {
     `Owner: <@${c.owner_id}> · **${lv.name}** (level ${c.level}) · ${c.status}`,
     c.status === 'public' ? `Price: **${format(Math.round(c.price * 100))}** ${emoji(change(c) >= 0 ? 'up' : 'down')} ${Math.abs(change(c)).toFixed(1)}% ${spark(c.history)} · ${CO.float - sharesHeld(ctx.db, c.ticker)} public shares available` : null,
     `Treasury: ${format(treasury(ctx.db, c))} · worth ${format(worthOf(ctx.db, c))} · upkeep ${format(lv.upkeep)}/day${c.strikes ? ` · **${c.strikes} missed upkeep${c.strikes > 1 ? 's' : ''}**` : ''}`,
+    c.status === 'public' ? (c.div_rate ? `Dividend: **${Math.round(c.div_rate * 10000) / 100}%** a day (${format(Math.round(c.price * c.div_rate * 100))} a share)` : 'Dividend: none') : null,
     `Employees: ${employees(ctx.db, c.ticker)} (pay ${lv.payMult}x) · Staff: ${staffOf(ctx.db, c.ticker).length} of ${capOf(c)}${staffOf(ctx.db, c.ticker).length ? ` (${staffOf(ctx.db, c.ticker).map((w) => moodEmoji(w.mood)).join('')})` : ''}`,
     frozenUntil(ctx.db, ctx.guildId, c.ticker, ctx.now) > ctx.now ? `🏛️ **Trading frozen by City Hall** until ${discordTime(frozenUntil(ctx.db, ctx.guildId, c.ticker, ctx.now))}.` : null,
     next ? `Next level: ${next.name}, ${format(next.cost)} from the treasury` : 'Top level reached.',
@@ -121,6 +123,16 @@ export const invest: Command = {
     investCo(ctx.db, c, guildId, ctx.user.id, cents, ctx.now);
     receipt(ctx.db, guildId, ctx.user.id, `Invested in ${c.name}`, [['Invested', format(cents), '-'], ['Treasury now', format(treasury(ctx.db, c))], ['Balance', format(balance(ctx.db, wallet))]]);
     return { embeds: [embed('market', 'Invested', [`${format(cents)} into ${c.name}. Treasury: ${format(treasury(ctx.db, c))}.`])] };
+  }
+};
+
+export const payout: Command = {
+  name: 'payout', aliases: ['codividend', 'setdividend'], description: 'Set your company\'s dividend (percent of the share price a day)', system: 'market', guildOnly: true,
+  options: [{ name: 'percent', type: 'string', description: `0 to ${MAX_RATE * 100} (0 stops it)`, required: true }],
+  run(ctx, args) {
+    const c = mine(ctx);
+    const pct = Number(String(args.percent ?? '').replace('%', ''));
+    return { embeds: [embed('market', 'Dividend set', [setDividend(ctx.db, c, ctx.user.id, pct), '', `-# Paid from the treasury to every shareholder while the market is open. If the treasury can't cover a day, dividends pause.`])] };
   }
 };
 

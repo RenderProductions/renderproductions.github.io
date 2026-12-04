@@ -147,7 +147,7 @@ test('the one-time REND fix: removes the bid, refunds the bidder in full, shield
   await run('takeover', { action: 'bid REND' }, B);
   assert.ok(bidOn(db, 'REND'));
   const out = runFixes(db, now());
-  assert.equal(out.length, 8, 'the REND fix, the IPO prices, the fish bag, the sprinkler refund, the plow, the chat texts, the founding players and the shift reminders');
+  assert.equal(out.length, 9, 'the REND fix, the IPO prices, the fish bag, the sprinkler refund, the plow, the chat texts, the founding players, the shift reminders and the treasuries');
   assert.match(out[0]!, /REND|rend-takeover.*removed the bid/);
   assert.equal(bidOn(db, 'REND'), null);
   assert.equal(balance(db, wallet(G, B)), before, 'refunded in full');

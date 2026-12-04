@@ -36,7 +36,7 @@ export function payFactor(db: Db, c: Company): number {
 export const CLOSE = { fee: 0.1, refoundMs: 7 * DAY, saleMs: DAY };
 export const TAKEOVER = { stake: 0.5, premium: 0.25, poisonPill: 0.1, bidMs: DAY, mergeMs: DAY, shieldMs: 7 * DAY, breakFee: 0.2 };
 
-export interface Company { ticker: string; name: string; owner_id: string; owner_name: string | null; owner_guild: string; status: string; level: number; price: number; offering_left: number; strikes: number; created_at: number; approved_at: number | null; ipo_at: number | null; died_at: number | null; last_upkeep: number | null; last_salary: number | null; history: number[]; note: string | null }
+export interface Company { ticker: string; name: string; owner_id: string; owner_name: string | null; owner_guild: string; status: string; level: number; price: number; offering_left: number; strikes: number; created_at: number; approved_at: number | null; ipo_at: number | null; died_at: number | null; last_upkeep: number | null; last_salary: number | null; history: number[]; note: string | null; div_rate?: number; div_index?: number }
 type Row = Omit<Company, 'history'> & { history: string };
 
 export const treasuryId = (t: string): string => `company:${t}`;
@@ -55,8 +55,14 @@ export const holding = (db: Db, g: string, u: string, t: string): number => db.g
 export const holdingsOf = (db: Db, g: string, u: string) => db.all<{ ticker: string; shares: number }>('SELECT ticker, shares FROM company_holdings WHERE guild_id = ? AND user_id = ? AND shares > 0 ORDER BY ticker', g, u);
 export const employees = (db: Db, t: string): number => db.get<{ n: number }>('SELECT COUNT(*) AS n FROM players WHERE job = ?', t)!.n;
 export const change = (c: Company): number => (c.history.length && c.history[0] ? ((c.price - c.history[0]) / Math.abs(c.history[0])) * 100 : 0);
-const setHolding = (db: Db, g: string, u: string, t: string, n: number) =>
-  db.run('INSERT INTO company_holdings (guild_id, user_id, ticker, shares) VALUES (?, ?, ?, ?) ON CONFLICT (guild_id, user_id, ticker) DO UPDATE SET shares = excluded.shares', g, u, t, n);
+/** Sets a holding, first adding what its shares earned in dividends since it last changed (see companies/dividends.ts). */
+const setHolding = (db: Db, g: string, u: string, t: string, n: number) => {
+  const idx = db.get<{ div_index: number }>('SELECT div_index FROM companies WHERE ticker = ?', t)?.div_index ?? 0;
+  const h = db.get<{ shares: number; div_index: number }>('SELECT shares, div_index FROM company_holdings WHERE guild_id = ? AND user_id = ? AND ticker = ?', g, u, t);
+  const earned = h ? Math.max(0, (idx - h.div_index) * h.shares) : 0;
+  db.run(`INSERT INTO company_holdings (guild_id, user_id, ticker, shares, div_index, div_owed) VALUES (?, ?, ?, ?, ?, 0)
+    ON CONFLICT (guild_id, user_id, ticker) DO UPDATE SET shares = excluded.shares, div_index = excluded.div_index, div_owed = div_owed + ?`, g, u, t, n, idx, earned);
+};
 function update(db: Db, t: string, f: Partial<Company>): void {
   const keys = Object.keys(f) as (keyof Company)[];
   db.run(`UPDATE companies SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE ticker = ?`, ...keys.map((k) => (k === 'history' ? JSON.stringify(f[k]) : (f[k] as string | number | null))), t);

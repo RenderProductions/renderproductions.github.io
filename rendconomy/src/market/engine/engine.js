@@ -182,6 +182,30 @@ function divStatus(rate) {
   return rate === 0 ? 'suspended' : rate < 1 ? 'cut' : rate > 1.25 ? 'boosted' : rate > 1 ? 'raised' : 'full';
 }
 const ratePct = (r) => Math.round(r * 100) + '%';
+
+// ---------- Treasuries ----------
+// Every company pays its dividends from its own treasury (the bot holds the Polygons; it tells the engine how much
+// each has free, after what's already owed, and how many shares players hold). The engine decides the revenue and
+// CEO moves and returns them as `moves`; the bot makes the transfers.
+const REVENUE = { RRM: 20000, NACH: 15000, BLU: 12000, BNW: 10000, BSTG: 8000 };   // Polygons a day at normal health
+const GOAL_REVENUE_DAYS = 3;     // a goal met brings in this many days of revenue
+const CEO_EVERY_DAYS = 2;        // a CEO makes a move about this often (when there's a reason to)
+const RUNWAY_LOW = 2;            // "running low" news below this many days of dividends
+// What the board can promise for a given runway (days of full dividends the treasury covers).
+function treasuryCap(days) {
+  if (days >= 20) return 1.25;
+  if (days >= 10) return 1;
+  if (days >= 5) return 0.75;
+  if (days >= 2) return 0.5;
+  if (days >= 0.75) return 0.25;
+  return 0;
+}
+const STRAPPED = ['{n} has to borrow from the Reserve to pay its sellers.', '{n}\'s treasury can\'t cover a sell-off; the Reserve steps in.', 'Sellers drain {n}\'s treasury dry.'];
+const CEO_IN = ['{n}\'s CEO puts {a} of their own money into the company.', '{n}\'s CEO invests {a} to steady the books.', 'Confidence move: {n}\'s CEO pours in {a}.'];
+const CEO_OUT = ['{n}\'s CEO cashes out {a}.', '{n}\'s CEO pulls {a} out of the treasury.', 'Eyebrows raised as {n}\'s CEO withdraws {a}.'];
+const LOW = ['{n}\'s treasury is running low.', 'Analysts worry about {n}\'s shrinking cash pile.', '{n} is burning through its treasury.'];
+const RECORD = ['{n} posts a record quarter.', 'Money pours into {n}: a record quarter.', '{n}\'s treasury has never been fuller.'];
+const polysText = (n) => '⬡' + Math.round(n).toLocaleString('en-US');
 const MAX_ACCRUE_MIN = 15;       // a late or missed tick adds at most this many minutes
 
 // ---------- Moods (regimes) ----------
@@ -322,7 +346,7 @@ function pctChange(now, then) {
 
 // nudges: { RRM: 0.002 } small pushes from outside the engine (the bot: work shifts make a company's stock
 // a little more valuable, strikebreakers a little less). Log terms, capped at ±3% per company per tick.
-function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = {}) {
+function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, treasuries = null, held = {}, strapped = [] } = {}) {
   const rnd = makeRandom(rand);
   const { R, between, chance, pick, normal, fat, weighted } = rnd;
   const nowIso = new Date(now).toISOString();
@@ -551,6 +575,23 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
   const byId = {};
   live.forEach((x) => { byId[x.c.id] = x; });
 
+  // ----- Treasuries (only when the bot sends them) -----
+  const moves = [];
+  const T = treasuries ? Object.assign({}, treasuries) : null;
+  // days of full dividends the treasury covers (Infinity when nobody holds shares, or no treasury info)
+  function runway(x) {
+    if (!T || T[x.c.id] == null) return Infinity;
+    const perDay = (held[x.c.id] || 0) * x.history[x.history.length - 1] * (YIELDS[x.c.id] || 0);
+    return perDay > 0 ? Math.max(0, T[x.c.id]) / perDay : Infinity;
+  }
+  function bank(x, kind, polys) {
+    if (!T || !(polys > 0)) return;
+    moves.push({ id: x.c.id, kind, polys: Math.round(polys * 100) / 100 });
+    T[x.c.id] = (T[x.c.id] || 0) + (kind === 'withdraw' ? -polys : polys);
+  }
+  // Can the treasury afford `days` of dividends on top of what it already owes?
+  const affords = (x, days) => runway(x) >= days * 1.5;
+
   // ----- Dividend rate changes -----
   function setRate(x, rate, boostHours) {
     x.divRate = rate;
@@ -627,8 +668,8 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
           if (outcome === 'success') {
             move = shove(x, between(c.goalJump[0], c.goalJump[1]) * mult, { fair: 0.6, vol: 0.5, health: 0.25 });
             headline = tpl.win;
-            x.divIndex += h[h.length - 1] * (YIELDS[c.id] || 0) * DIV_BONUS_DAYS;
-            dividend = 'bonus';
+            bank(x, 'revenue', (REVENUE[c.id] || 0) * GOAL_REVENUE_DAYS * mult);
+            if (affords(x, DIV_BONUS_DAYS)) { x.divIndex += h[h.length - 1] * (YIELDS[c.id] || 0) * DIV_BONUS_DAYS; dividend = 'bonus'; }
             if (big) { setRate(x, DIV_BOOST, between(DIV_BOOST_HOURS[0], DIV_BOOST_HOURS[1])); dividend = 'boosted'; }
             else if (x.divRate < 1) { setRate(x, 1); dividend = 'restored'; }
             if (chance(c.sellNews)) setMood(x, 'slide');            // "buy the rumor, sell the news"
@@ -666,13 +707,45 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
 
       // ----- Board review of the dividend -----
       if (YIELDS[c.id] && x.divRate <= 1.25 && now >= Date.parse(x.divReviewAt)) {
-        const target = divTarget(s.health);
+        const target = Math.min(divTarget(s.health), treasuryCap(runway(x)));
         const from = x.divRate;
         setRate(x, from === target ? from : divStep(from, target > from ? 1 : -1));
         if (x.divRate !== from) {
           const kind = x.divRate === 0 ? 'off' : from === 0 ? 'back' : x.divRate > from ? 'up' : 'down';
           x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'dividend', headline: boardLine(kind, x, x.divRate),
             dividend: kind === 'off' ? 'suspended' : kind === 'back' ? 'resumed' : kind === 'up' ? 'raised' : 'cut', divRate: x.divRate, from }));
+        }
+      }
+
+      // ----- The treasury: sellers the Reserve had to cover, running dry, CEO moves -----
+      if (T && T[c.id] != null) {
+        if (strapped.indexOf(c.id) >= 0) {
+          const mv = shove(x, -between(0.02, 0.05), { fair: 0.4, vol: 0.3, health: -0.05 });
+          x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'bad', headline: pick(STRAPPED).replace('{n}', c.name), move: mv }));
+        }
+        const days = runway(x);
+        if (x.divRate > 0 && days < 0.25) {          // can't pay: the board stops it now, not at the next review
+          const from = x.divRate;
+          setRate(x, 0);
+          x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'dividend', headline: c.name + ' can\'t cover its dividend and suspends it.', dividend: 'suspended', divRate: 0, from }));
+        }
+        if (days < RUNWAY_LOW && !s.lowWarned) {
+          s.lowWarned = true;
+          const mv = shove(x, -between(0.01, 0.03), { fair: 0.3, vol: 0.2, health: -0.03 });
+          x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'bad', headline: pick(LOW).replace('{n}', c.name), move: mv }));
+        } else if (days > RUNWAY_LOW * 3) s.lowWarned = false;
+        if (chance(TICK_MS / (CEO_EVERY_DAYS * (CLOSE_HOUR - OPEN_HOUR) * HOUR))) {
+          if (days < 5 && s.health > -0.6) {          // a worried CEO tops the treasury up
+            const amt = (REVENUE[c.id] || 0) * between(2, 6);
+            bank(x, 'invest', amt);
+            const mv = shove(x, between(0.02, 0.05), { fair: 0.5, vol: 0.2, health: 0.05 });
+            x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'good', headline: pick(CEO_IN).replace('{n}', c.name).replace('{a}', polysText(amt)), move: mv, ceo: 'invest', amount: Math.round(amt) }));
+          } else if (days > 30 && T[c.id] > (REVENUE[c.id] || 0) * 30) {   // an overflowing treasury tempts the CEO
+            const amt = T[c.id] * between(0.1, 0.25);
+            bank(x, 'withdraw', amt);
+            const mv = shove(x, -between(0.02, 0.05), { fair: 0.4, vol: 0.3, health: -0.05 });
+            x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'bad', headline: pick(CEO_OUT).replace('{n}', c.name).replace('{a}', polysText(amt)), move: mv, ceo: 'withdraw', amount: Math.round(amt) }));
+          }
         }
       }
 
@@ -685,7 +758,7 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
         if (major) setMood(x, good ? 'rally' : 'slide');
         const headline = pick((good ? STORIES.GOOD : STORIES.BAD)[c.id] || [c.name + (good ? ' has a great day.' : ' has a rough day.')]);
         let special;
-        if (good && x.divRate > 0 && YIELDS[c.id] && chance(SPECIAL_DIV_CHANCE * (major ? 2 : 1))) {
+        if (good && x.divRate > 0 && YIELDS[c.id] && chance(SPECIAL_DIV_CHANCE * (major ? 2 : 1)) && affords(x, SPECIAL_DIV_DAYS[1])) {
           special = Math.round(between(SPECIAL_DIV_DAYS[0], SPECIAL_DIV_DAYS[1]));
           x.divIndex += h[h.length - 1] * YIELDS[c.id] * special;
         }
@@ -922,6 +995,21 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
       const ms = Math.min(sinceLastTick, MAX_ACCRUE_MIN * 60 * 1000);
       x.divIndex += price * yieldPerDay * x.divRate * (ms / OPEN_MS_PER_DAY);
     }
+    // the day's revenue, paid in as it builds up (healthier companies earn more; a bankrupt one earns nothing)
+    if (T && open && !x.bk && sinceLastTick > 0 && REVENUE[c.id]) {
+      const ms = Math.min(sinceLastTick, MAX_ACCRUE_MIN * 60 * 1000);
+      x.s.revAcc = (x.s.revAcc || 0) + REVENUE[c.id] * clamp(1 + 0.6 * x.s.health, 0.3, 1.6) * (ms / OPEN_MS_PER_DAY);
+      if (x.s.revAcc >= 250) {
+        const before = T[c.id] || 0;
+        bank(x, 'revenue', x.s.revAcc);
+        x.s.revAcc = 0;
+        // a treasury that just passed 30 days of revenue: a record quarter (once, until it falls back)
+        if (before < REVENUE[c.id] * 30 && T[c.id] >= REVENUE[c.id] * 30 && !x.s.record) {
+          x.s.record = true;
+          x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'good', headline: pick(RECORD).replace('{n}', c.name) }));
+        } else if (T[c.id] < REVENUE[c.id] * 20) x.s.record = false;
+      }
+    }
     x.divIndex = Math.round(x.divIndex * 10000) / 10000;
 
     if (x.bk) { x.divRate = 0; x.divBoostUntil = null; }
@@ -958,6 +1046,7 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
       yield: yieldPerDay,
       divIndex: x.divIndex,
       divRate: x.divRate,
+      treasury: T && T[c.id] != null ? Math.round(T[c.id] * 100) / 100 : undefined,   // free, after dividends already owed
       divStatus: yieldPerDay ? divStatus(x.divRate) : 'none',
       divBoostUntil: x.divBoostUntil,
       divReviewAt: x.divReviewAt,
@@ -993,7 +1082,7 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {} } = 
     posts.push({ kind: 'news', id: n.id, type: n.type, discord: n.discord, price: data.prices[n.id] != null ? data.prices[n.id] : null });
   });
 
-  return { data, state, posts };
+  return { data, state, posts, moves };
 }
 
 // =====================================================================

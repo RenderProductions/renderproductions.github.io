@@ -358,6 +358,8 @@
         (rate > 1.25 ? ' · boosted to ' + Math.round(rate * 100) + '%' + (c.divBoostUntil ? ' until ' + clockFmt.format(new Date(c.divBoostUntil)) : '')
           : rate !== 1 ? ' · ' + (rate < 1 ? 'cut' : 'raised') + ' to ' + Math.round(rate * 100) + '%' : '');
     box.appendChild(stat('DIVIDEND', y ? (eff * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '--', divLine));
+    // the company's own treasury: what pays the dividend (free money, after dividends already owed)
+    if (typeof c.treasury === 'number') box.appendChild(stat('TREASURY', '⬡' + Math.max(0, Math.round(c.treasury)).toLocaleString('en-US'), c.treasury < 0 ? 'Owes more than it holds' : 'Pays the dividend'));
   }
 
   // ---------- Goal ----------
