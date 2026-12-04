@@ -239,3 +239,25 @@ body.wk-editing article .wk-ed[hidden] { display: block; opacity: 0.35; text-dec
 @media (max-width: 720px) { .wk-panes { grid-template-columns: 1fr; } #wkEd { bottom: 110px; } }
 #wkBar input, .wk-panes textarea, .wk-field { background: var(--card); border: 1px solid var(--line-2); color: var(--head); padding: 6px 10px; font: 14px var(--sans); box-sizing: border-box; }
 #wkBar input:focus, .wk-panes textarea:focus, .wk-field:focus { outline: none; border-color: var(--accent); }
+/* contributors' emojis, charts and the emoji picker */
+img.wk-emo { width: 22px; height: 22px; vertical-align: -5px; margin: 0 1px; }
+.wk-chart { margin: 0 0 1.2em; padding: 12px 14px 8px; border: 1px solid var(--line); background: var(--card); }
+.wk-chart figcaption { color: var(--head); font-weight: 600; margin-bottom: 8px; }
+.wk-chart svg { display: block; max-width: 100%; height: auto; overflow: visible; font-family: var(--mono); }
+.wk-chart .b { fill: var(--accent); }
+.wk-chart .lb, .wk-chart .vl { font-size: 13px; fill: var(--text); }
+.wk-chart .ax { font-size: 11px; fill: var(--grey); }
+.wk-chart .g { stroke: var(--line); stroke-width: 1; }
+.wk-chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.wk-chart .pt circle:not(.hit) { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.wk-chart .hit { fill: transparent; }
+.wk-chart .bar:hover .hit { fill: var(--accent-soft); }
+.wk-chart .pt:hover circle:not(.hit) { r: 6; }
+.wk-chart details { margin-top: 6px; font-size: 12px; color: var(--grey); }
+.wk-chart details table { margin-top: 6px; }
+.wk-pick { margin: 0 0 6px; padding: 8px; border: 1px solid var(--line-2); background: var(--card-2); }
+.wk-pick .wk-field { width: 100%; margin-bottom: 6px; }
+.wk-emos { display: flex; flex-wrap: wrap; gap: 2px; max-height: 180px; overflow: auto; }
+.wk-emos button { padding: 3px; background: none; border: 1px solid transparent; cursor: pointer; }
+.wk-emos button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.wk-emos img { width: 26px; height: 26px; display: block; }

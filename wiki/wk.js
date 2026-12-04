@@ -1,6 +1,7 @@
 // The wiki's community layer, shared by every wiki page, /wiki/community/ and /wiki/review/.
 //   WK.md(text)        simple formatting -> safe HTML (paragraphs, ## headings, - lists, 1. lists, > notes)
-//   WK.inline(text)    one line of it: **bold**, *italic*, `code`, [text](/link), ![alt](/image.png), {{live.number}}
+//   WK.inline(text)    one line of it: **bold**, *italic*, `code`, [text](/link), ![alt](/image.png), {{live.number}}, :emoji:
+//   Blocks also take tables (| a | b | rows) and charts:  ```chart bar Title  /  Label: 10  /  ```   (bar or line)
 //   WK.keys(article)   names every block a contributor can rewrite or add after: { key: element }.
 //                      Keys hash the official text, so an approved rewrite drops off by itself when that text changes.
 //   WK.toMd(el)        a block's HTML as simple formatting (null if it holds something the editor can't keep)
@@ -26,6 +27,10 @@
     s = s.replace(/\{\{([A-Za-z0-9_.]{1,80})(?:\|(raw|num|pct|list|poly))?\}\}/g, function (m, p, f) {
       return hold('<span data-v="' + p + '"' + (f ? ' data-f="' + f + '"' : '') + '>…</span>');
     });
+    // the bot's pixel emojis: :fish: is /bot/emojis/rc_fish.png (unknown names stay as text)
+    s = s.replace(/:([a-z][a-z0-9_]{1,39}):/g, function (m, n) {
+      return hold('<img class="px wk-emo" src="/bot/emojis/rc_' + n + '.png" alt=":' + n + ':" title=":' + n + ':" onerror="this.replaceWith(this.alt)">');
+    });
     s = s.replace(/!\[([^\]\u0001\u0002]*)\]\((\/(?!\/)[A-Za-z0-9_\-.\/]+\.(?:png|jpe?g|gif|svg|webp))\)/g, function (m, a, u) {
       return hold('<img src="' + u + '" alt="' + a + '" loading="lazy">');
     });
@@ -36,12 +41,60 @@
     return s.replace(/\u0001(\d+)\u0002/g, function (m, i) { return keep[+i]; });
   }
   var slugify = function (t) { return 'c-' + String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40); };
+  // ---- charts: one series, drawn as SVG in the page's own colors (bars across, or a line with points)
+  function num(v) { var m = /-?[\d,]*\.?\d+/.exec(String(v).replace(/\s/g, '')); return m ? parseFloat(m[0].replace(/,/g, '')) : null; }
+  function chart(kind, title, rows) {
+    var pts = rows.map(function (l) { var i = l.lastIndexOf(':'); return i < 1 ? null : { label: l.slice(0, i).trim(), raw: l.slice(i + 1).trim(), v: num(l.slice(i + 1)) }; })
+      .filter(function (p) { return p && p.label && p.v !== null; }).slice(0, 30);
+    if (!pts.length) return '<p class="note warn"><b>CHART</b><span>No numbers to draw. Write one per line, like <code>The pier: 40</code>.</span></p>';
+    var pre = /^⬡/.test(pts[0].raw) ? '⬡' : '', post = /%$/.test(pts[0].raw) ? '%' : '';
+    var fmt = function (v) { return pre + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) + post; };
+    var max = Math.max.apply(null, pts.map(function (p) { return Math.max(0, p.v); })) || 1;
+    var W = 760, svg;
+    if (kind === 'line') {
+      var H = 240, L = 56, R = 16, T = 14, B = 34, step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step || 1;
+      var x = function (i) { return L + (pts.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1)); };
+      var y = function (v) { return T + (H - T - B) * (1 - Math.max(0, v) / top); };
+      var grid = [0, 0.5, 1].map(function (f) { var v = top * f; return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="g"/><text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end" class="ax">' + esc(fmt(v)) + '</text>'; }).join('');
+      var every = Math.ceil(pts.length / 8);
+      var labels = pts.map(function (p, i) { return i % every && i !== pts.length - 1 ? '' : '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle" class="ax">' + esc(p.label.slice(0, 14)) + '</text>'; }).join('');
+      var line = '<polyline class="ln" points="' + pts.map(function (p, i) { return x(i) + ',' + y(p.v); }).join(' ') + '"/>';
+      var dots = pts.map(function (p, i) { return '<g class="pt"><circle cx="' + x(i) + '" cy="' + y(p.v) + '" r="10" class="hit"/><circle cx="' + x(i) + '" cy="' + y(p.v) + '" r="4"/><title>' + esc(p.label + ': ' + fmt(p.v)) + '</title></g>'; }).join('');
+      svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(title || 'Line chart') + '">' + grid + labels + line + dots + '</svg>';
+    } else {
+      var rowH = 30, lw = Math.min(220, Math.max.apply(null, pts.map(function (p) { return p.label.length; })) * 7.6 + 12), vw = 70, bw = W - lw - vw;
+      var H2 = pts.length * rowH + 6;
+      svg = '<svg viewBox="0 0 ' + W + ' ' + H2 + '" width="' + W + '" height="' + H2 + '" role="img" aria-label="' + esc(title || 'Bar chart') + '">' + pts.map(function (p, i) {
+        var yy = 4 + i * rowH, w = Math.max(2, bw * Math.max(0, p.v) / max);
+        return '<g class="bar"><rect class="hit" x="0" y="' + yy + '" width="' + W + '" height="' + rowH + '"/>' +
+          '<text x="' + (lw - 10) + '" y="' + (yy + 19) + '" text-anchor="end" class="lb">' + esc(p.label.length > 28 ? p.label.slice(0, 27) + '…' : p.label) + '</text>' +
+          '<rect class="b" x="' + lw + '" y="' + (yy + 6) + '" width="' + w + '" height="16" rx="4"/><rect class="b" x="' + lw + '" y="' + (yy + 6) + '" width="' + Math.min(w, 4) + '" height="16"/>' +
+          '<text x="' + (lw + w + 8) + '" y="' + (yy + 19) + '" class="vl">' + esc(fmt(p.v)) + '</text><title>' + esc(p.label + ': ' + fmt(p.v)) + '</title></g>';
+      }).join('') + '</svg>';
+    }
+    var data = '<details><summary>The numbers</summary><table><tbody>' + pts.map(function (p) { return '<tr><td>' + esc(p.label) + '</td><td class="n">' + esc(fmt(p.v)) + '</td></tr>'; }).join('') + '</tbody></table></details>';
+    return '<figure class="wk-chart">' + (title ? '<figcaption>' + inline(title) + '</figcaption>' : '') + svg + data + '</figure>';
+  }
+  // ---- tables: | a | b | rows; a |---| row under the first makes it the heading
+  function table(rows) {
+    var cells = function (l) { return l.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); }); };
+    var head = rows.length > 1 && /^\|?\s*:?-{2,}/.test(rows[1]) ? cells(rows[0]) : null;
+    var body = rows.slice(head ? 2 : 0).map(cells);
+    var td = function (c, tag) { return '<' + tag + (/^[⬡$-]?[\d,.]+%?$/.test(c) ? ' class="n"' : '') + (tag === 'th' ? ' scope="col"' : '') + '>' + inline(c) + '</' + tag + '>'; };
+    return '<div class="tbl"><table>' + (head ? '<thead><tr>' + head.map(function (c) { return td(c, 'th'); }).join('') + '</tr></thead>' : '') +
+      '<tbody>' + body.map(function (r) { return '<tr>' + r.map(function (c) { return td(c, 'td'); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
   function md(src) {
-    var out = [], para = [], list = null;
+    var out = [], para = [], list = null, fence = null, rows = null;
     var flushP = function () { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
     var flushL = function () { if (list) { out.push('<' + list.t + '>' + list.items.map(function (i) { return '<li>' + inline(i) + '</li>'; }).join('') + '</' + list.t + '>'); list = null; } };
+    var flushT = function () { if (rows) { out.push(table(rows)); rows = null; } };
     String(src == null ? '' : src).replace(/\r/g, '').split('\n').forEach(function (raw) {
       var l = raw.trim(), m;
+      if (fence) { if (/^```/.test(l)) { out.push(chart(fence.kind, fence.title, fence.rows)); fence = null; } else if (l) fence.rows.push(l); return; }
+      if ((m = /^```\s*chart\s*(bar|line)?\s*(.*)$/i.exec(l))) { flushP(); flushL(); flushT(); fence = { kind: (m[1] || 'bar').toLowerCase(), title: m[2].replace(/^["']|["']$/g, ''), rows: [] }; return; }
+      if (/^\|/.test(l)) { flushP(); flushL(); (rows = rows || []).push(l); return; }
+      flushT();
       if (!l) { flushP(); flushL(); return; }
       if ((m = /^(#{2,4})\s+(.+)$/.exec(l))) { flushP(); flushL(); var n = m[1].length; out.push('<h' + n + ' id="' + slugify(m[2]) + '">' + inline(m[2]) + '</h' + n + '>'); return; }
       if ((m = /^[-*]\s+(.+)$/.exec(l))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); return; }
@@ -54,7 +107,8 @@
       }
       flushL(); para.push(l);
     });
-    flushP(); flushL();
+    if (fence) out.push(chart(fence.kind, fence.title, fence.rows));   // forgot the closing ```
+    flushP(); flushL(); flushT();
     return out.join('\n');
   }
   WK.inline = inline;
@@ -110,6 +164,8 @@
       if (t === 'BR') return ' ';
       if (t === 'IMG') {
         if (n.classList.contains('hi')) return '';
+        var px = /^\/bot\/emojis\/rc_([a-z][a-z0-9_]{1,39})\.png$/.exec(n.getAttribute('src') || '');
+        if (px) return ':' + px[1] + ':';
         var s = n.getAttribute('src') || '';
         if (/^\/(?!\/)[A-Za-z0-9_\-.\/]+\.(png|jpe?g|gif|svg|webp)$/.test(s)) return '![' + (n.getAttribute('alt') || '') + '](' + s + ')';
       }
@@ -164,12 +220,14 @@
   WK.toolbar = function (ta, block, changed) {
     var bar = document.createElement('div'); bar.className = 'wk-tools';
     var B = [['B', '**', '**', 'Bold'], ['I', '*', '*', 'Italic'], ['</>', '`', '`', 'Code, like a command'], ['Link', '[', '](/wiki/)', 'Link: [text](/wiki/page)'], ['{{ }}', '{{', '}}', 'A live number from the bot, like {{economy.daily}}']];
-    if (block) B = B.concat([['H2', '## ', '', 'Heading'], ['H3', '### ', '', 'Small heading'], ['• List', '- ', '', 'List'], ['1. List', '1. ', '', 'Numbered list'], ['Tip', '> TIP: ', '', 'A tip box (or > WARNING: / > NOTE:)']]);
+    if (block) B = B.concat([['H2', '## ', '', 'Heading'], ['H3', '### ', '', 'Small heading'], ['• List', '- ', '', 'List'], ['1. List', '1. ', '', 'Numbered list'], ['Tip', '> TIP: ', '', 'A tip box (or > WARNING: / > NOTE:)'],
+      ['Table', '| Name | Value |\n|---|---|\n| First | 10 |\n| Second | 20 |', '\n', 'A table: | between cells, the |---| row makes the first row the heading'],
+      ['Chart', '```chart bar Your title\nFirst: 10\nSecond: 20\n', '```\n', 'A bar chart, one "label: number" per line (write chart line for a line chart)']]);
     B.forEach(function (b) {
       var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = b[0]; btn.title = b[3];
       btn.addEventListener('click', function () {
         var a = ta.selectionStart, z = ta.selectionEnd, v = ta.value, sel = v.slice(a, z);
-        var line = block && /^(##|###|- |1\. |> )/.test(b[1]);
+        var line = block && /^(##|###|- |1\. |> |\| |```)/.test(b[1]);
         var pre = line && a > 0 && v.charAt(a - 1) !== '\n' ? '\n' + b[1] : b[1];
         ta.value = v.slice(0, a) + pre + sel + b[2] + v.slice(z);
         var at = a + pre.length + sel.length;
@@ -178,9 +236,40 @@
       });
       bar.appendChild(btn);
     });
+    // the emoji picker: every pixel emoji the bot has
+    var eb = document.createElement('button'); eb.type = 'button'; eb.textContent = ':) Emoji'; eb.title = 'The bot\'s pixel emojis, written :name:';
+    bar.appendChild(eb);
+    var pick = null;
+    eb.addEventListener('click', function () {
+      if (pick) { pick.remove(); pick = null; return; }
+      pick = document.createElement('div'); pick.className = 'wk-pick';
+      pick.innerHTML = '<input class="wk-field" placeholder="Find an emoji: fish, polygon, chuck…" aria-label="Find an emoji"><div class="wk-emos">Loading…</div>';
+      bar.insertAdjacentElement('afterend', pick);
+      var box = pick.querySelector('.wk-emos'), find = pick.querySelector('input');
+      emojiList().then(function (names) {
+        var draw = function () {
+          var q = find.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+          box.innerHTML = names.filter(function (n) { return !q || n.indexOf(q) >= 0; }).slice(0, 160).map(function (n) {
+            return '<button type="button" data-n="' + n + '" title=":' + n + ':"><img class="px" src="/bot/emojis/rc_' + n + '.png" alt="" loading="lazy"></button>';
+          }).join('') || '<span>No emoji by that name.</span>';
+        };
+        find.addEventListener('input', draw); draw(); find.focus();
+      });
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-n]'); if (!b) return;
+        var a = ta.selectionStart, t = ':' + b.getAttribute('data-n') + ':';
+        ta.value = ta.value.slice(0, a) + t + ta.value.slice(ta.selectionEnd);
+        ta.setSelectionRange(a + t.length, a + t.length); ta.focus(); if (changed) changed();
+      });
+    });
     ta.parentNode.insertBefore(bar, ta);
     return bar;
   };
+
+  var emojis = null;
+  function emojiList() {
+    return emojis || (emojis = fetch('/wiki/data.json').then(function (r) { return r.json(); }).then(function (D) { return (D.emojis || []).slice().sort(); }).catch(function () { return []; }));
+  }
 
   // ------------------------------------------------------------------ talking to the Worker
   WK.token = function () {
@@ -229,7 +318,7 @@
 
   // contributors get the editor (it checks their role first); logged out, the hub offers a login
   if (WK.token()) {
-    var s = document.createElement('script'); s.src = '/wiki/edit.js?v=2'; s.defer = true; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/wiki/edit.js?v=3'; s.defer = true; document.head.appendChild(s);
   } else {
     var offer = function () {
       RPHub.add('<a href="#">Log in to edit the wiki</a>').querySelector('a').addEventListener('click', function (e) {
