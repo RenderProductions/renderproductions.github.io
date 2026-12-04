@@ -1,4 +1,4 @@
-// The Community Hub: the floating panel from the old Varandia fandom wiki, brought to the site.
+// The Community Hub: the floating panel from the old Varandia fandom wiki, brought to the site in its style.
 // Loaded on every public page by rv.js. Drag it by the header; click the header to fold it.
 // Where it sits and whether it's folded are remembered in this browser (localStorage "rp_hub").
 // Left off full-screen pages (games, the map, the Activity, Render Face, the sheet) and the backstage.
@@ -19,49 +19,47 @@
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var small = window.innerWidth < 700;
 
-  var font = document.createElement('link');
-  font.rel = 'stylesheet';
-  font.href = 'https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap';
-  document.head.appendChild(font);
-
+  // Looks like the site's own panels and takes each page's accent (var(--bright) and friends from style.css).
   var css = document.createElement('style');
   css.textContent =
-    '#rpHub{position:fixed;z-index:998;width:320px;max-width:calc(100vw - 16px);color:#fff;border:3px solid #D9B55D;border-radius:18px;overflow:hidden;' +
-      'background:linear-gradient(145deg,rgba(10,26,47,.95) 0%,rgba(15,35,60,.92) 50%,rgba(10,26,47,.95) 100%);' +
-      '-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);font-family:"Courier Prime",var(--mono,monospace);' +
-      'box-shadow:0 0 12px #D9B55D;transition:box-shadow .25s ease,border-color .25s ease;' +
-      (still ? '' : 'animation:hubFadeIn .6s ease-out,hubBorderGlow 4s ease-in-out .6s infinite;') + '}' +
-    '#rpHub.hot{box-shadow:0 0 18px 4px #FFF2B0;border-color:#FFF2B0;animation:none}' +
-    '#rpHub.drag{transition:none;opacity:.97}' +
-    '#rpHub .hub-head{all:unset;box-sizing:border-box;display:block;width:100%;position:relative;overflow:hidden;padding:14px;text-align:center;cursor:grab;' +
-      'background:linear-gradient(135deg,rgba(217,181,93,.25) 0%,rgba(217,181,93,.08) 100%);border-bottom:2px solid #D9B55D;' +
-      'color:#FFF2B0;font-family:inherit;font-weight:700;font-size:16px;letter-spacing:.5px;user-select:none;-webkit-user-select:none;touch-action:none}' +
+    '#rpHub{--hb:var(--bright,#ffe600);--hl:var(--line-strong,rgba(255,230,0,.45));position:fixed;z-index:998;width:240px;max-width:calc(100vw - 16px);' +
+      'background:var(--panel,#090e1a);border:1px solid var(--hl);color:var(--grey,#8a93ab);font-family:var(--mono,monospace);font-size:12px;' +
+      'box-shadow:0 10px 30px rgba(0,0,0,.55);transition:box-shadow .25s ease,border-color .25s ease;' +
+      (still ? '' : 'animation:hubIn .4s ease-out;') + '}' +
+    '#rpHub:before,#rpHub:after{content:"";position:absolute;width:10px;height:10px;border:0 solid var(--hb);pointer-events:none;z-index:2}' +
+    '#rpHub:before{top:-1px;left:-1px;border-width:2px 0 0 2px}' +
+    '#rpHub:after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}' +
+    '#rpHub.hot{border-color:var(--hb);box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 14px rgba(var(--accent-rgb,255,230,0),.35)}' +
+    '#rpHub.drag{transition:none}' +
+    '#rpHub .hub-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;position:relative;overflow:hidden;padding:5px 10px;cursor:grab;' +
+      'background:var(--panel-2,#0d1322);border-bottom:1px solid var(--line,rgba(255,230,0,.2));color:var(--hb);font-family:var(--display,monospace);font-size:19px;letter-spacing:1px;' +
+      'user-select:none;-webkit-user-select:none;touch-action:none}' +
     '#rpHub.drag .hub-head{cursor:grabbing}' +
-    '#rpHub .hub-head:focus-visible{outline:2px solid #FFF2B0;outline-offset:-4px}' +
-    '#rpHub .hub-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(255,242,176,.15) 50%,transparent 100%);background-size:200% 100%;' +
-      (still ? '' : 'animation:hubShimmer 3s linear infinite') + '}' +
+    '#rpHub .hub-head:focus-visible{outline:1px solid var(--hb);outline-offset:-3px}' +
+    '#rpHub .hub-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(var(--accent-rgb,255,230,0),.10) 50%,transparent 100%);background-size:200% 100%;' +
+      (still ? '' : 'animation:hubShimmer 4s linear infinite') + '}' +
     '#rpHub .hub-head span{position:relative;z-index:1}' +
-    '#rpHub .hub-fold{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.7;transition:transform .25s ease}' +
+    '#rpHub .hub-fold{margin-left:auto;font-family:var(--mono,monospace);font-size:10px;color:var(--grey,#8a93ab);transition:transform .2s ease}' +
     '#rpHub.closed .hub-head{border-bottom-color:transparent}' +
-    '#rpHub.closed .hub-fold{transform:translateY(-50%) rotate(-90deg)}' +
+    '#rpHub.closed .hub-fold{transform:rotate(-90deg)}' +
     '#rpHub.closed .hub-body{display:none}' +
-    '#rpHub .hub-time{text-align:center;font-weight:700;color:#FFF2B0;margin:12px 0;font-size:14px;letter-spacing:.5px;text-shadow:0 2px 4px rgba(0,0,0,.5);' +
-      (still ? '' : 'animation:hubStatPulse 3s ease-in-out infinite') + '}' +
-    '#rpHub .hub-content{max-height:280px;overflow-y:auto;padding:12px 16px;scrollbar-color:#D9B55D rgba(0,51,68,.4);scrollbar-width:thin}' +
-    '#rpHub .hub-stats{background:linear-gradient(135deg,rgba(217,181,93,.12),rgba(217,181,93,.05));border-left:3px solid #D9B55D;padding:10px 12px;margin-bottom:14px;border-radius:8px;box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}' +
-    '#rpHub .hub-stats p{margin:6px 0;color:#FFF2B0;font-size:14px;line-height:1.6}' +
-    '#rpHub .hub-stats b{color:#FFF2B0}' +
-    '#rpHub .hub-stats i{font-style:normal;color:#D9B55D;display:inline-block;width:1.6em}' +
-    '#rpHub h4{color:#D9B55D;font-family:inherit;font-weight:700;font-size:15px;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid rgba(217,181,93,.3);letter-spacing:0;text-transform:none}' +
-    '#rpHub ul{margin:8px 0 14px;padding-left:20px;list-style:none}' +
-    '#rpHub li{margin:6px 0;color:#E8E8E8;font-size:14px;padding-left:18px;position:relative}' +
-    '#rpHub li:before{content:"\\25B8";position:absolute;left:0;color:#D9B55D}' +
-    '#rpHub a{color:#FFF2B0;text-decoration:none;border-bottom:1px dotted rgba(255,242,176,.4)}' +
-    '#rpHub a:hover{color:#fff;border-bottom-color:#fff}' +
-    '@keyframes hubFadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
-    '@keyframes hubBorderGlow{0%,100%{box-shadow:0 0 12px #D9B55D}50%{box-shadow:0 0 20px 2px rgba(217,181,93,.85)}}' +
+    '#rpHub .hub-time{margin:0;padding:6px 10px;font-size:11px;color:var(--lime,#d4bc00);border-bottom:1px dotted var(--line,rgba(255,230,0,.2));letter-spacing:.3px}' +
+    '#rpHub .hub-content{max-height:240px;overflow-y:auto;padding:8px 10px;scrollbar-color:var(--dim,#a08c00) transparent;scrollbar-width:thin}' +
+    '#rpHub .hub-stats{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:10px}' +
+    '#rpHub .hub-stats p{margin:0;padding:4px 6px;border:1px solid var(--line,rgba(255,230,0,.2));line-height:1.25}' +
+    '#rpHub .hub-stats b{display:block;color:var(--hb);font-family:var(--display,monospace);font-weight:400;font-size:20px;line-height:1}' +
+    '#rpHub .hub-stats a{font-size:10px;letter-spacing:.5px;text-transform:uppercase}' +
+    '#rpHub h4{margin:0 0 4px;color:var(--grey,#8a93ab);font-family:inherit;font-weight:500;font-size:10px;letter-spacing:1px;text-transform:uppercase}' +
+    '#rpHub ul{margin:0 0 10px;padding:0;list-style:none}' +
+    '#rpHub ul:last-child{margin-bottom:0}' +
+    '#rpHub li{margin:3px 0;padding-left:12px;position:relative;line-height:1.4}' +
+    '#rpHub li:before{content:"\\25B8";position:absolute;left:0;color:var(--hb)}' +
+    '#rpHub a{color:var(--hb);text-decoration:none}' +
+    '#rpHub a:hover{text-decoration:underline}' +
+    '#rpHub .hub-stats a{color:var(--grey,#8a93ab)}' +
+    '#rpHub .hub-stats a:hover{color:var(--hb)}' +
+    '@keyframes hubIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}' +
     '@keyframes hubShimmer{from{background-position:200% 0}to{background-position:-200% 0}}' +
-    '@keyframes hubStatPulse{0%,100%{opacity:1}50%{opacity:.75}}' +
     '@media print{#rpHub{display:none}}';
   document.head.appendChild(css);
 
@@ -70,19 +68,19 @@
   hub.setAttribute('aria-label', 'Community Hub');
   hub.innerHTML =
     '<button type="button" class="hub-head" aria-expanded="true" aria-controls="rpHubBody">' +
-      '<div class="hub-shine"></div><span>&#9776; Community Hub</span><span class="hub-fold" aria-hidden="true">&#9662;</span></button>' +
+      '<div class="hub-shine"></div><span>&#9776; COMMUNITY HUB</span><span class="hub-fold" aria-hidden="true">&#9662;</span></button>' +
     '<div class="hub-body" id="rpHubBody">' +
       '<p class="hub-time" aria-live="off">Loading...</p>' +
       '<div class="hub-content">' +
         '<div class="hub-stats">' +
-          '<p><i>&#128196;</i><b data-k="pages">…</b> <a href="/wiki/">wiki pages</a></p>' +
-          '<p><i>&#128240;</i><b data-k="updates">…</b> <a href="/patch-notes/">updates</a></p>' +
-          '<p><i>&#127760;</i><b data-k="servers">…</b> <a href="/bot/">servers</a></p>' +
-          '<p><i>&#128101;</i><b data-k="players">…</b> <a href="/profile/">players</a></p>' +
+          '<p><b data-k="pages">…</b><a href="/wiki/">Wiki pages</a></p>' +
+          '<p><b data-k="updates">…</b><a href="/patch-notes/">Updates</a></p>' +
+          '<p><b data-k="servers">…</b><a href="/bot/">Servers</a></p>' +
+          '<p><b data-k="players">…</b><a href="/profile/">Players</a></p>' +
         '</div>' +
-        '<h4>&#128296; Got an idea?</h4>' +
+        '<h4>Got an idea?</h4>' +
         '<ul><li><a href="/discord/">Join The Render Room</a></li><li>Post it in the suggestions forum!</li></ul>' +
-        '<h4>&#128279; Helpful Links:</h4>' +
+        '<h4>Helpful links</h4>' +
         '<ul><li><a href="/wiki/first-day/">Your first day</a></li><li><a href="/patch-notes/">Patch Notes</a></li>' +
           '<li><a href="/wiki/" data-random>Random Page</a></li></ul>' +
       '</div>' +
@@ -101,7 +99,7 @@
     hub.style.top = y + 'px';
     return { x: x, y: y };
   }
-  function home() { place(window.innerWidth - hub.offsetWidth - 24, window.innerHeight - hub.offsetHeight - 24); }
+  function home() { place(window.innerWidth - hub.offsetWidth - 16, window.innerHeight - hub.offsetHeight - 16); }
 
   // ---- folding ----
   var stats = false;
