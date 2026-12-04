@@ -22,6 +22,22 @@
   .cp-form .wk-prev { min-height: 360px; }
   .cp-msg { margin: 12px 0 0; color: var(--grey); }
   .cp-by { color: var(--grey); font-size: 13px; }
+  .cm { margin-top: 34px; }
+  .cm-item { display: flex; gap: 12px; padding: 12px 0; border-top: 1px dotted var(--line); }
+  .cm-item:first-child { border-top: 0; }
+  .cm-av { flex: none; width: 36px; height: 36px; border: 1px solid var(--line-2); background: var(--card-2); display: grid; place-items: center; color: var(--accent); font: 22px var(--display); overflow: hidden; }
+  .cm-av img { width: 100%; height: 100%; display: block; }
+  .cm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+  .cm-head a.nm { color: var(--head); font-weight: 600; }
+  .cm-head time { color: var(--grey); }
+  .cm-del { margin-left: auto; font: 12px var(--mono); color: var(--grey); background: none; border: 0; cursor: pointer; padding: 0; }
+  .cm-del:hover, .cm-del.sure { color: #ff8a8a; }
+  .cm-body { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .cm-form { margin-top: 14px; }
+  .cm-form textarea { width: 100%; min-height: 90px; resize: vertical; }
+  .cm-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .cm-foot small { color: var(--grey); margin-right: auto; }
+  .cm-empty { color: var(--grey); }
 </style>
 </head>
 <body>
@@ -34,7 +50,7 @@
 </div>
 <footer class="foot"><span>Render Productions · the Wiki</span><span>Community pages are written by players with the Wiki Contributor role and approved before they go up.</span></footer>
 </div>
-<script src="/wiki/wk.js?v=7"></script>
+<script src="/wiki/wk.js?v=8"></script>
 <script src="/wiki/wiki.js"></script>
 <script>
 // /wiki/community/            every community page
@@ -83,6 +99,64 @@
       $('toc').innerHTML = '<div class="lbl">On this page</div>' + Array.prototype.map.call(heads, function (h) { return '<a href="#' + h.id + '">' + esc(h.textContent) + '</a>'; }).join('');
     }
     isContributor(function (me) { if (me && me.contributor) $('editlink').innerHTML = '<a href="?edit=' + slug + '">&#9998; Rewrite this page</a>'; });
+    comments(slug);
+  }
+
+  // ---- comments: anyone logged in can post; your own (or, for the Wiki Owner, any) can be deleted
+  function comments(slug) {
+    var sec = document.createElement('section'); sec.className = 'cm'; sec.setAttribute('aria-labelledby', 'comments');
+    sec.innerHTML = '<h2 id="comments">Comments</h2><div class="cm-list"><p class="cm-empty">Loading…</p></div><div class="cm-form"></div>';
+    body.insertBefore(sec, body.querySelector('.pager'));
+    if (!$('toc').hidden) $('toc').insertAdjacentHTML('beforeend', '<a href="#comments">Comments</a>');
+    var list = [], owner = false, me = null;
+    try { me = JSON.parse(localStorage.getItem('rv_me')); } catch (e) {}
+    var when = function (t) { return new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+    var draw = function () {
+      var box = sec.querySelector('.cm-list');
+      sec.querySelector('h2').textContent = list.length ? 'Comments (' + list.length + ')' : 'Comments';
+      if (!list.length) { box.innerHTML = '<p class="cm-empty">No comments yet. Say something nice!</p>'; return; }
+      box.innerHTML = list.map(function (c) {
+        var mine = me && me.id === c.user_id;
+        return '<div class="cm-item" data-id="' + c.id + '"><span class="cm-av">' + (c.avatar ? '<img src="' + esc(c.avatar) + '" alt="" loading="lazy">' : esc(String(c.username || '?').charAt(0).toUpperCase())) + '</span>' +
+          '<div style="flex:1;min-width:0"><div class="cm-head"><a class="nm" href="/profile/?id=' + encodeURIComponent(c.user_id) + '">' + esc(c.username || 'Someone') + '</a><time>' + when(c.created) + '</time>' +
+          (mine || owner ? '<button class="cm-del" type="button">Delete</button>' : '') + '</div>' +
+          '<p class="cm-body">' + String(c.body).split('\n').map(function (l) { return WK.inline(l); }).join('<br>') + '</p></div></div>';
+      }).join('');
+      WK.fill(box);
+    };
+    sec.querySelector('.cm-list').addEventListener('click', function (e) {
+      var b = e.target.closest('.cm-del'); if (!b) return;
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete it?'; return; }
+      var id = Number(b.closest('.cm-item').getAttribute('data-id'));
+      b.textContent = 'Deleting…';
+      WK.api('/api/wiki/comment/delete', { id: id }).then(function () { list = list.filter(function (c) { return c.id !== id; }); draw(); })
+        .catch(function (err) { b.textContent = err.message; });
+    });
+    fetch(WK.API + '/api/wiki/comments?p=' + encodeURIComponent(slug)).then(function (r) { return r.json(); })
+      .then(function (d) { list = d.comments || []; draw(); })
+      .catch(function () { sec.querySelector('.cm-list').innerHTML = '<p class="cm-empty">Comments didn\'t load. Refresh to try again.</p>'; });
+    isContributor(function (m) { owner = !!(m && m.owner); if (list.length) draw(); });
+
+    var form = sec.querySelector('.cm-form');
+    if (!WK.token()) {
+      form.innerHTML = '<a class="wk-btn" href="#">Log in with Discord to comment</a>';
+      form.firstChild.onclick = function (e) { e.preventDefault(); if (window.RV) RV.login(); else location.href = '/profile/'; };
+      return;
+    }
+    form.innerHTML = '<div><textarea class="wk-field" maxlength="1000" placeholder="Add a comment…" aria-label="Your comment"></textarea></div>' +
+      '<div class="cm-foot"><small>0 / 1000</small><button class="wk-btn go" type="button">Post</button></div><p class="cm-empty" data-msg></p>';
+    var ta = form.querySelector('textarea'), count = form.querySelector('small'), post = form.querySelector('.go'), msg = form.querySelector('[data-msg]');
+    var upd = function () { count.textContent = ta.value.length + ' / 1000'; };
+    WK.toolbar(ta, false, upd);
+    ta.addEventListener('input', upd);
+    post.addEventListener('click', function () {
+      if (!ta.value.trim()) return;
+      post.disabled = true; msg.textContent = '';
+      WK.api('/api/wiki/comment', { slug: slug, body: ta.value })
+        .then(function (d) { list.push(d.comment); draw(); ta.value = ''; upd(); })
+        .catch(function (err) { msg.textContent = err.message; })
+        .then(function () { post.disabled = false; });
+    });
   }
 
   function editor(slug, pages) {

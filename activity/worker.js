@@ -139,7 +139,7 @@ async function user(req) {
   const r = await fetch(`${DISCORD}/users/@me`, { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) return null;
   const u = await r.json();
-  const out = { id: u.id, username: u.global_name || u.username };
+  const out = { id: u.id, username: u.global_name || u.username, avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64` : null };
   who.set(token, { user: out, until: Date.now() + 60_000 });
   if (who.size > 500) who.clear();
   return out;
@@ -374,7 +374,9 @@ async function wSetup(env) {
     env.DB.prepare('CREATE INDEX IF NOT EXISTS wiki_subs_status ON wiki_subs (status, id)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS wiki_subs_user ON wiki_subs (user_id, id)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_live (slug TEXT NOT NULL, key TEXT NOT NULL, md TEXT NOT NULL, title TEXT, by_name TEXT, at INTEGER NOT NULL, PRIMARY KEY (slug, key))'),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_roles (user_id TEXT PRIMARY KEY, contributor INTEGER NOT NULL, owner INTEGER NOT NULL, at INTEGER NOT NULL)')
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_roles (user_id TEXT PRIMARY KEY, contributor INTEGER NOT NULL, owner INTEGER NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS wiki_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL, user_id TEXT NOT NULL, username TEXT, avatar TEXT, body TEXT NOT NULL, created INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS wiki_comments_page ON wiki_comments (slug, deleted, id)')
   ]);
   wReady = true;
 }
@@ -411,8 +413,41 @@ async function wikiBundle(env) {
 const oneLine = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
 
 async function wiki(req, env, path, out) {
+  // Comments on community pages: anyone can read them; anyone logged in can post (they go up right away).
+  // People delete their own; Wiki Owners delete any.
+  if (path === '/api/wiki/comments' && req.method === 'GET') {
+    await wSetup(env);
+    const slug = new URL(req.url).searchParams.get('p') || '';
+    if (!WIKI_SLUG.test(slug)) return out({ comments: [] });
+    const { results = [] } = await env.DB.prepare('SELECT id, user_id, username, avatar, body, created FROM wiki_comments WHERE slug = ? AND deleted = 0 ORDER BY id LIMIT 300').bind(slug).all();
+    return out({ comments: results });
+  }
   const u = await user(req);
   if (!u) return out({ error: 'Log in with Discord first.' }, 401);
+  if (path === '/api/wiki/comment' && req.method === 'POST') {
+    await wSetup(env);
+    const b = await req.json().catch(() => ({}));
+    const slug = String(b.slug || ''), body = String(b.body == null ? '' : b.body).replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim();
+    if (!WIKI_SLUG.test(slug) || !(await env.DB.prepare("SELECT 1 FROM wiki_live WHERE slug = ? AND key = ''").bind(slug).first())) return out({ error: 'That page is gone.' }, 404);
+    if (!body) return out({ error: 'Write something first.' }, 400);
+    if (body.length > 1000) return out({ error: 'Comments can be 1,000 characters at most.' }, 400);
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM wiki_comments WHERE user_id = ? AND created > ?').bind(u.id, Date.now() - 10 * 60_000).first();
+    if (recent && recent.n >= 5) return out({ error: 'Easy there! Five comments every ten minutes.' }, 429);
+    const r = await env.DB.prepare('INSERT INTO wiki_comments (slug, user_id, username, avatar, body, created) VALUES (?, ?, ?, ?, ?, ?)').bind(slug, u.id, u.username, u.avatar || null, body, Date.now()).run();
+    return out({ ok: true, comment: { id: r.meta.last_row_id, user_id: u.id, username: u.username, avatar: u.avatar || null, body, created: Date.now() } });
+  }
+  if (path === '/api/wiki/comment/delete' && req.method === 'POST') {
+    await wSetup(env);
+    const b = await req.json().catch(() => ({}));
+    const c = await env.DB.prepare('SELECT id, user_id FROM wiki_comments WHERE id = ? AND deleted = 0').bind(Number(b.id) || 0).first();
+    if (!c) return out({ ok: true });
+    if (c.user_id !== u.id) {
+      const role = await wikiRole(env, u);
+      if (!role || !role.owner) return out({ error: 'You can only delete your own comments.' }, 403);
+    }
+    await env.DB.prepare('UPDATE wiki_comments SET deleted = 1 WHERE id = ?').bind(c.id).run();
+    return out({ ok: true });
+  }
   const role = await wikiRole(env, u);
   if (!role) return out({ error: "Couldn't check your roles: the bot is offline. Try again in a bit." }, 503);
   const post = req.method === 'POST';

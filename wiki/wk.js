@@ -15,6 +15,7 @@
   'use strict';
   var API = 'https://rend-conomy.lowrendergaming.workers.dev';
   var WK = window.WK = window.WK || {};
+  WK.API = API;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   WK.esc = esc;
 
