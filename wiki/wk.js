@@ -80,12 +80,15 @@
     var cells = function (l) { return l.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); }); };
     var head = rows.length > 1 && /^\|?\s*:?-{2,}/.test(rows[1]) ? cells(rows[0]) : null;
     var body = rows.slice(head ? 2 : 0).map(cells);
-    var td = function (c, tag) { return '<' + tag + (/^[⬡$-]?[\d,.]+%?$/.test(c) ? ' class="n"' : '') + (tag === 'th' ? ' scope="col"' : '') + '>' + inline(c) + '</' + tag + '>'; };
-    return '<div class="tbl"><table>' + (head ? '<thead><tr>' + head.map(function (c) { return td(c, 'th'); }).join('') + '</tr></thead>' : '') +
-      '<tbody>' + body.map(function (r) { return '<tr>' + r.map(function (c) { return td(c, 'td'); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    var isNum = function (c) { return /^[⬡$-]?[\d,.]+%?$/.test(c); };
+    var td = function (c, tag, n) { return '<' + tag + (n ? ' class="n"' : '') + (tag === 'th' ? ' scope="col"' : '') + '>' + inline(c) + '</' + tag + '>'; };
+    // a heading lines up with its column when every cell under it is a number
+    var numCol = function (i) { return body.length && body.every(function (r) { return r[i] === undefined || r[i] === '' || isNum(r[i]); }); };
+    return '<div class="tbl"><table>' + (head ? '<thead><tr>' + head.map(function (c, i) { return td(c, 'th', numCol(i)); }).join('') + '</tr></thead>' : '') +
+      '<tbody>' + body.map(function (r) { return '<tr>' + r.map(function (c) { return td(c, 'td', isNum(c)); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }
   function md(src) {
-    var out = [], para = [], list = null, fence = null, rows = null, quote = null;
+    var out = [], para = [], list = null, fence = null, rows = null, quote = null, code = null;
     var flushP = function () { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
     var flushL = function () { if (list) { out.push('<' + list.t + '>' + list.items.map(function (i) { return '<li>' + inline(i) + '</li>'; }).join('') + '</' + list.t + '>'); list = null; } };
     var flushT = function () { if (rows) { out.push(table(rows)); rows = null; } };
@@ -98,7 +101,10 @@
     };
     String(src == null ? '' : src).replace(/\r/g, '').split('\n').forEach(function (raw) {
       var l = raw.trim(), m;
+      // a code block shows text exactly as typed: ``` or ~~~ on their own lines (use ~~~ to show a chart's ```)
+      if (code) { if (l === code.mark) { out.push('<pre class="wk-code"><code>' + esc(code.lines.join('\n')) + '</code></pre>'); code = null; } else code.lines.push(raw.replace(/\s+$/, '')); return; }
       if (fence) { if (/^```/.test(l)) { out.push(chart(fence.kind, fence.title, fence.rows)); fence = null; } else if (l) fence.rows.push(l); return; }
+      if ((m = /^(```|~~~)\s*(text|code)?$/i.exec(l))) { flushP(); flushL(); flushT(); flushQ(); code = { mark: m[1], lines: [] }; return; }
       if ((m = /^```\s*chart\s*(bar|line)?\s*(.*)$/i.exec(l))) { flushP(); flushL(); flushT(); fence = { kind: (m[1] || 'bar').toLowerCase(), title: m[2].replace(/^["']|["']$/g, ''), rows: [] }; return; }
       if (/^\|/.test(l)) { flushP(); flushL(); flushQ(); (rows = rows || []).push(l); return; }
       flushT();
@@ -123,6 +129,7 @@
       flushL(); para.push(l);
     });
     if (fence) out.push(chart(fence.kind, fence.title, fence.rows));   // forgot the closing ```
+    if (code) out.push('<pre class="wk-code"><code>' + esc(code.lines.join('\n')) + '</code></pre>');
     flushP(); flushL(); flushT(); flushQ();
     return out.join('\n');
   }
@@ -235,14 +242,14 @@
   WK.toolbar = function (ta, block, changed) {
     var bar = document.createElement('div'); bar.className = 'wk-tools';
     var B = [['B', '**', '**', 'Bold'], ['I', '*', '*', 'Italic'], ['</>', '`', '`', 'Code, like a command'], ['Link', '[', '](/wiki/)', 'Link: [text](/wiki/page)'], ['{{ }}', '{{', '}}', 'A live number from the bot, like {{economy.daily}}']];
-    if (block) B = B.concat([['H2', '## ', '', 'Heading'], ['H3', '### ', '', 'Small heading'], ['• List', '- ', '', 'List'], ['1. List', '1. ', '', 'Numbered list'], ['Quote', '> ', '', 'A quote: > on each line, and a last line like > — Marquez says who said it'], ['Tip', '> TIP: ', '', 'A tip box (or > WARNING: / > NOTE:)'],
+    if (block) B = B.concat([['H2', '## ', '', 'Heading'], ['H3', '### ', '', 'Small heading'], ['• List', '- ', '', 'List'], ['1. List', '1. ', '', 'Numbered list'], ['Code', '```\n', '\n```\n', 'A code block: shows text exactly as typed (use ~~~ instead of ``` to show a chart)'], ['Quote', '> ', '', 'A quote: > on each line, and a last line like > — Marquez says who said it'], ['Tip', '> TIP: ', '', 'A tip box (or > WARNING: / > NOTE:)'],
       ['Table', '| Name | Value |\n|---|---|\n| First | 10 |\n| Second | 20 |', '\n', 'A table: | between cells, the |---| row makes the first row the heading'],
       ['Chart', '```chart bar Your title\nFirst: 10\nSecond: 20\n', '```\n', 'A bar chart, one "label: number" per line (write chart line for a line chart)']]);
     B.forEach(function (b) {
       var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = b[0]; btn.title = b[3];
       btn.addEventListener('click', function () {
         var a = ta.selectionStart, z = ta.selectionEnd, v = ta.value, sel = v.slice(a, z);
-        var line = block && /^(##|###|- |1\. |> |\| |```)/.test(b[1]);
+        var line = block && /^(##|###|- |1\. |> |\| |```|~~~)/.test(b[1]);
         var pre = line && a > 0 && v.charAt(a - 1) !== '\n' ? '\n' + b[1] : b[1];
         ta.value = v.slice(0, a) + pre + sel + b[2] + v.slice(z);
         var at = a + pre.length + sel.length;
