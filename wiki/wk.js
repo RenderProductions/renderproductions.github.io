@@ -227,8 +227,15 @@
     }).join(''));
   });
 
-  // contributors get the editor (it checks their role first)
+  // contributors get the editor (it checks their role first); logged out, the hub offers a login
   if (WK.token()) {
-    var s = document.createElement('script'); s.src = '/wiki/edit.js?v=1'; s.defer = true; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/wiki/edit.js?v=2'; s.defer = true; document.head.appendChild(s);
+  } else {
+    var offer = function () {
+      RPHub.add('<a href="#">Log in to edit the wiki</a>').querySelector('a').addEventListener('click', function (e) {
+        e.preventDefault(); if (window.RV && RV.login) RV.login(); else location.href = '/profile/';
+      });
+    };
+    if (window.RPHub) offer(); else document.addEventListener('rphub', offer, { once: true });
   }
 })();

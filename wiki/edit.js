@@ -25,6 +25,15 @@
   }).catch(function (e) {   // not logged in any more, or the bot is away: no editing this time
     WK.me = { contributor: false, owner: false, error: e.message };
     document.dispatchEvent(new Event('wkme'));
+    // say why in the hub, so it isn't a mystery
+    whenHub(function () {
+      var row = RPHub.add('');
+      row.textContent = /log in/i.test(e.message) ? '' : 'Wiki editing: ' + e.message;
+      if (/log in/i.test(e.message)) {
+        row.innerHTML = '<a href="#">Log in again to edit the wiki</a>';
+        row.querySelector('a').addEventListener('click', function (ev) { ev.preventDefault(); if (window.RV && RV.login) RV.login(); else location.href = '/profile/'; });
+      }
+    });
   });
 
   if (!P) return;
