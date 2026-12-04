@@ -261,3 +261,8 @@ img.wk-emo { width: 22px; height: 22px; vertical-align: -5px; margin: 0 1px; }
 .wk-emos button { padding: 3px; background: none; border: 1px solid transparent; cursor: pointer; }
 .wk-emos button:hover { border-color: var(--accent); background: var(--accent-soft); }
 .wk-emos img { width: 26px; height: 26px; display: block; }
+.wk-quote { margin: 0 0 1.2em; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.wk-quote p { margin: 0; font-style: italic; color: var(--head); }
+.wk-quote cite { display: block; margin-top: 6px; font-style: normal; font-size: 13px; color: var(--grey); }
+.wk-quote cite::before { content: '— '; }
+.wk-quote em { font-style: normal; }

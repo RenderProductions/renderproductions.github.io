@@ -85,30 +85,39 @@
       '<tbody>' + body.map(function (r) { return '<tr>' + r.map(function (c) { return td(c, 'td'); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
   }
   function md(src) {
-    var out = [], para = [], list = null, fence = null, rows = null;
+    var out = [], para = [], list = null, fence = null, rows = null, quote = null;
     var flushP = function () { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
     var flushL = function () { if (list) { out.push('<' + list.t + '>' + list.items.map(function (i) { return '<li>' + inline(i) + '</li>'; }).join('') + '</' + list.t + '>'); list = null; } };
     var flushT = function () { if (rows) { out.push(table(rows)); rows = null; } };
+    // a quote: > lines in a row; a last line starting with — or -- says who said it
+    var flushQ = function () {
+      if (!quote) return;
+      var who = quote.length > 1 && /^(—|--)\s*/.exec(quote[quote.length - 1]) ? quote.pop().replace(/^(—|--)\s*/, '') : '';
+      out.push('<blockquote class="wk-quote"><p>' + quote.map(inline).join('<br>') + '</p>' + (who ? '<cite>' + inline(who) + '</cite>' : '') + '</blockquote>');
+      quote = null;
+    };
     String(src == null ? '' : src).replace(/\r/g, '').split('\n').forEach(function (raw) {
       var l = raw.trim(), m;
       if (fence) { if (/^```/.test(l)) { out.push(chart(fence.kind, fence.title, fence.rows)); fence = null; } else if (l) fence.rows.push(l); return; }
       if ((m = /^```\s*chart\s*(bar|line)?\s*(.*)$/i.exec(l))) { flushP(); flushL(); flushT(); fence = { kind: (m[1] || 'bar').toLowerCase(), title: m[2].replace(/^["']|["']$/g, ''), rows: [] }; return; }
-      if (/^\|/.test(l)) { flushP(); flushL(); (rows = rows || []).push(l); return; }
+      if (/^\|/.test(l)) { flushP(); flushL(); flushQ(); (rows = rows || []).push(l); return; }
       flushT();
+      if ((m = /^>\s?(.*)$/.exec(l)) && !/^(TIP|WARNING|NOTE):/i.test(m[1])) { flushP(); flushL(); (quote = quote || []).push(m[1]); return; }
+      flushQ();
       if (!l) { flushP(); flushL(); return; }
       if ((m = /^(#{2,4})\s+(.+)$/.exec(l))) { flushP(); flushL(); var n = m[1].length; out.push('<h' + n + ' id="' + slugify(m[2]) + '">' + inline(m[2]) + '</h' + n + '>'); return; }
       if ((m = /^[-*]\s+(.+)$/.exec(l))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); return; }
       if ((m = /^\d+[.)]\s+(.+)$/.exec(l))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = { t: 'ol', items: [] }; } list.items.push(m[1]); return; }
       if ((m = /^>\s?(.*)$/.exec(l))) {
         flushP(); flushL();
-        var kind = /^(TIP|WARNING|NOTE):\s*/i.exec(m[1]), label = kind ? kind[1].toUpperCase() : 'NOTE', text = kind ? m[1].slice(kind[0].length) : m[1];
+        var kind = /^(TIP|WARNING|NOTE):\s*/i.exec(m[1]), label = kind[1].toUpperCase(), text = m[1].slice(kind[0].length);
         out.push('<div class="note' + (label === 'TIP' ? ' tip' : label === 'WARNING' ? ' warn' : '') + '"><b>' + label + '</b><span>' + inline(text) + '</span></div>');
         return;
       }
       flushL(); para.push(l);
     });
     if (fence) out.push(chart(fence.kind, fence.title, fence.rows));   // forgot the closing ```
-    flushP(); flushL(); flushT();
+    flushP(); flushL(); flushT(); flushQ();
     return out.join('\n');
   }
   WK.inline = inline;
@@ -220,7 +229,7 @@
   WK.toolbar = function (ta, block, changed) {
     var bar = document.createElement('div'); bar.className = 'wk-tools';
     var B = [['B', '**', '**', 'Bold'], ['I', '*', '*', 'Italic'], ['</>', '`', '`', 'Code, like a command'], ['Link', '[', '](/wiki/)', 'Link: [text](/wiki/page)'], ['{{ }}', '{{', '}}', 'A live number from the bot, like {{economy.daily}}']];
-    if (block) B = B.concat([['H2', '## ', '', 'Heading'], ['H3', '### ', '', 'Small heading'], ['• List', '- ', '', 'List'], ['1. List', '1. ', '', 'Numbered list'], ['Tip', '> TIP: ', '', 'A tip box (or > WARNING: / > NOTE:)'],
+    if (block) B = B.concat([['H2', '## ', '', 'Heading'], ['H3', '### ', '', 'Small heading'], ['• List', '- ', '', 'List'], ['1. List', '1. ', '', 'Numbered list'], ['Quote', '> ', '', 'A quote: > on each line, and a last line like > — Marquez says who said it'], ['Tip', '> TIP: ', '', 'A tip box (or > WARNING: / > NOTE:)'],
       ['Table', '| Name | Value |\n|---|---|\n| First | 10 |\n| Second | 20 |', '\n', 'A table: | between cells, the |---| row makes the first row the heading'],
       ['Chart', '```chart bar Your title\nFirst: 10\nSecond: 20\n', '```\n', 'A bar chart, one "label: number" per line (write chart line for a line chart)']]);
     B.forEach(function (b) {
