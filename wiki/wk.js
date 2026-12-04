@@ -104,6 +104,12 @@
       flushT();
       if ((m = /^>\s?(.*)$/.exec(l)) && !/^(TIP|WARNING|NOTE):/i.test(m[1])) { flushP(); flushL(); (quote = quote || []).push(m[1]); return; }
       flushQ();
+      // a whole line in quotation marks is a quote too:  "We don't do refunds." — Marquez
+      if ((m = /^["“]([^"“”]+)["”]\s*(?:(?:—|--|-)\s*(.+))?$/.exec(l))) {
+        flushP(); flushL();
+        out.push('<blockquote class="wk-quote"><p>' + inline(m[1]) + '</p>' + (m[2] ? '<cite>' + inline(m[2]) + '</cite>' : '') + '</blockquote>');
+        return;
+      }
       if (!l) { flushP(); flushL(); return; }
       if ((m = /^(#{2,4})\s+(.+)$/.exec(l))) { flushP(); flushL(); var n = m[1].length; out.push('<h' + n + ' id="' + slugify(m[2]) + '">' + inline(m[2]) + '</h' + n + '>'); return; }
       if ((m = /^[-*]\s+(.+)$/.exec(l))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); return; }
