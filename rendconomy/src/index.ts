@@ -42,6 +42,7 @@ import { importOnStartup, oldDbFile } from './achievements/import';
 import { runFixes } from './fixes';
 import { addInbox } from './social/inbox';
 import { startWikiBadges } from './site/wikirole';
+import { startCommunityPages } from './site/wikivote';
 
 async function main(): Promise<void> {
   loadEnv();
@@ -249,6 +250,7 @@ async function main(): Promise<void> {
       wiki: config.publish ? startWikiBadges(c, config, () => db.all<{ user_id: string }>('SELECT DISTINCT user_id FROM players').map((r) => r.user_id)) : undefined
     };
     startPublishing(db, config, dir);
+    startCommunityPages();   // community wiki pages can be voted Featured too
     if (config.publish) startProfilesFeed(db, dir);   // live profiles: main bot only, like the data branch
     try {
       const body: unknown[] = slashBody();

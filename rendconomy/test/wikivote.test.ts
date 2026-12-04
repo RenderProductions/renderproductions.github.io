@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { freshDb, eastern } from './helpers';
-import { featured, findPage, tally, vote, wikiPages, wikiSnapshot } from '../src/site/wikivote';
+import { featured, findPage, setCommunityPages, tally, vote, wikiPages, wikiSnapshot } from '../src/site/wikivote';
 import { weekOf } from '../src/city/state';
 import { find } from '../src/commands';
 import { execute } from '../src/discord/router';
@@ -55,4 +55,30 @@ test('r!wiki shows the featured page and takes votes', async () => {
   assert.match(text(await execute(find('wiki')!, ctx(), {})), /1\. Main Street · 1 vote[\s\S]*You voted for Main Street/);
   assert.match(text(await execute(find('wiki')!, ctx(), { action: 'vote', page: 'nope nope' })), /no wiki page called/);
   assert.match(text(await execute(find('wiki')!, ctx(), { action: 'pages' })), /Every wiki page[\s\S]*`fishing`/);
+});
+
+test('Community pages can be voted Featured, and never take an official page\'s name', () => {
+  setCommunityPages({ pages: {
+    'fishing-spots-ranked': { title: 'Fishing Spots Ranked', md: '## The best\n1. The pier :fish_bass:' },
+    'fishing': { title: 'My Fishing Notes', md: 'Mine.' },
+    'Bad Slug': { title: 'x', md: 'x' }
+  } });
+  try {
+    const pages = wikiPages();
+    const spots = pages.find((p) => p.slug === 'c:fishing-spots-ranked')!;
+    assert.equal(spots.section, 'Community');
+    assert.equal(spots.url, 'https://renderproductions.github.io/wiki/community/?p=fishing-spots-ranked');
+    assert.equal(spots.summary, 'The best 1. The pier');
+    assert.ok(!pages.some((p) => p.title === 'x'), 'a bad slug is skipped');
+    assert.equal(findPage('fishing spots ranked', pages)?.slug, 'c:fishing-spots-ranked');
+    assert.equal(findPage('fishing-spots-ranked', pages)?.slug, 'c:fishing-spots-ranked');
+    assert.equal(findPage('fishing', pages)?.slug, 'fishing', 'the official page wins its own name');
+    assert.equal(findPage('c:fishing', pages)?.slug, 'c:fishing', 'c:<name> means the community one');
+    assert.equal(findPage('my fishing notes', pages)?.slug, 'c:fishing');
+    const db = freshDb();
+    const mon = eastern('2026-11-23T12:00', -5), nextMon = eastern('2026-11-30T12:00', -5);
+    vote(db, A, spots, mon); vote(db, B, spots, mon + 1);
+    const f = featured(db, nextMon, pages)!;
+    assert.equal(f.page.slug, 'c:fishing-spots-ranked'); assert.equal(f.by, 'vote');
+  } finally { setCommunityPages(null); }
 });

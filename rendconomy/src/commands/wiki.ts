@@ -26,7 +26,9 @@ export const wiki: Command = {
     const nextWeek = easternAt(weekOf(ctx.now + 7 * DAY), 0);
     if (v === 'pages' || v === 'list') {
       const by = new Map<string, string[]>();
-      for (const p of pages) by.set(p.section, [...(by.get(p.section) ?? []), `\`${p.slug}\``]);
+      const taken = new Set(pages.filter((p) => !p.slug.startsWith('c:')).map((p) => p.slug));
+      // community pages show their own name, unless an official page has it too
+      for (const p of pages) { const s = p.slug.startsWith('c:') && !taken.has(p.slug.slice(2)) ? p.slug.slice(2) : p.slug; by.set(p.section, [...(by.get(p.section) ?? []), `\`${s}\``]); }
       return { embeds: [embed('general', '📖 Every wiki page', [...[...by].map(([s, l]) => `**${s}:** ${l.join(' ')}`), '', `-# Vote with \`${P}wiki vote <page>\`.`])] };
     }
     if (v === 'vote') {

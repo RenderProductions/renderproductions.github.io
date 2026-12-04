@@ -280,6 +280,14 @@
     pages = {};
     list.forEach(function (e) { var m = /^\/wiki\/([a-z0-9-]+)\/$/.exec(e.url); if (m) pages[m[1]] = e; });
     draw();
+    // community pages can be featured too (the bot calls them c:<slug>)
+    if (window.WK) WK.bundle.then(function (b) {
+      Object.keys(b.pages || {}).forEach(function (slug) {
+        var p = b.pages[slug];
+        pages['c:' + slug] = { title: p.title, url: '/wiki/community/?p=' + slug, icon: '', summary: 'A community page by ' + (p.by || 'a player') + '.' };
+      });
+      draw();
+    });
   }).catch(function () {});
   function hook() { if (window.RV && RV.live) RV.live(function (f) { feed = f; draw(); }); else setTimeout(hook, 300); }
   hook();

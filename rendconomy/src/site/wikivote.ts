@@ -10,9 +10,27 @@ import { weekOf } from '../city/state';
 export const WIKI_INDEX = path.join(__dirname, '..', '..', '..', '..', 'wiki', 'search.json');
 export interface WikiPage { slug: string; title: string; summary: string; section: string; url: string }
 
+// Community pages (written by players, approved on /wiki/review/) live on the Worker, not in the repo. The bot
+// fetches their list every 10 minutes; they vote like any page, as "c:<slug>" so they never clash with an official one.
+let community: WikiPage[] = [];
+export function setCommunityPages(bundle: { pages?: Record<string, { title?: string; md?: string }> } | null): void {
+  community = Object.entries(bundle?.pages ?? {}).filter(([slug, p]) => /^[a-z0-9][a-z0-9-]{0,47}$/.test(slug) && p?.title).map(([slug, p]) => ({
+    slug: `c:${slug}`, title: String(p.title), section: 'Community', url: `https://renderproductions.github.io/wiki/community/?p=${slug}`,
+    summary: String(p.md ?? '').replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, ' ').replace(/[#*`>|_{}\[\]()!-]+|:[a-z][a-z0-9_]+:/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140)
+  }));
+}
+export function startCommunityPages(): void {
+  const url = process.env.ACTIVITY_URL ?? '';
+  if (!url) return;
+  const pull = () => fetch(`${url}/api/wiki`).then((r) => (r.ok ? r.json() : null)).then((b) => { if (b) setCommunityPages(b as Parameters<typeof setCommunityPages>[0]); }).catch(() => { /* next time */ });
+  void pull();
+  setInterval(() => void pull(), 10 * 60_000).unref();
+}
+
 let cached: { file: string; at: number; pages: WikiPage[] } | null = null;
-/** Every wiki page (not its sections), from the wiki's search index. */
-export function wikiPages(file = WIKI_INDEX): WikiPage[] {
+/** Every wiki page (not its sections): the official ones from the wiki's search index, then the community's. */
+export function wikiPages(file = WIKI_INDEX): WikiPage[] { return officialPages(file).concat(community); }
+function officialPages(file: string): WikiPage[] {
   try {
     const at = fs.statSync(file).mtimeMs;
     if (cached && cached.file === file && cached.at === at) return cached.pages;
@@ -26,7 +44,11 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export function findPage(text: string, pages = wikiPages()): WikiPage | undefined {
   const t = norm(text);
   if (!t) return undefined;
-  return pages.find((p) => p.slug === t.replace(/ /g, '-') || norm(p.title) === t) ?? pages.find((p) => t.length >= 3 && (norm(p.title).startsWith(t) || p.slug.startsWith(t.replace(/ /g, '-'))));
+  const want = t.replace(/ /g, '-'), bare = (p: WikiPage) => p.slug.replace(/^c:/, '');
+  // official pages win a tie; "c:<slug>" always means the community page
+  if (/^c\s/.test(t)) { const c = pages.find((p) => p.slug === `c:${want.slice(2)}`); if (c) return c; }
+  return pages.find((p) => p.slug === want || norm(p.title) === t) ?? pages.find((p) => bare(p) === want)
+    ?? pages.find((p) => t.length >= 3 && (norm(p.title).startsWith(t) || bare(p).startsWith(want)));
 }
 
 export function vote(db: Db, userId: string, page: WikiPage, now: number): { changed: boolean } {
