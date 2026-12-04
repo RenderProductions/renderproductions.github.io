@@ -94,7 +94,7 @@
   if (!$$('[data-table], [data-v]').length) return;
   fetch(BASE + 'data.json').then(function (r) { return r.json(); }).then(function (D) {
     var get = function (path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, D); };
-    $$('[data-v]').forEach(function (el) {
+    $$('[data-v]:not([data-v^="live."])').forEach(function (el) {   // live.* numbers are wk.js's (the bot's live feed)
       var v = get(el.getAttribute('data-v')), f = el.getAttribute('data-f');
       el.textContent = f === 'list' ? [].concat(v).join(', ') : f === 'pct' ? pct(v) : f === 'num' ? Number(v).toLocaleString('en-US') : f === 'raw' ? v : poly(v);
     });

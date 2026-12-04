@@ -221,18 +221,24 @@
   WK.put = put;
 
   // ------------------------------------------------------------------ live numbers
-  var data = null;
+  // {{economy.daily}} comes from /wiki/data.json (the game's settings, updated every release);
+  // {{live.prices.BSTG}}, {{live.dividends.BSTG.pct|pct}} ... come from the bot's live feed (updated every 30 seconds).
+  var data = null, liveFeed = null;
   function fill(root) {
     var els = (root || document).querySelectorAll('[data-v]');
     if (!els.length) return Promise.resolve();
+    var needLive = Array.prototype.some.call(els, function (el) { return /^live\./.test(el.getAttribute('data-v')); });
     data = data || fetch('/wiki/data.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
-    return data.then(function (D) {
+    if (needLive) liveFeed = liveFeed || fetch(API + '/api/live', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+    return Promise.all([data, needLive ? liveFeed : null]).then(function (both) {
+      var D = both[0], L = both[1] || {};
       var poly = function (n) { return n == null ? 'varies' : '⬡' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
-      var pct = function (x) { return (Math.round(x * 1000) / 10).toFixed(x * 100 % 1 ? 1 : 0).replace(/\.0$/, '') + '%'; };
+      var pct = function (x) { return (Math.round(x * 10000) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%'; };
       Array.prototype.forEach.call(els, function (el) {
-        var v = el.getAttribute('data-v').split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, D), f = el.getAttribute('data-f');
-        if (v === undefined) { el.textContent = '?'; el.title = 'No live number called ' + el.getAttribute('data-v'); return; }
-        el.textContent = f === 'list' ? [].concat(v).join(', ') : f === 'pct' ? pct(v) : f === 'num' ? Number(v).toLocaleString('en-US') : f === 'raw' ? v : poly(v);
+        var path = el.getAttribute('data-v'), live = /^live\./.test(path);
+        var v = (live ? path.slice(5) : path).split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, live ? L : D), f = el.getAttribute('data-f');
+        if (v === undefined || v === null) { el.textContent = '?'; el.title = 'No ' + (live ? 'live ' : '') + 'number called ' + path; return; }
+        el.textContent = f === 'list' ? [].concat(v).join(', ') : f === 'pct' ? pct(v) : f === 'num' ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : f === 'raw' ? v : poly(v);
       });
     });
   }
@@ -327,6 +333,7 @@
         var live = (b.blocks && b.blocks[slug]) || {};
         WK.page.live = live;
         Object.keys(live).forEach(function (k) { put(WK.page.map, k, live[k]); });
+        if (WK.page.article.querySelector('[data-v^="live."]')) fill(WK.page.article);
       })
     : Promise.resolve();
 

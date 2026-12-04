@@ -253,6 +253,13 @@ export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> 
     at: now,
     market: m ? { status: m.market.status, open: m.market.open, text: m.market.text } : null,
     prices: m?.prices ?? {}, changes: m?.changes ?? {}, statuses: m?.statuses ?? {},
+    // each house company's dividend right now (for the wiki's {{live.dividends.BSTG.pct}} and friends): the base yield a day,
+    // the board's rate on it, the two together, and Polygons a share earns in a day at today's price
+    dividends: Object.fromEntries((m?.companies ?? []).map((c) => {
+      const x = c as unknown as { id: string; yield?: number; divRate?: number; divStatus?: string };
+      const y = Number(x.yield) || 0, rate = Number(x.divRate) || 0, price = Number(m?.prices?.[x.id]) || 0;
+      return [x.id, { yield: y, rate, pct: Math.round(y * rate * 100000) / 100000, perShare: Math.round(price * y * rate * 100) / 100, status: x.divStatus ?? null }];
+    })),
     event: e ? { id: e.id, ticker: e.ticker ?? null, until: e.until, name: EVENTS[e.id!]?.name, emoji: EVENTS[e.id!]?.emoji, text: EVENTS[e.id!]?.desc(e.ticker) } : null,
     reserve: balance(db, RESERVE) / 100,
     // player companies: prices for public ones, treasuries for all (for /rend-conomy/exchange/co/)
