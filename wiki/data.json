@@ -1306,7 +1306,7 @@
    "options": [
     {
      "name": "ticker",
-     "description": "A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire…",
+     "description": "A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire, describe, color…",
      "required": false
     },
     {
@@ -4837,7 +4837,8 @@
    "maxShares": 100,
    "margin": 0.5,
    "fee": 0.01,
-   "call": 0.9
+   "call": 0.9,
+   "playerMax": 40
   },
   "brokers": {
    "cap": 25,
@@ -4907,6 +4908,7 @@
    }
   ],
   "ipoLevel": 3,
+  "blurbMax": 500,
   "listingFee": 2000,
   "totalShares": 1000,
   "float": 400,

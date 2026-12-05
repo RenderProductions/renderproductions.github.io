@@ -201,6 +201,12 @@ function treasuryCap(days) {
   return 0;
 }
 const STRAPPED = ['{n} has to borrow from the Reserve to pay its sellers.', '{n}\'s treasury can\'t cover a sell-off; the Reserve steps in.', 'Sellers drain {n}\'s treasury dry.'];
+// How each (unnamed) CEO leans: `in` scales how much they put in, `out` how tempted they are to cash out.
+const CEO_STYLE = { RRM: { in: 1, out: 0.7 }, NACH: { in: 1, out: 1 }, BLU: { in: 1.3, out: 0.5 }, BNW: { in: 0.8, out: 0.9 }, BSTG: { in: 0.6, out: 1.6 } };
+const CEO_DIP = -0.08;           // down this much over the day: the CEO may buy in to show confidence
+const CEO_RALLY = 0.12;          // up this much: the CEO may take some profit off the table
+const CEO_DIP_IN = ['{n}\'s CEO buys the dip, putting {a} back into the company.', 'Shrugging off the slide, {n}\'s CEO invests {a}.', '"We\'re not going anywhere": {n}\'s CEO puts in {a}.'];
+const CEO_RALLY_OUT = ['{n}\'s CEO takes {a} off the table after the run-up.', 'Riding the rally, {n}\'s CEO cashes out {a}.', '{n}\'s CEO quietly withdraws {a} while the stock is hot.'];
 const CEO_IN = ['{n}\'s CEO puts {a} of their own money into the company.', '{n}\'s CEO invests {a} to steady the books.', 'Confidence move: {n}\'s CEO pours in {a}.'];
 const CEO_OUT = ['{n}\'s CEO cashes out {a}.', '{n}\'s CEO pulls {a} out of the treasury.', 'Eyebrows raised as {n}\'s CEO withdraws {a}.'];
 const LOW = ['{n}\'s treasury is running low.', 'Analysts worry about {n}\'s shrinking cash pile.', '{n} is burning through its treasury.'];
@@ -556,7 +562,7 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, tre
     }
 
     return {
-      c, s, prev, history, times, newsLog,
+      c, s, prev, history, times, newsLog, pushed: scale > 0,
       goal: prev.goal && prev.goal.text ? { index: prev.goal.index, text: prev.goal.text, deadline: prev.goal.deadline } : null,
       lastGoal: Number.isInteger(prev.lastGoal) ? prev.lastGoal : -1,
       nextGoalAt: prev.nextGoalAt || new Date(now + between(0, 2) * HOUR).toISOString(),
@@ -734,17 +740,35 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, tre
           const mv = shove(x, -between(0.01, 0.03), { fair: 0.3, vol: 0.2, health: -0.03 });
           x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'bad', headline: pick(LOW).replace('{n}', c.name), move: mv }));
         } else if (days > RUNWAY_LOW * 3) s.lowWarned = false;
+        const style = CEO_STYLE[c.id] || { in: 1, out: 1 };
+        const dayMove = h.length > 1 ? h[h.length - 1] / h[0] - 1 : 0;
         if (chance(TICK_MS / (CEO_EVERY_DAYS * (CLOSE_HOUR - OPEN_HOUR) * HOUR))) {
           if (days < 5 && s.health > -0.6) {          // a worried CEO tops the treasury up
-            const amt = (REVENUE[c.id] || 0) * between(2, 6);
+            const amt = (REVENUE[c.id] || 0) * between(2, 6) * style.in;
             bank(x, 'invest', amt);
             const mv = shove(x, between(0.02, 0.05), { fair: 0.5, vol: 0.2, health: 0.05 });
             x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'good', headline: pick(CEO_IN).replace('{n}', c.name).replace('{a}', polysText(amt)), move: mv, ceo: 'invest', amount: Math.round(amt) }));
-          } else if (days > 30 && T[c.id] > (REVENUE[c.id] || 0) * 30) {   // an overflowing treasury tempts the CEO
+          } else if (days > 30 / style.out && T[c.id] > (REVENUE[c.id] || 0) * 30 / style.out) {   // an overflowing treasury tempts the CEO
             const amt = T[c.id] * between(0.1, 0.25);
             bank(x, 'withdraw', amt);
             const mv = shove(x, -between(0.02, 0.05), { fair: 0.4, vol: 0.3, health: -0.05 });
             x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'bad', headline: pick(CEO_OUT).replace('{n}', c.name).replace('{a}', polysText(amt)), move: mv, ceo: 'withdraw', amount: Math.round(amt) }));
+          }
+        } else if (!s.ceoReactAt || now - Date.parse(s.ceoReactAt) >= 12 * HOUR) {
+          // Between the extremes, the CEO reacts to the market: buying in on a bad day, cashing out on a great one.
+          const react = TICK_MS / (CEO_EVERY_DAYS * 2 * (CLOSE_HOUR - OPEN_HOUR) * HOUR) * 6;   // a big day makes a move likely within a couple of hours
+          if (dayMove <= CEO_DIP && days >= 5 && s.health > -0.4 && chance(react * style.in)) {
+            s.ceoReactAt = new Date(now).toISOString();
+            const amt = (REVENUE[c.id] || 0) * between(1, 3) * style.in;
+            bank(x, 'invest', amt);
+            const mv = shove(x, between(0.01, 0.04), { fair: 0.5, vol: 0.1, health: 0.04 });
+            x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'good', headline: pick(CEO_DIP_IN).replace('{n}', c.name).replace('{a}', polysText(amt)), move: mv, ceo: 'invest', amount: Math.round(amt) }));
+          } else if (dayMove >= CEO_RALLY && days > 10 && chance(react * style.out)) {
+            s.ceoReactAt = new Date(now).toISOString();
+            const amt = T[c.id] * between(0.05, 0.12) * Math.min(style.out, 1.2);
+            bank(x, 'withdraw', amt);
+            const mv = shove(x, -between(0.01, 0.04), { fair: 0.4, vol: 0.2, health: -0.03 });
+            x.newsLog.unshift(addNews({ id: c.id, name: c.name, type: 'bad', headline: pick(CEO_RALLY_OUT).replace('{n}', c.name).replace('{a}', polysText(amt)), move: mv, ceo: 'withdraw', amount: Math.round(amt) }));
           }
         }
       }
@@ -1026,6 +1050,11 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, tre
 
     const history = x.history.slice(-POINTS);
     const times = x.times.slice(-POINTS);
+    // the treasury at each point of the chart, so the site can show it drain and refill
+    const tNow = T && T[c.id] != null ? Math.round(T[c.id] * 100) / 100 : null;
+    let tHist = Array.isArray(x.prev.treasuryHistory) ? x.prev.treasuryHistory.slice() : [];
+    if (tNow != null) { if (x.pushed || !tHist.length) tHist.push(tNow); else tHist[tHist.length - 1] = tNow; }
+    tHist = tHist.slice(-history.length);
     return {
       id: c.id,
       name: c.name,
@@ -1046,7 +1075,8 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, tre
       yield: yieldPerDay,
       divIndex: x.divIndex,
       divRate: x.divRate,
-      treasury: T && T[c.id] != null ? Math.round(T[c.id] * 100) / 100 : undefined,   // free, after dividends already owed
+      treasury: tNow != null ? tNow : undefined,   // free, after dividends already owed
+      treasuryHistory: tHist.length ? tHist : undefined,   // lines up with the end of `history` (it may be shorter)
       divStatus: yieldPerDay ? divStatus(x.divRate) : 'none',
       divBoostUntil: x.divBoostUntil,
       divReviewAt: x.divReviewAt,

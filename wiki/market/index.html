@@ -54,7 +54,9 @@
 <h2 id="treasuries">Treasuries</h2>
 <p>Each house company pays its dividends from its own <strong>treasury</strong>. Buying shares pays into it, and it earns revenue every day it's open (more when the company is doing well) plus a bonus whenever it meets a goal. Selling shares is paid out of it; if a treasury can't cover a sale, the Polygon Reserve steps in, and the news notices.</p>
 <p>The board won't promise more than the treasury can pay. A full treasury can afford a generous dividend; a shrinking one gets cut, and one that can't cover the next few hours suspends it on the spot. Dividends you've earned but haven't collected wait for you: if a treasury runs short, whatever it couldn't pay is still owed.</p>
-<p>Each company's CEO watches the treasury too. A worried CEO puts their own money in (the stock likes that), and one sitting on a mountain of cash may take some out (it doesn't).</p>
+<p>Each company's CEO watches the treasury too. A worried CEO puts their own money in (the stock likes that), and one sitting on a mountain of cash may take some out (it doesn't). CEOs react to the market as well: after a bad day one may buy in to show confidence, and after a big run-up one may cash out. Each company's page charts its treasury over the day, with the CEO's moves marked.</p>
+
+<div class="note"><b>NOTE</b><span>Orders, brokers and shorts work on public player companies too (<a href="/wiki/companies/">the Exchange</a>). A player company's price moves with each trade, so orders and brokers go by the price a trade would actually fill at.</span></div>
 
 <h2 id="orders"><img class="hi" src="/bot/emojis/rc_receipt.png" alt="">Limit and stop orders</h2>
 <p>Orders fill on their own while you're away (<code>r!order</code>):</p>
@@ -71,6 +73,7 @@
 
 <h2 id="shorts"><img class="hi" src="/bot/emojis/rc_down.png" alt="">Short selling</h2>
 <p>Think a stock will fall? <code>r!short BSTG 20</code> bets on it: you profit by however much it drops, and lose by however much it rises. Opening one holds half its value as margin, plus a 1% fee, and you can short up to 100 shares of a company. If your loss reaches 90% of the margin, the short is closed for you. <code>r!cover</code> closes one. If a company goes bankrupt, every short on it pays out in full.</p>
+<p>On a player company you can short up to <span data-v="market.shorts.playerMax" data-f="raw">40</span> shares, and never your own company. If it goes under (its share price hits zero or it can't pay its upkeep), shorts pay out in full; if its owner closes it or it merges, shorts close at its last price.</p>
 <div class="note tip"><b>TIP</b><span>The <strong>Bear Rumors</strong> and <strong>Fire Sale</strong> <a href="/wiki/events/">events</a> make shorts free to open for an hour.</span></div>
 
 <div class="pager"><a href="/wiki/work/">← Work</a><span>Something wrong or missing? Tell us in the Discord.</span><a href="/wiki/companies/">Player companies →</a></div>

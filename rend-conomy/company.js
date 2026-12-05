@@ -46,6 +46,7 @@
     // player companies
     founded:   ['NEW COMPANY', 'muted'],
     invest:    ['CEO INVESTS', 'up'],
+    withdraw:  ['CEO CASHES OUT', 'down'],
     upgrade:   ['LEVEL UP', 'up'],
     ipo:       ['IPO', 'up'],
     salary:    ['CEO SALARY', 'down'],
@@ -61,7 +62,7 @@
     recovered: ['OUT OF BANKRUPTCY', 'up']
   };
   function kindOf(n) {
-    var k = KIND[n.type] || ['NEWS', null];
+    var k = KIND[n.ceo || n.type] || ['NEWS', null];   // house companies tag CEO moves with ceo: 'invest' | 'withdraw'
     var tone = k[1] || (typeof n.move === 'number' ? (n.move >= 0 ? 'up' : 'down')
       : n.type === 'dividend' ? (n.dividend === 'cut' || n.dividend === 'suspended' ? 'down' : 'up') : 'muted');
     return { label: k[0] + (n.big ? ' 🔥' : ''), tone: tone };
@@ -128,11 +129,17 @@
     (PLAYER
       ? '<section class="co-section" aria-label="The company">' +
           '<div class="section-head"><h2>The company</h2><span class="co-founded"></span></div>' +
+          '<div class="prose co-blurb" hidden></div>' +
           '<div class="stats co-facts"></div>' +
           '<div class="section-head"><h2>Level</h2><span class="co-lvl-side"></span></div>' +
           '<div class="co-ladder"></div><div class="co-next"></div>' +
         '</section>'
-      : '<section class="co-section" aria-label="Current goal">' +
+      : '<section class="co-section co-treasury" aria-label="Treasury" hidden>' +
+          '<div class="section-head"><h2>Treasury</h2><span class="tr-side"></span></div>' +
+          '<div class="tr-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="area"/><polyline class="line"/></svg><div class="tr-marks"></div></div>' +
+          '<p class="empty tr-note">What the company has to pay dividends and buy shares back. Sales flow in, buybacks and dividends flow out, and the CEO steps in now and then.</p>' +
+        '</section>' +
+        '<section class="co-section" aria-label="Current goal">' +
           '<div class="section-head"><h2>Current goal</h2><span class="goal-side"></span></div>' +
           '<div class="goal-card idle"><div class="goal-text">Loading...</div></div>' +
         '</section>');
@@ -589,7 +596,7 @@
     $('[aria-label="Price chart"] .section-head', top).hidden = !trading;
     $('.stats', top).hidden = !trading;
     if (trading) { drawChart(c); drawStats(c, data); }
-    if (PLAYER) drawFacts(c, data); else drawGoal(c);
+    if (PLAYER) drawFacts(c, data); else { drawGoal(c); drawTreasury(c); }
     drawNews(c, data);
     drawPeers(data);
     if (PLAYER) {
@@ -599,6 +606,44 @@
         ? (trading ? 'This company missed its upkeep. Each missed day knocks the share price down, and a share price of zero closes it.' : 'This company missed its upkeep. Three missed days in a row and it closes.')
         : trading ? 'Shaded stretches are after hours (9 PM to 3 AM Eastern), when prices only drift.' : '';
     } else $('.co-note', top).textContent = 'Shaded stretches are after hours (9 PM to 3 AM Eastern), when prices only drift.';
+  }
+
+  // ---------- House treasuries: the last day of the treasury, with the CEO's moves marked ----------
+  function drawTreasury(c) {
+    var sec = $('.co-treasury', top);
+    if (!sec) return;
+    var th = Array.isArray(c.treasuryHistory) ? c.treasuryHistory : [];
+    sec.hidden = th.length < 2;
+    if (th.length < 2) return;
+    var times = (c.times || []).slice(-th.length);
+    var lo = Math.min.apply(null, th), hi = Math.max.apply(null, th);
+    var pad = (hi - lo) * 0.12 || hi * 0.05 || 1;
+    lo = Math.max(0, lo - pad); hi += pad;
+    var X = function (i) { return (i / (th.length - 1)) * 100; };
+    var Y = function (v) { return 100 - ((v - lo) / (hi - lo)) * 100; };
+    var pts = th.map(function (v, i) { return X(i).toFixed(2) + ',' + Y(v).toFixed(2); });
+    $('.tr-chart .line', sec).setAttribute('points', pts.join(' '));
+    $('.tr-chart .area', sec).setAttribute('points', '0,100 ' + pts.join(' ') + ' 100,100');
+    var first = th[0], now = th[th.length - 1], ch = first ? (now - first) / first * 100 : 0;
+    var side = $('.tr-side', sec);
+    side.textContent = amt(now) + ' ';
+    side.appendChild(el('span', ch >= 0 ? 'up' : 'down', pct(ch) + ' today'));
+    var marks = $('.tr-marks', sec);
+    marks.innerHTML = '';
+    if (times.length !== th.length) return;
+    var t0 = times[0], t1 = times[times.length - 1];
+    (c.newsLog || []).forEach(function (n) {
+      if (!n.ceo) return;
+      var t = Date.parse(n.time) / 1000;
+      if (!(t >= t0 && t <= t1)) return;
+      var i = 0;
+      while (i < times.length - 1 && times[i + 1] <= t) i++;
+      var m = el('span', 'tr-mark ' + (n.ceo === 'invest' ? 'up' : 'down'), n.ceo === 'invest' ? '▲' : '▼');
+      m.style.left = X(i) + '%';
+      m.style.top = Y(th[Math.min(th.length - 1, i + 1)]) + '%';
+      m.title = n.headline;
+      marks.appendChild(m);
+    });
   }
 
   // ---------- Player companies (the Exchange) ----------
@@ -647,8 +692,47 @@
     $('.co-sub', top).textContent = 'Updated ' + ago(data.updated) + (pub ? ' · the price is live' : '');
   }
 
+  /** The owner's description: everything escaped first, then **bold**, *italic*, `code`, paragraphs and - lists. */
+  function blurbHtml(text) {
+    var inl = function (t) {
+      return escHtml(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>');
+    };
+    return String(text).split(/\n{2,}/).map(function (para) {
+      var out = '', text = [], items = [];
+      var flush = function () {
+        if (text.length) out += '<p>' + text.map(inl).join('<br>') + '</p>';
+        if (items.length) out += '<ul>' + items.map(function (l) { return '<li>' + inl(l) + '</li>'; }).join('') + '</ul>';
+        text = []; items = [];
+      };
+      para.split('\n').forEach(function (l) {
+        if (/^- /.test(l)) { if (text.length) { out += '<p>' + text.map(inl).join('<br>') + '</p>'; text = []; } items.push(l.slice(2)); }
+        else { if (items.length) flush(); text.push(l); }
+      });
+      flush();
+      return out;
+    }).join('');
+  }
+
+  /** The owner's page color (the bot only accepts readable ones; checked again here). */
+  function applyColor(hex) {
+    var root = document.documentElement.style;
+    if (!/^#[0-9a-f]{6}$/i.test(hex || '')) { ['--bright', '--accent-rgb', '--lime', '--dim'].forEach(function (k) { root.removeProperty(k); }); return; }
+    var rgb = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+    var mix = function (f) { return 'rgb(' + rgb.map(function (v) { return Math.round(v * f); }).join(', ') + ')'; };
+    root.setProperty('--bright', hex);
+    root.setProperty('--accent-rgb', rgb.join(', '));
+    root.setProperty('--lime', mix(0.85));
+    root.setProperty('--dim', mix(0.55));
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', hex);
+  }
+
   function drawFacts(c) {
     var raw = c.raw, pub = c.status === 'public';
+    applyColor(raw.color);
+    var bl = $('.co-blurb', top);
+    bl.hidden = !raw.blurb;
+    bl.innerHTML = raw.blurb ? blurbHtml(raw.blurb) : '';
     $('.co-founded', top).textContent = 'Founded ' + day(raw.founded) + (raw.ipo ? ' · public since ' + day(raw.ipo) : '');
     var box = $('.co-facts', top);
     box.innerHTML = '';

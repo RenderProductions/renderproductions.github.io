@@ -117,6 +117,7 @@ export function companiesSnapshot(db: Db, now = Date.now()) {
     payMult: levelOf(c).payMult, totalShares: CO.totalShares, float: CO.float,
     fullHistory: c.status === 'public' ? c.history : [],
     divRate: c.status === 'public' ? c.div_rate ?? 0 : 0,
+    blurb: c.blurb ?? null, color: c.color ?? null,   // the owner's own words and page color (the page escapes the words)
     news: newsOf(db, c.ticker).map((n) => ({ time: new Date(n.at).toISOString(), kind: n.kind, headline: n.headline, move: n.move }))
   });
   return {

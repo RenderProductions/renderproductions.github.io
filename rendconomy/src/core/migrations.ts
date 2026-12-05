@@ -807,5 +807,10 @@ export const MIGRATIONS: readonly string[] = [
     kind TEXT NOT NULL, headline TEXT NOT NULL, move REAL
   );
   CREATE INDEX company_news_ticker ON company_news (ticker, id);
+  `,
+
+  /* v30: an owner's own words and color for their company's Exchange page. */ `
+  ALTER TABLE companies ADD COLUMN blurb TEXT;
+  ALTER TABLE companies ADD COLUMN color TEXT;
   `
 ];
