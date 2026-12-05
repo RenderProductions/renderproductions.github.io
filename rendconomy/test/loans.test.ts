@@ -15,7 +15,7 @@ import { execute, press } from '../src/discord/router';
 import { activeLoans } from '../src/loans/loans';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}\n${e.footer?.text ?? ''}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}\n${e.footer?.text ?? ''}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const noon = eastern('2026-11-13T12:00', -5);
 
 function setup() {

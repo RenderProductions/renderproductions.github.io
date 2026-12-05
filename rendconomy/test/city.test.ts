@@ -17,7 +17,7 @@ import { cityAccount, closesAt, phaseOf, weekOf, workBonus } from '../src/city/s
 import { settleWorkers, staffOf, WORKERS } from '../src/companies/workers';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222', C = '333333333333333333', OWNER = '999999999999999999';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const monday = eastern('2026-11-16T12:00', -5);
 
 function setup(start = monday) {

@@ -15,7 +15,7 @@ import { addItem, count } from '../src/shop/inventory';
 import { buy, stockOf } from '../src/shop/shop';
 
 const G = 'g1', A = '111111111111111111';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 function setup(seed = 1) {
   const db = freshDb();
   let now = 1_000_000, rng: Rng = seededRng(seed);

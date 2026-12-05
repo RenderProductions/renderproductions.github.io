@@ -19,7 +19,7 @@ import { FISHING, NET, SPECIES, bagOf, netHaul } from '../src/fishing/fishing';
 import { dueReminders, migrateShiftReminders, setReminder, subscriptions } from '../src/reminders/reminders';
 
 const G = 'g1', A = '111111111111111111';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 
 function setup(start = eastern('2026-12-01T12:00', -5)) {
   const db = freshDb();

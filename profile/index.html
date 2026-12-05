@@ -151,7 +151,11 @@
   .profile.f-glow { box-shadow: 0 0 0 1px var(--bright), 0 0 28px rgba(var(--accent-rgb), 0.45); animation: glow 3s ease-in-out infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 1px var(--bright), 0 0 42px rgba(var(--accent-rgb), 0.7); } }
   .pin { display: inline-block; margin-left: 0.5rem; padding: 2px 8px; font-size: 13px; vertical-align: middle; color: var(--bright); border: 1px solid var(--line-strong); }
-  @media (prefers-reduced-motion: reduce) { .profile-name, .profile-banner, .profile.f-glow { animation: none !important; } }
+  /* Fire: the bot's owners and admins. The flames are drawn on a canvas around the card (see startFire). */
+  .profile.f-fire { border-color: #ff7a1a; box-shadow: 0 0 0 1px #ff9a2e, 0 0 22px rgba(255, 96, 0, 0.55), 0 0 60px rgba(255, 40, 0, 0.25), inset 0 0 26px rgba(255, 90, 0, 0.14); animation: fireglow 1.1s ease-in-out infinite alternate; }
+  @keyframes fireglow { to { box-shadow: 0 0 0 1px #ffb347, 0 0 30px rgba(255, 120, 0, 0.7), 0 0 80px rgba(255, 50, 0, 0.32), inset 0 0 32px rgba(255, 110, 0, 0.2); } }
+  .fire-fx { pointer-events: none; z-index: 2; }
+  @media (prefers-reduced-motion: reduce) { .profile-name, .profile-banner, .profile.f-glow, .profile.f-fire { animation: none !important; } }
 
   /* ---- the customizer ---- */
   .editor { border-top: 1px solid var(--line); padding: 1.1rem 1.75rem 1.4rem; background: rgba(var(--accent-rgb), 0.04); }
@@ -519,6 +523,7 @@
       var ax = 60, ay = 110, as = 176;
       g.save();
       if (st.frame === 'glow') { g.shadowColor = A(0.8); g.shadowBlur = 36; }
+      if (st.frame === 'fire') { g.shadowColor = 'rgba(255, 110, 0, 0.9)'; g.shadowBlur = 40; }
       box(ax - 6, ay - 6, as + 12, as + 12, C.bright);
       g.restore();
       box(ax, ay, as, as, C.panel);
@@ -580,7 +585,21 @@
 
       // finish: a light vignette and the frame (no scanlines: they turn to mush once the image is resized)
       var vg = g.createRadialGradient(W / 2, H / 2, H * .55, W / 2, H / 2, W * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-      g.strokeStyle = A(0.55); g.lineWidth = 2; g.strokeRect(17, 17, W - 34, H - 34);
+      if (st.frame === 'fire') {   // a frozen moment of the Fire frame: flames rising off the border
+        g.save(); g.globalCompositeOperation = 'lighter';
+        for (var fi = 0; fi < 900; fi++) {
+          var fr = Math.random(), fx, fy;
+          if (fr < 0.4) { fx = 17 + Math.random() * (W - 34); fy = H - 17; } else if (fr < 0.65) { fx = 17; fy = 17 + Math.random() * (H - 34); } else if (fr < 0.9) { fx = W - 17; fy = 17 + Math.random() * (H - 34); } else { fx = 17 + Math.random() * (W - 34); fy = 17; }
+          var fk = Math.pow(Math.random(), 1.2), rise = fk * 80;
+          fx += (fx < 30 ? 1 : fx > W - 30 ? -1 : 0) * fk * 18 + (Math.random() - 0.5) * 10; fy -= rise;
+          var fc = fk < 0.1 ? '255,225,150' : fk < 0.4 ? '255,150,30' : fk < 0.75 ? '255,80,10' : '180,25,5';
+          var fs = (7 + Math.random() * 12) * (1 - fk * 0.6), fa = 0.24 * (1 - fk * 0.8);
+          var fg = g.createRadialGradient(fx, fy, 0, fx, fy, fs); fg.addColorStop(0, 'rgba(' + fc + ',' + fa.toFixed(3) + ')'); fg.addColorStop(1, 'rgba(' + fc + ',0)');
+          g.fillStyle = fg; g.beginPath(); g.arc(fx, fy, fs, 0, 6.283); g.fill();
+        }
+        g.restore();
+      }
+      g.strokeStyle = st.frame === 'fire' ? 'rgba(255, 140, 30, 0.85)' : A(0.55); g.lineWidth = 2; g.strokeRect(17, 17, W - 34, H - 34);
       g.fillStyle = C.bright; [[16, 16, 1, 1], [W - 16, 16, -1, 1], [16, H - 16, 1, -1], [W - 16, H - 16, -1, -1]].forEach(function (c) { g.fillRect(c[0] - (c[2] < 0 ? 28 : 0), c[1] - (c[3] < 0 ? 4 : 0), 28, 4); g.fillRect(c[0] - (c[2] < 0 ? 4 : 0), c[1] - (c[3] < 0 ? 28 : 0), 4, 28); });
 
       previewCard(cv, (u.name || 'player').replace(/[^\w-]+/g, '_') + '-rend-conomy.png');
@@ -622,13 +641,126 @@
     var c = [16, 8, 0].map(function (s) { var x = (a >> s) & 255, y = (b >> s) & 255; return Math.round(y + (x - y) * amount); });
     return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
   }
+  // ---- Fire: flames licking up around the card. One canvas over the window draws only the edges in view,
+  //      so a long profile costs no more than a short one. ----
+  var fire = null;
+  function stopFire() { if (fire) { cancelAnimationFrame(fire.raf); window.removeEventListener('resize', fire.size); fire.cv.remove(); fire = null; } }
+  function startFire(card) {
+    stopFire();
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // the glow alone
+    var cv = document.createElement('canvas'); cv.className = 'fire-fx'; cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh';
+    document.body.appendChild(cv);
+    var g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), VW = 0, VH = 0, flames = [], embers = [];
+    var size = function () { VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr); };
+    size(); window.addEventListener('resize', size);
+    // a flame tongue: a soft teardrop, white-hot at the root and dark red at the tip, drawn once per color stage
+    var tongue = function (inner, outer) {
+      var s = document.createElement('canvas'); s.width = 64; s.height = 128;
+      var sg = s.getContext('2d');
+      var grd = sg.createRadialGradient(32, 96, 2, 32, 80, 60);
+      grd.addColorStop(0, inner); grd.addColorStop(0.35, outer); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      sg.fillStyle = grd;
+      sg.beginPath(); sg.moveTo(32, 4);
+      sg.bezierCurveTo(46, 40, 62, 70, 58, 98); sg.bezierCurveTo(54, 122, 10, 122, 6, 98); sg.bezierCurveTo(2, 70, 18, 40, 32, 4);
+      sg.fill();
+      return s;
+    };
+    var stages = [tongue('rgba(255,250,220,1)', 'rgba(255,200,80,0.9)'), tongue('rgba(255,220,120,1)', 'rgba(255,140,30,0.85)'),
+      tongue('rgba(255,160,50,0.95)', 'rgba(230,70,10,0.75)'), tongue('rgba(220,80,20,0.8)', 'rgba(140,20,5,0.55)')];
+    var dot = (function () { var s = document.createElement('canvas'); s.width = s.height = 16; var sg = s.getContext('2d'), grd = sg.createRadialGradient(8, 8, 0, 8, 8, 8);
+      grd.addColorStop(0, 'rgba(255,240,180,1)'); grd.addColorStop(0.4, 'rgba(255,160,40,0.8)'); grd.addColorStop(1, 'rgba(255,80,0,0)'); sg.fillStyle = grd; sg.fillRect(0, 0, 16, 16); return s; })();
+    // the edges of the card on screen, as [side, from, to] in card coordinates
+    var edgesOf = function (r) {
+      var y0 = Math.max(0, -r.top - 60), y1 = Math.min(r.height, VH - r.top + 20), out = [];
+      if (y1 > y0) { out.push(['l', y0, y1]); out.push(['r', y0, y1]); }
+      if (r.bottom > -60 && r.bottom < VH + 60) out.push(['b', 0, r.width]);
+      if (r.top > -120 && r.top < VH) out.push(['t', 0, r.width]);
+      return out;
+    };
+    var spawn = function (r, ember) {
+      var edges = edgesOf(r);
+      var total = edges.reduce(function (a, e) { return a + (e[2] - e[1]) * (e[0] === 't' ? 0.8 : 1); }, 0);
+      if (!total) return null;
+      var pick = Math.random() * total, e = edges[0];
+      for (var i = 0; i < edges.length; i++) { if ((pick -= (edges[i][2] - edges[i][1]) * (edges[i][0] === 't' ? 0.8 : 1)) <= 0) { e = edges[i]; break; } }
+      var at = e[1] + Math.random() * (e[2] - e[1]), x, y, out;
+      if (e[0] === 'l') { x = -2 + Math.random() * 4; y = at; out = -1; }
+      else if (e[0] === 'r') { x = r.width - 2 + Math.random() * 4; y = at; out = 1; }
+      else if (e[0] === 'b') { x = at; y = r.height; out = 0; }
+      else { x = at; y = 0; out = 0; }
+      if (ember) return { x: x, y: y, vx: out * (0.3 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6, vy: -(1 + Math.random() * 1.8), life: 0, max: 50 + Math.random() * 70, seed: Math.random() * 6.28 };
+      var top = e[0] === 't' || e[0] === 'b';
+      return { x: x, y: y, side: out, vx: out * (0.05 + Math.random() * 0.25), vy: -(top ? 0.9 + Math.random() * 1.2 : 0.5 + Math.random() * 0.9), life: 0, max: 26 + Math.random() * 26,
+        w: (top ? 18 : 14) + Math.random() * 18, h: (top ? 50 : 30) + Math.random() * (top ? 55 : 40), lean: out * (0.35 + Math.random() * 0.45), seed: Math.random() * 6.28 };
+    };
+    var frame = function (t) {
+      fire.raf = requestAnimationFrame(frame);
+      if (document.hidden || !card.isConnected) return;
+      var r = card.getBoundingClientRect();
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, VW, VH);
+      var edges = edgesOf(r), len = edges.reduce(function (a, e) { return a + e[2] - e[1]; }, 0);
+      var want = Math.min(700, Math.round(len / 3)), wantE = Math.min(70, Math.round(len / 40));
+      while (flames.length < want) { var f = spawn(r); if (!f) break; f.life = Math.random() * f.max; flames.push(f); }
+      while (embers.length < wantE) { var em = spawn(r, true); if (!em) break; em.life = Math.random() * em.max; embers.push(em); }
+      if (flames.length > want) flames.length = want;
+      if (embers.length > wantE) embers.length = wantE;
+      g.globalCompositeOperation = 'lighter';
+      // the burning edge: a hot band hugging the border that breathes
+      var heat = 0.55 + 0.25 * Math.sin(t / 130) + 0.15 * Math.sin(t / 47);
+      edges.forEach(function (e) {
+        var band = 18, grd;
+        if (e[0] === 'l' || e[0] === 'r') {
+          var ex = r.left + (e[0] === 'l' ? 0 : r.width);
+          grd = g.createLinearGradient(ex - band, 0, ex + band, 0);
+          grd.addColorStop(0, 'rgba(255,60,0,0)'); grd.addColorStop(0.5, 'rgba(255,140,30,' + (0.45 * heat).toFixed(3) + ')'); grd.addColorStop(1, 'rgba(255,60,0,0)');
+          g.fillStyle = grd; g.fillRect(ex - band, r.top + e[1], band * 2, e[2] - e[1]);
+        } else {
+          var ey = r.top + (e[0] === 't' ? 0 : r.height);
+          grd = g.createLinearGradient(0, ey - band, 0, ey + band);
+          grd.addColorStop(0, 'rgba(255,60,0,0)'); grd.addColorStop(0.5, 'rgba(255,140,30,' + (0.45 * heat).toFixed(3) + ')'); grd.addColorStop(1, 'rgba(255,60,0,0)');
+          g.fillStyle = grd; g.fillRect(r.left - band, ey - band, r.width + band * 2, band * 2);
+        }
+      });
+      // the flames: tongues that rise, sway and lean away from the card as they burn out
+      for (var i = 0; i < flames.length; i++) {
+        var p = flames[i];
+        if (++p.life > p.max) { var nf = spawn(r); if (nf) flames[i] = nf; else p.life = p.max; continue; }
+        var k = p.life / p.max;
+        p.x += p.vx + Math.sin(t / 110 + p.seed) * 0.5; p.y += p.vy * (1 + k);
+        var w = p.w * (1 - k * 0.55), h = p.h * (0.55 + k * 0.7);
+        var a = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
+        g.globalAlpha = Math.max(0, a) * 0.62;
+        g.save();
+        g.translate(r.left + p.x, r.top + p.y);
+        g.rotate(p.lean * k + Math.sin(t / 90 + p.seed) * 0.12);
+        g.drawImage(stages[k < 0.2 ? 0 : k < 0.45 ? 1 : k < 0.75 ? 2 : 3], -w / 2, -h * 0.8, w, h);
+        g.restore();
+      }
+      // embers: sparks that drift higher and wink out
+      for (var j = 0; j < embers.length; j++) {
+        var q = embers[j];
+        if (++q.life > q.max) { var ne = spawn(r, true); if (ne) embers[j] = ne; else q.life = q.max; continue; }
+        var kk = q.life / q.max;
+        q.x += q.vx + Math.sin(t / 200 + q.seed) * 0.6; q.y += q.vy;
+        g.globalAlpha = (1 - kk) * (0.6 + 0.4 * Math.sin(t / 40 + q.seed * 7));
+        var d = 3 + (1 - kk) * 3;
+        g.drawImage(dot, r.left + q.x - d, r.top + q.y - d, d * 2, d * 2);
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    };
+    fire = { cv: cv, size: size, raf: requestAnimationFrame(frame) };
+  }
+
   function clearStyle() {
     var root = document.documentElement;
     root.setAttribute('data-theme', 'bot');
     ['--accent-rgb', '--bright', '--lime', '--dim', '--bg', '--panel', '--panel-2', '--grey'].forEach(function (k) { root.style.removeProperty(k); });
     var banner = document.querySelector('.profile-banner');
     banner.className = 'profile-banner';
-    $('card').classList.remove('f-glow');
+    $('card').classList.remove('f-glow', 'f-fire');
+    stopFire();
     var pin = $('p-name').querySelector('.pin'); if (pin) pin.remove();
   }
   function applyStyle(st, data) {
@@ -645,6 +777,7 @@
     var banner = document.querySelector('.profile-banner');
     if (st.banner && /^[a-z]+$/.test(st.banner)) banner.classList.add('b-' + st.banner);
     if (st.frame === 'glow') $('card').classList.add('f-glow');
+    if (st.frame === 'fire') { $('card').classList.add('f-fire'); startFire($('card')); }
     if (st.pin) {
       var c = (data.collectibles || []).filter(function (x) { return x.id === st.pin; })[0];
       if (c) { var pin = el('span', 'pin', c.emoji + ' ' + c.name); pin.title = c.desc; $('p-name').appendChild(pin); }
@@ -737,7 +870,9 @@
     };
     var legendNote = function () { return 'For players with a legendary or mythic achievement'; };
     opts('Banner', BANNER_LIST, 'banner', function (k) { return !looks.kit || (k === 'crown' && !looks.legendary); }, function (k) { return k === 'crown' && looks.kit ? legendNote() : 'Needs a Customizer Kit'; });
-    opts('Frame', [['none', 'None'], ['glow', 'Glow']], 'frame', function (k) { return !looks.kit || (k === 'glow' && !looks.legendary); }, function (k) { return k === 'glow' && looks.kit ? legendNote() : 'Needs a Customizer Kit'; });
+    opts('Frame', [['none', 'None'], ['glow', 'Glow']].concat(looks.staff ? [['fire', '🔥 Fire']] : []), 'frame',
+      function (k) { return k === 'fire' ? !looks.staff : (!looks.kit || (k === 'glow' && !looks.legendary)); },
+      function (k) { return k === 'fire' ? 'For the bot\'s owners and admins' : k === 'glow' && looks.kit ? legendNote() : 'Needs a Customizer Kit'; });
     var pg = opts('Pinned collectible', [['', 'None']].concat(cols.map(function (c) { return [c.id, c.emoji + ' ' + c.name]; })), 'pin', function () { return false; }, function () { return ''; });
     if (!cols.length) pg.appendChild(el('p', 'ed-note', 'Collectibles you own show up here. Marquez stocks a new one every week.'));
 

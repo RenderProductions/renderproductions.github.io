@@ -16,7 +16,7 @@ import { answerDrop, chatPay, startDrop } from '../src/social/chatter';
 import { deck } from '../src/casino/core';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const sat = eastern('2026-11-14T12:00', -5);
 
 function setup() {

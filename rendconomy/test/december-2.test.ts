@@ -14,7 +14,7 @@ import { tick } from '../src/market/market';
 import { addItem, count } from '../src/shop/inventory';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 
 function setup(start = eastern('2026-12-02T12:00', -5)) {
   const db = freshDb();
@@ -30,8 +30,11 @@ test('the inventory picks an item and uses 1, 5 or all of it', async () => {
   const inv = await t.run('inventory');
   assert.ok(inv.session);
   const sel = inv.buttons!.flat().find((b) => b.options);
-  assert.ok(sel, 'a dropdown of usable items');
-  assert.deepEqual(sel!.options!.map((o) => o.value).sort(), ['coffee', 'mystery'], 'the net is cast with /fish net, so it isn\'t here');
+  assert.ok(sel, 'a dropdown of items to use or sell');
+  assert.deepEqual(sel!.options!.map((o) => o.value).sort(), ['coffee', 'mystery', 'net']);
+  // the net is cast with /fish net, so it can only be sold here
+  const net = press(t.ctx(), `${sel!.id}:net`).update as ReplyObject;
+  assert.ok(!net.buttons!.flat().some((b) => /^Use/.test(b.label)) && net.buttons!.flat().some((b) => /^Sell 1/.test(b.label)));
   const picked = press(t.ctx(), `${sel!.id}:mystery`).update as ReplyObject;
   const labels = picked.buttons!.flat().map((b) => b.label);
   assert.ok(labels.includes('Use 1') && labels.includes('Use 5') && labels.some((l) => /Use all \(7\)/.test(l)), labels.join(', '));
@@ -42,6 +45,12 @@ test('the inventory picks an item and uses 1, 5 or all of it', async () => {
   // coffee is one at a time: only Use 1
   const p2 = press(t.ctx(), `${sel!.id}:coffee`).update as ReplyObject;
   assert.deepEqual(p2.buttons!.flat().filter((b) => /^Use/.test(b.label)).map((b) => b.label), ['Use 1']);
+  // selling back to Marquez from the inventory
+  const sellAll = (press(t.ctx(), `${sel!.id}:mystery`).update as ReplyObject).buttons!.flat().find((b) => /^Sell all 2/.test(b.label));
+  assert.ok(sellAll, 'Sell all (2)');
+  const sold = press(t.ctx(), sellAll!.id).update as ReplyObject;
+  assert.match(text(sold), /Marquez looks it over/);
+  assert.equal(count(t.db, G, A, 'mystery'), 0);
   // someone else can't press it
   assert.match(press(t.ctx(B), five.id).notice ?? '', /open your own/);
 });

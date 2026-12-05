@@ -1,6 +1,7 @@
 // Things the bot does on its own while connected: shift reminder DMs, the Trading Floor relay, the
 // little web API for the site, and a status that reacts to the market.
 import { museumSnapshot } from '../museum/museum';
+import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
 import { chessFinish, chessStatus } from '../games/chess';
@@ -212,11 +213,12 @@ export interface Relay { content?: string; embeds?: { title?: string; descriptio
 const relayLive = new Map<string, { next?: () => ReplyObject | null; everyMs: number; later?: { at: number; edit: ReplyObject }; session?: string; until: number }>();
 let liveSeq = 0;
 
-export function toRelay(out: ReplyObject, now: number): Relay {
+export function toRelay(reply: ReplyObject, now: number): Relay {
+  const out = flattenList(reply);   // the site has no cards: a list becomes lines and buttons
   const r: Relay = {};
   if (out.content !== undefined) r.content = out.content;
   if (out.embeds !== undefined) r.embeds = out.embeds.map((e) => ({ title: e.title, description: e.description, fields: e.fields, color: e.color, footer: e.footer?.text }));
-  if (out.buttons !== undefined) r.buttons = out.buttons.map((row) => row.map((x) => ({ label: x.label, emoji: x.emoji, id: x.id, style: x.style, disabled: x.disabled })));
+  if (out.buttons !== undefined) r.buttons = out.buttons.map((row) => row.map((x) => ({ label: x.label, emoji: x.emoji, id: x.id, style: x.style, disabled: x.disabled, ...(x.options ? { options: x.options, placeholder: x.placeholder } : {}) })));
   if (out.live || out.later) {
     const key = out.session ?? `live${++liveSeq}`;
     const old = relayLive.get(key);

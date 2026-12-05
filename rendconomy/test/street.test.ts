@@ -21,7 +21,7 @@ import { buyFrom, listings, stock, sweepStores } from '../src/shop/stores';
 import { saveLot, type Lot } from '../src/estate/estate';
 
 const G = 'g1', G2 = 'g2', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const friday = eastern('2026-11-27T12:00', -5);   // Black Friday itself
 const tuesday = eastern('2026-11-24T12:00', -5);
 

@@ -52,6 +52,8 @@ export interface Button {
   placeholder?: string;
 }
 
+export interface ListRow { text: string; button?: Button }
+
 export interface SelectOption { label: string; value: string; emoji?: string; description?: string; default?: boolean }
 
 export interface ReplyObject {
@@ -61,6 +63,11 @@ export interface ReplyObject {
   buttons?: Button[][];
   /** Only the person who used the command sees it (slash commands only). */
   ephemeral?: boolean;
+  /** Lay it out as a card (Components V2) even without a dropdown, so a panel stays a card as it changes. */
+  card?: boolean;
+  /** Rows of text, each with its own button beside it (a card's sections), shown under the last embed's text.
+   *  Where cards can't be used (an old message, the site) they become lines of text and rows of buttons. */
+  list?: ListRow[];
   /** The session these buttons belong to: the router records which message holds them. */
   session?: string;
   /** A moment of suspense: Discord shows these embeds first ("You cast your line..."), then the reply itself.

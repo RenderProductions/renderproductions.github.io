@@ -21,7 +21,7 @@ import { effects, lotsOf, newLot, parseTile, saveLot } from '../src/estate/estat
 import { tonight } from '../src/underground/underground';
 
 const G = 'g1', MAYOR = '111111111111111111', B = '222222222222222222', C = '333333333333333333';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const tuesday = eastern('2026-12-01T12:00', -5);
 
 function setup(start = tuesday) {

@@ -43,10 +43,12 @@ import { runFixes } from './fixes';
 import { addInbox } from './social/inbox';
 import { startWikiBadges } from './site/wikirole';
 import { startCommunityPages } from './site/wikivote';
+import { setOwners } from './profile/staff';
 
 async function main(): Promise<void> {
   loadEnv();
   const config = botConfig();
+  setOwners(config.ownerIds);
   const db = open(config.dbFile);
   ensureReserve(db, economy.reserveStart);
 

@@ -16,7 +16,7 @@ import { FIXES } from '../src/fixes';
 import { anyItem } from '../src/shop/items';
 
 const G = 'g1', A = '111111111111111111';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 
 function setup() {
   const db = freshDb();

@@ -25,7 +25,7 @@ async function run(line: string, userId = 'alice', now = eastern('2026-11-13T22:
   if (!p || 'unknown' in p) throw new Error(`not a command: ${line}`);
   return execute(p.cmd, ctx(userId, now, guildId), p.args);
 }
-const text = (r: ReplyObject) => [r.content ?? '', ...(r.embeds ?? []).flatMap((e) => [e.title ?? '', e.description ?? '', e.footer?.text ?? ''])].join('\n');
+const text = (r: ReplyObject) => [r.content ?? '', ...(r.embeds ?? []).flatMap((e) => [e.title ?? '', e.description ?? '', e.footer?.text ?? '']), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 
 test('the first command opens an account with 500 Polygons', async () => {
   const r = await run('r!bal');

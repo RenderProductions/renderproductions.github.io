@@ -5,6 +5,7 @@
 import { getProgress, setProgress, unlocked } from '../achievements/achievements';
 import { BY_ID } from '../achievements/list';
 import type { Db } from '../core/db';
+import { isStaff } from './staff';
 
 export const PRESETS: Record<string, { label: string; hex: string }> = {
   gold: { label: 'Gold', hex: '#ffe600' }, market: { label: 'Market green', hex: '#3ddc84' }, rrm: { label: 'Render Room red', hex: '#ff5c61' },
@@ -17,7 +18,8 @@ export const PAINTS: Record<string, { label: string; hex: string; emoji: string 
   candycane: { label: 'Candy Cane', hex: '#ff4d5e', emoji: '🍬' }, frost: { label: 'Frost', hex: '#9fe3ff', emoji: '❄️' }
 };
 export const BANNERS: Record<string, string> = { gradient: 'Gradient', scanlines: 'Scanlines', honeycomb: 'Honeycomb', grid: 'Grid', stars: 'Stars', crown: 'Crown (legendary achievements)' };
-export const FRAMES: Record<string, string> = { none: 'None', glow: 'Glow (legendary achievements)' };
+export const FRAMES: Record<string, string> = { none: 'None', glow: 'Glow (legendary achievements)', fire: 'Fire (the bot\'s owners and admins)' };
+const STAFF_ONLY = new Set(['fire']);
 const LEGENDARY_ONLY = new Set(['crown', 'glow']);
 
 export interface Style { theme?: string; color?: string; banner?: string; frame?: string; pin?: string }
@@ -31,8 +33,8 @@ export const unlockPaint = (db: Db, userId: string, id: string): void => setProg
 const legendary = (db: Db, userId: string) => unlocked(db, userId).some((r) => ['legendary', 'mythic'].includes(BY_ID[r.id]?.rarity ?? ''));
 
 /** What a player may pick from, for the site's customizer. */
-export function looksFor(db: Db, userId: string): { kit: boolean; paints: string[]; legendary: boolean } {
-  return { kit: hasKit(db, userId), paints: Object.keys(PAINTS).filter((id) => ownsPaint(db, userId, id)), legendary: legendary(db, userId) };
+export function looksFor(db: Db, userId: string): { kit: boolean; paints: string[]; legendary: boolean; staff: boolean } {
+  return { kit: hasKit(db, userId), paints: Object.keys(PAINTS).filter((id) => ownsPaint(db, userId, id)), legendary: legendary(db, userId), staff: isStaff(db, userId) };
 }
 
 /** The accent color as a number, for embeds. */
@@ -48,6 +50,11 @@ export function setStyle(db: Db, userId: string, what: string, value: string, pr
   const v = value.trim().toLowerCase();
   if (what === 'reset') { save(db, userId, {}); return 'Your profile has been reset to the default look.'; }
   if (what === 'pin') { if (!v || v === 'none') { delete s.pin; save(db, userId, s); return 'Nothing is pinned.'; } s.pin = v; save(db, userId, s); return 'Collectible pinned.'; }
+  if (what === 'frame' && STAFF_ONLY.has(v)) {   // staff get the Fire frame without a kit
+    if (!isStaff(db, userId)) throw new Error('The Fire frame is reserved for the bot\'s owners and admins.');
+    s.frame = v; save(db, userId, s);
+    return `Your profile frame is now **${FRAMES[v]}**. 🔥`;
+  }
   if (!hasKit(db, userId)) throw new Error(`A Profile Customizer Kit is required. Marquez sells them: \`${prefix}shop profile\`.`);
   if (what === 'color') {
     const m = /^#?([0-9a-f]{6})$/.exec(v);

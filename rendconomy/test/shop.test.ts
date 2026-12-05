@@ -20,7 +20,7 @@ import { collectibleOfWeek, stockOf } from '../src/shop/shop';
 import { KIND, TUNING as WORK, type WorkState } from '../src/work/shift';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const noon = eastern('2026-11-13T12:00', -5);
 
 function setup() {
@@ -147,7 +147,7 @@ test('profiles: the kit and paints unlock looks for good; the profile shows the 
   assert.equal(card.embeds![0]!.color, 0x33ff66);
   // the site's customizer learns what this player may pick, and where to send changes
   const u = profilesSnapshot(db).users[A] as unknown as { looks: { kit: boolean; paints: string[]; legendary: boolean }; guild: string; style: { theme: string } };
-  assert.deepEqual(u.looks, { kit: true, paints: ['terminal'], legendary: false });
+  assert.deepEqual(u.looks, { kit: true, paints: ['terminal'], legendary: false, staff: false });
   assert.equal(u.guild, G);
   assert.equal(u.style.theme, 'terminal');
   // the page sends plain command lines through the relay; they parse like typed commands

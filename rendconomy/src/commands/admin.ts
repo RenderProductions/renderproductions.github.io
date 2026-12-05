@@ -1,6 +1,7 @@
 // Moderator tools. Every action needs a reason, is written to the ledger (for money), and is posted to
 // the mod log channel when one is set (MOD_LOG_CHANNEL_ID).
 import path from 'node:path';
+import { addAdmin, admins, removeAdmin } from '../profile/staff';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { RESERVE, balance, transfer, wallet } from '../core/ledger';
@@ -241,3 +242,27 @@ const fishInBag = (ctx: Ctx, g: string, u: string) => items(ctx.db, g, u).filter
 
 export const giveitem = itemCommand('give');
 export const takeitem = itemCommand('take');
+
+/** Bot owner: name the bot's admins. It only unlocks cosmetics (the Fire profile frame), never powers. */
+export const botadmin: Command = {
+  name: 'botadmin', aliases: ['botadmins'],
+  description: 'Bot owner: add or remove the bot\'s admins (unlocks the Fire profile frame)',
+  system: 'admin',
+  options: [{ name: 'action', type: 'string', description: '"add @player", "remove @player", or blank for the list' }],
+  run(ctx, args) {
+    if (!ctx.isOwner) throw new GameError('owner.only', 'This command is restricted to the bot owner.');
+    const w = String(args.action ?? '').trim().split(/\s+/).filter(Boolean);
+    const id = /^<@!?(\d{5,22})>$|^(\d{5,22})$/.exec(w[1] ?? '');
+    const who = id ? (id[1] ?? id[2])! : '';
+    if (w[0] === 'add' || w[0] === 'remove') {
+      if (!who) throw new GameError('mod.target', 'Name a player, for example @someone.');
+      const changed = w[0] === 'add' ? addAdmin(ctx.db, who) : removeAdmin(ctx.db, who);
+      emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `bot admin ${w[0] === 'add' ? 'added' : 'removed'}`, targetId: who });
+      return { embeds: [embed('admin', w[0] === 'add' ? 'Bot admin added' : 'Bot admin removed', [
+        changed ? (w[0] === 'add' ? `<@${who}> is now a bot admin and can use the 🔥 Fire profile frame.` : `<@${who}> is no longer a bot admin. Their Fire frame goes out.`) : (w[0] === 'add' ? `<@${who}> is already a bot admin.` : `<@${who}> wasn't a bot admin.`)
+      ])] };
+    }
+    const list = admins(ctx.db);
+    return { embeds: [embed('admin', 'Bot admins', [list.length ? list.map((x) => `<@${x}>`).join(', ') : 'None yet (owners always count).', '', `\`${ctx.config.prefix}botadmin add @player\` · \`${ctx.config.prefix}botadmin remove @player\``])] };
+  }
+};

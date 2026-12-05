@@ -13,7 +13,7 @@ import { seededRng } from '../src/core/rng';
 import type { Ctx, ReplyObject } from '../src/commands/types';
 
 const A = '111111111111111111', B = '222222222222222222', C = '333333333333333333';
-const text = (r: ReplyObject) => [r.content ?? '', ...(r.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject) => [r.content ?? '', ...(r.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r.list ?? []).map((x) => x.text)].join('\n');
 
 test('the wiki\'s page list comes from its search index (pages, not sections)', () => {
   const pages = wikiPages();

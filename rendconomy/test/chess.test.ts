@@ -11,7 +11,7 @@ import { execute } from '../src/discord/router';
 import { CHESS, chessFinish, chessStatus } from '../src/games/chess';
 
 const G = 'g1', A = '111111111111111111';
-const text = (r: ReplyObject) => [r.content ?? '', ...(r.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject) => [r.content ?? '', ...(r.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r.list ?? []).map((x) => x.text)].join('\n');
 
 test('Iso-Chess: unlocks are one per player, and show up in the status', async () => {
   const db = freshDb();
