@@ -214,3 +214,13 @@
 .tr-note { margin-top: .5rem; }
 .co-blurb { margin: .2rem 0 1.2rem; max-width: 70ch; }
 .co-blurb ul { margin: .4rem 0; padding-left: 1.2rem; }
+.co-edit { border: 1px dashed var(--line-strong); padding: 1rem 1.1rem; margin-bottom: 1.4rem; }
+.ce-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.ce-lbl { display: block; font-size: 12px; color: var(--grey); margin: .6rem 0 .3rem; text-transform: uppercase; letter-spacing: .08em; }
+.co-edit textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .6rem; resize: vertical; }
+.ce-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .4rem 0; }
+.ce-count, .ce-warn { color: var(--grey); font-size: 12px; } .ce-warn { color: #ff6b6b; }
+.ce-pick { width: 42px; height: 32px; padding: 0; border: 1px solid var(--line-strong); background: var(--bg); }
+.ce-hex { width: 90px; font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .4rem .5rem; }
+.ce-prev { border: 1px solid var(--line); padding: .3rem .9rem; min-height: 6rem; }
+@media (max-width: 760px) { .ce-grid { grid-template-columns: 1fr; } }
