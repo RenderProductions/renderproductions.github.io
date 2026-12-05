@@ -18,7 +18,7 @@ import { brokerOf, brokerTick, checkOrders, checkShorts, listShorts } from '../s
 import { sharesOf } from '../src/market/trading';
 
 const G = 'g1', A = '111111111111111111', OWNER = '999999999999999999';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const noon = eastern('2026-11-13T12:00', -5);
 const at = (m: MarketData, t: string, price: number): MarketData => ({ ...m, prices: { ...m.prices, [t]: price } });
 

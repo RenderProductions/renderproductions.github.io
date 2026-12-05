@@ -9,7 +9,7 @@ import { execute, parsePrefix } from '../src/discord/router';
 import { tick } from '../src/market/market';
 
 const G = 'g1', A = '111111111111111111', BOT = '999999999999999999';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 
 test('easter egg: the bot\'s own balance and profile are infinite', async () => {
   const db = freshDb();

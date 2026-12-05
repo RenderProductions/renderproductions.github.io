@@ -13,7 +13,7 @@ import { execute, press } from '../src/discord/router';
 
 const G = 'g1';
 const P1 = '111111111111111111', P2 = '222222222222222222', MOD = '999999999999999999';
-const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 
 function setup() {
   const db = freshDb();

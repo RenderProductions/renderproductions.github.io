@@ -20,7 +20,7 @@ import { collectibleOfWeek, stockOf } from '../src/shop/shop';
 import { KIND, TUNING as WORK, type WorkState } from '../src/work/shift';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const noon = eastern('2026-11-13T12:00', -5);
 
 function setup() {
