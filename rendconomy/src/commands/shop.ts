@@ -29,6 +29,7 @@ import { bagMax } from '../fishing/docks';
 import { isCropItem } from '../farming/farming';
 import { itemName } from './connections';
 import { me } from './shared';
+import type { ListRow } from './types';
 import type { Button, Command, Ctx, ReplyObject, SessionReply } from './types';
 
 // ---------------------------------------------------------------- what's on which shelf
@@ -129,8 +130,11 @@ function render(ctx: Ctx, g: string, sid: string, view: View, line?: string): Re
   const r = view.v === 'hub' ? hubView(ctx, g, sid, line) : view.v === 'shelf' ? shelfView(ctx, g, sid, view.shelf, line) : view.v === 'item' ? itemView(ctx, g, sid, view.shelf, view.item, view.from, line)
     : view.v === 'stores' ? storesView(ctx, g, sid, line) : view.v === 'store' ? storeView(ctx, g, sid, view.owner, line) : view.v === 'listing' ? listingView(ctx, g, sid, view.owner, view.id, line)
     : view.v === 'chuck' ? chuckView(ctx, g, sid, line) : cardView(ctx, g, sid, line);
-  return { ...r, session: sid };
+  return { ...r, card: true, session: sid };
 }
+
+/** Up to 8 rows fit beside their own buttons on a card (Discord allows 40 components in all). */
+const LIST_MAX = 8;
 
 function hubView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject {
   const P = ctx.config.prefix;
@@ -160,17 +164,21 @@ function shelfView(ctx: Ctx, g: string, sid: string, shelf: Shelf, line?: string
   const family = levelOf(ctx.db, g, ctx.user.id).id === 'family';
   const lines = list.map((i) => row(itemE(i.id, i.emoji), i.name, priceText(quote(ctx.db, g, i.id, ctx.user.id, ctx.now)),
     stockText(stockOf(ctx.db, g, i.id), family ? backOf(ctx.db, g, i.id) : 0) + (onWishlist(ctx.db, g, ctx.user.id, i.id) ? ' · ⭐' : ''), i.desc));
+  // each item with a Buy button beside it; the dropdown below opens one up (bulk buying, the wishlist)
+  const rows: ListRow[] | undefined = list.length <= LIST_MAX ? list.map((i, k) => ({ text: lines[k]!,
+    button: { label: 'Buy 1', emoji: itemE(i.id, i.emoji), id: sessions.buttonId(sid, `buy:${i.id}:1`), style: 'success', disabled: stockOf(ctx.db, g, i.id) + (family ? backOf(ctx.db, g, i.id) : 0) === 0 } })) : undefined;
   // Regulars see next week's collectible a day early
   const weekEnds = (Math.floor(ctx.now / SHOP_RULES.weekMs) + 1) * SHOP_RULES.weekMs;
   const peek = shelf === 'rare' && levelIndex(levelOf(ctx.db, g, ctx.user.id)) >= 2 && weekEnds - ctx.now < DAY ? COLLECTIBLES[collectibleOfWeek(weekEnds)] : undefined;
   return {
     embeds: [embed('wallet', `Marquez's Shop · ${shelfE(shelf)} ${SHELVES[shelf].label}`, [
-      line ?? ownerLine(ctx, emojiOr('marquez', '🏪'), greeting(ctx, g, list)), ...dealLines(ctx, g).map((l) => `-# ${l}`), '', ...lines,
+      line ?? ownerLine(ctx, emojiOr('marquez', '🏪'), greeting(ctx, g, list)), ...dealLines(ctx, g).map((l) => `-# ${l}`), ...(rows ? [] : ['', ...lines]),
       peek ? `\n🔮 Next week's collectible, a day early (you're a regular): ${itemE(peek.id, peek.emoji)} **${peek.name}**` : null
-    ], { footer: { text: 'Pick an item to buy it. The delivery truck comes at 8 AM, 2 PM and 8 PM Eastern.' } })],
+    ], { footer: { text: 'Buy 1 right here, or look closer below to buy more. The delivery truck comes at 8 AM, 2 PM and 8 PM Eastern.' } })],
+    list: rows,
     buttons: [
       pick(sid, 'shelf', 'Pick a shelf', shelves(ctx.now).map((s) => ({ label: SHELVES[s].label, value: s, emoji: shelfE(s), default: s === shelf, ...(isFriday(ctx.now) && s === featuredShelf(ctx.now) ? { description: `Black Friday: ${Math.round(STREET.friday.featured * 100)}% off` } : {}) }))),
-      pick(sid, 'look', 'Pick something to buy…', list.map((i) => ({ label: i.name, value: i.id, emoji: itemE(i.id, i.emoji), description: `${format(quote(ctx.db, g, i.id, ctx.user.id, ctx.now).each)} · ${stockOf(ctx.db, g, i.id) ? `${stockOf(ctx.db, g, i.id)} in stock` : 'sold out'}` }))),
+      pick(sid, 'look', rows ? 'Look closer (buy more, wishlist)…' : 'Pick something to buy…', list.map((i) => ({ label: i.name, value: i.id, emoji: itemE(i.id, i.emoji), description: `${format(quote(ctx.db, g, i.id, ctx.user.id, ctx.now).each)} · ${stockOf(ctx.db, g, i.id) ? `${stockOf(ctx.db, g, i.id)} in stock` : 'sold out'}` }))),
       navRow(sid, 'shelf')
     ].filter((r) => r.length)
   };
@@ -235,16 +243,20 @@ function chuckView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject
     embeds: [embed('wallet', `⚓ ${CHUCK.name}'s Bait & Tackle`, [
       line ?? ownerLine(ctx, '⚓', `"${chuckSays(ctx, g)}"`),
       `-# Chuck calls you **${r.name}**: ${d.done} of ${d.of} Fishdex pages done${next ? ` (${next.pages === Infinity ? 'all of them' : next.pages} for ${next.name})` : ''}.`, '',
-      ...tackle.map((i) => row(itemE(i.id, i.emoji), i.name, priceText(quote(ctx.db, g, i.id, ctx.user.id, ctx.now)), stockText(stockOf(ctx.db, g, i.id)), i.desc)),
-      ...CHUCK.gear.map((id) => row(itemE(id, ITEMS[id]!.emoji), ITEMS[id]!.name, format(ITEMS[id]!.price!), owned(id) ? `you have one ${emoji('yes')}` : 'one each', ITEMS[id]!.desc))
-    ], { footer: { text: `Pick something to buy it, or ${P}fish buy <gear>. Worms come from composting junk: ${P}farm compost.` } })],
+    ], { footer: { text: `Buy right here, or look closer below. ${P}fish buy <gear> works too. Worms come from composting junk: ${P}farm compost.` } })],
     buttons: [
       pick(sid, 'clook', 'Pick something to buy…', [
         ...tackle.map((i) => ({ label: i.name, value: i.id, emoji: itemE(i.id, i.emoji), description: `${format(quote(ctx.db, g, i.id, ctx.user.id, ctx.now).each)} · ${stockOf(ctx.db, g, i.id) ? `${stockOf(ctx.db, g, i.id)} in stock` : 'sold out'}` })),
         ...CHUCK.gear.map((id) => ({ label: ITEMS[id]!.name, value: id, emoji: itemE(id, ITEMS[id]!.emoji), description: `${format(ITEMS[id]!.price!)} · ${owned(id) ? 'you have one' : 'one each'}` }))
       ]),
       navRow(sid, 'chuck')
-    ].filter((x) => x.length)
+    ].filter((x) => x.length),
+    list: [
+      ...tackle.map((i): ListRow => ({ text: row(itemE(i.id, i.emoji), i.name, priceText(quote(ctx.db, g, i.id, ctx.user.id, ctx.now)), stockText(stockOf(ctx.db, g, i.id)), i.desc),
+        button: { label: 'Buy 1', emoji: itemE(i.id, i.emoji), id: sessions.buttonId(sid, `buy:${i.id}:1`), style: 'success', disabled: !stockOf(ctx.db, g, i.id) } })),
+      ...CHUCK.gear.map((id): ListRow => ({ text: row(itemE(id, ITEMS[id]!.emoji), ITEMS[id]!.name, format(ITEMS[id]!.price!), owned(id) ? `you have one ${emoji('yes')}` : 'one each', ITEMS[id]!.desc),
+        button: { label: owned(id) ? 'Owned' : 'Buy', emoji: itemE(id, ITEMS[id]!.emoji), id: sessions.buttonId(sid, `gear:${id}`), style: 'success', disabled: owned(id) } }))
+    ]
   };
 }
 
@@ -273,14 +285,16 @@ function storesView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObjec
   const all = listings(ctx.db, g);
   const owners = [...new Set(all.map((l) => l.owner_id))];
   const closed = (o: string) => storesOf(ctx.db, g, o, ctx.now).every((l) => !isOpen(l));
+  const storeLines = owners.map((o) => {
+    const mine = all.filter((l) => l.owner_id === o);
+    return row(emojiOr('stall', '🛒'), `${nameOf(ctx.db, o)}'s store`, `${mine.length} item${mine.length === 1 ? '' : 's'}`, closed(o) ? '🔒 closed' : 'open',
+      mine.slice(0, 4).map((l) => `${listingIcon(l)} ${itemName(l.item)} ${format(l.price)}`).join(' · ') + (mine.length > 4 ? ' …' : ''));
+  });
   return {
+    list: owners.length && owners.length <= LIST_MAX ? owners.map((o, k): ListRow => ({ text: storeLines[k]!, button: { label: 'Visit', emoji: emojiOr('stall', '🛒'), id: sessions.buttonId(sid, `store:${o}`), style: 'primary' } })) : undefined,
     embeds: [embed('wallet', `${emojiOr('stall', '🛒')} Player stores`, [
       line ?? ownerLine(ctx, emojiOr('stall', '🛒'), 'Hand-lettered signs, mismatched shelves, prices that make no sense. Or perfect sense, if you look closely.'), '',
-      ...(owners.length ? owners.map((o) => {
-        const mine = all.filter((l) => l.owner_id === o);
-        return row(emojiOr('stall', '🛒'), `${nameOf(ctx.db, o)}'s store`, `${mine.length} item${mine.length === 1 ? '' : 's'}`, closed(o) ? '🔒 closed' : 'open',
-          mine.slice(0, 4).map((l) => `${listingIcon(l)} ${itemName(l.item)} ${format(l.price)}`).join(' · ') + (mine.length > 4 ? ' …' : ''));
-      }) : ['Nobody has opened a store yet.'])
+      ...(owners.length ? (owners.length <= LIST_MAX ? [] : storeLines) : ['Nobody has opened a store yet.'])
     ], { footer: { text: `Own a finished Corner Shop? Stock it: ${P}shop stock <item> [n] at <price>. Buyers pay your price plus the city's sales tax.` } })],
     buttons: [
       pick(sid, 'store', 'Pick a store…', owners.map((o) => ({ label: `${nameOf(ctx.db, o)}'s store`, value: o, emoji: emojiOr('stall', '🛒'), description: `${all.filter((l) => l.owner_id === o).length} items${closed(o) ? ' · closed' : ''}` }))),
@@ -295,10 +309,13 @@ function storeView(ctx: Ctx, g: string, sid: string, owner: string, line?: strin
   const shops = storesOf(ctx.db, g, owner, ctx.now);
   const self = owner === ctx.user.id;
   const tax = shopTax(ctx.db, g, ctx.now);
+  const storeRow = (l: Listing) => row(listingIcon(l), itemName(l.item), `${format(l.price)} each`, listingOpen(ctx, g, l) ? `${l.qty} in stock` : `${l.qty} in stock · 🔒 closed`, `On ${tileName(l.lot)}`);
+  const useList = mine.length > 0 && mine.length <= LIST_MAX;
   return {
+    list: useList ? mine.map((l): ListRow => ({ text: storeRow(l), button: self ? undefined : { label: 'Buy 1', emoji: listingIcon(l), id: sessions.buttonId(sid, `sbuy:${l.id}:1`), style: 'success', disabled: !listingOpen(ctx, g, l) } })) : undefined,
     embeds: [embed('wallet', `${emojiOr('stall', '🛒')} ${self ? 'Your store' : `${nameOf(ctx.db, owner)}'s store`}`, [
       line ?? ownerLine(ctx, emojiOr('stall', '🛒'), shops.length ? shops.map((s) => `Corner Shop on ${tileName(s.lot)}: ${listings(ctx.db, g, owner).filter((l) => l.lot === s.lot).length}/${slotsOf(s)} slots${isOpen(s) ? '' : `, closed (${s.squatters ? 'squatters' : `condition ${s.condition}%`})`}`).join(' · ') : 'No Corner Shop.'), '',
-      ...(mine.length ? mine.map((l) => row(listingIcon(l), itemName(l.item), `${format(l.price)} each`, listingOpen(ctx, g, l) ? `${l.qty} in stock` : `${l.qty} in stock · 🔒 closed`, `On ${tileName(l.lot)}`)) : ['The shelves are empty.']),
+      ...(mine.length ? (useList ? [] : mine.map(storeRow)) : ['The shelves are empty.']),
       tax && !self ? `\n-# Plus ${Math.round(tax * 100)}% city sales tax.` : null
     ], { footer: { text: self ? `${P}shop stock <item> [n] at <price> · ${P}shop unstock <item> [n|all] · under ${STORES.minCondition}% condition (or with squatters) a store closes` : 'Pick something to buy it.' } })],
     buttons: [
@@ -543,7 +560,7 @@ export const inventory: Command = {
   }
 };
 
-/** The inventory, with a Use panel like the shop's (December 2nd, 2026 Patch): pick an item, then Use 1 / 5 / all. */
+/** The inventory, with a panel like the shop's: pick an item, then Use 1 / 5 / all, or sell it back to Marquez. */
 function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, line?: string): ReplyObject {
   {
     const all = invItems(ctx.db, guildId, ctx.user.id);
@@ -576,24 +593,38 @@ function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, 
     if (crops || fish || list.some((r) => r.item === 'rod')) lines.push('', '**Kept elsewhere**');
     if (crops) lines.push(`${emojiOr('harvest', '🧺')} **Harvest basket** (${crops}) · \`${ctx.config.prefix}farm\``);
     if (fish || list.some((r) => r.item === 'rod')) lines.push(`${emojiOr('fishing', '🎣')} **Fishing bag** (${fish}/${bagMax(ctx.db, guildId, ctx.user.id)}) · \`${ctx.config.prefix}fish bag\``);
-    const canUse = list.filter((r) => usable(r.item));
-    const p = chosen && canUse.find((r) => r.item === chosen) ? anyItem(chosen)! : null;
+    // anything you can use or sell back: Marquez buys his own stock back (not collectibles)
+    const sellable = (id: string) => !!ITEMS[id] && ITEMS[id]!.ready !== false && sellBackPrice(ctx.db, guildId, id) > 0;
+    const canAct = list.filter((r) => anyItem(r.item) && (usable(r.item) || sellable(r.item)));
+    const p = chosen && canAct.find((r) => r.item === chosen) ? anyItem(chosen)! : null;
     const have = p ? count(ctx.db, guildId, ctx.user.id, p.id) : 0;
     const buttons: Button[][] = [];
-    const sel = pick(sid, 'pick', 'Pick something to use…', canUse.map((r) => ({ label: `${anyItem(r.item)!.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, anyItem(r.item)!.emoji), description: (anyItem(r.item)!.desc ?? '').slice(0, 100), default: r.item === p?.id })));
+    const sel = pick(sid, 'pick', 'Pick an item to use or sell…', canAct.slice(0, 25).map((r) => {
+      const it = anyItem(r.item)!, what = [usable(r.item) ? 'use' : '', sellable(r.item) ? `sells for ${format(sellBackPrice(ctx.db, guildId, r.item))}` : ''].filter(Boolean).join(' · ');
+      return { label: `${it.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, it.emoji), description: what.slice(0, 100), default: r.item === p?.id };
+    }));
     if (sel.length) buttons.push(sel);
     if (p && have) {
-      const many = !ONE_AT_A_TIME.has(p.id);
-      const row: Button[] = [{ label: 'Use 1', id: sessions.buttonId(sid, `use:${p.id}:1`), style: 'success' }];
-      if (many && have >= 5) row.push({ label: 'Use 5', id: sessions.buttonId(sid, `use:${p.id}:5`), style: 'success' });
-      if (many && have > 1) row.push({ label: `Use all (${Math.min(have, BULK_MAX)})`, id: sessions.buttonId(sid, `use:${p.id}:all`), style: 'primary' });
-      buttons.push(row);
+      if (usable(p.id)) {
+        const many = !ONE_AT_A_TIME.has(p.id);
+        const row: Button[] = [{ label: 'Use 1', id: sessions.buttonId(sid, `use:${p.id}:1`), style: 'success' }];
+        if (many && have >= 5) row.push({ label: 'Use 5', id: sessions.buttonId(sid, `use:${p.id}:5`), style: 'success' });
+        if (many && have > 1) row.push({ label: `Use all (${Math.min(have, BULK_MAX)})`, id: sessions.buttonId(sid, `use:${p.id}:all`), style: 'primary' });
+        buttons.push(row);
+      }
+      if (sellable(p.id)) {
+        const each = sellBackPrice(ctx.db, guildId, p.id);
+        const row: Button[] = [{ label: `Sell 1 (${format(each)})`, emoji: emojiOr('marquez', '🏪'), id: sessions.buttonId(sid, `sell:${p.id}:1`), style: 'danger' }];
+        if (have >= 5) row.push({ label: `Sell 5 (${format(each * 5)})`, id: sessions.buttonId(sid, `sell:${p.id}:5`), style: 'danger' });
+        if (have > 1) row.push({ label: `Sell all ${have} (${format(each * have)})`, id: sessions.buttonId(sid, `sell:${p.id}:all`), style: 'danger' });
+        buttons.push(row);
+      }
     }
     return { embeds: [embed('wallet', `Inventory: ${ctx.user.name}`, [
       ...(line ? [line, ''] : []),
       ...(lines.length ? lines : ['Your inventory is empty. Marquez is open: `/shop`.']),
-      p ? `\n${itemE(p.id, p.emoji)} **${p.name}** · you have ${have}\n-# ${p.desc}` : null
-    ])], buttons };
+      p ? `\n${itemE(p.id, p.emoji)} **${p.name}** · you have ${have}${sellable(p.id) ? ` · Marquez pays ${format(sellBackPrice(ctx.db, guildId, p.id))} each` : ''}\n-# ${p.desc}` : null
+    ])], buttons, card: true };
   }
 }
 
@@ -608,6 +639,18 @@ export function onInvButton(ctx: Ctx, s: sessions.Session<{ pick?: string }>, va
       const it = anyItem(a)!;
       const r = useMany(ctx, g, a, b === 'all' ? 'all' : Math.max(1, Number(b) || 1));
       line = [`**${it.name}${r.used > 1 ? ` × ${r.used}` : ''}**`, ...r.lines.map((l) => `${itemE(it.id, it.emoji)} ${l}`)].join('\n');
+    } catch (e) { line = refusal(e, ctx); }
+    const still = count(ctx.db, g, ctx.user.id, a) > 0 ? a : null;
+    sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+    return { update: invView(ctx, g, s.id, still, line) };
+  }
+  if (kind === 'sell' && a) {   // sell back to Marquez, right from the inventory
+    let line: string;
+    try {
+      const have = count(ctx.db, g, ctx.user.id, a);
+      const r = sellBack(ctx.db, g, ctx.user.id, a, b === 'all' ? have : Math.min(have, Math.max(1, Number(b) || 1)), ctx.now);
+      receipt(ctx.db, g, ctx.user.id, `Sold ${r.qty > 1 ? `${r.qty} × ` : 'a '}${r.item.name} back`, [['Paid to you', format(r.paid), '+'], ['Balance', format(r.cash)]]);
+      line = `${emojiOr('marquez', '🏪')} Marquez looks it over and gives you **${format(r.paid)}** for ${r.qty > 1 ? `${r.qty} × ` : 'the '}${itemE(r.item.id, r.item.emoji)} ${r.item.name}. Balance: ${format(r.cash)}.`;
     } catch (e) { line = refusal(e, ctx); }
     const still = count(ctx.db, g, ctx.user.id, a) > 0 ? a : null;
     sessions.save(ctx.db, s.id, { pick: still ?? undefined });

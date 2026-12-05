@@ -20,7 +20,7 @@ import { connectorHijack } from '../src/commands/underground';
 import { settle as settleCasino } from '../src/casino/core';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const night = eastern('2026-11-16T22:30', -5);   // a Monday night, open
 
 /** A password-free night (most are), searching forward from a date. */

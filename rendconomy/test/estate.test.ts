@@ -24,7 +24,7 @@ import { runFixes } from '../src/fixes';
 import { player } from '../src/core/economy';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222', C = '333333333333333333';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const noon = eastern('2026-11-16T12:00', -5);
 const NAMES: Record<string, string> = { [A]: 'Ana', [B]: 'Ben', [C]: 'Cy' };
 

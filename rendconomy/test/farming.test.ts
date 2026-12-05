@@ -16,7 +16,7 @@ import { addItem, count } from '../src/shop/inventory';
 import { approve, found } from '../src/companies/companies';
 
 const G = 'g1', A = '111111111111111111';
-const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`)].join('\n');
+const text = (r: ReplyObject | undefined | null) => [r?.content ?? '', ...(r?.embeds ?? []).map((e) => `${e.title}\n${e.description}`), ...(r?.list ?? []).map((x) => x.text)].join('\n');
 const noon = eastern('2026-11-15T12:00', -5);
 const dry: Env = { hand: false, greenhouse: false, scarecrow: false, weather: [] };
 const plotOf = (crop: string, wet = false, crowAt: number | null = null): Plot => ({ ...newPlot(G, A, 0, crop, noon, seededRng(1), wet), crow_at: crowAt });

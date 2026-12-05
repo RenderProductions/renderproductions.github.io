@@ -1,17 +1,40 @@
-// Cards: Discord's newer message layout (Components V2), used for panels with a dropdown. Instead of an embed with
+// Cards: Discord's newer message layout (Components V2), used for every message with buttons or a dropdown. Instead of an embed with
 // rows of controls hanging under it, everything sits in one container: the embed's color down the edge, its
 // thumbnail in the corner, its text, a divider, then the dropdowns and buttons inside the card.
 // A message sent as a card stays a card (Discord can't turn it back into an embed), so edits to a card are cards too.
 import { ComponentType, SeparatorSpacingSize, type APIEmbed, type APIMessageTopLevelComponent, type APIComponentInContainer, type APIActionRowComponent, type APIComponentInMessageActionRow } from 'discord.js';
-import type { Button } from '../commands/types';
+import type { Button, ListRow, ReplyObject } from '../commands/types';
 
 const LIMIT = 4000;   // Discord counts every character of text on a card together
 
 type Row = APIActionRowComponent<APIComponentInMessageActionRow>;
 type Pix = (text: string, max: number) => string;
 
-/** Does this reply carry a dropdown? (Only those become cards.) */
+/** Does this reply carry a dropdown? (Those become cards, and so do replies that ask to.) */
 export const hasDropdown = (buttons?: Button[][]): boolean => !!buttons?.some((r) => r.some((b) => !!b.options));
+/** Every new message with buttons or a dropdown is a card now (Components V2), as is any reply that asks to be. */
+export const wantsCard = (r: ReplyObject): boolean => !!r.buttons?.some((row) => row.length) || !!r.card || !!r.list?.length;
+
+const MAX_COMPONENTS = 40;   // Discord counts every component on a message, nested ones too
+
+/** Where a card can't be used: the list's text goes under the last embed and its buttons into rows (5 at most). */
+export function flattenList(r: ReplyObject): ReplyObject {
+  if (!r.list?.length) return r;
+  const { list, ...rest } = r;
+  const embeds = (rest.embeds ?? []).map((e) => ({ ...e }));
+  const text = list.map((x) => x.text).join('\n');
+  if (embeds.length) { const e = embeds[embeds.length - 1]!; e.description = [e.description, text].filter(Boolean).join('\n\n'); }
+  else rest.content = [rest.content, text].filter(Boolean).join('\n');
+  const rows = [...(rest.buttons ?? [])];
+  const loose = list.map((x) => x.button).filter((b): b is Button => !!b);
+  for (let i = 0; i < loose.length && rows.length < 5; i += 5) rows.splice(Math.max(0, rows.length - 1), 0, loose.slice(i, i + 5));   // above the nav row
+  return { ...rest, embeds, buttons: rows };
+}
+
+type Accessory = Extract<APIComponentInContainer, { type: ComponentType.Section }>['accessory'];
+/** Counts a card's components the way Discord does. */
+const countOf = (cs: { components?: unknown[]; accessory?: unknown }[]): number =>
+  cs.reduce((n, c) => n + 1 + (c.accessory ? 1 : 0) + (Array.isArray(c.components) ? countOf(c.components as { components?: unknown[] }[]) : 0), 0);
 
 const divider = (): APIComponentInContainer => ({ type: ComponentType.Separator, divider: true, spacing: SeparatorSpacingSize.Small });
 
@@ -45,9 +68,10 @@ function budget(pix: Pix) {
 }
 
 /** A reply as cards: its content on top, one card per embed, the controls inside the last card. */
-export function toCard(content: string | undefined, embeds: APIEmbed[], controls: Row[], pix: Pix): APIMessageTopLevelComponent[] {
+export function toCard(content: string | undefined, embeds: APIEmbed[], controls: Row[], pix: Pix, items: ListRow[] = [], button?: (b: Button) => Accessory): APIMessageTopLevelComponent[] {
   const take = budget(pix);
   const out: APIMessageTopLevelComponent[] = [];
+  const listRows = items;
   if (content) { const t = take(content); if (t) out.push({ type: ComponentType.TextDisplay, content: t }); }
   const list = embeds.length ? embeds : [{} as APIEmbed];
   list.forEach((e, i) => {
@@ -59,6 +83,19 @@ export function toCard(content: string | undefined, embeds: APIEmbed[], controls
     } else if (topText) inside.push({ type: ComponentType.TextDisplay, content: topText });
     const restText = take(rest);
     if (restText) inside.push({ type: ComponentType.TextDisplay, content: restText });
+    if (i === list.length - 1) {
+      // the list: one section per row with its button beside it, unless that would pass Discord's component limit
+      const rows = listRows;
+      const room = MAX_COMPONENTS - countOf(out as never) - countOf(inside as never) - countOf(controls as never) - 4;   // the container, two dividers, the footer
+      if (rows.length && button && rows.length * 3 <= room) {
+        inside.push(divider());
+        for (const row of rows) {
+          const t = take(row.text);
+          if (!t) continue;
+          inside.push(row.button ? { type: ComponentType.Section, components: [{ type: ComponentType.TextDisplay, content: t }], accessory: button(row.button) } : { type: ComponentType.TextDisplay, content: t });
+        }
+      } else if (rows.length) { const t = take(rows.map((r) => r.text).join('\n')); if (t) inside.push({ type: ComponentType.TextDisplay, content: t }); }
+    }
     if (e.image?.url) inside.push({ type: ComponentType.MediaGallery, items: [{ media: { url: e.image.url } }] });
     const footText = take(foot);
     if (footText) inside.push({ type: ComponentType.TextDisplay, content: footText });

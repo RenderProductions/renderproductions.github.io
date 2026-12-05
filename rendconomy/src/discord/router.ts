@@ -9,7 +9,7 @@ import {
 import { commands, find, suggest } from '../commands';
 import { checkMillionaire } from '../achievements/listeners';
 import { pixOne, pixText } from './emoji';
-import { hasDropdown, swapControls, toCard } from './card';
+import { flattenList, swapControls, toCard, wantsCard } from './card';
 import { handlers } from '../commands/sessions';
 import type { Args, Button, Command, Ctx, Reply, ReplyObject, SessionReply } from '../commands/types';
 import type { BotConfig } from '../config';
@@ -194,8 +194,9 @@ const isCard = (m: Target): boolean => !!m?.flags.has(MessageFlags.IsComponentsV
 function payload(r: ReplyObject, target?: Target, ephemeral = false) {
   const out: { content?: string; embeds?: ReplyObject['embeds']; components?: (ReturnType<typeof rows>[number] | APIMessageTopLevelComponent)[]; flags?: number; allowedMentions: { parse: []; repliedUser: boolean } } =
     { allowedMentions: { parse: [], repliedUser: false } };
-  const card = target === undefined ? hasDropdown(r.buttons) : isCard(target);
+  const card = target === undefined ? wantsCard(r) : isCard(target);
   if (!card) {
+    r = flattenList(r);
     if (r.content !== undefined) out.content = pixText(r.content, 2000);
     if (r.embeds !== undefined) out.embeds = r.embeds.map(pixEmbed);
     if (r.buttons !== undefined) out.components = rows(r.buttons);
@@ -208,7 +209,7 @@ function payload(r: ReplyObject, target?: Target, ephemeral = false) {
   if (r.content !== undefined || r.embeds !== undefined) {
     // new text: build the card again (keeping the controls it has unless the reply brings new ones)
     const keep = controls ?? cardControls(now);
-    out.components = toCard(r.content, r.embeds ?? [], keep, pixText);
+    out.components = toCard(r.content, r.embeds ?? [], keep, pixText, r.list ?? [], (b) => rows([[b]])[0]!.toJSON().components[0] as never);
   } else if (controls) out.components = swapControls(now, controls);
   return out;
 }
@@ -305,7 +306,8 @@ export async function onMessage(deps: Deps, msg: Message): Promise<void> {
 }
 
 /** What to send first: the teaser if there is one, else the reply. */
-const firstOf = (r: ReplyObject): ReplyObject => (r.teaser ? { content: r.content, embeds: r.teaser.embeds } : r);
+// a teaser is sent as a card when the reply it turns into will be one (a message can't change type later)
+const firstOf = (r: ReplyObject): ReplyObject => (r.teaser ? { content: r.content, embeds: r.teaser.embeds, card: wantsCard({ ...r, teaser: undefined }) } : r);
 /** Plays a teaser's frames, then swaps in the real reply and carries on as usual. Discord allows about
  *  five edits in five seconds per channel, so animations stay short. */
 export function revealThen(deps: Deps, r: ReplyObject, msg: { id: string; channelId: string }, edit: (p: ReplyObject) => Promise<unknown>): void {
