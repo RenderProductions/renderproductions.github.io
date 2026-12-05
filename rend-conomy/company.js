@@ -133,7 +133,8 @@
           '<div class="stats co-facts"></div>' +
           '<div class="section-head"><h2>Level</h2><span class="co-lvl-side"></span></div>' +
           '<div class="co-ladder"></div><div class="co-next"></div>' +
-        '</section>'
+        '</section>' +
+        '<section class="co-section co-edit" aria-label="Edit your page" hidden></section>'
       : '<section class="co-section co-treasury" aria-label="Treasury" hidden>' +
           '<div class="section-head"><h2>Treasury</h2><span class="tr-side"></span></div>' +
           '<div class="tr-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="area"/><polyline class="line"/></svg><div class="tr-marks"></div></div>' +
@@ -596,7 +597,7 @@
     $('[aria-label="Price chart"] .section-head', top).hidden = !trading;
     $('.stats', top).hidden = !trading;
     if (trading) { drawChart(c); drawStats(c, data); }
-    if (PLAYER) drawFacts(c, data); else { drawGoal(c); drawTreasury(c); }
+    if (PLAYER) { drawFacts(c, data); ownerEditor(c); } else { drawGoal(c); drawTreasury(c); }
     drawNews(c, data);
     drawPeers(data);
     if (PLAYER) {
@@ -755,6 +756,65 @@
       fill.style.width = p.toFixed(1) + '%'; bar.appendChild(fill); nx.appendChild(bar);
       nx.appendChild(el('p', 'empty', 'Next: ' + raw.next.name + ' for ' + amt(raw.next.cost) + ' from the treasury (' + Math.floor(p) + '% there).'));
     } else nx.appendChild(el('p', 'empty', 'Top level. It doesn\u2019t get bigger than this.'));
+  }
+
+  /** The owner, logged in, can write the description and pick the color right here (the bot checks it's really them). */
+  var editing = false;
+  function ownerEditor(c) {
+    var sec = $('.co-edit', top), raw = c.raw;
+    var me = window.RV && RV.me && RV.me();
+    if (!sec || !me || !raw.ownerId || String(me.id) !== String(raw.ownerId)) { if (sec) sec.hidden = true; return; }
+    sec.hidden = false;
+    if (editing) return;   // keep what they're typing through the page's refreshes
+    editing = true;
+    var start = raw.color || '#3ddc84';
+    sec.innerHTML = '<div class="section-head"><h2>Edit your page</h2><span>only you see this</span></div>' +
+      '<div class="ce-grid"><div><label class="ce-lbl" for="ce-text">Description</label>' +
+      '<textarea id="ce-text" maxlength="500" rows="7" placeholder="What does ' + escHtml(c.name) + ' do? **bold**, *italic*, `code`, a blank line for a new paragraph, - for a list."></textarea>' +
+      '<div class="ce-row"><span class="ce-count"></span></div>' +
+      '<label class="ce-lbl">Page color</label><div class="ce-row"><input type="color" class="ce-pick"><input type="text" class="ce-hex" maxlength="7" spellcheck="false"><button type="button" class="rv-b ce-reset">Exchange green</button><span class="ce-warn"></span></div>' +
+      '<div class="ce-row"><span class="tp-pick"></span><button type="button" class="rv-b success ce-save">Save</button></div><div class="ce-out"></div></div>' +
+      '<div><span class="ce-lbl">Preview</span><div class="prose ce-prev"></div></div></div>';
+    var ta = $('#ce-text', sec), pick = $('.ce-pick', sec), hex = $('.ce-hex', sec), prev = $('.ce-prev', sec), warn = $('.ce-warn', sec), out = $('.ce-out', sec);
+    ta.value = raw.blurb || '';
+    pick.value = start; hex.value = raw.color || '';
+    // the same readability test as the bot: contrast of at least 4.5 on the darkest page background
+    var lum = function (h) { return [1, 3, 5].map(function (i) { var v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); };
+    var readable = function (h) { return (lum(h) + 0.05) / (lum('#05070b') + 0.05) >= 4.5; };
+    var colorNow = function () { var v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = '#' + v; return /^#[0-9a-f]{6}$/.test(v) ? v : ''; };
+    var draw = function () {
+      prev.innerHTML = ta.value.trim() ? blurbHtml(ta.value.trim()) : '<p class="empty">No description.</p>';
+      $('.ce-count', sec).textContent = ta.value.length + ' / 500';
+      var col = colorNow();
+      warn.textContent = col && !readable(col) ? 'Too dark to read: pick a lighter shade.' : hex.value && !col ? 'Use a hex color like #ff9f1c.' : '';
+      applyColor(col && readable(col) ? col : raw.color);
+    };
+    ta.oninput = draw;
+    pick.oninput = function () { hex.value = pick.value; draw(); };
+    hex.oninput = function () { var col = colorNow(); if (col) pick.value = col; draw(); };
+    $('.ce-reset', sec).onclick = function () { hex.value = ''; pick.value = '#3ddc84'; draw(); };
+    if (RV.token()) RV.picker($('.tp-pick', sec));
+    $('.ce-save', sec).onclick = function () {
+      if (!RV.token()) { RV.login(); return; }
+      var col = colorNow();
+      if (hex.value && (!col || !readable(col))) { out.textContent = warn.textContent; return; }
+      var text = ta.value.trim();
+      var jobs = [];
+      if (text !== (raw.blurb || '')) jobs.push('company describe ' + (text || 'reset'));
+      if ((col || '') !== (raw.color || '')) jobs.push('company color ' + (col || 'reset'));
+      if (!jobs.length) { out.textContent = 'Nothing changed.'; return; }
+      out.innerHTML = '<span class="rv-dim">Saving…</span>';
+      var run = function (i) {
+        if (i >= jobs.length) { out.insertAdjacentHTML('beforeend', '<p class="rv-dim">Saved. The page shows it for everyone within a few minutes.</p>'); raw.blurb = text || null; raw.color = col || null; return; }
+        RV.run(jobs[i]).then(function (r) {
+          if (i === 0) out.innerHTML = '';
+          var box = document.createElement('div'); out.appendChild(box); RV.show(box, jobs[i], r);
+          run(i + 1);
+        }).catch(function (e) { out.innerHTML = e.message === 'login' ? 'Your login ran out. <a href="#" onclick="RV.login();return false">Log in again</a>.' : escHtml(e.message); });
+      };
+      run(0);
+    };
+    draw();
   }
 
   /** A ticker that isn't open: closed recently, or never existed. */

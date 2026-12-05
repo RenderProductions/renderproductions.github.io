@@ -128,15 +128,19 @@ function withNotes(r: ReplyObject, notes: string[]): ReplyObject {
  */
 export function parsePrefix(content: string, prefix: string): { cmd: Command; args: Args } | { unknown: string } | null {
   if (!content.toLowerCase().startsWith(prefix.toLowerCase())) return null;
-  const [name, ...words] = content.slice(prefix.length).trim().split(/\s+/);
+  const body = content.slice(prefix.length).trim();
+  const [name, ...words] = body.split(/\s+/);
   if (!name) return null;
   const cmd = find(name);
   if (!cmd) return { unknown: name };
   const args: Args = {};
   const opts = cmd.options ?? [];
+  // the last text option takes the rest of the message as written, line breaks and all (a company description
+  // can have paragraphs and lists); other runs of spaces still collapse to one
+  const restAfter = (n: number): string => { let r = body; for (let k = 0; k <= n; k++) r = r.replace(/^\S+[^\S\n]*\n?[^\S\n]*/, ''); return r.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim(); };
   opts.forEach((o, i) => {
     const isLastString = o.type === 'string' && i === opts.length - 1;
-    const raw = isLastString ? words.slice(i).join(' ') : words[i];
+    const raw = isLastString ? restAfter(i) : words[i];
     if (raw === undefined || raw === '') return;
     if (o.type === 'user') args[o.name] = /^<@!?(\d+)>$/.exec(raw)?.[1] ?? raw;
     else if (o.type === 'integer') args[o.name] = Number.isInteger(Number(raw)) ? Number(raw) : raw;
