@@ -10,6 +10,7 @@ import { TICKERS } from '../market/market';
 import { CO, LEVELS, TAKEOVER, shieldedUntil, alive, approve as approveCo, bidOn, change, cleanName, employees, found as foundCo, getCompany, invest as investCo, ipo as ipoCo, levelOf, listCompanies, merge as mergeCo, mergerFor, ownedBy, poisonPill, proposeMerger, reject as rejectCo, salary as salaryCo, sharesHeld, CLOSE, closeQuote, closeCompany as closeCo, saleOf, saleFor, offerSale, cancelSale, acceptSale, spark, startBid, treasury, upgrade as upgradeCo, worthOf, completeBid } from '../companies/companies';
 import { me } from './shared';
 import { frozenUntil } from '../city/state';
+import { PROFILE, setBlurb, setColor } from '../companies/companies';
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
 import { withRunButtons } from './runbuttons';
 import { MAX_RATE, setDividend } from '../companies/dividends';
@@ -28,6 +29,7 @@ const card = (ctx: Ctx, t: string) => {
   const bid = bidOn(ctx.db, c.ticker);
   return embed('market', `${c.name} (${c.ticker})`, [
     `Owner: <@${c.owner_id}> · **${lv.name}** (level ${c.level}) · ${c.status}`,
+    c.blurb ? `> ${c.blurb.split('\n').filter(Boolean).slice(0, 4).join('\n> ')}` : null,
     c.status === 'public' ? `Price: **${format(Math.round(c.price * 100))}** ${emoji(change(c) >= 0 ? 'up' : 'down')} ${Math.abs(change(c)).toFixed(1)}% ${spark(c.history)} · ${CO.float - sharesHeld(ctx.db, c.ticker)} public shares available` : null,
     `Treasury: ${format(treasury(ctx.db, c))} · worth ${format(worthOf(ctx.db, c))} · upkeep ${format(lv.upkeep)}/day${c.strikes ? ` · **${c.strikes} missed upkeep${c.strikes > 1 ? 's' : ''}**` : ''}`,
     c.status === 'public' ? (c.div_rate ? `Dividend: **${Math.round(c.div_rate * 10000) / 100}%** a day (${format(Math.round(c.price * c.div_rate * 100))} a share)` : 'Dividend: none') : null,
@@ -40,6 +42,33 @@ const card = (ctx: Ctx, t: string) => {
     c.status === 'dead' ? `Closed ${c.died_at ? discordTime(c.died_at) : ''}: ${c.note ?? ''}` : null
   ]);
 };
+
+/** The owner's page on the Exchange: their own description and color. Moderators can clear either. */
+function profile(ctx: Ctx, word: string, rest: string): ReplyObject {
+  const P = ctx.config.prefix;
+  if (word === 'clear') {
+    if (!canApprove(ctx)) throw new GameError('mod.only', 'Only moderators in the home server can clear a company page.');
+    const c = getCompany(ctx.db, rest.split(/\s+/)[0] ?? '');
+    if (!c) throw new GameError('co.unknown', `Which company? \`${P}company clear TICKER\``);
+    setBlurb(ctx.db, c, null); setColor(ctx.db, c, null);
+    emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `cleared ${c.ticker}'s company page` });
+    return { embeds: [embed('market', 'Company page cleared', [`${c.name}'s description and color are gone.`])] };
+  }
+  const c = mine(ctx);
+  const page = `https://renderproductions.github.io/rend-conomy/exchange/co/?t=${c.ticker}`;
+  if (word === 'color' || word === 'colour') {
+    if (!rest) return { embeds: [embed('market', 'Page color', [c.color ? `${c.name}'s page is **${c.color}**.` : `${c.name}'s page uses the Exchange green.`, `\`${P}company color #ff9f1c\` to change it, \`${P}company color reset\` to go back.`, `-# Dark colors are refused so the page stays readable.`])] };
+    const hex = setColor(ctx.db, c, /^(reset|none|default|clear)$/i.test(rest) ? null : rest);
+    emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `${c.ticker} page color: ${hex ?? 'reset'}` });
+    return { embeds: [embed('market', 'Page color set', [hex ? `${c.name}'s page is now **${hex}**.` : `${c.name}'s page is back to the Exchange green.`, page])] };
+  }
+  if (!rest) return { embeds: [embed('market', 'Company description', [c.blurb ? c.blurb : 'No description yet.', '',
+    `\`${P}company describe <text>\` to write one (up to ${PROFILE.blurbMax} characters), \`${P}company describe reset\` to remove it.`,
+    `-# **bold**, *italic* and \`code\` work; a blank line starts a new paragraph and lines starting with "- " make a list. Links and mentions are removed.`])] };
+  const b = setBlurb(ctx.db, c, /^(reset|none|clear)$/i.test(rest) ? null : rest);
+  emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `${c.ticker} page description ${b ? `set: ${b.slice(0, 300)}` : 'removed'}` });
+  return { embeds: [embed('market', b ? 'Description saved' : 'Description removed', [b ?? `${c.name} has no description now.`, '', page])] };
+}
 
 export const found: Command = {
   name: 'found', aliases: ['startup'], description: `Found a player company (${'⬡2,500'}; approved by moderators)`, system: 'market', guildOnly: true,
@@ -55,12 +84,13 @@ export const found: Command = {
 export const company: Command = {
   name: 'company', aliases: ['co'], description: 'A player company (yours if blank), or: found, invest, upgrade, ipo, close, sell, staff, hire…', system: 'market',
   options: [
-    { name: 'ticker', type: 'string', description: 'A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire…' },
+    { name: 'ticker', type: 'string', description: 'A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire, describe, color…' },
     { name: 'details', type: 'string', description: 'The rest: e.g. "MEOW Cat Corp" to found, an amount to invest, "@player 5000" to sell' }
   ],
   run(ctx, args) {
     const word = String(args.ticker ?? '').trim().toLowerCase();
     if (['staff', 'workers', 'hire', 'fire', 'wage', 'pay'].includes(word)) return staff(ctx, word, String(args.details ?? '').trim());
+    if (['describe', 'about', 'bio', 'color', 'colour', 'clear'].includes(word)) return profile(ctx, word, String(args.details ?? '').trim());
     const t = word.toUpperCase() || mine(ctx).ticker;
     return { embeds: [card(ctx, t)] };
   }

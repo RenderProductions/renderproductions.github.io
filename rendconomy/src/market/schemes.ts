@@ -8,6 +8,9 @@
 //          your own portfolio. Miss a payday and they quit (KorbedOut's idea).
 //  Shorts: borrow and sell shares; half the position is set aside as margin (plus a 1% fee). Covering buys
 //          them back. A loss of 90% of the margin covers it for you; a bankruptcy pays out in full.
+//
+//  All three work on player companies too (the Exchange), through venue.ts. A player company's price moves with
+//  each trade, so orders and brokers check the price the trade would actually fill at.
 import { emoji } from '../discord/emoji';
 import { award } from '../achievements/achievements';
 import { economy } from '../config';
@@ -20,8 +23,8 @@ import type { Rng } from '../core/rng';
 import { DAY } from '../core/time';
 import { addWorthPart } from '../social/worth';
 import type { MarketData } from './engine';
-import { closedReason, onTick, quote, type Quote } from './market';
-import { buy, sell, sharesOf } from './trading';
+import { closedReason, onTick } from './market';
+import { buyAny, fillPrice, heldAny, quoteAny, sellAny, type AnyQuote, type Fill } from './venue';
 
 /** DMs to players about things that happened while they were away (filled orders, broker reports). */
 type Notify = (guildId: string, userId: string, text: string) => void;
@@ -71,21 +74,24 @@ export function checkOrders(db: Db, m: MarketData, now = Date.now()): Order[] {
       notify(o.guild_id, o.user_id, `${emoji('time')} Your order expired after a week without filling: ${describeOrder(o)}.${o.reserved > 0 ? ` The ${format(o.reserved)} set aside for it is back in your wallet.` : ''}`);
       continue;
     }
-    const q = quote(m, o.ticker);
-    if (!q || q.status === 'bankrupt' || q.priceCents <= 0) continue;
-    const hit = o.side === 'buy' ? q.priceCents <= o.price : o.kind === 'stop' ? q.priceCents <= o.price : q.priceCents >= o.price;
+    const q = quoteAny(db, m, o.ticker);
+    if (q?.player && (q.status === 'bankrupt' || q.status === 'gone')) {   // a player company closed: nothing left to trade
+      cancelOrder(db, o, now);
+      notify(o.guild_id, o.user_id, `${o.ticker} closed, so your order was cancelled: ${describeOrder(o)}.${o.reserved > 0 ? ` The ${format(o.reserved)} set aside for it is back in your wallet.` : ''}`);
+      continue;
+    }
+    if (!q || q.status === 'bankrupt' || q.status === 'private' || q.priceCents <= 0) continue;
+    const sellQty = o.side === 'sell' ? Math.min(o.qty ?? Infinity, heldAny(db, m, o.guild_id, o.user_id, q)) : 0;
+    const at = o.side === 'buy' ? fillPrice(db, q, 'buy', o.qty!) : o.kind === 'stop' ? q.priceCents : fillPrice(db, q, 'sell', Math.max(1, sellQty));
+    const hit = o.side === 'buy' ? at <= o.price : o.kind === 'stop' ? at <= o.price : at >= o.price;
     if (!hit) continue;
     try {
       const r = db.tx(() => {
-        let done: ReturnType<typeof buy> | null = null;
+        let done: Fill | null = null;
         if (o.side === 'buy') {
           transfer(db, { from: escrow(o.guild_id, o.user_id), to: wallet(o.guild_id, o.user_id), cents: o.reserved, reason: 'order.release', guildId: o.guild_id, actorId: o.user_id, now });
-          done = buy(db, m, { guildId: o.guild_id, userId: o.user_id, ticker: o.ticker, qty: o.qty!, now });
-        } else {
-          const held = sharesOf(db, m, o.guild_id, o.user_id, o.ticker);
-          const qty = Math.min(o.qty ?? held, held);
-          if (qty > 0) done = sell(db, m, { guildId: o.guild_id, userId: o.user_id, ticker: o.ticker, qty, now });
-        }
+          done = buyAny(db, m, o.guild_id, o.user_id, q, o.qty!, now);
+        } else if (sellQty > 0) done = sellAny(db, m, o.guild_id, o.user_id, q, sellQty, now);
         db.run('DELETE FROM orders WHERE id = ?', o.id);
         return done;
       });
@@ -95,7 +101,7 @@ export function checkOrders(db: Db, m: MarketData, now = Date.now()): Order[] {
       notify(o.guild_id, o.user_id, r
         ? `${emoji(o.side === 'buy' ? 'stonks' : 'crash')} **${what} filled:** ${o.side === 'buy' ? 'bought' : 'sold'} **${r.qty} ${o.ticker}** at ${format(r.priceCents)} each, ${format(r.totalCents)} in all. You now hold ${r.shares} ${o.ticker}; balance ${format(r.cash)}.`
         : `${what} on ${o.ticker} reached its price, but you no longer held any shares, so nothing was sold. The order is closed.`);
-    } catch (e) { console.error('[orders]', e); }
+    } catch (e) { if (!(e instanceof GameError)) console.error('[orders]', e); }   // a game rule in the way (no shares left, trading frozen): try again next tick
   }
   return filled;
 }
@@ -183,21 +189,27 @@ export function brokerTick(db: Db, b: Broker, m: MarketData, now: number, rng: R
   b.ticks++;
   if (closedReason(m) || (tr.everyOther && b.ticks % 2)) { saveBroker(db, b); return; }
   for (const [t, rule] of Object.entries(b.rules)) {
-    const q = quote(m, t);
-    if (!q || q.status === 'bankrupt' || q.priceCents <= 0) continue;
+    const q = quoteAny(db, m, t);
+    if (q?.player && (q.status === 'bankrupt' || q.status === 'gone')) {   // a player company closed: drop its rules
+      delete b.rules[t]; delete b.holdings[t];
+      blog(b, `Dropped ${t}: the company closed.`);
+      continue;
+    }
+    if (!q || q.status === 'bankrupt' || q.status === 'private' || q.priceCents <= 0) continue;
     const h = (b.holdings[t] ??= { shares: 0, cost: 0 });
-    h.shares = Math.min(h.shares, sharesOf(db, m, b.guild_id, b.user_id, t)); // a wipe or a manual sale shrinks what they manage
+    h.shares = Math.min(h.shares, heldAny(db, m, b.guild_id, b.user_id, q)); // a wipe or a manual sale shrinks what they manage
     const sellAll = (why: string) => brokerSell(db, b, m, q, h.shares, why, now);
     if (h.shares > 0 && rule.stopAt !== undefined && q.priceCents <= rule.stopAt) sellAll('stop');
-    else if (h.shares > 0 && rule.sellAt !== undefined && q.priceCents >= rule.sellAt) sellAll('target');
-    else if (rule.buyUntil !== undefined && q.priceCents <= rule.buyUntil && h.shares < BROKERS.cap) {
-      const qty = Math.min(tr.perTick, BROKERS.cap - h.shares, Math.floor(balance(db, w) / q.priceCents));
-      if (qty > 0) brokerBuy(db, b, m, q, qty, now);
+    else if (h.shares > 0 && rule.sellAt !== undefined && fillPrice(db, q, 'sell', h.shares) >= rule.sellAt) sellAll('target');
+    else if (rule.buyUntil !== undefined && h.shares < BROKERS.cap) {
+      let qty = Math.min(tr.perTick, BROKERS.cap - h.shares);
+      while (qty > 0 && (fillPrice(db, q, 'buy', qty) > rule.buyUntil || qty * fillPrice(db, q, 'buy', qty) > balance(db, w))) qty--;
+      if (qty > 0) { try { brokerBuy(db, b, m, q, qty, now); } catch (e) { blog(b, `Could not buy ${t}: ${(e as Error).message}`); } }
     }
   }
   if (tr.wild && rng.chance(tr.wild)) {
     const t = rng.pick(m.companies.map((c) => c.id));
-    const q = quote(m, t);
+    const q = quoteAny(db, m, t);
     if (q && q.priceCents > 0 && q.status !== 'bankrupt') {
       const h = (b.holdings[t] ??= { shares: 0, cost: 0 });
       if (h.shares > 0 && rng.chance(0.5)) brokerSell(db, b, m, q, Math.min(h.shares, rng.int(1, 3)), 'hunch', now);
@@ -208,19 +220,20 @@ export function brokerTick(db: Db, b: Broker, m: MarketData, now: number, rng: R
   saveBroker(db, b);
 }
 
-function brokerBuy(db: Db, b: Broker, m: MarketData, q: Quote, qty: number, now: number, why = 'rule'): void {
-  buy(db, m, { guildId: b.guild_id, userId: b.user_id, ticker: q.id, qty, now });
+function brokerBuy(db: Db, b: Broker, m: MarketData, q: AnyQuote, qty: number, now: number, why = 'rule'): void {
+  const f = buyAny(db, m, b.guild_id, b.user_id, q, qty, now);
   const h = (b.holdings[q.id] ??= { shares: 0, cost: 0 });
-  h.shares += qty; h.cost += qty * q.priceCents;
-  blog(b, `${why === 'hunch' ? 'On a hunch, bought' : 'Bought'} ${qty} ${q.id} at ${format(q.priceCents)}.`);
+  h.shares += qty; h.cost += f.totalCents;
+  blog(b, `${why === 'hunch' ? 'On a hunch, bought' : 'Bought'} ${qty} ${q.id} at ${format(f.priceCents)}.`);
 }
 
-function brokerSell(db: Db, b: Broker, m: MarketData, q: Quote, qty: number, why: string, now: number): void {
+function brokerSell(db: Db, b: Broker, m: MarketData, q: AnyQuote, qty: number, why: string, now: number): void {
   if (qty <= 0) return;
   const h = b.holdings[q.id]!;
   const costPart = Math.round((h.cost * qty) / h.shares);
-  sell(db, m, { guildId: b.guild_id, userId: b.user_id, ticker: q.id, qty, now });
-  const proceeds = qty * q.priceCents;
+  let f: Fill;
+  try { f = sellAny(db, m, b.guild_id, b.user_id, q, qty, now); } catch (e) { blog(b, `Could not sell ${q.id}: ${(e as Error).message}`); return; }
+  const proceeds = f.totalCents;
   const profit = proceeds - costPart;
   let cut = 0;
   if (profit > 0) {
@@ -230,20 +243,26 @@ function brokerSell(db: Db, b: Broker, m: MarketData, q: Quote, qty: number, why
     if (b.profit >= BROKERS.profitAchievement) award(db, b.guild_id, b.user_id, 'retirement_plan', now);
   }
   h.shares -= qty; h.cost -= costPart;
-  blog(b, `Sold ${qty} ${q.id} at ${format(q.priceCents)} (${why === 'stop' ? 'stop-loss' : why === 'hunch' ? 'on a hunch' : 'target reached'})${profit > 0 ? `, profit ${format(profit)}, cut ${format(cut)}` : ''}.`);
+  blog(b, `Sold ${qty} ${q.id} at ${format(f.priceCents)} (${why === 'stop' ? 'stop-loss' : why === 'hunch' ? 'on a hunch' : 'target reached'})${profit > 0 ? `, profit ${format(profit)}, cut ${format(cut)}` : ''}.`);
   const reason = why === 'stop' ? 'its stop-loss was hit' : why === 'hunch' ? 'on a hunch' : 'its target was reached';
-  notify(b.guild_id, b.user_id, `${emoji('broker')} **Broker report from ${b.name}:** sold ${qty} ${q.id} at ${format(q.priceCents)} each (${format(qty * q.priceCents)}) because ${reason}. ${profit > 0 ? `Profit ${format(profit)}; ${b.name}'s cut was ${format(cut)}.` : `Loss ${format(Math.abs(profit))}.`}`);
+  notify(b.guild_id, b.user_id, `${emoji('broker')} **Broker report from ${b.name}:** sold ${qty} ${q.id} at ${format(f.priceCents)} each (${format(proceeds)}) because ${reason}. ${profit > 0 ? `Profit ${format(profit)}; ${b.name}'s cut was ${format(cut)}.` : `Loss ${format(Math.abs(profit))}.`}`);
 }
 
 // ================================================================ shorts
 
-export const SHORTS = { maxShares: 100, margin: 0.5, fee: 0.01, call: 0.9 };
+export const SHORTS = { maxShares: 100, margin: 0.5, fee: 0.01, call: 0.9, /** a player company has 400 public shares, so less room */ playerMax: 40 };
 export interface Short { guild_id: string; user_id: string; ticker: string; shares: number; entry: Cents; margin: Cents; wipes: number; opened_at: number }
 
 export const listShorts = (db: Db, g: string, u: string): Short[] => db.all<Short>('SELECT * FROM shorts WHERE guild_id = ? AND user_id = ? ORDER BY ticker', g, u);
 const getShort = (db: Db, g: string, u: string, t: string) => db.get<Short>('SELECT * FROM shorts WHERE guild_id = ? AND user_id = ? AND ticker = ?', g, u, t) ?? null;
-/** The price a short settles at: 0 once the company has gone bankrupt since it was opened. */
-export const settlePrice = (s: Short, q: Quote | null): Cents => (!q ? s.entry : q.wipes > s.wipes || q.status === 'bankrupt' ? 0 : q.priceCents);
+/** The price a short settles at: 0 once the company has gone bankrupt since it was opened. A player company
+ *  closed by its owner, merged or sold off settles at its last price; one that's gone (or whose ticker now
+ *  belongs to a new company) settles at the entry price: no gain, no loss. */
+export function settlePrice(s: Short, q: AnyQuote | null): Cents {
+  if (!q) return s.entry;
+  if (q.player) return q.wipes !== s.wipes ? s.entry : q.status === 'bankrupt' ? 0 : q.priceCents;
+  return q.wipes > s.wipes || q.status === 'bankrupt' ? 0 : q.priceCents;
+}
 export const shortPnl = (s: Short, price: Cents): Cents => (s.entry - price) * s.shares;
 export const shortWorth = (s: Short, price: Cents): Cents => Math.max(0, s.margin + shortPnl(s, price));
 
@@ -251,12 +270,14 @@ export const shortWorth = (s: Short, price: Cents): Cents => Math.max(0, s.margi
 let feeWaived: (db: Db, ticker: string) => boolean = () => false;
 export const setShortFeeWaiver = (fn: (db: Db, ticker: string) => boolean): void => { feeWaived = fn; };
 
-export function openShort(db: Db, m: MarketData, g: string, u: string, q: Quote, qty: number, now = Date.now()): { short: Short; fee: Cents; margin: Cents } {
+export function openShort(db: Db, m: MarketData, g: string, u: string, q: AnyQuote, qty: number, now = Date.now()): { short: Short; fee: Cents; margin: Cents } {
   const closed = closedReason(m);
   if (closed) throw new GameError('market.closed', closed);
-  if (q.priceCents <= 0 || q.status === 'bankrupt') throw new GameError('short.price', `${q.id} cannot be shorted right now.`);
+  if (q.priceCents <= 0 || q.status !== 'ok') throw new GameError('short.price', `${q.id} cannot be shorted right now.`);
+  if (q.player && q.owner === u) throw new GameError('short.own', 'You cannot short your own company.');
   const cur = getShort(db, g, u, q.id);
-  if ((cur?.shares ?? 0) + qty > SHORTS.maxShares) throw new GameError('short.max', `At most ${SHORTS.maxShares} shares of one company can be shorted. Room left: ${SHORTS.maxShares - (cur?.shares ?? 0)}.`);
+  const max = q.player ? SHORTS.playerMax : SHORTS.maxShares;
+  if ((cur?.shares ?? 0) + qty > max) throw new GameError('short.max', `At most ${max} shares of ${q.player ? 'a player company' : 'one company'} can be shorted. Room left: ${max - (cur?.shares ?? 0)}.`);
   const value = qty * q.priceCents;
   const margin = Math.ceil(value * SHORTS.margin);
   const fee = feeWaived(db, q.id) ? 0 : Math.ceil(value * SHORTS.fee);
@@ -299,10 +320,13 @@ export function coverShort(db: Db, s: Short, price: Cents, now = Date.now()): { 
 /** Each tick: margin calls and bankruptcies. */
 export function checkShorts(db: Db, m: MarketData, now = Date.now()): void {
   for (const s of db.all<Short>('SELECT * FROM shorts')) {
-    const q = quote(m, s.ticker);
+    const q = quoteAny(db, m, s.ticker);
     if (!q) continue;
     const price = settlePrice(s, q);
-    if (price === 0) {
+    if (q.player && (q.status === 'gone' || q.wipes !== s.wipes)) {   // closed by its owner, merged, or the ticker moved on
+      const r = coverShort(db, s, price, now);
+      notify(s.guild_id, s.user_id, `${s.ticker} closed, so your short on ${s.shares} shares (opened at ${format(s.entry)}) was covered at ${format(price)}. ${r.pnl >= 0 ? `Profit ${format(r.pnl)}` : `Loss ${format(Math.abs(r.pnl))}`}; ${format(r.back)} is back in your wallet.`);
+    } else if (price === 0) {
       const r = coverShort(db, s, 0, now);
       notify(s.guild_id, s.user_id, `💥 **${s.ticker} went bankrupt.** Your short on ${s.shares} shares (opened at ${format(s.entry)}) paid out in full: ${format(r.back)} is back in your wallet, a profit of ${format(r.pnl)}.`);
     } else if (-shortPnl(s, price) >= s.margin * SHORTS.call) {
@@ -329,7 +353,7 @@ export function installSchemes(): void {
     const orders = listOrders(db, g, u), shorts = listShorts(db, g, u);
     return [
       { label: 'Held for open orders', emoji: 'broker', cents: orders.reduce((s, o) => s + o.reserved, 0), note: `${orders.length} ${orders.length === 1 ? 'order' : 'orders'}` },
-      { label: 'Short positions', emoji: 'crash', cents: shorts.reduce((s, x) => s + shortWorth(x, settlePrice(x, m ? quote(m, x.ticker) : null)), 0), note: `${shorts.length} open` }
+      { label: 'Short positions', emoji: 'crash', cents: shorts.reduce((s, x) => s + shortWorth(x, settlePrice(x, m ? quoteAny(db, m, x.ticker) : null)), 0), note: `${shorts.length} open` }
     ];
   });
 }

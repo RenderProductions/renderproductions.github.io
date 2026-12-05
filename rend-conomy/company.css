@@ -201,3 +201,16 @@
 .co-facts { margin-bottom: 1.4rem; }
 @media (max-width: 600px) { .co-ladder { grid-template-columns: repeat(3, 1fr); } }
 #co-top [hidden], #co-bottom [hidden], #co-bottom[hidden] { display: none !important; }
+
+/* ---- House treasuries ---- */
+.tr-chart { position: relative; height: 120px; border: 1px solid var(--line); background: #04060b; margin-top: .5rem; }
+.tr-chart svg { position: absolute; inset: 8px 0; width: 100%; height: calc(100% - 16px); overflow: visible; }
+.tr-chart .area { fill: rgba(var(--accent-rgb), 0.08); }
+.tr-chart .line { fill: none; stroke: var(--bright); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.tr-marks { position: absolute; inset: 8px 0; }
+.tr-mark { position: absolute; transform: translate(-50%, -50%); font-size: 11px; line-height: 1; cursor: help; text-shadow: 0 0 4px #000; }
+.tr-mark.up { color: var(--lime); } .tr-mark.down { color: #ff6b6b; }
+.tr-side .up { color: var(--lime); } .tr-side .down { color: #ff6b6b; }
+.tr-note { margin-top: .5rem; }
+.co-blurb { margin: .2rem 0 1.2rem; max-width: 70ch; }
+.co-blurb ul { margin: .4rem 0; padding-left: 1.2rem; }

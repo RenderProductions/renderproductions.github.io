@@ -36,7 +36,7 @@ export function payFactor(db: Db, c: Company): number {
 export const CLOSE = { fee: 0.1, refoundMs: 7 * DAY, saleMs: DAY };
 export const TAKEOVER = { stake: 0.5, premium: 0.25, poisonPill: 0.1, bidMs: DAY, mergeMs: DAY, shieldMs: 7 * DAY, breakFee: 0.2 };
 
-export interface Company { ticker: string; name: string; owner_id: string; owner_name: string | null; owner_guild: string; status: string; level: number; price: number; offering_left: number; strikes: number; created_at: number; approved_at: number | null; ipo_at: number | null; died_at: number | null; last_upkeep: number | null; last_salary: number | null; history: number[]; note: string | null; div_rate?: number; div_index?: number }
+export interface Company { ticker: string; name: string; owner_id: string; owner_name: string | null; owner_guild: string; status: string; level: number; price: number; offering_left: number; strikes: number; created_at: number; approved_at: number | null; ipo_at: number | null; died_at: number | null; last_upkeep: number | null; last_salary: number | null; history: number[]; note: string | null; div_rate?: number; div_index?: number; blurb?: string | null; color?: string | null }
 type Row = Omit<Company, 'history'> & { history: string };
 
 export const treasuryId = (t: string): string => `company:${t}`;
@@ -311,6 +311,46 @@ export function sellShares(db: Db, g: string, u: string, c: Company, n: number, 
 /** Player-company shares in net worth. */
 export const companySharesValue = (db: Db, g: string, u: string): Cents =>
   holdingsOf(db, g, u).reduce((s, h) => { const c = getCompany(db, h.ticker); return s + (c && c.status === 'public' ? Math.round(c.price * 100) * h.shares : 0); }, 0);
+
+// ---------------------------------------------------------------- the owner's page: a description and a color
+
+export const PROFILE = { blurbMax: 500, minContrast: 4.5 };
+const PAGE_BG = [5, 7, 11];   // the darkest page background, so any color that passes reads on all of them
+
+const lum = (rgb: number[]): number => {
+  const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+/** How readable a color is on the page background (1 to 21; text needs 4.5). */
+export function contrast(hex: string): number {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return (lum(rgb) + 0.05) / (lum(PAGE_BG) + 0.05);
+}
+
+/** Plain text with a little formatting (the page escapes it all): no mentions, no links, no stray markup. */
+export function cleanBlurb(text: string): string {
+  return String(text ?? '').replace(/\r/g, '').replace(/<[@#&!]?[\w:]*>|@everyone|@here/gi, '').replace(/https?:\/\/\S+/gi, '')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+/g, ' ').trim();
+}
+
+export function setBlurb(db: Db, c: Company, text: string | null): string | null {
+  const b = text === null ? null : cleanBlurb(text);
+  if (b !== null && !b) throw new GameError('co.blurb', 'Write something to describe your company (links and mentions are removed).');
+  if (b && b.length > PROFILE.blurbMax) throw new GameError('co.blurb', `A description can be at most ${PROFILE.blurbMax} characters (that one is ${b.length}).`);
+  update(db, c.ticker, { blurb: b });
+  return b;
+}
+
+export function setColor(db: Db, c: Company, input: string | null): string | null {
+  if (input === null) { update(db, c.ticker, { color: null }); return null; }
+  let hex = String(input).trim().toLowerCase().replace(/^#?/, '#');
+  if (/^#[0-9a-f]{3}$/.test(hex)) hex = '#' + hex.slice(1).split('').map((x) => x + x).join('');
+  if (!/^#[0-9a-f]{6}$/.test(hex)) throw new GameError('co.color', 'Give a hex color like `#ff9f1c` (or `reset`).');
+  const k = contrast(hex);
+  if (k < PROFILE.minContrast) throw new GameError('co.color', `${hex} is too dark to read on the page (contrast ${k.toFixed(1)}, needs ${PROFILE.minContrast}). Try a lighter shade.`);
+  update(db, c.ticker, { color: hex });
+  return hex;
+}
 
 // ---------------------------------------------------------------- the daily cycle (run every market tick)
 

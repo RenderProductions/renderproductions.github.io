@@ -9,7 +9,7 @@ import { embed } from '../discord/style';
 import { emoji } from '../discord/emoji';
 import { KEY, current, quote, tick } from '../market/market';
 import { BROKERS, ORDERS, TRAITS, brokerOf, brokerRow, cancelOrder, candidates, coverShort, describeOrder, dismissBroker, hireBroker, listOrders, listShorts, openShort, placeOrder, setBrokerRule, settlePrice, shortPnl, signOnBonus, SHORTS, type Rule, type Trait } from '../market/schemes';
-import { tradableQuote } from '../market/trading';
+import { quoteAny, tradableAny } from '../market/venue';
 import { me } from './shared';
 import type { Command, Ctx, SessionReply } from './types';
 
@@ -17,11 +17,8 @@ import type { Command, Ctx, SessionReply } from './types';
 const controls: { crashSettings: (cur: unknown, input: Record<string, unknown>, now?: number) => { settings?: unknown; error?: string }; boostSettings: (cur: unknown, input: Record<string, unknown>, now?: number) => { settings?: unknown; error?: string } } = require('../market/engine/controls.js');
 
 const words = (v: unknown) => String(v ?? '').trim().split(/\s+/).filter(Boolean);
-const tickerOf = (m: ReturnType<typeof current>, t: string) => {
-  const q = quote(m, t);
-  if (!q) throw new GameError('stock.unknown', `There is no company with the ticker ${t.toUpperCase()}. Tickers: ${m.companies.map((c) => c.id).join(', ')}.`);
-  return q;
-};
+/** Any ticker that can be traded: a house company or a public player company. */
+const tickerOf = (ctx: Ctx, m: ReturnType<typeof current>, t: string) => tradableAny(ctx.db, m, t);
 
 // ---------------------------------------------------------------- orders
 
@@ -40,7 +37,8 @@ export const order: Command = {
     }
     if (w[0] === 'buy' || w[0] === 'sell') {
       const m = current(ctx.db);
-      const q = tickerOf(m, w[1] ?? '');
+      const q = tickerOf(ctx, m, w[1] ?? '');
+      if (q.player && q.owner === ctx.user.id && w[0] === 'buy') throw new GameError('co.own', 'You cannot own shares of your own company.');
       const kindWord = w[3];
       if (kindWord !== 'at' && kindWord !== 'below') throw new GameError('order.format', `Write it like \`${P}order buy RRM 10 at 150\`, \`${P}order sell BNW all at 90\` or \`${P}order sell BLU all below 30\`.`);
       const kind = kindWord === 'below' ? 'stop' : 'limit';
@@ -81,12 +79,13 @@ export const broker: Command = {
     if (w[0] === 'fire') { dismissBroker(ctx.db, b, 'Dismissed.'); return { embeds: [embed('market', 'Broker dismissed', [`${b.name} has left. The shares they bought stay in your portfolio.`])] }; }
     const field: Record<string, keyof Rule> = { buy: 'buyUntil', sell: 'sellAt', stop: 'stopAt' };
     if (w[0] === 'clear') {
-      const m = current(ctx.db); const q = tickerOf(m, w[1] ?? '');
+      const m = current(ctx.db); const q = quoteAny(ctx.db, m, w[1] ?? '') ?? tickerOf(ctx, m, w[1] ?? '');
       for (const f of Object.values(field)) setBrokerRule(ctx.db, b, q.id, f, null);
       return { embeds: [embed('market', 'Broker rules cleared', [`${b.name} will no longer trade ${q.id}.`])] };
     }
     if (field[w[0] ?? '']) {
-      const m = current(ctx.db); const q = tickerOf(m, w[1] ?? '');
+      const m = current(ctx.db); const q = tickerOf(ctx, m, w[1] ?? '');
+      if (q.player && q.owner === ctx.user.id) throw new GameError('co.own', 'A broker cannot trade your own company.');
       const price = parseAmount(w[3]);
       setBrokerRule(ctx.db, b, q.id, field[w[0]!]!, price);
       return { embeds: [embed('market', 'Broker rule set', [`${b.name}: ${w[0] === 'buy' ? `buy ${q.id} while it is ${format(price)} or less (up to ${BROKERS.cap} shares)` : w[0] === 'sell' ? `sell ${q.id} once it reaches ${format(price)}` : `sell ${q.id} if it falls to ${format(price)}`}.`])] };
@@ -120,7 +119,7 @@ export const short: Command = {
   run(ctx, args) {
     const { guildId, wallet } = me(ctx);
     const m = current(ctx.db);
-    const q = tradableQuote(m, String(args.ticker ?? ''));
+    const q = tradableAny(ctx.db, m, String(args.ticker ?? ''));
     const qty = parseCount(args.amount, { max: SHORTS.maxShares });
     const r = openShort(ctx.db, m, guildId, ctx.user.id, q, qty, ctx.now);
     receipt(ctx.db, guildId, ctx.user.id, `Shorted ${qty} ${q.id}`, [['Company', `${q.name} (${q.id})`], ['Shares', String(qty)], ['Sold at', format(q.priceCents)], ['Margin set aside', format(r.margin), '-'], r.fee ? ['Fee', format(r.fee), '-'] : null, ['Balance', format(balance(ctx.db, wallet))]]);
@@ -140,12 +139,12 @@ export const cover: Command = {
     const m = current(ctx.db);
     const list = listShorts(ctx.db, guildId, ctx.user.id);
     const t = String(args.ticker ?? '').trim().toUpperCase();
-    if (!t) return { embeds: [embed('market', 'Shorts', list.length ? list.map((s) => { const p = settlePrice(s, quote(m, s.ticker)); const pnl = shortPnl(s, p); return `**${s.ticker}** · ${s.shares} at ${format(s.entry)} · now ${format(p)} · ${pnl >= 0 ? '+' : '−'}${format(Math.abs(pnl))}`; }) : ['No open shorts.'])] };
+    if (!t) return { embeds: [embed('market', 'Shorts', list.length ? list.map((s) => { const p = settlePrice(s, quoteAny(ctx.db, m, s.ticker)); const pnl = shortPnl(s, p); return `**${s.ticker}** · ${s.shares} at ${format(s.entry)} · now ${format(p)} · ${pnl >= 0 ? '+' : '−'}${format(Math.abs(pnl))}`; }) : ['No open shorts.'])] };
     const s = list.find((x) => x.ticker === t);
     if (!s) throw new GameError('short.none', `You have no short on ${t}.`);
-    const q = quote(m, t);
+    const q = quoteAny(ctx.db, m, t);
     const price = settlePrice(s, q);
-    if (price > 0) tradableQuote(m, t);
+    if (price > 0 && q?.status === 'ok') tradableAny(ctx.db, m, t);
     const r = coverShort(ctx.db, s, price, ctx.now);
     receipt(ctx.db, guildId, ctx.user.id, `Covered ${s.shares} ${t}`, [['Shorted at', format(s.entry)], ['Covered at', format(price)], [r.pnl >= 0 ? 'Profit' : 'Loss', format(Math.abs(r.pnl)), r.pnl >= 0 ? '+' : '-'], ['Back to you', format(r.back), '+'], ['Balance', format(balance(ctx.db, wallet))]]);
     return { embeds: [embed('market', `Short covered: ${s.shares} ${t}`, [`Bought back at ${format(price)} (sold at ${format(s.entry)}).`, `${r.pnl >= 0 ? 'Profit' : 'Loss'}: ${format(Math.abs(r.pnl))}`, `Returned to your wallet: ${format(r.back)}`, `Balance: ${format(balance(ctx.db, wallet))}`])] };

@@ -6,7 +6,7 @@ import { ACHIEVEMENTS, CATEGORIES, RARITY } from '../achievements/list';
 import { CASINO, JACKPOT, NAMES, ODDS, VIP } from '../casino/core';
 import { commands } from '../commands';
 import { SECTIONS } from '../commands/general';
-import { CLOSE, CO, LEVELS, PAY_PRICE, TAKEOVER } from '../companies/companies';
+import { CLOSE, CO, LEVELS, PAY_PRICE, PROFILE, TAKEOVER } from '../companies/companies';
 import { economy } from '../config';
 import { RESERVE_RULES } from '../core/economy';
 import { ESTATE, KINDS, KIND_ORDER, taxRate } from '../estate/estate';
@@ -83,7 +83,7 @@ export function wikiData(): Record<string, unknown> {
     savings: { plans: SAVINGS.plans, min: p(SAVINGS.min), maxTotal: p(SAVINGS.maxTotal), maxAccounts: SAVINGS.maxAccounts },
     loans: { toddLend: p(LOANS.todd.lend), toddOwe: p(LOANS.todd.owe), toddBelow: p(LOANS.todd.brokeBelow), maxRate: LOANS.maxRate, termDays: LOANS.termMs / 86_400_000, garnish: LOANS.garnishShare },
     market: { orders: { max: ORDERS.max, expireDays: ORDERS.expireMs / 86_400_000 }, shorts: SHORTS, brokers: { cap: BROKERS.cap, traits: Object.values(TRAITS).map((t) => ({ label: t.label, emoji: t.emoji, salary: p(t.salary), cut: t.cut, desc: t.desc })) } },
-    companies: { levels: LEVELS.map((l) => ({ name: l.name, cost: p(l.cost), upkeep: p(l.upkeep), payMult: l.payMult })), ipoLevel: CO.ipoLevel, listingFee: p(CO.listingFee), totalShares: CO.totalShares, float: CO.float, takeover: TAKEOVER },
+    companies: { levels: LEVELS.map((l) => ({ name: l.name, cost: p(l.cost), upkeep: p(l.upkeep), payMult: l.payMult })), ipoLevel: CO.ipoLevel, blurbMax: PROFILE.blurbMax, listingFee: p(CO.listingFee), totalShares: CO.totalShares, float: CO.float, takeover: TAKEOVER },
     casino: { games: Object.entries(NAMES).map(([id, name]) => ({ id, name, odds: ODDS[id as keyof typeof ODDS], maxBet: p(CASINO.maxBet[id as keyof typeof CASINO.maxBet]) })), minBet: p(CASINO.minBet), hotStreak: CASINO.hotStreak, banHours: hours(CASINO.banMs), jackpot: { seed: p(JACKPOT.seed), cut: JACKPOT.cut, happyCut: JACKPOT.happyCut }, vip: VIP.map((v) => ({ name: v.name, emoji: v.emoji, at: p(v.at), spin: p(v.spin) })) },
     heists: { roles: Object.values(ROLES).map((r) => ({ label: r.label, emoji: r.emoji, odds: r.odds, haul: r.haul })), targets: Object.entries(TARGETS).map(([id, t]) => ({ id, label: t.label, emoji: t.emoji, odds: t.odds, stake: p(t.stake), haul: t.haul.map(p), needs: t.needs })), rules: { minCrew: HEIST.minCrew, maxCrew: HEIST.maxCrew, playerGapHours: hours(HEIST.playerGapMs), serverGapHours: hours(HEIST.serverGapMs), fine: HEIST.fine, getaway: HEIST.getaway } },
     fishing: {
