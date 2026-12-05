@@ -5,7 +5,7 @@ import { isParty, partyGuest } from '../birthday/birthday';
 import {
   ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type StringSelectMenuInteraction, MessageFlags, PermissionFlagsBits, type PermissionsBitField,
   type APIEmbed, type APIMessageTopLevelComponent, ComponentType, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody,
-  ModalBuilder, TextInputBuilder, TextInputStyle, type ModalSubmitInteraction,
+  LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, type ModalSubmitInteraction,
 } from 'discord.js';
 import { commands, find, suggest } from '../commands';
 import { checkMillionaire } from '../achievements/listeners';
@@ -356,15 +356,23 @@ export async function onSlash(deps: Deps, i: ChatInputCommandInteraction): Promi
   if (sent) revealThen(deps, reply, sent, (p) => i.editReply(payload(p, sent)));
 }
 
-/** A form (modal) for Discord: one text box per field. */
+/** A form (modal) for Discord: a labelled text box or dropdown per field. */
 function modalOf(m: Modal): ModalBuilder {
-  return new ModalBuilder().setCustomId(m.id).setTitle(m.title.slice(0, 45)).addComponents(...m.fields.slice(0, 5).map((f) => {
-    const box = new TextInputBuilder().setCustomId(f.id).setLabel(f.label.slice(0, 45)).setStyle(f.style === 'paragraph' ? TextInputStyle.Paragraph : TextInputStyle.Short).setRequired(f.required ?? true);
+  return new ModalBuilder().setCustomId(m.id).setTitle(m.title.slice(0, 45)).addLabelComponents(...m.fields.slice(0, 5).map((f) => {
+    const label = new LabelBuilder().setLabel(f.label.slice(0, 45));
+    if (f.hint) label.setDescription(f.hint.slice(0, 100));
+    if (f.style === 'select') {
+      const sel = new StringSelectMenuBuilder().setCustomId(f.id).setRequired(f.required ?? true)
+        .addOptions((f.options ?? []).slice(0, 25).map((o) => ({ label: o.label.slice(0, 100), value: o.value, ...(o.description ? { description: o.description.slice(0, 100) } : {}), ...(o.default ? { default: true } : {}), ...(o.emoji ? { emoji: emojiOf(o.emoji) } : {}) })));
+      if (f.placeholder) sel.setPlaceholder(f.placeholder.slice(0, 150));
+      return label.setStringSelectMenuComponent(sel);
+    }
+    const box = new TextInputBuilder().setCustomId(f.id).setStyle(f.style === 'paragraph' ? TextInputStyle.Paragraph : TextInputStyle.Short).setRequired(f.required ?? true);
     if (f.placeholder) box.setPlaceholder(f.placeholder.slice(0, 100));
     if (f.value) box.setValue(f.value.slice(0, f.max ?? 4000));
     if (f.min !== undefined) box.setMinLength(f.min);
     if (f.max !== undefined) box.setMaxLength(f.max);
-    return new ActionRowBuilder<TextInputBuilder>().addComponents(box);
+    return label.setTextInputComponent(box);
   }));
 }
 
@@ -372,7 +380,10 @@ function modalOf(m: Modal): ModalBuilder {
 export async function onModal(deps: Deps, i: ModalSubmitInteraction): Promise<void> {
   const ctx = ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions);
   ctx.form = {};
-  for (const [k, f] of i.fields.fields) if ('value' in f) ctx.form[k] = String(f.value ?? '');
+  for (const [k, f] of i.fields.fields) {   // a text box has a value, a dropdown the values picked
+    if ('values' in f && Array.isArray(f.values)) ctx.form[k] = String(f.values[0] ?? '');
+    else if ('value' in f) ctx.form[k] = String(f.value ?? '');
+  }
   const r = press(ctx, i.customId);
   if (r.update && i.isFromMessage()) await i.update(payload(r.update, i.message));
   else if (r.notice && !r.followUp) { await i.reply({ content: r.notice, flags: MessageFlags.Ephemeral }); return; }

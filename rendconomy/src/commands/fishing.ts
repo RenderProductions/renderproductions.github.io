@@ -244,7 +244,11 @@ export function onFihButton(ctx: Ctx, s: sessions.Session<FihCall>, value: strin
 
 // ================================================================ the Fishing Net (December 1st, 2026 Patch; NachoBellGrande1065's idea)
 
-function netCast(ctx: Ctx, g: string, words: string[]): ReplyObject {
+/** Where you could cast a net right now (not the Deep: a net won't reach). */
+export const netPlaces = (ctx: Ctx, g: string): Place[] =>
+  (Object.keys(PLACES) as Place[]).filter((pl) => pl !== 'deep' && !cantFish(ctx.db, g, ctx.user.id, pl, ctx.now));
+
+export function netCast(ctx: Ctx, g: string, words: string[]): ReplyObject {
   const P = ctx.config.prefix;
   const place: Place = words[0] && PLACE_WORDS[words[0]] ? PLACE_WORDS[words[0]]! : 'lake';
   if (!count(ctx.db, g, ctx.user.id, 'net')) throw new GameError('fish.nonet', `You have no Fishing Net. ${CHUCK.name} and Marquez sell them: \`${P}fish shop\`.`);

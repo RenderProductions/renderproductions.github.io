@@ -2139,7 +2139,7 @@
    "price": 1500,
    "stock": 2,
    "shelf": "Odds & Ends",
-   "desc": "Marquez restocks one item of your choice right now, for everyone: /use rush order <item>. Not for collectibles.",
+   "desc": "Marquez restocks one item of your choice right now, for everyone. Pick it in your inventory, or /use rush order <item>. Not for collectibles.",
    "passive": false,
    "unlock": false
   },

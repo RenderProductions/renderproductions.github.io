@@ -16,7 +16,7 @@ import { profilesSnapshot } from '../src/site/publish';
 import { load, tick } from '../src/market/market';
 import { buy as buyShares, sharesOf } from '../src/market/trading';
 import { addItem, count } from '../src/shop/inventory';
-import { collectibleOfWeek, stockOf } from '../src/shop/shop';
+import { collectibleOfWeek, setStock, stockOf } from '../src/shop/shop';
 import { KIND, TUNING as WORK, type WorkState } from '../src/work/shift';
 
 const G = 'g1', A = '111111111111111111', B = '222222222222222222';
@@ -153,6 +153,32 @@ test('profiles: the kit and paints unlock looks for good; the profile shows the 
   // the page sends plain command lines through the relay; they parse like typed commands
   const parsed = parsePrefix('r!profile banner stars', 'r!');
   assert.ok(parsed && 'cmd' in parsed && parsed.cmd.name === 'profile' && parsed.args.action === 'banner stars');
+});
+
+test('a Rush Order and a Fishing Net from the inventory: each opens a form with a dropdown', async () => {
+  const { db, run, ctx } = setup();
+  await run('balance');
+  addItem(db, G, A, 'rushorder'); addItem(db, G, A, 'net'); addItem(db, G, A, 'rod');
+  stockOf(db, G, 'coffee'); setStock(db, G, 'coffee', 0);
+  const inv = await run('inventory');
+  const sel = inv.buttons!.flat().find((b) => b.options)!;
+  // Rush Order: the emptiest shelves to pick from
+  const rush = press(ctx(), `${sel.id}:rushorder`).update!;
+  const form = press(ctx(), rush.buttons!.flat().find((b) => /Rush Order/.test(b.label))!.id).modal!;
+  assert.equal(form.fields[0]!.style, 'select');
+  assert.equal(form.fields[0]!.options![0]!.value, 'coffee', 'the emptiest shelf comes first');
+  const c = ctx(); c.form = { item: 'coffee' };
+  assert.match(text(press(c, form.id).update!), /back on the shelf/);
+  assert.equal(count(db, G, A, 'rushorder'), 0);
+  // Fishing Net: pick the water, and the haul comes up as its own message
+  const net = press(ctx(), `${sel.id}:net`).update!;
+  const netForm = press(ctx(), net.buttons!.flat().find((b) => /Cast it/.test(b.label))!.id).modal!;
+  assert.ok(netForm.fields[0]!.options!.some((o) => o.value === 'lake'));
+  assert.ok(!netForm.fields[0]!.options!.some((o) => o.value === 'deep'), 'a net won\'t reach the Deep');
+  const n = ctx(); n.form = { place: 'lake' };
+  const cast = press(n, netForm.id);
+  assert.match(text(cast.followUp!), /You haul the net in/);
+  assert.equal(count(db, G, A, 'net'), 0);
 });
 
 test('titles: set from the inventory with a form, cleared there too', async () => {

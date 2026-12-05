@@ -105,7 +105,15 @@ export interface SessionReply {
   modal?: Modal;
 }
 
-export interface ModalField { id: string; label: string; style?: 'short' | 'paragraph'; placeholder?: string; value?: string; min?: number; max?: number; required?: boolean }
+export interface ModalField {
+  id: string; label: string;
+  /** a text box (short or paragraph), or a dropdown of options (up to 25) */
+  style?: 'short' | 'paragraph' | 'select';
+  placeholder?: string; value?: string; min?: number; max?: number; required?: boolean;
+  options?: SelectOption[];
+  /** a line under the label */
+  hint?: string;
+}
 /** id is a session button id: submitting the form presses it, with the answers in ctx.form. */
 export interface Modal { id: string; title: string; fields: ModalField[] }
 export type Reply = string | ReplyObject;

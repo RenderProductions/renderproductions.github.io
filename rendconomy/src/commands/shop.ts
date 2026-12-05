@@ -2,6 +2,8 @@
 // Friday every Friday, his loyalty card and back room), Chuck Alfrey's Bait & Tackle, and player stores in Corner
 // Shops. The hub, every view and the r!shop words live here; the engines are in src/shop/.
 import { itemE } from '../discord/icons';
+import { netCast, netPlaces } from './fishing';
+import { PLACES } from '../fishing/fishing';
 import { emoji, emojiOr } from '../discord/emoji';
 import { nameOf, receipt } from '../social/receipts';
 import { GameError } from '../core/errors';
@@ -607,8 +609,10 @@ function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, 
     const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id)?.title ?? null;
     if (p && have && p.id === 'title') buttons.push([{ label: 'Set title…', emoji: itemE('title', p.emoji), id: sessions.buttonId(sid, 'title:open'), style: 'success' }]);
     if (current && buttons.length < 5) buttons.push([{ label: `Clear title "${current}"`.slice(0, 80), id: sessions.buttonId(sid, 'title:clear'), style: 'secondary' }]);
+    if (p && have && p.id === 'net') buttons.push([{ label: 'Cast it…', emoji: itemE('net', p.emoji), id: sessions.buttonId(sid, 'net:open'), style: 'success' }]);
+    if (p && have && p.id === 'rushorder') buttons.push([{ label: 'Place a Rush Order…', emoji: itemE('rushorder', p.emoji), id: sessions.buttonId(sid, 'rush:open'), style: 'success' }]);
     if (p && have) {
-      if (usable(p.id)) {
+      if (usable(p.id) && p.id !== 'rushorder') {
         const many = !ONE_AT_A_TIME.has(p.id);
         const row: Button[] = [{ label: 'Use 1', id: sessions.buttonId(sid, `use:${p.id}:1`), style: 'success' }];
         if (many && have >= 5) row.push({ label: 'Use 5', id: sessions.buttonId(sid, `use:${p.id}:5`), style: 'success' });
@@ -636,6 +640,34 @@ export function onInvButton(ctx: Ctx, s: sessions.Session<{ pick?: string }>, va
   const g = s.guild_id!;
   const [kind, a, b] = value.split(':') as [string, string | undefined, string | undefined];
   if (kind === 'pick' && a) { sessions.save(ctx.db, s.id, { pick: a }); return { update: invView(ctx, g, s.id, a) }; }
+  if (kind === 'net') {   // the Fishing Net: a form to pick the water, then the haul comes up as its own message
+    if (a === 'open') {
+      const places = netPlaces(ctx, g);
+      if (!places.length) return { notice: 'There\'s nowhere you can cast a net right now.' };
+      return { modal: { id: sessions.buttonId(s.id, 'net:save'), title: 'Cast your Fishing Net', fields: [{ id: 'place', label: 'Where?', style: 'select', placeholder: 'Pick the water…',
+        options: places.map((pl) => ({ label: PLACES[pl].name, value: pl, emoji: PLACES[pl].emoji, description: PLACES[pl].desc, default: pl === 'lake' })) }] } };
+    }
+    try {
+      const haul = netCast(ctx, g, [ctx.form?.place ?? 'lake']);
+      const still = count(ctx.db, g, ctx.user.id, 'net') > 0 ? 'net' : null;
+      sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+      return { update: invView(ctx, g, s.id, still), followUp: haul };
+    } catch (e) { return { update: invView(ctx, g, s.id, 'net', refusal(e, ctx)) }; }
+  }
+  if (kind === 'rush') {   // a Rush Order: a form with a dropdown of what Marquez can restock right now
+    if (a === 'open') {
+      const low = Object.values(ITEMS).filter((it) => it.ready !== false && it.id !== 'rushorder' && !isCollectible(it.id) && stockOf(ctx.db, g, it.id) < it.stock)
+        .sort((x, y) => stockOf(ctx.db, g, x.id) / x.stock - stockOf(ctx.db, g, y.id) / y.stock).slice(0, 25);
+      if (!low.length) return { notice: 'Everything on Marquez\'s shelves is fully stocked. Keep your Rush Order for later.' };
+      return { modal: { id: sessions.buttonId(s.id, 'rush:save'), title: 'Place a Rush Order', fields: [{ id: 'item', label: 'Restock which item?', style: 'select', hint: 'For everyone in the server. Emptiest shelves first.', placeholder: 'Pick an item…',
+        options: low.map((it) => ({ label: it.name, value: it.id, emoji: itemE(it.id, it.emoji), description: `${stockOf(ctx.db, g, it.id)} of ${it.stock} in stock` })) }] } };
+    }
+    let line: string;
+    try { line = `${itemE('rushorder', '📦')} ${useItem(ctx, g, 'rushorder', ctx.form?.item ?? '')}`; } catch (e) { line = refusal(e, ctx); }
+    const still = count(ctx.db, g, ctx.user.id, 'rushorder') > 0 ? 'rushorder' : null;
+    sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+    return { update: invView(ctx, g, s.id, still, line) };
+  }
   if (kind === 'title') {   // the profile title: a form to type it into, or clearing it
     const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', g, ctx.user.id)?.title ?? '';
     if (a === 'open') return { modal: { id: sessions.buttonId(s.id, 'title:save'), title: 'Set your profile title', fields: [{ id: 'title', label: 'Your title (uses one Title item)', placeholder: 'The Nacho Baron', value: current || undefined, min: 1, max: TITLE_MAX }] } };
