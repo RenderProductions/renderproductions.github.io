@@ -16,6 +16,7 @@ import { netWorth } from '../social/worth';
 import { activeEvent } from '../events/world';
 import { rankName } from '../work/jobs';
 import { BANNERS, FRAMES, PAINTS, PRESETS, getStyle, looksFor } from '../profile/styles';
+import { isStaff } from '../profile/staff';
 import { CO, LEVELS, change, employees, fairValue, listCompanies, levelOf, sharesHeld, treasury, newsOf } from '../companies/companies';
 
 /** Lookups only the live Discord client can answer (server names, avatars). */
@@ -87,7 +88,7 @@ export function profilesSnapshot(db: Db, dir: Directory = {}) {
     if (st.theme && (PRESETS[st.theme] || PAINTS[st.theme])) style.theme = st.theme;
     if (st.color && /^#[0-9a-f]{6}$/.test(st.color)) style.color = st.color;
     if (st.banner && BANNERS[st.banner]) style.banner = st.banner;
-    if (st.frame && FRAMES[st.frame] && st.frame !== 'none') style.frame = st.frame;
+    if (st.frame && FRAMES[st.frame] && st.frame !== 'none' && (st.frame !== 'fire' || isStaff(db, id))) style.frame = st.frame;   // fire goes out when someone stops being staff
     if (st.pin && COLLECTIBLES[st.pin]) style.pin = st.pin;
     if (Object.keys(style).length) (u as { style?: Record<string, string> }).style = style;
   }
