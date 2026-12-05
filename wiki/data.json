@@ -67,7 +67,7 @@
   "admin": {
    "label": "Moderators",
    "emoji": "🛡️",
-   "count": 17
+   "count": 18
   }
  },
  "commands": [
@@ -1951,6 +1951,22 @@
     {
      "name": "player",
      "description": "Which player (for scope: player)",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "botadmin",
+   "aliases": [
+    "botadmins"
+   ],
+   "description": "Bot owner: add or remove the bot's admins (unlocks the Fire profile frame)",
+   "section": "admin",
+   "slash": "/mod botadmin",
+   "options": [
+    {
+     "name": "action",
+     "description": "\"add @player\", \"remove @player\", or blank for the list",
      "required": false
     }
    ]

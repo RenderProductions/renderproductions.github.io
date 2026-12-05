@@ -147,7 +147,7 @@ test('profiles: the kit and paints unlock looks for good; the profile shows the 
   assert.equal(card.embeds![0]!.color, 0x33ff66);
   // the site's customizer learns what this player may pick, and where to send changes
   const u = profilesSnapshot(db).users[A] as unknown as { looks: { kit: boolean; paints: string[]; legendary: boolean }; guild: string; style: { theme: string } };
-  assert.deepEqual(u.looks, { kit: true, paints: ['terminal'], legendary: false });
+  assert.deepEqual(u.looks, { kit: true, paints: ['terminal'], legendary: false, staff: false });
   assert.equal(u.guild, G);
   assert.equal(u.style.theme, 'terminal');
   // the page sends plain command lines through the relay; they parse like typed commands
