@@ -651,33 +651,48 @@
     var cv = document.createElement('canvas'); cv.className = 'fire-fx'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh';
     document.body.appendChild(cv);
-    var g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), VW = 0, VH = 0, parts = [];
+    var g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), VW = 0, VH = 0, flames = [], embers = [];
     var size = function () { VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr); };
     size(); window.addEventListener('resize', size);
-    // soft round sprites, white-hot to dark red, drawn once
-    var sprites = [[255, 240, 190], [255, 190, 60], [255, 110, 20], [200, 40, 10]].map(function (c) {
-      var s = document.createElement('canvas'); s.width = s.height = 64;
-      var sg = s.getContext('2d'), grd = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grd.addColorStop(0, 'rgba(' + c + ',1)'); grd.addColorStop(0.4, 'rgba(' + c + ',0.45)'); grd.addColorStop(1, 'rgba(' + c + ',0)');
-      sg.fillStyle = grd; sg.fillRect(0, 0, 64, 64); return s;
-    });
-    // a flame starts on an edge of the card that's on screen (x, y relative to the card) and rises as it burns out
-    var spawn = function (r) {
-      var w = r.width, h = r.height, y0 = Math.max(0, -r.top - 80), y1 = Math.min(h, VH - r.top + 20);
-      var edges = [];
-      if (y1 > y0) { edges.push(['l', y1 - y0]); edges.push(['r', y1 - y0]); }
-      if (r.bottom > -40 && r.bottom < VH + 80) edges.push(['b', w * 1.2]);
-      if (r.top > -80 && r.top < VH) edges.push(['t', w * 0.35]);
-      var total = edges.reduce(function (a, e) { return a + e[1]; }, 0);
+    // a flame tongue: a soft teardrop, white-hot at the root and dark red at the tip, drawn once per color stage
+    var tongue = function (inner, outer) {
+      var s = document.createElement('canvas'); s.width = 64; s.height = 128;
+      var sg = s.getContext('2d');
+      var grd = sg.createRadialGradient(32, 96, 2, 32, 80, 60);
+      grd.addColorStop(0, inner); grd.addColorStop(0.35, outer); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      sg.fillStyle = grd;
+      sg.beginPath(); sg.moveTo(32, 4);
+      sg.bezierCurveTo(46, 40, 62, 70, 58, 98); sg.bezierCurveTo(54, 122, 10, 122, 6, 98); sg.bezierCurveTo(2, 70, 18, 40, 32, 4);
+      sg.fill();
+      return s;
+    };
+    var stages = [tongue('rgba(255,250,220,1)', 'rgba(255,200,80,0.9)'), tongue('rgba(255,220,120,1)', 'rgba(255,140,30,0.85)'),
+      tongue('rgba(255,160,50,0.95)', 'rgba(230,70,10,0.75)'), tongue('rgba(220,80,20,0.8)', 'rgba(140,20,5,0.55)')];
+    var dot = (function () { var s = document.createElement('canvas'); s.width = s.height = 16; var sg = s.getContext('2d'), grd = sg.createRadialGradient(8, 8, 0, 8, 8, 8);
+      grd.addColorStop(0, 'rgba(255,240,180,1)'); grd.addColorStop(0.4, 'rgba(255,160,40,0.8)'); grd.addColorStop(1, 'rgba(255,80,0,0)'); sg.fillStyle = grd; sg.fillRect(0, 0, 16, 16); return s; })();
+    // the edges of the card on screen, as [side, from, to] in card coordinates
+    var edgesOf = function (r) {
+      var y0 = Math.max(0, -r.top - 60), y1 = Math.min(r.height, VH - r.top + 20), out = [];
+      if (y1 > y0) { out.push(['l', y0, y1]); out.push(['r', y0, y1]); }
+      if (r.bottom > -60 && r.bottom < VH + 60) out.push(['b', 0, r.width]);
+      if (r.top > -120 && r.top < VH) out.push(['t', 0, r.width]);
+      return out;
+    };
+    var spawn = function (r, ember) {
+      var edges = edgesOf(r);
+      var total = edges.reduce(function (a, e) { return a + (e[2] - e[1]) * (e[0] === 't' ? 0.8 : 1); }, 0);
       if (!total) return null;
       var pick = Math.random() * total, e = edges[0];
-      for (var i = 0; i < edges.length; i++) { if ((pick -= edges[i][1]) <= 0) { e = edges[i]; break; } }
-      var x, y, vx;
-      if (e[0] === 'l') { x = (Math.random() - 0.6) * 8; y = y0 + Math.random() * (y1 - y0); vx = -(0.1 + Math.random() * 0.5); }
-      else if (e[0] === 'r') { x = w + (Math.random() - 0.4) * 8; y = y0 + Math.random() * (y1 - y0); vx = 0.1 + Math.random() * 0.5; }
-      else if (e[0] === 'b') { x = Math.random() * w; y = h; vx = (Math.random() - 0.5) * 0.4; }
-      else { x = Math.random() * w; y = 0; vx = (Math.random() - 0.5) * 0.4; }
-      return { x: x, y: y, vx: vx, vy: -(0.8 + Math.random() * 1.4), life: 0, max: 30 + Math.random() * 40, size: 10 + Math.random() * 18, seed: Math.random() * 6.28 };
+      for (var i = 0; i < edges.length; i++) { if ((pick -= (edges[i][2] - edges[i][1]) * (edges[i][0] === 't' ? 0.8 : 1)) <= 0) { e = edges[i]; break; } }
+      var at = e[1] + Math.random() * (e[2] - e[1]), x, y, out;
+      if (e[0] === 'l') { x = -2 + Math.random() * 4; y = at; out = -1; }
+      else if (e[0] === 'r') { x = r.width - 2 + Math.random() * 4; y = at; out = 1; }
+      else if (e[0] === 'b') { x = at; y = r.height; out = 0; }
+      else { x = at; y = 0; out = 0; }
+      if (ember) return { x: x, y: y, vx: out * (0.3 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.6, vy: -(1 + Math.random() * 1.8), life: 0, max: 50 + Math.random() * 70, seed: Math.random() * 6.28 };
+      var top = e[0] === 't' || e[0] === 'b';
+      return { x: x, y: y, side: out, vx: out * (0.05 + Math.random() * 0.25), vy: -(top ? 0.9 + Math.random() * 1.2 : 0.5 + Math.random() * 0.9), life: 0, max: 26 + Math.random() * 26,
+        w: (top ? 18 : 14) + Math.random() * 18, h: (top ? 50 : 30) + Math.random() * (top ? 55 : 40), lean: out * (0.35 + Math.random() * 0.45), seed: Math.random() * 6.28 };
     };
     var frame = function (t) {
       fire.raf = requestAnimationFrame(frame);
@@ -685,19 +700,53 @@
       var r = card.getBoundingClientRect();
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, VW, VH);
-      var visible = Math.max(0, Math.min(r.bottom, VH) - Math.max(r.top, 0));
-      var want = Math.min(520, Math.round((visible * 2 + (r.bottom > 0 && r.bottom < VH ? r.width : 0) + (r.top > 0 && r.top < VH ? r.width * 0.3 : 0)) / 4));
-      while (parts.length < want) { var np = spawn(r); if (!np) break; np.life = Math.random() * np.max; parts.push(np); }
-      if (parts.length > want) parts.length = want;
+      var edges = edgesOf(r), len = edges.reduce(function (a, e) { return a + e[2] - e[1]; }, 0);
+      var want = Math.min(700, Math.round(len / 3)), wantE = Math.min(70, Math.round(len / 40));
+      while (flames.length < want) { var f = spawn(r); if (!f) break; f.life = Math.random() * f.max; flames.push(f); }
+      while (embers.length < wantE) { var em = spawn(r, true); if (!em) break; em.life = Math.random() * em.max; embers.push(em); }
+      if (flames.length > want) flames.length = want;
+      if (embers.length > wantE) embers.length = wantE;
       g.globalCompositeOperation = 'lighter';
-      for (var i = 0; i < parts.length; i++) {
-        var p = parts[i];
-        if (++p.life > p.max) { parts[i] = spawn(r) || p; parts[i].life = parts[i] === p ? p.max : 0; continue; }
+      // the burning edge: a hot band hugging the border that breathes
+      var heat = 0.55 + 0.25 * Math.sin(t / 130) + 0.15 * Math.sin(t / 47);
+      edges.forEach(function (e) {
+        var band = 18, grd;
+        if (e[0] === 'l' || e[0] === 'r') {
+          var ex = r.left + (e[0] === 'l' ? 0 : r.width);
+          grd = g.createLinearGradient(ex - band, 0, ex + band, 0);
+          grd.addColorStop(0, 'rgba(255,60,0,0)'); grd.addColorStop(0.5, 'rgba(255,140,30,' + (0.45 * heat).toFixed(3) + ')'); grd.addColorStop(1, 'rgba(255,60,0,0)');
+          g.fillStyle = grd; g.fillRect(ex - band, r.top + e[1], band * 2, e[2] - e[1]);
+        } else {
+          var ey = r.top + (e[0] === 't' ? 0 : r.height);
+          grd = g.createLinearGradient(0, ey - band, 0, ey + band);
+          grd.addColorStop(0, 'rgba(255,60,0,0)'); grd.addColorStop(0.5, 'rgba(255,140,30,' + (0.45 * heat).toFixed(3) + ')'); grd.addColorStop(1, 'rgba(255,60,0,0)');
+          g.fillStyle = grd; g.fillRect(r.left - band, ey - band, r.width + band * 2, band * 2);
+        }
+      });
+      // the flames: tongues that rise, sway and lean away from the card as they burn out
+      for (var i = 0; i < flames.length; i++) {
+        var p = flames[i];
+        if (++p.life > p.max) { var nf = spawn(r); if (nf) flames[i] = nf; else p.life = p.max; continue; }
         var k = p.life / p.max;
-        p.x += p.vx + Math.sin(t / 160 + p.seed) * 0.4; p.y += p.vy;
-        var sz = p.size * (1 - k * 0.65);
-        g.globalAlpha = (k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88) * 0.7;
-        g.drawImage(sprites[k < 0.18 ? 0 : k < 0.42 ? 1 : k < 0.72 ? 2 : 3], r.left + p.x - sz, r.top + p.y - sz, sz * 2, sz * 2);
+        p.x += p.vx + Math.sin(t / 110 + p.seed) * 0.5; p.y += p.vy * (1 + k);
+        var w = p.w * (1 - k * 0.55), h = p.h * (0.55 + k * 0.7);
+        var a = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
+        g.globalAlpha = Math.max(0, a) * 0.62;
+        g.save();
+        g.translate(r.left + p.x, r.top + p.y);
+        g.rotate(p.lean * k + Math.sin(t / 90 + p.seed) * 0.12);
+        g.drawImage(stages[k < 0.2 ? 0 : k < 0.45 ? 1 : k < 0.75 ? 2 : 3], -w / 2, -h * 0.8, w, h);
+        g.restore();
+      }
+      // embers: sparks that drift higher and wink out
+      for (var j = 0; j < embers.length; j++) {
+        var q = embers[j];
+        if (++q.life > q.max) { var ne = spawn(r, true); if (ne) embers[j] = ne; else q.life = q.max; continue; }
+        var kk = q.life / q.max;
+        q.x += q.vx + Math.sin(t / 200 + q.seed) * 0.6; q.y += q.vy;
+        g.globalAlpha = (1 - kk) * (0.6 + 0.4 * Math.sin(t / 40 + q.seed * 7));
+        var d = 3 + (1 - kk) * 3;
+        g.drawImage(dot, r.left + q.x - d, r.top + q.y - d, d * 2, d * 2);
       }
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     };
