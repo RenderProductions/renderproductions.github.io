@@ -4,14 +4,15 @@
 import { isParty, partyGuest } from '../birthday/birthday';
 import {
   ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type StringSelectMenuInteraction, MessageFlags, PermissionFlagsBits, type PermissionsBitField,
-  type APIEmbed, type APIMessageTopLevelComponent, ComponentType, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody
+  type APIEmbed, type APIMessageTopLevelComponent, ComponentType, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody,
+  ModalBuilder, TextInputBuilder, TextInputStyle, type ModalSubmitInteraction,
 } from 'discord.js';
 import { commands, find, suggest } from '../commands';
 import { checkMillionaire } from '../achievements/listeners';
 import { pixOne, pixText } from './emoji';
 import { flattenList, swapControls, toCard, wantsCard } from './card';
 import { handlers } from '../commands/sessions';
-import type { Args, Button, Command, Ctx, Reply, ReplyObject, SessionReply } from '../commands/types';
+import type { Args, Button, Command, Ctx, Modal, Reply, ReplyObject, SessionReply } from '../commands/types';
 import type { BotConfig } from '../config';
 import type { Db } from '../core/db';
 import { isGameError } from '../core/errors';
@@ -355,11 +356,41 @@ export async function onSlash(deps: Deps, i: ChatInputCommandInteraction): Promi
   if (sent) revealThen(deps, reply, sent, (p) => i.editReply(payload(p, sent)));
 }
 
+/** A form (modal) for Discord: one text box per field. */
+function modalOf(m: Modal): ModalBuilder {
+  return new ModalBuilder().setCustomId(m.id).setTitle(m.title.slice(0, 45)).addComponents(...m.fields.slice(0, 5).map((f) => {
+    const box = new TextInputBuilder().setCustomId(f.id).setLabel(f.label.slice(0, 45)).setStyle(f.style === 'paragraph' ? TextInputStyle.Paragraph : TextInputStyle.Short).setRequired(f.required ?? true);
+    if (f.placeholder) box.setPlaceholder(f.placeholder.slice(0, 100));
+    if (f.value) box.setValue(f.value.slice(0, f.max ?? 4000));
+    if (f.min !== undefined) box.setMinLength(f.min);
+    if (f.max !== undefined) box.setMaxLength(f.max);
+    return new ActionRowBuilder<TextInputBuilder>().addComponents(box);
+  }));
+}
+
+/** A submitted form: handled like a button press on its session, with what was typed in ctx.form. */
+export async function onModal(deps: Deps, i: ModalSubmitInteraction): Promise<void> {
+  const ctx = ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions);
+  ctx.form = {};
+  for (const [k, f] of i.fields.fields) if ('value' in f) ctx.form[k] = String(f.value ?? '');
+  const r = press(ctx, i.customId);
+  if (r.update && i.isFromMessage()) await i.update(payload(r.update, i.message));
+  else if (r.notice && !r.followUp) { await i.reply({ content: r.notice, flags: MessageFlags.Ephemeral }); return; }
+  else if (i.isFromMessage()) await i.deferUpdate();
+  else await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (r.notice) await i.followUp({ content: r.notice, flags: MessageFlags.Ephemeral });
+  if (r.followUp) {
+    const sent = await i.followUp(payload(r.followUp, undefined, !!r.followUp.ephemeral));
+    afterSend(deps, r.followUp, sent, (p) => sent.edit(payload(p, sent)));
+  }
+}
+
 export async function onButton(deps: Deps, i: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
   if (i.isButton() && i.customId === 'updates:role') return toggleUpdateRole(deps, i);
   // a dropdown presses its id with the picked value on the end
   const id = i.isStringSelectMenu() ? `${i.customId}:${i.values[0] ?? ''}` : i.customId;
   const r = press(ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions), id);
+  if (r.modal) { await i.showModal(modalOf(r.modal)); return; }   // a form has to be the first answer to a press
   if (r.update) {
     await i.update(payload(r.update, i.message));
     if (r.update.live || r.update.later) afterSend(deps, r.update, i.message, (p) => i.editReply(payload(p, i.message)));   // e.g. reels that keep spinning

@@ -17,7 +17,7 @@
   "wallet": {
    "label": "Wallet",
    "emoji": "👛",
-   "count": 13
+   "count": 12
   },
   "social": {
    "label": "Players",
@@ -406,7 +406,9 @@
    "aliases": [
     "inv",
     "items",
-    "bag"
+    "bag",
+    "settitle",
+    "title"
    ],
    "description": "The items you own in this server",
    "section": "wallet",
@@ -476,22 +478,6 @@
      "name": "quantity",
      "description": "How many (default 1), or \"all\"",
      "required": false
-    }
-   ]
-  },
-  {
-   "name": "settitle",
-   "aliases": [
-    "title"
-   ],
-   "description": "Set your profile title (uses a Title item), or \"clear\" to remove it",
-   "section": "wallet",
-   "slash": "/settitle",
-   "options": [
-    {
-     "name": "title",
-     "description": "Up to 32 characters, or \"clear\" to remove yours",
-     "required": true
     }
    ]
   },
@@ -2318,7 +2304,7 @@
    "price": 5000,
    "stock": 1,
    "shelf": "Odds & Ends",
-   "desc": "A custom title on your profile. Set it with /settitle.",
+   "desc": "A custom title on your profile. Set it from your inventory.",
    "passive": true,
    "unlock": false
   },

@@ -549,7 +549,7 @@ export const purchase: Command = {
 
 export const inventory: Command = {
   name: 'inventory',
-  aliases: ['inv', 'items', 'bag'],
+  aliases: ['inv', 'items', 'bag', 'settitle', 'title'],   // titles are set from here now
   description: 'The items you own in this server',
   system: 'wallet',
   guildOnly: true,
@@ -595,15 +595,18 @@ function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, 
     if (fish || list.some((r) => r.item === 'rod')) lines.push(`${emojiOr('fishing', '🎣')} **Fishing bag** (${fish}/${bagMax(ctx.db, guildId, ctx.user.id)}) · \`${ctx.config.prefix}fish bag\``);
     // anything you can use or sell back: Marquez buys his own stock back (not collectibles)
     const sellable = (id: string) => !!ITEMS[id] && ITEMS[id]!.ready !== false && sellBackPrice(ctx.db, guildId, id) > 0;
-    const canAct = list.filter((r) => anyItem(r.item) && (usable(r.item) || sellable(r.item)));
+    const canAct = list.filter((r) => anyItem(r.item) && (usable(r.item) || sellable(r.item) || r.item === 'title'));
     const p = chosen && canAct.find((r) => r.item === chosen) ? anyItem(chosen)! : null;
     const have = p ? count(ctx.db, guildId, ctx.user.id, p.id) : 0;
     const buttons: Button[][] = [];
     const sel = pick(sid, 'pick', 'Pick an item to use or sell…', canAct.slice(0, 25).map((r) => {
-      const it = anyItem(r.item)!, what = [usable(r.item) ? 'use' : '', sellable(r.item) ? `sells for ${format(sellBackPrice(ctx.db, guildId, r.item))}` : ''].filter(Boolean).join(' · ');
+      const it = anyItem(r.item)!, what = [usable(r.item) ? 'use' : r.item === 'title' ? 'set your title' : '', sellable(r.item) ? `sells for ${format(sellBackPrice(ctx.db, guildId, r.item))}` : ''].filter(Boolean).join(' · ');
       return { label: `${it.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, it.emoji), description: what.slice(0, 100), default: r.item === p?.id };
     }));
     if (sel.length) buttons.push(sel);
+    const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id)?.title ?? null;
+    if (p && have && p.id === 'title') buttons.push([{ label: 'Set title…', emoji: itemE('title', p.emoji), id: sessions.buttonId(sid, 'title:open'), style: 'success' }]);
+    if (current && buttons.length < 5) buttons.push([{ label: `Clear title "${current}"`.slice(0, 80), id: sessions.buttonId(sid, 'title:clear'), style: 'secondary' }]);
     if (p && have) {
       if (usable(p.id)) {
         const many = !ONE_AT_A_TIME.has(p.id);
@@ -633,6 +636,15 @@ export function onInvButton(ctx: Ctx, s: sessions.Session<{ pick?: string }>, va
   const g = s.guild_id!;
   const [kind, a, b] = value.split(':') as [string, string | undefined, string | undefined];
   if (kind === 'pick' && a) { sessions.save(ctx.db, s.id, { pick: a }); return { update: invView(ctx, g, s.id, a) }; }
+  if (kind === 'title') {   // the profile title: a form to type it into, or clearing it
+    const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', g, ctx.user.id)?.title ?? '';
+    if (a === 'open') return { modal: { id: sessions.buttonId(s.id, 'title:save'), title: 'Set your profile title', fields: [{ id: 'title', label: 'Your title (uses one Title item)', placeholder: 'The Nacho Baron', value: current || undefined, min: 1, max: TITLE_MAX }] } };
+    let line: string;
+    try { line = a === 'clear' ? clearTitle(ctx, g) : setTitle(ctx, g, ctx.form?.title ?? ''); } catch (e) { line = refusal(e, ctx); }
+    const still = count(ctx.db, g, ctx.user.id, 'title') > 0 ? 'title' : null;
+    sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+    return { update: invView(ctx, g, s.id, still, line) };
+  }
   if (kind === 'use' && a) {
     let line: string;
     try {
@@ -749,27 +761,21 @@ export const discard: Command = {
   }
 };
 
-export const settitle: Command = {
-  name: 'settitle', aliases: ['title'],
-  description: 'Set your profile title (uses a Title item), or "clear" to remove it',
-  system: 'wallet',
-  guildOnly: true,
-  options: [{ name: 'title', type: 'string', description: 'Up to 32 characters, or "clear" to remove yours', required: true }],
-  run(ctx, args) {
-    const { guildId } = me(ctx);
-    if (/^(clear|remove|none|off)$/i.test(String(args.title ?? '').trim())) {
-      ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id);
-      return { embeds: [embed('wallet', 'Title cleared', ['Your profile has no title now. A new one takes another Title item.'])] };
-    }
-    const t = String(args.title ?? '').replace(/[\n\r`*_~|<>@#]/g, '').trim().slice(0, 32);
-    if (!t) throw new GameError('title.empty', 'Enter a title of up to 32 characters.');
-    return ctx.db.tx(() => {
-      if (!takeItem(ctx.db, guildId, ctx.user.id, 'title')) throw new GameError('title.none', `A Title item is required. Marquez sells them (${format(priceOf(ctx.db, guildId, 'title'))}).`);
-      ctx.db.run('UPDATE players SET title = ? WHERE guild_id = ? AND user_id = ?', t, guildId, ctx.user.id);
-      return { embeds: [embed('wallet', 'Title set', [`Your title is now *${t}*.`])] };
-    });
-  }
-};
+const TITLE_MAX = 32;
+/** Sets the profile title, using a Title item. (It used to be /settitle; now it's a form in the inventory.) */
+function setTitle(ctx: Ctx, guildId: string, raw: string): string {
+  const t = String(raw ?? '').replace(/[\n\r`*_~|<>@#]/g, '').trim().slice(0, TITLE_MAX);
+  if (!t) throw new GameError('title.empty', `Enter a title of up to ${TITLE_MAX} characters.`);
+  return ctx.db.tx(() => {
+    if (!takeItem(ctx.db, guildId, ctx.user.id, 'title')) throw new GameError('title.none', `A Title item is required. Marquez sells them (${format(priceOf(ctx.db, guildId, 'title'))}).`);
+    ctx.db.run('UPDATE players SET title = ? WHERE guild_id = ? AND user_id = ?', t, guildId, ctx.user.id);
+    return `${itemE('title', '🏷️')} Your profile title is now **${t}**.`;
+  });
+}
+function clearTitle(ctx: Ctx, guildId: string): string {
+  ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id);
+  return 'Your profile has no title now. A new one takes another Title item.';
+}
 
 export const cleartitle: Command = {
   name: 'cleartitle',

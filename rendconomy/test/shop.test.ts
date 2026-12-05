@@ -89,7 +89,7 @@ test('using items: coffee resets work, overtime doubles a shift, stopwatch adds 
   await run('use', { item: 'overtime' });
   await run('use', { item: 'stopwatch' });
   const r = await run('work');
-  assert.match(r.content!, /Stopwatch: 10 extra seconds/);
+  assert.match(text(r), /Stopwatch: 10 extra seconds/);
   const s = sessions.active<WorkState>(db, KIND, G, A, noon)!;
   assert.equal(s.state.task.limitSec, 30);
   const out = typedAnswer(ctx(), 'wrong')!.reply;
@@ -109,7 +109,7 @@ test('passive items: insurance saves shares from a wipe, a resume skips the quit
 
   await run('apply', { ticker: 'RRM' });
   addItem(db, G, A, 'resume');
-  assert.match(text(await run('quit')), /Confirm resignation/);
+  assert.match(text(await run('quit')), /Resign from/);
   assert.equal(count(db, G, A, 'resume'), 0);
 
   addItem(db, G, A, 'wrap');
@@ -155,13 +155,25 @@ test('profiles: the kit and paints unlock looks for good; the profile shows the 
   assert.ok(parsed && 'cmd' in parsed && parsed.cmd.name === 'profile' && parsed.args.action === 'banner stars');
 });
 
-test('titles: set with a Title item, cleared by moderators', async () => {
-  const { db, run } = setup();
+test('titles: set from the inventory with a form, cleared there too', async () => {
+  const { db, run, ctx } = setup();
   await run('balance');
-  assert.match(text(await run('settitle', { title: 'Nacho Baron' })), /Title item is required/);
   addItem(db, G, A, 'title');
-  assert.match(text(await run('settitle', { title: 'Nacho **Baron**' })), /Nacho Baron/);
+  const inv = await run('settitle');   // the old command opens the inventory now
+  const sel = inv.buttons!.flat().find((b) => b.options)!;
+  assert.ok(sel.options!.some((o) => o.value === 'title'));
+  const picked = press(ctx(), `${sel.id}:title`).update!;
+  const open = picked.buttons!.flat().find((b) => /Set title/.test(b.label))!;
+  const form = press(ctx(), open.id).modal!;
+  assert.equal(form.fields[0]!.max, 32);
+  const c = ctx(); c.form = { title: 'Nacho **Baron**' };
+  const saved = press(c, form.id).update!;
+  assert.match(text(saved), /Your profile title is now \*\*Nacho Baron\*\*/);
   assert.equal(db.get<{ title: string }>('SELECT title FROM players WHERE user_id = ?', A)!.title, 'Nacho Baron');
+  assert.equal(count(db, G, A, 'title'), 0, 'the Title item is used up');
+  const clear = saved.buttons!.flat().find((b) => /Clear title/.test(b.label))!;
+  assert.match(text(press(ctx(), clear.id).update!), /no title now/);
+  assert.equal(db.get<{ title: string | null }>('SELECT title FROM players WHERE user_id = ?', A)!.title, null);
 });
 
 test('fishing: needs a rod, costs bait, fills the bag, reels in the big ones, sells', async () => {

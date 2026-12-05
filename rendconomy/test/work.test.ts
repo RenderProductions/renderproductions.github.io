@@ -61,7 +61,7 @@ test('apply, then a shift paid by button press', async () => {
   const s = pending()!;
   const before = balance(db, wallet(G, 'u1'));
   const out = typedAnswer(ctx('u1', noRush), answerOf(s.state));
-  assert.match(text(out!.reply), /Shift complete\.\*\* \S+ Correct/);
+  assert.match(text(out!.reply), /Shift complete[\s\S]*Correct/);
   const paid = balance(db, wallet(G, 'u1')) - before;
   const base = shiftPay('NACH', undefined, 0);
   assert.ok(paid >= base * 0.9 && paid <= base * 2, `paid about a shift's worth (${paid} vs ${base})`);
@@ -221,4 +221,20 @@ test('strikes: when the Reserve is low, join for strike pay or cross the line fo
   const before = balance(db, wallet(G, 'u1'));
   assert.match(text(press(ctx('u1', noRush), sessions.buttonId(r.session!, 'strike')).update), /Solidarity/);
   assert.ok(balance(db, wallet(G, 'u1')) > before);
+});
+
+test('a task with no buttons to pick from gets a box to type the answer in', async () => {
+  const { db, run, ctx, pending } = setup();
+  await run('balance');
+  await run('apply', { ticker: 'NACH' });
+  await run('work');
+  const s = pending()!;
+  // turn it into a typed task
+  s.state.task = { ...s.state.task, choices: undefined, grade: { type: 'exact', value: 'guac' }, shown: 'guac' };
+  sessions.save(db, s.id, s.state);
+  const form = press(ctx(), sessions.buttonId(s.id, '__form')).modal!;
+  assert.equal(form.fields[0]!.id, 'answer');
+  const c = ctx(); c.form = { answer: ' Guac ' };
+  const out = press(c, form.id);
+  assert.match([out.followUp?.embeds?.[0]?.title, out.followUp?.embeds?.[0]?.description].join('\n'), /Shift complete[\s\S]*Correct/);
 });

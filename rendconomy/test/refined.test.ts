@@ -76,7 +76,7 @@ test('r!beg: once an hour; rich beggars get caught', async () => {
   assert.ok(audit(db).ok);
 });
 
-test('sell items back to Marquez, throw them away, clear your title', async () => {
+test('sell items back to Marquez, throw them away', async () => {
   const { db, run } = setup();
   await run('balance');
   addItem(db, G, A, 'coffee', 4);
@@ -91,10 +91,6 @@ test('sell items back to Marquez, throw them away, clear your title', async () =
   assert.equal(count(db, G, A, 'col_nacho'), 0);
   assert.match(text(await run('discard', { item: 'coffee', quantity: 'all' })), /Gone[\s\S]*would have paid ⬡40/);
   assert.match(text(await run('discard', { item: 'coffee' })), /don't have any/);
-  addItem(db, G, A, 'title', 1);
-  await run('settitle', { title: 'Big Cheese' });
-  assert.match(text(await run('settitle', { title: 'clear' })), /Title cleared/);
-  assert.equal(db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', G, A)!.title, null);
   assert.ok(audit(db).ok);
 });
 

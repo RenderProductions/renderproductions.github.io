@@ -53,7 +53,7 @@ export const work: Command = {
     // Strikes: when the Polygon Reserve is low, the union may walk out. Join them, or cross the line.
     if (COMPANIES[p.job] && balance(ctx.db, RESERVE) < economy.reserveStart * 0.25 && ctx.rng.chance(0.3)) {
       const s = sessions.create(ctx.db, { kind: 'strike', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { job: p.job, tier: career.rank }, ttlMs: JOB_RULES.abandonMs, now: ctx.now });
-      return { content: `**Strike at ${COMPANIES[p.job]!.name}.** The Polygon Reserve is running low and the union is walking out.\n**Join the strike** for strike pay (25%), or **cross the picket line** and work (-10%, and the stock takes a hit).`,
+      return { embeds: [embed('work', `Strike at ${COMPANIES[p.job]!.name}`, ['The Polygon Reserve is running low and the union is walking out.', '', '**Join the strike** for strike pay (25%), or **cross the picket line** and work (-10%, and the stock takes a hit).'])],
         buttons: [[{ label: 'Join the strike', id: sessions.buttonId(s.id, 'strike'), style: 'success' }, { label: 'Cross the line', id: sessions.buttonId(s.id, 'cross'), style: 'danger' }]], session: s.id };
     }
     return startTask(ctx, { mode: 'work', ticker: p.job, style, tier: career.rank });
@@ -126,7 +126,7 @@ export const quit: Command = {
     const career = careerOf(ctx, guildId, p.job);
     const s = sessions.create(ctx.db, { kind: 'quit', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { job: p.job }, ttlMs: 2 * 60_000, now: ctx.now });
     return {
-      content: `Confirm resignation from **${COMPANIES[p.job]?.name ?? p.job}**? You are **${rankName(p.job, career.rank)}** with ${career.shifts} shifts. Your rank is kept if you return.`,
+      embeds: [embed('work', `Resign from ${COMPANIES[p.job]?.name ?? getCompany(ctx.db, p.job)?.name ?? p.job}?`, [`You are **${rankName(p.job, career.rank)}** with ${career.shifts} shifts. Your rank is kept if you return.`])],
       buttons: [[
         { label: 'Resign', id: sessions.buttonId(s.id, 'yes'), style: 'danger' },
         { label: 'Stay', id: sessions.buttonId(s.id, 'no'), style: 'secondary' }
@@ -139,9 +139,9 @@ export const quit: Command = {
 export function onQuitButton(ctx: Ctx, s: sessions.Session<{ job: string }>, value: string): SessionReply {
   if (ctx.user.id !== s.user_id) return { notice: 'This decision belongs to another player.' };
   if (!sessions.end(ctx.db, s.id)) return { update: { buttons: [] } };
-  if (value !== 'yes') return { update: { content: 'Resignation cancelled.', buttons: [] } };
+  if (value !== 'yes') return { update: { embeds: [embed('work', 'Resignation cancelled', ['Back to work.'])], buttons: [] } };
   ctx.db.run('UPDATE players SET job = NULL, quit_at = ? WHERE guild_id = ? AND user_id = ? AND job = ?', ctx.now, s.guild_id, ctx.user.id, s.state.job);
-  return { update: { content: `You have resigned from **${COMPANIES[s.state.job]?.name ?? s.state.job}**. Your rank there is kept.`, buttons: [] } };
+  return { update: { embeds: [embed('work', 'Resigned', [`You have resigned from **${COMPANIES[s.state.job]?.name ?? s.state.job}**. Your rank there is kept.`])], buttons: [] } };
 }
 
 export const job: Command = {
@@ -204,7 +204,7 @@ export function onStrikeButton(ctx: Ctx, s: sessions.Session<{ job: string; tier
     const m = loadMarket(ctx.db);
     const pay = payFromReserve(ctx.db, economy.reserveStart, { to: wallet(g, ctx.user.id), cents: Math.round(payFor(ctx.db, s.state.job, s.state.tier, m ? quote(m, s.state.job)?.priceCents : undefined) * 0.25), reason: 'work.strike', guildId: g, actorId: ctx.user.id, now: ctx.now });
     awardHere('solidarity');
-    return { update: { content: `**Solidarity.** You hold the line with the union. Strike pay: **+${format(pay)}**.\n-# Strikes do not count toward your review.`, buttons: [] } };
+    return { update: { embeds: [embed('work', 'Solidarity', [`You hold the line with the union. Strike pay: **+${format(pay)}**.`, '-# Strikes do not count toward your review.'])], buttons: [] } };
   }
   awardHere('scab');
   return { update: { buttons: [] }, followUp: startTask(ctx, { mode: 'work', ticker: s.state.job, style: s.state.job, tier: s.state.tier, scab: true, intro: 'You cross the picket line.' }) };

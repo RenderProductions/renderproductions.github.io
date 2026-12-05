@@ -15,7 +15,7 @@ import { audit, balance, RESERVE } from './core/ledger';
 import { format } from './core/money';
 import { cryptoRng } from './core/rng';
 import { HOUR, pruneCooldowns } from './core/time';
-import { onButton, onMessage, onSlash, slashBody, type Deps } from './discord/router';
+import { onButton, onMessage, onModal, onSlash, slashBody, type Deps } from './discord/router';
 import { prune as pruneSessions } from './core/sessions';
 import * as market from './market/market';
 import { on } from './core/events';
@@ -302,6 +302,7 @@ async function main(): Promise<void> {
   client.on(Events.InteractionCreate, (i) => {
     if (i.isChatInputCommand()) onSlash(deps, i).catch((e) => console.error('[slash]', e));
     else if (i.isStringSelectMenu()) onButton(deps, i).catch((e) => console.error('[select]', e));
+    else if (i.isModalSubmit()) onModal(deps, i).catch((e) => console.error('[form]', e));
     else if (i.isButton() && i.customId.startsWith('drop:') && i.guildId) {
       // a drop-in answer: the first right press wins, a wrong one is out for this question
       const [, ends, n] = i.customId.split(':');
