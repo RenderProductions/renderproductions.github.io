@@ -2,6 +2,7 @@
 // Friday every Friday, his loyalty card and back room), Chuck Alfrey's Bait & Tackle, and player stores in Corner
 // Shops. The hub, every view and the r!shop words live here; the engines are in src/shop/.
 import { itemE } from '../discord/icons';
+import { earnedTitles } from '../achievements/rewards';
 import { netCast, netPlaces } from './fishing';
 import { PLACES } from '../fishing/fishing';
 import { emoji, emojiOr } from '../discord/emoji';
@@ -624,7 +625,11 @@ function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, 
     if (sel.length) buttons.push(sel);
     const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id)?.title ?? null;
     if (p && have && p.id === 'title') buttons.push([{ label: 'Set title…', emoji: itemE('title', p.emoji), id: sessions.buttonId(sid, 'title:open'), style: 'success' }]);
-    if (current && buttons.length < 5) buttons.push([{ label: `Clear title "${current}"`.slice(0, 80), id: sessions.buttonId(sid, 'title:clear'), style: 'secondary' }]);
+    const earned = earnedTitles(ctx.db, ctx.user.id);
+    const titleRow: Button[] = [];
+    if (earned.length) titleRow.push({ label: 'Earned titles…', emoji: '🏷️', id: sessions.buttonId(sid, 'title:earned'), style: 'primary' });
+    if (current) titleRow.push({ label: `Clear title "${current}"`.slice(0, 80), id: sessions.buttonId(sid, 'title:clear'), style: 'secondary' });
+    if (titleRow.length && buttons.length < 5) buttons.push(titleRow);
     if (p && have && p.id === 'net') buttons.push([{ label: 'Cast it…', emoji: itemE('net', p.emoji), id: sessions.buttonId(sid, 'net:open'), style: 'success' }]);
     if (p && have && p.id === 'rushorder') buttons.push([{ label: 'Place a Rush Order…', emoji: itemE('rushorder', p.emoji), id: sessions.buttonId(sid, 'rush:open'), style: 'success' }]);
     if (p && have) {
@@ -686,6 +691,17 @@ export function onInvButton(ctx: Ctx, s: sessions.Session<{ pick?: string }>, va
   }
   if (kind === 'title') {   // the profile title: a form to type it into, or clearing it
     const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', g, ctx.user.id)?.title ?? '';
+    if (a === 'earned') {   // titles earned from achievements: free to wear
+      const earned = earnedTitles(ctx.db, ctx.user.id);
+      if (!earned.length) return { notice: 'Finish a whole category of achievements (or reach 25) to earn a title.' };
+      return { modal: { id: sessions.buttonId(s.id, 'title:earnsave'), title: 'Wear an earned title', fields: [{ id: 'title', label: 'Which title?', style: 'select',
+        options: earned.slice(0, 25).map((x) => ({ label: x.title, value: x.title, description: x.why, default: x.title === current })) }] } };
+    }
+    if (a === 'earnsave') {
+      const pick = earnedTitles(ctx.db, ctx.user.id).find((x) => x.title === ctx.form?.title);
+      if (pick) ctx.db.run('UPDATE players SET title = ? WHERE guild_id = ? AND user_id = ?', pick.title, g, ctx.user.id);
+      return { update: invView(ctx, g, s.id, s.state.pick ?? null, pick ? `🏷️ You're now **${pick.title}**. Earned titles are free to wear.` : 'That title isn\'t one of yours.') };
+    }
     if (a === 'open') return { modal: { id: sessions.buttonId(s.id, 'title:save'), title: 'Set your profile title', fields: [{ id: 'title', label: 'Your title (uses one Title item)', placeholder: 'The Nacho Baron', value: current || undefined, min: 1, max: TITLE_MAX }] } };
     let line: string;
     try { line = a === 'clear' ? clearTitle(ctx, g) : setTitle(ctx, g, ctx.form?.title ?? ''); } catch (e) { line = refusal(e, ctx); }

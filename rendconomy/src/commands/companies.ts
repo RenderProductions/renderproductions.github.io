@@ -1,4 +1,7 @@
 import { emoji, emojiOr } from '../discord/emoji';
+import { CONTRACT, closeContract, deliver, goodInfo, goodOf, haveOf, openContracts, postContract, type Contract } from '../companies/contracts';
+import { CROPS } from '../farming/farming';
+import { errandProgress } from '../social/errands';
 import { nameOf, receipt } from '../social/receipts';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
@@ -106,6 +109,68 @@ export function onFoundFormButton(ctx: Ctx, s: sessions.Session<Record<string, n
   return { update: { buttons: [] }, followUp: r };
 }
 
+// ---------------------------------------------------------------- contracts (An Update Sized Update)
+
+/** r!company contract 40 tomato at 30 · r!company contract cancel <#> · r!company contract (your open ones) */
+function contractCmd(ctx: Ctx, rest: string): ReplyObject {
+  const P = ctx.config.prefix;
+  const c = mine(ctx);
+  const { guildId } = me(ctx);
+  const cancel = /^cancel\s+#?(\d+)$/i.exec(rest);
+  if (cancel) {
+    const k = ctx.db.get<Contract>("SELECT * FROM contracts WHERE id = ? AND ticker = ? AND status = 'open'", Number(cancel[1]), c.ticker);
+    if (!k) throw new GameError('contract.none', 'None of your open contracts has that number.');
+    const back = closeContract(ctx.db, k, 'cancelled', ctx.now);
+    return { embeds: [embed('market', 'Contract cancelled', [`${format(back)} went back to ${c.name}'s treasury.`])] };
+  }
+  const m = /^(\d+)\s+(.+?)\s+(?:at|for|@)\s+⬡?([\d.,]+)$/i.exec(rest);
+  if (!m) {
+    const mineOpen = ctx.db.all<Contract>("SELECT * FROM contracts WHERE ticker = ? AND status = 'open'", c.ticker);
+    return { embeds: [embed('market', `${c.name}'s contracts`, [
+      ...(mineOpen.length ? mineOpen.map((k) => { const i = goodInfo(k.good); return `**#${k.id}** · ${i.emoji} ${k.filled}/${k.qty} ${i.plural.toLowerCase()} at ${format(k.price)} · ends ${discordTime(k.ends_at)}`; }) : ['No open contracts.']), '',
+      `Order crops or fish from other players: \`${P}company contract 40 tomato at 30\`. The money is set aside from the treasury, and whatever comes in is resold at the farmers' market for 10% over the going rate.`,
+      `-# Up to ${CONTRACT.maxOpen} at once, for ${CONTRACT.days} days. \`${P}company contract cancel <#>\` · \`${P}contracts\` is the board players see.`])] };
+  }
+  const good = goodOf(m[2]!);
+  if (!good) throw new GameError('contract.good', `Contracts are for crops (${Object.values(CROPS).map((x) => x.name.toLowerCase()).join(', ')}) or fish (by name).`);
+  const k = postContract(ctx.db, guildId, c, good, Number(m[1]), parseAmount(m[3]!), ctx.now);
+  const i = goodInfo(k.good);
+  emit('mod.action', { guildId, modId: ctx.user.id, action: `${c.ticker} posted contract #${k.id}: ${k.qty} ${i.plural} at ${format(k.price)}` });
+  return { embeds: [embed('market', `Contract #${k.id} posted`, [`${c.name} wants **${k.qty} ${i.emoji} ${i.plural.toLowerCase()}** at **${format(k.price)}** each.`, `${format(k.price * k.qty)} is set aside from the treasury. It's on \`${P}contracts\` until ${discordTime(k.ends_at)}.`])] };
+}
+
+/** The contract board: every open order, with a Deliver button beside it. */
+function contractBoard(ctx: Ctx, g: string, line?: string): ReplyObject {
+  const open = openContracts(ctx.db, g).slice(0, 8);
+  const s = sessions.create(ctx.db, { kind: 'contracts', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 10 * 60_000, now: ctx.now });
+  return { card: true, session: s.id,
+    embeds: [embed('market', '📦 Contract board', [line ?? null, line ? '' : null,
+      open.length ? 'Player companies ordering crops and fish. Deliver what you have and get paid on the spot.' : `No open contracts. Company owners post them with \`${ctx.config.prefix}company contract\`.`])],
+    list: open.map((k) => {
+      const i = goodInfo(k.good), have = haveOf(ctx.db, g, ctx.user.id, k.good);
+      const co = ctx.db.get<{ name: string; owner_id: string }>('SELECT name, owner_id FROM companies WHERE ticker = ?', k.ticker);
+      return { text: `${i.emoji} **${k.qty - k.filled} ${i.plural.toLowerCase()}** for **${co?.name ?? k.ticker}** at **${format(k.price)}** each\n-# ${k.filled}/${k.qty} delivered · ends ${discordTime(k.ends_at)} · you have ${have}`,
+        button: { label: have ? `Deliver ${Math.min(have, k.qty - k.filled)}` : 'Deliver', id: sessions.buttonId(s.id, `d:${k.id}`), style: 'success' as const, disabled: !have || co?.owner_id === ctx.user.id } };
+    }) };
+}
+export function onContractsButton(ctx: Ctx, s: sessions.Session<Record<string, never>>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `Open your own with \`${ctx.config.prefix}contracts\`.` };
+  const id = Number(value.split(':')[1]);
+  let line: string;
+  try {
+    const r = deliver(ctx.db, s.guild_id!, ctx.user.id, id, ctx.now);
+    errandProgress(ctx.db, s.guild_id!, ctx.user.id, 'contract', 1, ctx.now);
+    line = `📦 Delivered **${r.n} ${r.info.plural.toLowerCase()}**: **+${format(r.paid)}**.${r.c.filled >= r.c.qty ? ' That fills the contract!' : ''}`;
+  } catch (e) { line = e instanceof GameError ? e.message : 'Something went wrong.'; if (!(e instanceof GameError)) console.error('[contracts]', e); }
+  const { session: _s, ...v } = contractBoard(ctx, s.guild_id!, line);
+  sessions.end(ctx.db, s.id);
+  return { update: { ...v, session: _s } };
+}
+export const contracts: Command = {
+  name: 'contracts', aliases: ['contractboard', 'deliveries'], description: 'The contract board: companies ordering crops and fish, with a Deliver button for each', system: 'market', guildOnly: true,
+  run(ctx) { const { guildId } = me(ctx); return contractBoard(ctx, guildId); }
+};
+
 export const company: Command = {
   name: 'company', aliases: ['co'], description: 'A player company (yours if blank), or: found, invest, upgrade, ipo, close, sell, staff, hire…', system: 'market',
   options: [
@@ -115,6 +180,7 @@ export const company: Command = {
   run(ctx, args) {
     const word = String(args.ticker ?? '').trim().toLowerCase();
     if (['staff', 'workers', 'hire', 'fire', 'wage', 'pay'].includes(word)) return staff(ctx, word, String(args.details ?? '').trim());
+    if (word === 'contract') return contractCmd(ctx, String(args.details ?? '').trim());
     if (['describe', 'about', 'bio', 'color', 'colour', 'clear', 'flavor', 'flavour', 'shifts'].includes(word)) return profile(ctx, word, String(args.details ?? '').trim());
     const t = word.toUpperCase() || mine(ctx).ticker;
     return { embeds: [card(ctx, t)] };

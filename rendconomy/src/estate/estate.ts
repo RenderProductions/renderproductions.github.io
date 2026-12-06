@@ -152,13 +152,17 @@ export function newLot(guildId: string, t: number, k: Kind, owner: string, now: 
 }
 export const ownedBy = (lots: Lot[], userId: string): Lot[] => lots.filter((l) => l.status === 'owned' && l.owner_id === userId);
 /** Owns a finished one of this kind that isn't overrun by squatters (for the perks). Returns its best level, or 0. */
+/** A building's perk belongs to its owner, or to its tenant while it's leased out (An Update Sized Update). */
+const LEASED = `LEFT JOIN leases l ON l.guild_id = e.guild_id AND l.lot = e.lot AND l.owner_id = e.owner_id AND l.tenant_id IS NOT NULL AND l.until > ?`;
+const MINE = `((e.owner_id = ? AND l.tenant_id IS NULL) OR l.tenant_id = ?)`;
 export function perkLevel(db: Db, guildId: string, userId: string, k: Kind, now = Date.now()): number {
-  return db.get<{ n: number | null }>("SELECT MAX(level) AS n FROM estates WHERE guild_id = ? AND owner_id = ? AND status = 'owned' AND kind = ? AND squatters = 0 AND build_until <= ?", guildId, userId, k, now)?.n ?? 0;
+  return db.get<{ n: number | null }>(`SELECT MAX(e.level) AS n FROM estates e ${LEASED} WHERE e.guild_id = ? AND e.status = 'owned' AND e.kind = ? AND e.squatters = 0 AND e.build_until <= ? AND ${MINE}`,
+    now, guildId, k, now, userId, userId)?.n ?? 0;
 }
 export const hasPerk = (db: Db, guildId: string, userId: string, k: Kind, now = Date.now()): boolean => perkLevel(db, guildId, userId, k, now) > 0;
 /** A Barn (finished, any condition) unlocks the extra farm plots for good while you own it. */
 export const hasBarn = (db: Db, guildId: string, userId: string, now = Date.now()): boolean =>
-  !!db.get("SELECT 1 FROM estates WHERE guild_id = ? AND owner_id = ? AND status = 'owned' AND kind = 'barn' AND build_until <= ? LIMIT 1", guildId, userId, now);
+  !!db.get(`SELECT 1 FROM estates e ${LEASED} WHERE e.guild_id = ? AND e.status = 'owned' AND e.kind = 'barn' AND e.build_until <= ? AND ${MINE} LIMIT 1`, now, guildId, now, userId, userId);
 
 // ---------------------------------------------------------------- neighbors
 export interface Effects { mult: number; parks: number; factories: number; rail: boolean; customers: number; watched: boolean; notes: string[] }

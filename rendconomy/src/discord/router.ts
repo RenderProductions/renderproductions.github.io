@@ -8,6 +8,7 @@ import {
   LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, type ModalSubmitInteraction,
 } from 'discord.js';
 import { commands, find, suggest } from '../commands';
+import { errandOfCommand, errandProgress } from '../social/errands';
 import { checkMillionaire } from '../achievements/listeners';
 import { pixOne, pixText } from './emoji';
 import { flattenList, swapControls, toCard, wantsCard } from './card';
@@ -45,7 +46,13 @@ export async function execute(cmd: Command, ctx: Ctx, args: Args): Promise<Reply
   try {
     if (cmd.guildOnly && !ctx.guildId) return { content: 'This command is only available in a server.', ephemeral: true };
     ctx.db.setMeta('commands_run', Number(ctx.db.meta('commands_run') ?? 0) + 1);
-    const reply = await runInRequest(requestOf(ctx), () => cmd.run(ctx, args));
+    const reply = await runInRequest(requestOf(ctx), async () => {
+      const r = await cmd.run(ctx, args);
+      // a command that worked can count toward today's errands (fishing, the casino, City Hall...)
+      const errand = errandOfCommand(cmd.name, String(Object.values(args)[0] ?? '').trim().split(/\s+/)[0]!.toLowerCase());
+      if (errand && ctx.guildId) errandProgress(ctx.db, ctx.guildId, ctx.user.id, errand, 1, ctx.now);
+      return r;
+    });
     afterAny(ctx);
     return withNotes(withBig(normalize(reply), ctx.big), ctx.notes);
   } catch (e) {

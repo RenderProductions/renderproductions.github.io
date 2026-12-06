@@ -1,4 +1,7 @@
 import { line } from '../discord/flavor';
+import { anyItem, findItem } from '../shop/items';
+import { addItem, count, takeItem } from '../shop/inventory';
+import { itemE } from '../discord/icons';
 import { profile } from './profile';
 import { nameOf, receipt } from '../social/receipts';
 import { economy } from '../config';
@@ -36,12 +39,12 @@ function giftedToday(ctx: Ctx, guildId: string): number {
 export const gift: Command = {
   name: 'gift',
   aliases: ['send', 'tip'],
-  description: 'Send Polygons to another player (5% fee, up to ⬡5,000 a day)',
+  description: 'Send Polygons (5% fee, up to ⬡5,000 a day) or an item to another player',
   system: 'social',
   guildOnly: true,
   options: [
     { name: 'player', type: 'user', description: 'Who receives it', required: true },
-    { name: 'polygons', type: 'string', description: 'How much they receive', required: true },
+    { name: 'polygons', type: 'string', description: 'How much they receive, or an item (and how many): coffee 3', required: true },
     { name: 'note', type: 'string', description: 'A message to go with it' }
   ],
   run(ctx, args) {
@@ -52,6 +55,9 @@ export const gift: Command = {
     if (ctx.botId && to === ctx.botId) { awardHere('tip_the_house'); throw new GameError('gift.house', `The house does not accept gifts. To give to the Polygon Reserve, use \`${ctx.config.prefix}reserve donate <amount>\`.`); }
     if (toddDebt(ctx.db, guildId, ctx.user.id) > 0) throw new GameError('gift.todd', `TODD: "Giving away MY Polygons? Pay me back first." (\`${ctx.config.prefix}repay\`)`);
     if (activeLoans(ctx.db, guildId, { borrower: ctx.user.id }, ctx.now).some((l) => overdue(l, ctx.now))) throw new GameError('gift.overdue', 'You have an overdue loan. Repay it before sending gifts.');
+    // "r!gift @ana coffee 3": an item instead of Polygons (An Update Sized Update)
+    const raw = String(args.polygons ?? '').trim();
+    if (raw && !/^[⬡$]?[\d.,]+[kmb]?$/i.test(raw)) return giftItem(ctx, guildId, to, `${raw} ${String(args.note ?? '')}`.trim());
     const cents = parseAmount(args.polygons, { min: GIFT.min });
     const sent = giftedToday(ctx, guildId);
     if (sent + cents > GIFT.perDay) throw new GameError('gift.limit', `The daily gift limit is ${format(GIFT.perDay)}. Remaining today: ${format(Math.max(0, GIFT.perDay - sent))}.`);
@@ -81,6 +87,32 @@ export const gift: Command = {
   }
 };
 
+export const ITEM_GIFTS = { perDay: 10 };
+/** Gifting an item: "coffee", "coffee 3", "mystery all". No fee; up to 10 item gifts a day. */
+function giftItem(ctx: Ctx, guildId: string, to: string, text: string): ReplyObject {
+  const m = /^(.*?)(?:\s+(\d+|all))?$/i.exec(text.trim())!;
+  const id = findItem(m[1]!);
+  if (!id || !anyItem(id)) throw new GameError('gift.item', `There's no item called "${m[1]}". Give Polygons with a number (\`${ctx.config.prefix}gift @player 100\`) or an item by name (\`${ctx.config.prefix}gift @player coffee 2\`).`);
+  const it = anyItem(id)!, have = count(ctx.db, guildId, ctx.user.id, id);
+  if (!have) throw new GameError('gift.none', `You don't have any ${it.name}.`);
+  const qty = !m[2] ? 1 : /^all$/i.test(m[2]) ? have : Number(m[2]);
+  if (qty < 1 || qty > have) throw new GameError('gift.short', `You have ${have} × ${it.name}.`);
+  const day = dayKey(ctx.now);
+  const sentToday = ctx.db.get<{ n: number }>('SELECT n FROM item_gifts WHERE guild_id = ? AND user_id = ? AND day = ?', guildId, ctx.user.id, day)?.n ?? 0;
+  if (sentToday >= ITEM_GIFTS.perDay) throw new GameError('gift.limit', `That's ${ITEM_GIFTS.perDay} item gifts today. More tomorrow.`);
+  ctx.db.tx(() => {
+    ensurePlayer(ctx.db, guildId, to, economy.startingCash, ctx.now);
+    takeItem(ctx.db, guildId, ctx.user.id, id, qty);
+    addItem(ctx.db, guildId, to, id, qty);
+    ctx.db.run('INSERT INTO item_gifts (guild_id, user_id, day, n) VALUES (?, ?, ?, 1) ON CONFLICT(guild_id, user_id, day) DO UPDATE SET n = n + 1', guildId, ctx.user.id, day);
+  });
+  emit('gift.sent', { guildId, fromId: ctx.user.id, toId: to, cents: 0 });
+  addInbox(ctx.db, to, guildId, `🎁 A gift from ${ctx.user.name}`, `${qty} × ${it.name}, in your inventory.`, ctx.now);
+  const s = sessions.create(ctx.db, { kind: 'giftnote', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { to, cents: 0 }, ttlMs: 10 * 60_000, now: ctx.now });
+  return { embeds: [embed('social', '🎁 Gift sent', [`<@${to}> received **${qty} × ${itemE(id, it.emoji)} ${it.name}**. *${line(ctx.rng, 'gift')}*`, `-# Item gifts have no fee · ${ITEM_GIFTS.perDay - sentToday - 1} more today`])],
+    session: s.id, buttons: [[{ label: 'Add a note', emoji: '✉️', id: sessions.buttonId(s.id, 'open'), style: 'secondary' }]] };
+}
+
 /** "Add a note" under a sent gift: a form, then the note goes to their inbox. */
 export function onGiftNoteButton(ctx: Ctx, s: sessions.Session<{ to: string; cents: number }>, value: string): SessionReply {
   if (ctx.user.id !== s.user_id) return { notice: 'Only the sender can add a note.' };
@@ -88,7 +120,7 @@ export function onGiftNoteButton(ctx: Ctx, s: sessions.Session<{ to: string; cen
   const note = String(ctx.form?.note ?? '').replace(/<[@#&!]?[\w:]*>|@everyone|@here/gi, '').trim().slice(0, 200);
   if (!note) return { notice: 'The note was empty.' };
   sessions.end(ctx.db, s.id);
-  addInbox(ctx.db, s.state.to, s.guild_id, `✉️ A note from ${ctx.user.name}`, `With the ${format(s.state.cents)} they sent you: "${note}"`, ctx.now);
+  addInbox(ctx.db, s.state.to, s.guild_id, `✉️ A note from ${ctx.user.name}`, s.state.cents ? `With the ${format(s.state.cents)} they sent you: "${note}"` : `With their gift: "${note}"`, ctx.now);
   return { update: { buttons: [] }, followUp: { content: `✉️ Your note is on its way to <@${s.state.to}>'s inbox:\n> ${note}`, ephemeral: true } };
 }
 

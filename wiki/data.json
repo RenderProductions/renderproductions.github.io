@@ -17,7 +17,7 @@
   "wallet": {
    "label": "Wallet",
    "emoji": "👛",
-   "count": 12
+   "count": 13
   },
   "social": {
    "label": "Players",
@@ -32,12 +32,12 @@
   "market": {
    "label": "Stock market",
    "emoji": "📈",
-   "count": 23
+   "count": 24
   },
   "casino": {
    "label": "Rend-Sino",
    "emoji": "🎰",
-   "count": 16
+   "count": 17
   },
   "reserve": {
    "label": "The Reserve",
@@ -52,7 +52,7 @@
   "property": {
    "label": "The city",
    "emoji": "🏙️",
-   "count": 5
+   "count": 6
   },
   "underground": {
    "label": "The Underground",
@@ -143,6 +143,52 @@
    "section": "wallet",
    "slash": "/daily",
    "options": []
+  },
+  {
+   "name": "errands",
+   "aliases": [
+    "todo",
+    "chores",
+    "dailies"
+   ],
+   "description": "Today's three errands: finish them all for a bonus and an errand streak",
+   "section": "wallet",
+   "slash": "/errands",
+   "options": []
+  },
+  {
+   "name": "bonds",
+   "aliases": [
+    "bond",
+    "citybonds"
+   ],
+   "description": "City bonds: lend the city Polygons and get them back with interest (the mayor issues them)",
+   "section": "property",
+   "slash": "/mayor bonds",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank to see them, or (the mayor) \"issue <units> <7|14> <what it's for>\"",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "crew",
+   "aliases": [
+    "crews",
+    "gang"
+   ],
+   "description": "Your heist crew: members, the crew bank, invites (crews pulling a heist together get better odds)",
+   "section": "casino",
+   "slash": "/crew",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank, or: invite @player, kick @player, top",
+     "required": false
+    }
+   ]
   },
   {
    "name": "balance",
@@ -878,7 +924,7 @@
    "options": [
     {
      "name": "action",
-     "description": "Blank for yours, or: map, buildings, build, upgrade, sell, teardown, repair, wholesale, evict, bid, accept, refuse, storefront, party, freight, goods, landmark, info",
+     "description": "Blank for yours, or: map, buildings, build, upgrade, sell, repair, lease, leases, rent, bid, storefront, party, freight, landmark, info…",
      "required": false
     },
     {
@@ -965,7 +1011,7 @@
     "send",
     "tip"
    ],
-   "description": "Send Polygons to another player (5% fee, up to ⬡5,000 a day)",
+   "description": "Send Polygons (5% fee, up to ⬡5,000 a day) or an item to another player",
    "section": "social",
    "slash": "/gift",
    "options": [
@@ -976,7 +1022,7 @@
     },
     {
      "name": "polygons",
-     "description": "How much they receive",
+     "description": "How much they receive, or an item (and how many): coffee 3",
      "required": true
     },
     {
@@ -1106,7 +1152,7 @@
    ],
    "description": "The hiring board: player companies taking staff, with an Apply button for each",
    "section": "work",
-   "slash": "/hiring",
+   "slash": "/job hiring",
    "options": []
   },
   {
@@ -1313,6 +1359,17 @@
      "required": false
     }
    ]
+  },
+  {
+   "name": "contracts",
+   "aliases": [
+    "contractboard",
+    "deliveries"
+   ],
+   "description": "The contract board: companies ordering crops and fish, with a Deliver button for each",
+   "section": "market",
+   "slash": "/company contracts",
+   "options": []
   },
   {
    "name": "exchange",

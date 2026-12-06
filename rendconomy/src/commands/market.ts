@@ -1,4 +1,5 @@
 import { FALLBACK, emoji, emojiOr, type EmojiKey } from '../discord/emoji';
+import { RCX, buyRcx, isRcx, rcxChange, rcxOf, rcxPrice, sellRcx } from '../market/rcx';
 import { nameOf, receipt } from '../social/receipts';
 import { balance, wallet } from '../core/ledger';
 import { format, parseCount } from '../core/money';
@@ -54,7 +55,8 @@ export const market: Command = {
         m.crashText && plain(m.crashText),
         m.boostText && plain(m.boostText),
         '',
-        ...lines
+        ...lines,
+        `**${RCX.id}** · ${RCX.name}\n${format(rcxPrice(m))}  ${pct(rcxChange(m))}  -# all five in one: \`${ctx.config.prefix}buy RCX 10\``
       ], { footer: { text: 'Change is over the last 24 hours. Prices update every 5 minutes.' } })]
     };
   }
@@ -72,6 +74,12 @@ export const buy: Command = {
   run(ctx, args) {
     const m = current(ctx.db);
     const { wallet, guildId } = me(ctx);
+    if (isRcx(String(args.ticker ?? ''))) {   // the index fund: a slice of all five house companies
+      const units = parseCount(args.shares, { all: affordable(balance(ctx.db, wallet), rcxPrice(m)) });
+      const r = buyRcx(ctx.db, m, guildId, ctx.user.id, units, ctx.now);
+      receipt(ctx.db, guildId, ctx.user.id, `Bought ${units} RCX`, [['Fund', RCX.name], ['Units', String(units)], ['Price per unit', format(r.price)], ['Total cost', format(r.cost), '-'], ['You now hold', `${r.held} RCX`], ['Balance', format(balance(ctx.db, wallet))]]);
+      return { embeds: [embed('market', `📈 Bought ${units} RCX`, [`${units} × ${format(r.price)} = **${format(r.cost)}**`, `A fifth went to each of ${TICKERS.join(', ')}. RCX held: ${r.held}`, `Balance: ${format(balance(ctx.db, wallet))}`])] };
+    }
     const pc = playerCompany(String(args.ticker ?? ''), ctx);
     if (pc) {
       const qty = parseCount(args.shares, { all: affordable(balance(ctx.db, wallet), Math.ceil(pc.price * 100 * 1.5)) });
@@ -108,6 +116,12 @@ export const sell: Command = {
   run(ctx, args) {
     const m = current(ctx.db);
     const { guildId } = me(ctx);
+    if (isRcx(String(args.ticker ?? ''))) {
+      const units = parseCount(args.shares, { all: rcxOf(ctx.db, guildId, ctx.user.id).units });
+      const r = sellRcx(ctx.db, m, guildId, ctx.user.id, units, ctx.now);
+      receipt(ctx.db, guildId, ctx.user.id, `Sold ${units} RCX`, [['Fund', RCX.name], ['Units', String(units)], ['Price per unit', format(r.price)], ['You received', format(r.proceeds), '+'], ['You still hold', `${r.held} RCX`]]);
+      return { embeds: [embed('market', `📉 Sold ${units} RCX`, [`${units} × ${format(r.price)} = **${format(r.proceeds)}**`, `${r.gain >= 0 ? 'Gain' : 'Loss'}: ${format(Math.abs(r.gain))} · RCX held: ${r.held}`])] };
+    }
     const pc = playerCompany(String(args.ticker ?? ''), ctx);
     if (pc) {
       const qty = parseCount(args.shares, { all: companyHolding(ctx.db, guildId, ctx.user.id, pc.ticker) });

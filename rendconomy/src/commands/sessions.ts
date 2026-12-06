@@ -1,7 +1,10 @@
 // Who answers each kind of session: button presses, and typed answers where the kind takes them.
 import type { Session } from '../core/sessions';
+import { onLeasesButton } from './property';
+import { onCrewButton } from './crews';
+import { onBondsButton } from './bonds';
 import { onSuggestButton } from './suggestions';
-import { onFoundFormButton } from './companies';
+import { onContractsButton, onFoundFormButton } from './companies';
 import { onChartOrderButton } from './market';
 import { onGiftNoteButton } from './social';
 import * as shift from '../work/shift';
@@ -41,6 +44,10 @@ export const handlers: Record<string, SessionHandler> = {
   chartorder: { onButton: onChartOrderButton as SessionHandler['onButton'] },
   foundform: { onButton: onFoundFormButton as SessionHandler['onButton'] },
   suggest: { onButton: onSuggestButton as SessionHandler['onButton'] },
+  contracts: { onButton: onContractsButton as SessionHandler['onButton'] },
+  bonds: { onButton: onBondsButton as SessionHandler['onButton'] },
+  crew: { onButton: onCrewButton as SessionHandler['onButton'] },
+  leases: { onButton: onLeasesButton as SessionHandler['onButton'] },
   oddjob: { onButton: onOddjobButton as SessionHandler['onButton'], onText: onOddjobText },
   quit: { onButton: onQuitButton },
   strike: { onButton: onStrikeButton },

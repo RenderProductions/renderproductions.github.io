@@ -1,4 +1,9 @@
 import { installAchievementListeners } from '../achievements/listeners';
+import { crew } from './crews';
+import { installRcx } from '../market/rcx';
+import { bonds } from './bonds';
+import { errands } from './errands';
+import { installErrands } from '../social/errands';
 // Every command. Add new ones here.
 import { installMuseum } from '../museum/install';
 import { installBirthdays } from '../birthday/install';
@@ -22,7 +27,7 @@ import { installWorld } from '../events/install';
 import { installEstates } from '../estate/install';
 import { propertyCommands } from './property';
 import { undergroundCommands } from './underground';
-import { approve, closecompany, company, exchange, found, invest, ipo, merge, payout, reject, review, salary, sellcompany, takeover, upgrade } from './companies';
+import { approve, closecompany, company, contracts, exchange, found, invest, ipo, merge, payout, reject, review, salary, sellcompany, takeover, upgrade } from './companies';
 import { installCompanies } from '../companies/install';
 import { profile } from './profile';
 import { suggest as suggestCmd, suggestions } from './suggestions';
@@ -45,14 +50,15 @@ import { support } from './support';
 import type { Command } from './types';
 
 export const commands: Command[] = [];
-commands.push(wiki, support, remind, mydata, daily, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
+commands.push(wiki, support, remind, mydata, daily, errands, bonds, crew, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
 
 // Helpers: commands folded under a parent, to keep under Discord's 100 slash commands and keep families together.
 // r!company close runs r!closecompany (which still works); /company action:close does the same.
 const HELPERS: Record<string, Record<string, string>> = {
-  company: { found: 'found', invest: 'invest', dividend: 'payout', upgrade: 'upgrade', ipo: 'ipo', salary: 'salary', close: 'closecompany', sell: 'sellcompany', takeover: 'takeover', merge: 'merge' },
+  company: { found: 'found', invest: 'invest', dividend: 'payout', upgrade: 'upgrade', ipo: 'ipo', salary: 'salary', close: 'closecompany', sell: 'sellcompany', takeover: 'takeover', merge: 'merge', contracts: 'contracts' },
   market: { chart: 'chart', compare: 'compare', dividends: 'dividends', order: 'order', orders: 'order', broker: 'broker', short: 'short', cover: 'cover', event: 'event' },
-  mayor: { vote: 'vote', impeach: 'impeach' },
+  mayor: { vote: 'vote', impeach: 'impeach', bonds: 'bonds' },
+  job: { hiring: 'hiring' },
   loans: { pay: 'payback', payback: 'payback', forgive: 'forgive', collect: 'collect' },
   farm: { fertilize: 'fertilize', compost: 'compost' },
   fish: {},
@@ -76,6 +82,8 @@ installBirthdays();
 installMuseum();
 installEstates();
 installCity();
+installErrands();
+installRcx();
 
 /** Finds a command by name or alias (case-insensitive). */
 export function find(name: string): Command | undefined {

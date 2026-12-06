@@ -95,7 +95,8 @@ export function onHeistButton(ctx: Ctx, s: sessions.Session<Lobby>, value: strin
     const extra = [
       ...bounty,
       ...(r.loot ?? []).map((l) => `${emojiOr(l.emoji, '🔥')} **${l.who}** also grabbed ${l.name} (hot, worth about ${format(l.value)}). Marquez won't touch it. Somebody else might. \`${ctx.config.prefix}underground\``),
-      r.picked ? `-# ${emojiOr('lockpick', '🔓')} A Lockpick Set helped: +${Math.round(UG.lockpickOdds * 100)}% odds.` : null
+      r.picked ? `-# ${emojiOr('lockpick', '🔓')} A Lockpick Set helped: +${Math.round(UG.lockpickOdds * 100)}% odds.` : null,
+      r.crewName ? `-# 🦹 One crew, **${r.crewName}**: +5% odds${r.crewBonus ? `, and **${format(r.crewBonus)}** for the crew bank` : ''}.` : null
     ].filter(Boolean).join('\n');
     return { update: lobbyView(ctx, s, `${line}${extra ? `\n${extra}` : ''}${r.odds ? `\n-# The odds were ${Math.round(r.odds * 100)}%.` : ''}`, true) };
   }

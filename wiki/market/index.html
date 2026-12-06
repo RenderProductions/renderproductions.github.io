@@ -25,7 +25,7 @@
 <div class="crumbs"><a href="/wiki/">Wiki</a> / Systems / The Market</div>
 <header class="ahead"><img src="/bot/emojis/rc_stonks.png" alt=""><div><h1>The Market</h1><div class="meta"><code>r!market</code></div></div></header>
 <div class="layout">
-<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#hours">Trading hours</a><a href="#trading">Buying and selling</a><a href="#news">Goals and news</a><a href="#dividends">Dividends</a><a href="#treasuries">Treasuries</a><a href="#orders">Limit and stop orders</a><a href="#brokers">Brokers</a><a href="#shorts">Short selling</a><hr><div class="lbl">See also</div><a href="/wiki/companies/">Player companies</a><a href="/wiki/work/">Work</a><a href="/wiki/events/">Events</a></nav>
+<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#hours">Trading hours</a><a href="#trading">Buying and selling</a><a href="#news">Goals and news</a><a href="#dividends">Dividends</a><a href="#treasuries">Treasuries</a><a href="#orders">Limit and stop orders</a><a href="#brokers">Brokers</a><a href="#shorts">Short selling</a><a href="#rcx">RCX, the index fund</a><hr><div class="lbl">See also</div><a href="/wiki/companies/">Player companies</a><a href="/wiki/work/">Work</a><a href="/wiki/events/">Events</a></nav>
 <article>
 <div class="lede">
 <p>Five house companies trade on the Rend-Conomy market, and their prices move all day on their own. Buy shares, hold them for dividends, sell them higher, or bet against them. Prices are the same in every server; your shares belong to the server you bought them in.</p>
@@ -75,6 +75,9 @@
 <p>Think a stock will fall? <code>r!short BSTG 20</code> bets on it: you profit by however much it drops, and lose by however much it rises. Opening one holds half its value as margin, plus a 1% fee, and you can short up to 100 shares of a company. If your loss reaches 90% of the margin, the short is closed for you. <code>r!cover</code> closes one. If a company goes bankrupt, every short on it pays out in full.</p>
 <p>On a player company you can short up to <span data-v="market.shorts.playerMax" data-f="raw">40</span> shares, and never your own company. If it goes under (its share price hits zero or it can't pay its upkeep), shorts pay out in full; if its owner closes it or it merges, shorts close at its last price.</p>
 <div class="note tip"><b>TIP</b><span>The <strong>Bear Rumors</strong> and <strong>Fire Sale</strong> <a href="/wiki/events/">events</a> make shorts free to open for an hour.</span></div>
+
+<h2 id="rcx">RCX, the index fund</h2>
+<p>Don't want to pick a company? <strong>RCX</strong> follows all five house companies at once: its price is the average of theirs. Buy and sell it like any stock (<code>r!buy RCX 10</code>). A fifth of what you pay goes into each house company's treasury, and selling pays back out of them. RCX counts in your net worth but pays no dividends.</p>
 
 <div class="pager"><a href="/wiki/work/">← Work</a><span>Something wrong or missing? Tell us in the Discord.</span><a href="/wiki/companies/">Player companies →</a></div>
 </article>

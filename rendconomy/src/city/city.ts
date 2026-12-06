@@ -171,14 +171,14 @@ export function impeach(db: Db, g: string, voter: string, now = Date.now()): { y
 // ================================================================ who may do what
 
 export type Power = 'business' | 'freeze' | 'investigate' | 'fine' | 'bailout' | 'tax' | 'build' | 'decree' | 'appoint' | 'collect'
-  | 'pardon' | 'crackdown' | 'bounty' | 'key' | 'stimulus' | 'holiday' | 'relief' | 'zone';
+  | 'pardon' | 'crackdown' | 'bounty' | 'key' | 'stimulus' | 'holiday' | 'relief' | 'zone' | 'bonds';
 /** Throws unless this player may use this power now. Returns the term. */
 export function authorize(db: Db, g: string, u: string, power: Power, now = Date.now()): { term: Term; policy: Policy; role: 'mayor' | 'treasurer' | 'chief' } {
   const term = mayor(db, g, now);
   if (!term) throw new GameError('city.nomayor', 'There\'s no mayor this week, so City Hall is closed.');
   const policy = policyOf(db, g, now);
   if (term.user_id === u) return { term, policy, role: 'mayor' };
-  if (policy.treasurer === u && (power === 'build' || power === 'bailout')) return { term, policy, role: 'treasurer' };
+  if (policy.treasurer === u && (power === 'build' || power === 'bailout' || power === 'bonds')) return { term, policy, role: 'treasurer' };
   if (policy.treasurer === u && (power === 'stimulus' || power === 'relief' || power === 'bounty')) return { term, policy, role: 'treasurer' };
   if (policy.chief === u && (power === 'investigate' || power === 'freeze' || power === 'pardon' || power === 'crackdown')) return { term, policy, role: 'chief' };
   throw new GameError('city.notmayor', policy.treasurer === u || policy.chief === u ? 'Your appointment doesn\'t cover that. Ask the mayor.' : 'Only the mayor can do that.');

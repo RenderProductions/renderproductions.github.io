@@ -1,6 +1,7 @@
 // Oh My God, 2 in 1!: r!property. The city map, building, upgrading, selling and tearing down, repairs, buyout bids,
 // auctions, Storefronts, the Ballroom, freight trains, Goods, and the server's landmarks.
 import { zonesOf } from '../city/powers';
+import { LEASABLE, LEASE, leasesOf, listLease, rent } from '../estate/leases';
 import { addMoment, compact } from '../core/moments';
 import { award, awardHere, bump } from '../achievements/achievements';
 import { alive, getCompany } from '../companies/companies';
@@ -364,11 +365,36 @@ function landmarkView(ctx: Ctx, guildId: string, top: string[] = []): ReplyObjec
   return { embeds: [embed('property', '🏟️ Build It and They Will Come', lines)] };
 }
 
+/** Buildings up for lease, with a Rent button beside each (a form asks how many days). */
+function leaseBoard(ctx: Ctx, g: string, line?: string): ReplyObject {
+  const all = leasesOf(ctx.db, g, ctx.now).slice(0, 8);
+  const s = sessions.create(ctx.db, { kind: 'leases', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 10 * 60_000, now: ctx.now });
+  return { card: true, session: s.id,
+    embeds: [embed('property', '🔑 For lease', [line ?? null, line ? '' : null,
+      all.length ? 'Rent a building by the day and its perk is yours while it lasts.' : 'Nothing is up for lease right now.',
+      `-# Owners: \`${ctx.config.prefix}property lease <tile> <price a day>\` (${LEASABLE.map((k) => KINDS[k].plural).join(', ')}). Rent is paid up front, up to ${LEASE.maxDays} days.`])],
+    list: all.map(({ lease, lot, active }) => ({
+      text: `${KINDS[lot.kind].emoji} **${KINDS[lot.kind].name}** on ${tileName(lot.lot)} (level ${lot.level}) · **${format(lease.price)}** a day\n-# ${KINDS[lot.kind].perkText}${active ? ` · rented by <@${lease.tenant_id}> until ${discordTime(lease.until)}` : ''}`,
+      button: { label: active && lease.tenant_id === ctx.user.id ? 'Extend' : 'Rent', id: sessions.buttonId(s.id, `r:${lot.lot}`), style: 'success' as const, disabled: lease.owner_id === ctx.user.id || (active && lease.tenant_id !== ctx.user.id) } })) };
+}
+export function onLeasesButton(ctx: Ctx, s: sessions.Session<Record<string, never>>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `Open your own with \`${ctx.config.prefix}property leases\`.` };
+  const [k, t] = value.split(':');
+  if (k === 'r') return { modal: { id: sessions.buttonId(s.id, `p:${t}`), title: `Rent ${tileName(Number(t))}`, fields: [{ id: 'days', label: `How many days? (1 to ${LEASE.maxDays})`, placeholder: '3', max: 1 }] } };
+  let line: string;
+  try {
+    const x = rent(ctx.db, s.guild_id!, ctx.user.id, Number(t), Math.floor(Number(ctx.form?.days ?? '1')) || 1, ctx.now);
+    line = `🔑 The ${KINDS[x.lot.kind].name} on ${tileName(x.lot.lot)} is yours until ${discordTime(x.lease.until)} (${format(x.cost)}).`;
+  } catch (e) { if (!(e instanceof GameError)) throw e; line = e.message; }
+  sessions.end(ctx.db, s.id);
+  return { update: leaseBoard(ctx, s.guild_id!, line) };
+}
+
 export const property: Command = {
   name: 'property', aliases: ['estate', 'realestate', 'prop', 'properties', 'lots', 'city', 'build'], system: 'property', guildOnly: true,
   description: 'The city: your buildings, the map, building and upgrading, freight, bids, auctions and landmarks',
   options: [
-    { name: 'action', type: 'string', description: 'Blank for yours, or: map, buildings, build, upgrade, sell, teardown, repair, wholesale, evict, bid, accept, refuse, storefront, party, freight, goods, landmark, info' },
+    { name: 'action', type: 'string', description: 'Blank for yours, or: map, buildings, build, upgrade, sell, repair, lease, leases, rent, bid, storefront, party, freight, landmark, info…' },
     { name: 'lot', type: 'string', description: 'A tile like C4 (or "all" for repair)' },
     { name: 'details', type: 'string', description: 'For build or teardown: the building. For bid or donate: Polygons. For storefront: a company ticker' }
   ],
@@ -384,6 +410,18 @@ export const property: Command = {
       const done = (title: string, lines: (string | null | false)[]): ReplyObject => ({ embeds: [embed('property', title, [...news, ...(news.length ? [''] : []), ...lines])] });
 
       if (!action || action === 'mine' || action === 'me') return summary(ctx, guildId, lots, news);
+      // tenants (An Update Sized Update): lease a building out, or rent one
+      if (action === 'leases' || action === 'rentals' || action === 'forrent') return leaseBoard(ctx, guildId);
+      if (action === 'lease') {
+        const t = tileArg(ctx, args.lot), off = /^(off|stop|none|cancel)$/i.test(String(args.details ?? '').trim());
+        const l = listLease(ctx.db, guildId, ctx.user.id, t, off ? null : parseAmount(args.details), ctx.now);
+        return done(off ? `${tileName(t)} is off the market` : `${tileName(t)} is up for lease`, [l ? `Anyone can rent it for **${format(l.price)}** a day with \`${P}property leases\`. While they do, its perk is theirs, and you keep its rent on top.` : 'Nobody can rent it now.']);
+      }
+      if (action === 'rent') {
+        const t = tileArg(ctx, args.lot);
+        const x = rent(ctx.db, guildId, ctx.user.id, t, Number(String(args.details ?? '1').trim()) || 1, ctx.now);
+        return done(`🔑 Renting ${tileName(t)}`, [`The ${KINDS[x.lot.kind].name}'s perk is yours until ${discordTime(x.lease.until)}: *${KINDS[x.lot.kind].perkText}*.`, `Paid ${format(x.cost)} to <@${x.lease.owner_id}>.`]);
+      }
       if (action === 'map' || action === 'list' || action === 'all' || action === 'city') return mapView(ctx, guildId, lots, news);
       if (action === 'buildings' || action === 'types' || action === 'help' || action === 'catalog') return buildingsView(ctx);
       if (action === 'info' || action === 'look') return info(ctx, guildId, lots, tileArg(ctx, args.lot));

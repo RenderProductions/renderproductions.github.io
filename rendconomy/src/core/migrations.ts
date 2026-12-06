@@ -826,5 +826,24 @@ export const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (guild_id, week, ticker, user_id));
   CREATE TABLE eotw (guild_id TEXT NOT NULL, week TEXT NOT NULL, ticker TEXT NOT NULL, user_id TEXT NOT NULL, shifts INTEGER NOT NULL, paid INTEGER NOT NULL,
     PRIMARY KEY (guild_id, week, ticker));
+  `,
+
+  /* v33: errands, contracts, city bonds, the RCX index fund, crews, leases (An Update Sized Update). */ `
+  CREATE TABLE errands (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL, list TEXT NOT NULL, progress TEXT NOT NULL DEFAULT '{}', done INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id, day));
+  CREATE TABLE errand_streaks (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, last_day TEXT, streak INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, user_id));
+  CREATE TABLE contracts (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, ticker TEXT NOT NULL, good TEXT NOT NULL, qty INTEGER NOT NULL, filled INTEGER NOT NULL DEFAULT 0,
+    price INTEGER NOT NULL, created_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open');
+  CREATE INDEX contracts_open ON contracts (guild_id, status);
+  CREATE TABLE bonds (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, issued_by TEXT NOT NULL, units INTEGER NOT NULL, sold INTEGER NOT NULL DEFAULT 0, rate_bp INTEGER NOT NULL,
+    created_at INTEGER NOT NULL, sale_until INTEGER NOT NULL, matures_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'selling', purpose TEXT);
+  CREATE TABLE bond_holdings (bond_id INTEGER NOT NULL, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, units INTEGER NOT NULL, PRIMARY KEY (bond_id, user_id));
+  CREATE TABLE rcx (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, units INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, user_id));
+  CREATE TABLE crews (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, name TEXT NOT NULL, leader_id TEXT NOT NULL, created_at INTEGER NOT NULL, jobs INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0);
+  CREATE UNIQUE INDEX crews_name ON crews (guild_id, name COLLATE NOCASE);
+  CREATE TABLE crew_members (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, crew_id INTEGER NOT NULL, joined_at INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id));
+  CREATE TABLE crew_invites (crew_id INTEGER NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (crew_id, user_id));
+  CREATE TABLE leases (guild_id TEXT NOT NULL, lot INTEGER NOT NULL, owner_id TEXT NOT NULL, price INTEGER NOT NULL, tenant_id TEXT, until INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, lot));
+  CREATE TABLE item_gifts (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, user_id, day));
   `
 ];

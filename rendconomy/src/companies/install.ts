@@ -4,6 +4,7 @@ import { onTick } from '../market/market';
 import { addWorthPart } from '../social/worth';
 import { companySharesValue, companiesTick, getCompany, holdingsOf } from './companies';
 import { settleWorkers } from './workers';
+import { expireContracts } from './contracts';
 
 let installed = false;
 export function installCompanies(): void {
@@ -11,6 +12,7 @@ export function installCompanies(): void {
   installed = true;
   onTick((db, _m, now, rng) => {
     companiesTick(db, now, () => rng.next());
+    expireContracts(db, now);   // contracts past their end give back what's left
     // NPC workers: a day's wages, work and moods, for every open company with staff
     for (const r of db.all<{ ticker: string }>('SELECT DISTINCT ticker FROM workers')) {
       const c = getCompany(db, r.ticker);

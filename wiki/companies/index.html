@@ -25,7 +25,7 @@
 <div class="crumbs"><a href="/wiki/">Wiki</a> / Systems / Player companies</div>
 <header class="ahead"><img src="/bot/emojis/rc_company.png" alt=""><div><h1>Player companies</h1><div class="meta"><code>r!found</code></div></div></header>
 <div class="layout">
-<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#founding">Founding one</a><a href="#levels">Levels</a><a href="#public">Going public</a><a href="#upkeep">Upkeep and closing</a><a href="#staff">NPC workers</a><a href="#takeovers">Takeovers and mergers</a><hr><div class="lbl">See also</div><a href="/wiki/market/">The Market</a><a href="/wiki/city/">The City</a></nav>
+<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#founding">Founding one</a><a href="#levels">Levels</a><a href="#public">Going public</a><a href="#upkeep">Upkeep and closing</a><a href="#staff">NPC workers</a><a href="#takeovers">Takeovers and mergers</a><a href="#contracts">Delivery contracts</a><hr><div class="lbl">See also</div><a href="/wiki/market/">The Market</a><a href="/wiki/city/">The City</a></nav>
 <article>
 <div class="lede">
 <p>Any player can found a company. It has a treasury, levels up as you invest, and at level <span data-v="companies.ipoLevel" data-f="raw">3</span> it can go public: other players can buy its shares, and it gets its own page on <a href="/rend-conomy/exchange/">the exchange</a>.</p>
@@ -74,6 +74,9 @@
 <li><strong>Poison pill:</strong> defend for a tenth of the company's worth (<code>r!takeover defend</code>). The bidder gets their premium back minus a 20% break fee, which goes to you, and your company is shielded from takeovers for 7 days.</li>
 <li><strong>Merger:</strong> two owners can agree to merge with <code>r!merge</code>.</li>
 </ul>
+
+<h2 id="contracts">Delivery contracts</h2>
+<p>A player company can ask for crops or fish: <code>r!company contract 40 tomato at 30</code>. The money is set aside from the treasury up front, and the offer has to sit between half and double what the good usually goes for. Anyone can fill it from <code>r!contracts</code> with the Deliver button (just not the company's own owner), and gets paid on the spot. The company resells what it gets for a little over its value, so a good contract earns the treasury money. A company can have 3 open at once; each lasts 3 days, then whatever is unfilled goes back to the treasury. <code>r!company contract cancel &lt;#&gt;</code> ends one early.</p>
 
 <div class="pager"><a href="/wiki/market/">← The Market</a><span>Something wrong or missing? Tell us in the Discord.</span><a href="/wiki/rend-sino/">The Rend-Sino →</a></div>
 </article>
