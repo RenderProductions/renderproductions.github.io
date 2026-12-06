@@ -577,6 +577,12 @@ function renderSidebar(){
   `).join('');
   ml.querySelectorAll('.mod-card').forEach(c=>{
     c.addEventListener('dragstart',e=>e.dataTransfer.setData('defId',c.dataset.def));
+    c.addEventListener('click',()=>{
+      const r=canvasWrap.getBoundingClientRect();
+      const{x,y}=screenToWorld(r.width/2+(Math.random()*80-40),r.height/2+(Math.random()*80-40));
+      spawnNode(c.dataset.def,x-60,y-30);
+      if(window.matchMedia('(max-width:760px)').matches)foldDrawer(true);   // on a phone, get the sheet out of the way
+    });
   });
 }
 
@@ -613,7 +619,7 @@ function openHardware(){
       </div>
     </div>`;
   }).join('');
-  document.getElementById('hw-modal').classList.add('open');
+  showTab('hw');
 }
 
 function buyHardware(key,tierIdx){
@@ -629,7 +635,7 @@ function buyHardware(key,tierIdx){
   openHardware(); // refresh panel
 }
 
-function closeHardware(){document.getElementById('hw-modal').classList.remove('open');}
+function closeHardware(){showTab('build');}
 
 /* ── Node stat helpers ── */
 function nodeStat(n,stat){
@@ -1739,7 +1745,8 @@ function log(msg,cls=''){
   d.className='log-line'+(cls?' '+cls:'');
   d.textContent=msg;
   logEl.prepend(d);
-  while(logEl.children.length>40)logEl.lastChild.remove();
+  while(logEl.children.length>60)logEl.lastChild.remove();
+  toast(msg,cls);
 }
 
 function autoLayout(){
@@ -1821,7 +1828,7 @@ function renderMarket(){
     const m=tickerMult(tk);
     const cls=m>1.005?'up':m<0.995?'down':'';
     const arrow=m>1.005?' ▲':m<0.995?' ▼':'';
-    return `<div class="mkt-row"><span class="tk">${tk}</span><span class="ty">${TICKERS[tk].types.join(', ')}</span><span class="mx ${cls}">×${m.toFixed(2)}${arrow}</span></div>`;
+    return `<div class="mkt-row" title="${TICKERS[tk].types.join(', ')} sell to ${tk}"><span class="tk">${tk}</span><span class="ty">${TICKERS[tk].types.join(', ')}</span><span class="mx ${cls}">×${m.toFixed(2)}${arrow}</span></div>`;
   }).join('');
 }
 function loadMarket(){
@@ -1983,7 +1990,7 @@ async function termSubmit(raw){
 
 /* ── RENDCONOMY: CASH OUT AND ACHIEVEMENTS ──
    Logged in with Discord (the site's login, /rv.js), what you earn here cashes out into your RendConomy wallet:
-   ⬡5 for every ⬡1,000, up to ⬡500 a day. The bot checks and remembers what it already paid. These achievements
+   ⬡5 for every ⬡1,000, from an allowance that refills ⬡1,000 a day (up to ⬡2,000). The bot checks and remembers what it already paid. These achievements
    unlock in the bot too (sent once each). */
 const RFTBOT=(function(){
   const KEY='rft_bot';
@@ -2040,10 +2047,10 @@ const RFTBOT=(function(){
     const body=document.getElementById('wal-body'),ach=document.getElementById('wal-ach');
     if(!body)return;
     if(!loggedIn()){
-      body.innerHTML='Log in with Discord to cash out what you earn here (⬡5 for every ⬡1,000, up to ⬡500 a day) and unlock these in the bot.<br><button id="wal-login">Log in</button>';
+      body.innerHTML='Log in with Discord to cash out what you earn here (⬡5 for every ⬡1,000) and unlock these in the bot. What you can cash out refills ⬡1,000 a day, a bit every hour, and holds up to ⬡2,000.<br><button id="wal-login">Log in</button>';
     }else{
       const ready=bot?Math.floor(Math.max(0,Math.floor(G.totalEarned)-bot.credited)/1000)*bot.perThousand:null;
-      body.innerHTML=(bot?'Today: <b>⬡'+bot.paid+'</b> of ⬡'+bot.cap+' · ready: about <b>⬡'+ready+'</b>':'Earned here: <b>'+fmtMoney(G.totalEarned)+'</b>')+
+      body.innerHTML=(bot?(bot.room!=null?'You can cash out up to <b>⬡'+Math.floor(bot.room).toLocaleString()+'</b> now (it refills ⬡'+bot.perHour+' an hour, up to ⬡'+Number(bot.maxRoom).toLocaleString()+') · ready: about <b>⬡'+Math.min(ready,Math.floor(bot.room)).toLocaleString()+'</b>':'Today: <b>⬡'+bot.paid+'</b> of ⬡'+bot.cap+' · ready: about <b>⬡'+ready+'</b>'):'Earned here: <b>'+fmtMoney(G.totalEarned)+'</b>')+
         '<br><button id="wal-cash">Cash out</button><span id="wal-msg">'+esc(msg)+'</span>';
     }
     ach.innerHTML=ACH.map(a=>'<span class="'+(S.ach[a.id]?'got':'')+'" title="'+esc(S.ach[a.id]||!a.secret?a.how:'A secret')+'">'+esc(S.ach[a.id]&&a.secret?a.secret:a.name)+'</span>').join('');
@@ -2106,7 +2113,69 @@ setInterval(saveGame,10000);
 window.addEventListener('beforeunload',()=>saveGame());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame();});
 
+/* ── LAYOUT: the drawer's tabs, folding it, the More menu, tips and toasts ── */
+function showTab(name){
+  document.querySelectorAll('#tabs [role=tab]').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===name)));
+  document.querySelectorAll('.tab-panel').forEach(p=>{p.hidden=p.dataset.panel!==name;});
+  if(name==='hw'&&!document.getElementById('hw-content').childElementCount)openHardware();
+  foldDrawer(false);
+  try{localStorage.setItem('rft_tab',name);}catch(e){}
+}
+function foldDrawer(fold){
+  document.getElementById('app').classList.toggle('drawer-folded',fold);
+  document.getElementById('drawer-fold').setAttribute('aria-expanded',String(!fold));
+  document.getElementById('drawer-open').hidden=!fold;
+  try{localStorage.setItem('rft_fold',fold?'1':'0');}catch(e){}
+}
+document.querySelectorAll('#tabs [role=tab]').forEach(t=>t.addEventListener('click',()=>{
+  // tapping the open tab on a phone folds the sheet
+  if(t.getAttribute('aria-selected')==='true'&&window.matchMedia('(max-width:760px)').matches&&!document.getElementById('app').classList.contains('drawer-folded')){foldDrawer(true);return;}
+  showTab(t.dataset.tab);
+}));
+document.getElementById('drawer-fold').onclick=()=>foldDrawer(true);
+document.getElementById('drawer-open').onclick=()=>foldDrawer(false);
+// the hardware tab keeps up with your money while it's open (what you can afford lights up)
+setInterval(()=>{const p=document.querySelector('.tab-panel[data-panel=hw]');if(p&&!p.hidden&&!document.getElementById('app').classList.contains('drawer-folded'))openHardwareQuiet();},1500);
+function openHardwareQuiet(){const sc=document.querySelector('.tab-panel[data-panel=hw]').scrollTop;openHardware.quiet=true;openHardware();openHardware.quiet=false;document.querySelector('.tab-panel[data-panel=hw]').scrollTop=sc;}
+// More: save, clear, reset
+(function(){
+  const btn=document.getElementById('more-btn'),list=document.getElementById('more-list');
+  btn.onclick=e=>{e.stopPropagation();list.hidden=!list.hidden;btn.setAttribute('aria-expanded',String(!list.hidden));};
+  document.addEventListener('click',()=>{list.hidden=true;btn.setAttribute('aria-expanded','false');});
+})();
+// one tip at a time, in a corner of the board; closing it hides tips for good (they're in the Log too)
+const TIPS=[
+  '💡 Start here: WiFi Modem → Doc Downloader → Network Binder → Uploader → Basic Market. Drag them from Build, then wire output to input.',
+  '📈 Each file type sells to one Rend-Conomy company. The top bar shows which ones are paying more right now.',
+  '🖥️ The Hardware tab raises your CPU, RAM, storage and cooling. They\'re real bottlenecks: watch the meters in the top bar.',
+  '📏 Speeds are real: time = size ÷ MB/s, and a link, a downloader and an uploader share their speed between everything using it.',
+  '⚠ A node turns amber when it has to wait: no CPU headroom, a full next node, no free RAM or disk, or overheating.',
+  '🪙 Log in from the Wallet tab to cash out what you earn here into the Rend-Conomy bot.'
+];
+(function(){
+  const tip=document.getElementById('tip'),text=document.getElementById('tip-text');
+  let i=0;try{i=Number(localStorage.getItem('rft_tip')||0);}catch(e){}
+  const off=()=>{try{return localStorage.getItem('rft_tips_off')==='1';}catch(e){return false;}};
+  const draw=()=>{text.textContent=TIPS[i%TIPS.length];tip.hidden=off();};
+  document.getElementById('tip-next').onclick=()=>{i++;try{localStorage.setItem('rft_tip',String(i));}catch(e){}draw();};
+  document.getElementById('tip-close').onclick=()=>{tip.hidden=true;try{localStorage.setItem('rft_tips_off','1');}catch(e){}};
+  draw();
+})();
+var toastTimer=null;
+function toast(msg,cls){
+  const t=document.getElementById('toast');if(!t||toast.quiet)return;
+  t.textContent=msg;t.className='show'+(cls?' '+cls:'');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className='';},3500);
+}
+(function(){
+  let tab='build',fold=window.matchMedia('(max-width:760px)').matches;
+  try{tab=localStorage.getItem('rft_tab')||'build';const f=localStorage.getItem('rft_fold');if(f!==null&&!window.matchMedia('(max-width:760px)').matches)fold=f==='1';}catch(e){}
+  showTab(['build','hw','wallet','log'].includes(tab)?tab:'build');
+  foldDrawer(fold);
+})();
+
 /* ── INIT ── */
+toast.quiet=true;   // the welcome lines go to the Log (and the tips), not the toast
 initCanvas();renderSidebar();
 const restored=loadGame();
 renderMarket();loadMarket();
@@ -2117,11 +2186,12 @@ if(restored){
   log('Welcome to Render\'s File Tycoon!','info');
   log('💡 Start: WiFi Modem → Doc Downloader → Network Binder → Uploader → Basic Market','info');
 }
-log('📈 Each file type sells to one Rend-Conomy company. Check Market demand in the sidebar.','info');
-log('🖥️ Open Hardware Upgrades to boost CPU, RAM, Storage & NIC — they affect real bottlenecks!');
+log('📈 Each file type sells to one Rend-Conomy company. Check Market demand in the top bar.','info');
+log('🖥️ Open the Hardware tab to boost CPU, RAM, Storage & NIC — they affect real bottlenecks!');
 log('📏 Speeds are real: time = size ÷ MB/s, and a link, a downloader and an uploader share their speed between everything using it.');
 log('⚠ Limits are hard: no CPU headroom, a full next node, no free RAM/disk, or overheating makes a node wait (amber) until it clears.');
 applyFlags();
+toast.quiet=false;
 requestAnimationFrame(gameTick);
 
 document.addEventListener('keydown',e=>{

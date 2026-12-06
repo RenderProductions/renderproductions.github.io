@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <link rel="stylesheet" href="rft.css">
 </head>
-<body>
+<body data-hub="corner">
 <header id="rp-bar">
   <a class="brand" href="/">RENDER PRODUCTIONS</a>
   <ul>
@@ -33,21 +33,15 @@
   </ul>
 </header>
 <div id="app">
- <div id="sidebar">
-  <div id="sidebar-header">
-   <div class="game-title">RENDER'S FILE TYCOON</div>
-   <div class="game-sub">wire modules · sell signals · watch the market</div>
-  </div>
-
-  <!-- Economy stats -->
+ <!-- The bar across the top: what you have, what your PC is doing, what the market wants -->
+ <header id="hud">
+  <div class="game-title" title="wire modules · sell signals · watch the market">RENDER'S FILE TYCOON</div>
   <div id="stats">
    <div class="stat"><span class="stat-label">Polygons</span><span class="stat-val green" id="st-money">150 ⬡</span></div>
    <div class="stat"><span class="stat-label">Income/s</span><span class="stat-val" id="st-ips">0 ⬡/s</span></div>
    <div class="stat"><span class="stat-label">Sold</span><span class="stat-val" id="st-sold">0</span></div>
    <div class="stat"><span class="stat-label">Earned</span><span class="stat-val green" id="st-total">0 ⬡</span></div>
   </div>
-
-  <!-- PC Resource HUD -->
   <div id="pc-hud">
    <div class="hud-item" id="hud-cpu">
     <div class="hud-label">CPU <span id="hud-cpu-pct" style="font-size:8px;color:var(--green)">0%</span></div>
@@ -74,46 +68,70 @@
     <div class="hud-bar"><div class="hud-bar-fill ok" id="hud-temp-bar" style="width:0%"></div></div>
    </div>
   </div>
-
   <!-- Market demand (reads /prices.json) -->
   <div id="mkt">
-   <div id="mkt-head"><span>Market demand</span><span id="mkt-status" class="off">LOADING</span></div>
+   <div id="mkt-head"><span>Market</span><span id="mkt-status" class="off">LOADING</span></div>
    <div id="mkt-rows"></div>
   </div>
+ </header>
 
-  <!-- The bot: cash out and achievements (logged in with Discord) -->
-  <div id="wal">
-   <div id="wal-head"><span>RendConomy wallet</span><span id="wal-status">⬡5 / ⬡1,000</span></div>
-   <div id="wal-body"></div>
-   <div id="wal-ach"></div>
+ <div id="main">
+  <!-- The drawer: build, hardware, the bot's wallet, and the log. Folds away; a sheet from the bottom on phones. -->
+  <aside id="drawer" aria-label="Build and upgrade">
+   <div id="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="build" aria-selected="true"><i class="ti ti-components"></i><span>Build</span></button>
+    <button type="button" role="tab" data-tab="hw" aria-selected="false"><i class="ti ti-cpu"></i><span>Hardware</span></button>
+    <button type="button" role="tab" data-tab="wallet" aria-selected="false"><i class="ti ti-wallet"></i><span>Wallet</span></button>
+    <button type="button" role="tab" data-tab="log" aria-selected="false"><i class="ti ti-list"></i><span>Log</span></button>
+    <button type="button" id="drawer-fold" aria-label="Fold the drawer" aria-expanded="true"><i class="ti ti-layout-sidebar-left-collapse"></i></button>
+   </div>
+   <div class="tab-panel" data-panel="build" role="tabpanel">
+    <div class="panel-hint">Drag a module onto the board, or tap it to drop it in the middle.</div>
+    <div id="module-list"></div>
+   </div>
+   <div class="tab-panel" data-panel="hw" role="tabpanel" hidden>
+    <div class="panel-hint">Upgrade your rig to unlock higher CPU caps, RAM, faster storage, and better cooling.</div>
+    <div id="hw-content"></div>
+   </div>
+   <div class="tab-panel" data-panel="wallet" role="tabpanel" hidden>
+    <!-- The bot: cash out and achievements (logged in with Discord) -->
+    <div id="wal">
+     <div id="wal-head"><span>RendConomy wallet</span><span id="wal-status">⬡5 / ⬡1,000</span></div>
+     <div id="wal-body"></div>
+     <div id="wal-ach"></div>
+    </div>
+   </div>
+   <div class="tab-panel" data-panel="log" role="tabpanel" hidden>
+    <div id="log-bar"></div>
+   </div>
+  </aside>
+
+  <div id="canvas-wrap">
+   <div id="viewport">
+    <canvas id="grid-canvas"></canvas>
+    <svg id="svg-layer" overflow="visible"></svg>
+    <div id="node-layer"></div>
+    <svg id="temp-wire" overflow="visible"></svg>
+   </div>
+   <button type="button" id="drawer-open" class="tbtn" aria-label="Open the drawer" hidden><i class="ti ti-layout-sidebar-left-expand"></i> Build</button>
+   <div id="toolbar">
+    <button class="tbtn" onclick="autoLayout()" title="Auto-arrange"><i class="ti ti-layout-grid"></i><span> Arrange</span></button>
+    <button class="tbtn" onclick="resetView()" title="Reset view"><i class="ti ti-focus-centered"></i><span> Reset view</span></button>
+    <button class="tbtn" id="btn-3d" onclick="RFT3D.toggle()">3D view</button>
+    <button class="tbtn" onclick="openTerminal()" title="Terminal"><i class="ti ti-terminal-2"></i><span> Terminal</span></button>
+    <div class="tmenu">
+     <button class="tbtn" type="button" id="more-btn" aria-haspopup="true" aria-expanded="false" title="More"><i class="ti ti-dots"></i></button>
+     <div class="tmenu-list" id="more-list" hidden>
+      <button class="tbtn" onclick="saveGame(true)">Save now</button>
+      <button class="tbtn danger" onclick="clearAll()">Clear the board</button>
+      <button class="tbtn danger" onclick="resetSave()">Reset save</button>
+     </div>
+    </div>
+   </div>
+   <div id="tip" role="status" aria-live="polite" hidden><span id="tip-text"></span><button type="button" id="tip-next">Next tip</button><button type="button" id="tip-close" aria-label="Close tips">✕</button></div>
+   <div id="toast" aria-hidden="true"></div>
+   <div id="zoom-hud"></div>
   </div>
-
-  <!-- Hardware panel button -->
-  <button id="hw-btn" onclick="openHardware()">
-   <i class="ti ti-cpu"></i> Hardware Upgrades
-  </button>
-
-  <div id="module-list"></div>
- </div>
-
- <div id="canvas-wrap">
-  <div id="viewport">
-   <canvas id="grid-canvas"></canvas>
-   <svg id="svg-layer" overflow="visible"></svg>
-   <div id="node-layer"></div>
-   <svg id="temp-wire" overflow="visible"></svg>
-  </div>
-  <div id="toolbar">
-   <button class="tbtn" onclick="autoLayout()">Auto-arrange</button>
-   <button class="tbtn" onclick="resetView()">Reset view</button>
-   <button class="tbtn" id="btn-3d" onclick="RFT3D.toggle()">3D view</button>
-   <button class="tbtn" onclick="openTerminal()"><i class="ti ti-terminal-2"></i> Terminal</button>
-   <button class="tbtn" onclick="saveGame(true)">Save</button>
-   <button class="tbtn danger" onclick="resetSave()">Reset save</button>
-   <button class="tbtn danger" onclick="clearAll()">Clear all</button>
-  </div>
-  <div id="zoom-hud"></div>
-  <div id="log-bar"></div>
  </div>
 </div>
 
@@ -123,16 +141,6 @@
   <span id="upg-close" onclick="closeUpgrade()">✕</span>
   <h3 id="upg-title">Upgrade</h3>
   <div id="upg-content"></div>
- </div>
-</div>
-
-<!-- Hardware Panel -->
-<div id="hw-modal">
- <div id="hw-box">
-  <span class="hw-close" onclick="closeHardware()">✕</span>
-  <h3>🖥️ PC Hardware</h3>
-  <div class="hw-subtitle">Upgrade your rig to unlock higher CPU caps, RAM, faster storage, and better cooling.</div>
-  <div id="hw-content"></div>
  </div>
 </div>
 
