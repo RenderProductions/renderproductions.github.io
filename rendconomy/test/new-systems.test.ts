@@ -249,3 +249,64 @@ test('completions: secret achievements don\'t count, and anyone already owed one
   assert.ok(db.get("SELECT 1 FROM achievements WHERE user_id = ? AND id = 'complete_fishing'", A));
   assert.equal(catchUpCompletions(db, noon).length, 0, 'only once');
 });
+
+test('the company control panel: invest, the dividend dropdown, staff, edit page, and buttons only the CEO can use', async () => {
+  const { db, run, rich, ctx } = setup();
+  await rich(A); await rich(B);
+  found(db, G, A, 'Ana', 'MEOW', 'Cat Corp', TICKERS, noon); approve(db, 'MEOW', noon);
+  const panel = await run('company');
+  const btn = (r: { buttons?: { label: string; id: string }[][] }, label: RegExp) => r.buttons!.flat().find((b) => label.test(b.label))!;
+  // invest from a form
+  const inv = press(ctx(A), btn(panel, /^Invest/).id).modal!;
+  const c1 = ctx(A); c1.form = { amount: '5000' };
+  const after = press(c1, inv.id).update!;
+  assert.match(after.embeds![0]!.description!, /Invested/);
+  assert.ok(balance(db, treasuryId('MEOW')) >= polygons(5000));
+  // not the CEO: told no
+  assert.match(press(ctx(B), btn(panel, /^Invest/).id).notice!, /Only Cat Corp's CEO/);
+  // staff: hire from a button
+  const staff = press(ctx(A), btn(panel, /^Staff/).id).update!;
+  const hired = press(ctx(A), btn(staff, /^Hire/).id).update!;
+  assert.match(hired.embeds![0]!.description!, /1 of/);
+  // edit the page from a form
+  const ed = press(ctx(A), btn(panel, /^Edit page/).id).modal!;
+  const c2 = ctx(A); c2.form = { blurb: 'We sell **cat** things.', color: '#ff9f1c' };
+  assert.match(press(c2, ed.id).update!.embeds![0]!.description!, /Page saved[\s\S]*We sell/);
+  // public: the dividend dropdown shows what each rate costs, and setting one works
+  db.run("UPDATE companies SET status = 'public', price = 20 WHERE ticker = 'MEOW'");
+  const pub = await run('company');
+  const div = press(ctx(A), btn(pub, /^Dividend/).id).modal!;
+  assert.ok(div.fields[0]!.options!.some((o) => /a share · .* a day/.test(o.description ?? '') || o.value === '0'));
+  const c3 = ctx(A); c3.form = { pct: '0.5' };
+  assert.match(press(c3, div.id).update!.embeds![0]!.description!, /0\.5%/);
+  // someone else sees Buy and Sell
+  const theirs = await run('company', { ticker: 'MEOW' }, B);
+  assert.ok(btn(theirs, /^Buy shares/));
+  assert.ok(!theirs.buttons!.flat().some((b) => /Invest/.test(b.label)));
+  assert.ok(audit(db).ok);
+});
+
+test('company announcements: on the company news, in shareholders\' inboxes, cleaned, one every few hours, CEO only', async () => {
+  const { db, run, rich, ctx, later } = setup();
+  await rich(A); await rich(B);
+  found(db, G, A, 'Ana', 'MEOW', 'Cat Corp', TICKERS, noon); approve(db, 'MEOW', noon);
+  db.run("INSERT INTO company_holdings (guild_id, user_id, ticker, shares) VALUES (?, ?, 'MEOW', 10)", G, B);
+  const posted: string[] = [];
+  const { setAnnouncer, newsOf } = require('../src/companies/companies');
+  setAnnouncer((_c: unknown, t: string) => posted.push(t));
+  const r = await run('company', { ticker: 'announce', details: 'We are hiring! <@222222222222222222> https://evil.example @everyone\nShifts pay more.' });
+  assert.match(text(r), /We are hiring! Shifts pay more\./);
+  assert.ok(!/evil|everyone|<@/.test(posted[0]!), 'links and mentions are removed');
+  assert.equal(newsOf(db, 'MEOW')[0].kind, 'announce');
+  assert.ok(db.get("SELECT 1 FROM inbox WHERE user_id = ? AND title LIKE '%Cat Corp%'", B), 'shareholders hear about it');
+  assert.match(text(await run('company', { ticker: 'announce', details: 'Again!' })), /recently/);
+  assert.match(text(await run('company', { ticker: 'announce', details: 'Mine now' }, B)), /do not run a company/);
+  later(5 * HOUR);
+  // from the panel's form
+  const panel = await run('company');
+  const form = press(ctx(A), panel.buttons!.flat().find((b) => /Announce/.test(b.label))!.id).modal!;
+  const c = ctx(A); c.form = { text: 'Second announcement.' };
+  assert.match(press(c, form.id).update!.embeds![0]!.description!, /Second announcement/);
+  assert.equal(posted.length, 2);
+  setAnnouncer(() => {});
+});

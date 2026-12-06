@@ -45,6 +45,7 @@
     bankrupt:  ['BANKRUPT', 'down'],
     // player companies
     founded:   ['NEW COMPANY', 'muted'],
+    announce:  ['📣 ANNOUNCEMENT', 'muted'],
     invest:    ['CEO INVESTS', 'up'],
     withdraw:  ['CEO CASHES OUT', 'down'],
     upgrade:   ['LEVEL UP', 'up'],
@@ -597,7 +598,7 @@
     $('[aria-label="Price chart"] .section-head', top).hidden = !trading;
     $('.stats', top).hidden = !trading;
     if (trading) { drawChart(c); drawStats(c, data); }
-    if (PLAYER) { drawFacts(c, data); ownerEditor(c); } else { drawGoal(c); drawTreasury(c); }
+    if (PLAYER) { drawFacts(c, data); ownerEditor(c, data); } else { drawGoal(c); drawTreasury(c); }
     drawNews(c, data);
     drawPeers(data);
     if (PLAYER) {
@@ -660,7 +661,7 @@
     var end = Math.floor(updated / 1000);
     return {
       updated: new Date(updated).toISOString(),
-      closed: d.closed || [],
+      closed: d.closed || [], rules: d.rules || {},
       companies: (d.companies || []).map(function (c) {
         var h = (c.fullHistory && c.fullHistory.length ? c.fullHistory : c.history) || [];
         return {
@@ -742,6 +743,8 @@
     if (pub) {
       box.appendChild(stat('SHARE VALUE', raw.fair != null ? amt(raw.fair) : '--', 'Worth ÷ ' + (raw.totalShares || 1000) + ' shares; the price drifts toward it'));
       box.appendChild(stat('PUBLIC SHARES', (raw.available != null ? raw.available : '--') + ' / ' + (raw.float || 400), 'still available to buy'));
+      var dr = Math.round((raw.divRate || 0) * 10000) / 100;
+      box.appendChild(stat('DIVIDEND', dr ? dr + '% a day' : 'None', dr ? amt((c.price || 0) * dr / 100) + ' a share, every day the market is open' : 'The CEO sets it'));
     }
     box.appendChild(stat('STAFF', String(raw.employees), 'Pay ×' + (raw.payMult || 1).toFixed(2) + ' per shift'));
     if (raw.flavor && FLAVORS[raw.flavor]) box.appendChild(stat('SHIFTS', FLAVORS[raw.flavor][0], FLAVORS[raw.flavor][1]));
@@ -764,24 +767,110 @@
     construction: ['Construction', 'build steps, bricks and measuring'], accounting: ['Accounting', 'sums, audits and fraud'],
     playtesting: ['Playtesting', 'glitches, patch notes and speedruns'], mix: ['A bit of everything', 'a different kind of task every shift'] };
 
-  /** The owner, logged in, can write the description and pick the color right here (the bot checks it's really them). */
-  var editing = false;
-  function ownerEditor(c) {
+  /**
+   * The owner, logged in, gets their tools here (the bot checks it's really them on every action): Edit page opens
+   * the editor (it isn't always open), and Invest, Pay yourself, Dividend, Staff, Upgrade and Go public run the same
+   * commands as the buttons on r!company in Discord.
+   */
+  var toolsBuilt = false, rules = {};
+  function ownerEditor(c, data) {
     var sec = $('.co-edit', top), raw = c.raw;
+    if (data && data.rules) rules = data.rules;
     var me = window.RV && RV.me && RV.me();
     if (!sec || !me || !raw.ownerId || String(me.id) !== String(raw.ownerId)) { if (sec) sec.hidden = true; return; }
     sec.hidden = false;
-    if (editing) return;   // keep what they're typing through the page's refreshes
-    editing = true;
+    if (toolsBuilt) return;   // keep what they're typing through the page's refreshes
+    toolsBuilt = true;
+    var pub = c.status === 'public';
+    var tools = [['edit', '📝 Edit page'], ['invest', '💰 Invest'], ['salary', '💸 Pay yourself']];
+    if (pub) tools.push(['div', '📈 Dividend']);
+    tools.push(['announce', '📣 Announce']);
+    tools.push(['staff', '👷 Staff']);
+    if (raw.next) tools.push(['upgrade', '⬆️ Upgrade (' + amt(raw.next.cost) + ')']);
+    if (!pub && raw.level >= (rules.ipoLevel || 3)) tools.push(['ipo', '🔔 Go public']);
+    sec.innerHTML = '<div class="section-head"><h2>Run your company</h2><span>only you see this</span></div>' +
+      '<div class="ot-row" role="toolbar" aria-label="Company tools">' + tools.map(function (t) { return '<button type="button" class="rv-b ot-b" data-tool="' + t[0] + '" aria-expanded="false">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="ce-row"><span class="tp-pick"></span></div>' +
+      '<div class="ot-panel" hidden></div><div class="ot-out"></div>';
+    if (RV.token()) RV.picker($('.tp-pick', sec));
+    var panel = $('.ot-panel', sec), out = $('.ot-out', sec), open = null;
+    var run = function (line, after) {
+      if (!RV.token()) { RV.login(); return; }
+      out.innerHTML = '<span class="rv-dim">Working…</span>';
+      RV.run(line).then(function (r) { out.innerHTML = ''; var box = document.createElement('div'); out.appendChild(box); RV.show(box, line, r); if (after) after(); })
+        .catch(function (e) { out.innerHTML = e.message === 'login' ? 'Your login ran out. <a href="#" onclick="RV.login();return false">Log in again</a>.' : escHtml(e.message); });
+    };
+    var close = function () {
+      open = null; panel.hidden = true; panel.innerHTML = '';
+      Array.prototype.forEach.call(sec.querySelectorAll('.ot-b'), function (b) { b.setAttribute('aria-expanded', 'false'); b.classList.remove('on'); });
+    };
+    var amountTool = function (label, hint, line) {
+      panel.innerHTML = '<label class="ce-lbl" for="ot-amt">' + label + '</label><div class="ce-row"><input id="ot-amt" class="ce-hex" inputmode="decimal" placeholder="1,000" style="width:10rem"><button type="button" class="rv-b success ot-go">Go</button><span class="rv-dim">' + hint + '</span></div>';
+      var inp = $('#ot-amt', panel); inp.focus();
+      var go = function () { var v = inp.value.trim(); if (v) run(line + ' ' + v); };
+      $('.ot-go', panel).onclick = go;
+      inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+    };
+    var confirmTool = function (text, label, line) {
+      panel.innerHTML = '<p>' + text + '</p><div class="ce-row"><button type="button" class="rv-b success ot-go">' + label + '</button><button type="button" class="rv-b ot-no">Cancel</button></div>';
+      $('.ot-go', panel).onclick = function () { run(line, close); };
+      $('.ot-no', panel).onclick = close;
+    };
+    var show = {
+      edit: function () { buildEditor(panel, c, close); },
+      invest: function () { amountTool('How much from your wallet?', 'The treasury has ' + amt(raw.treasury) + '.', 'invest'); },
+      salary: function () { amountTool('How much to pay yourself? (or max)', 'Up to 10% of the treasury a day.', 'salary'); },
+      div: function () {
+        var held = (raw.float || 400) - (raw.available || 0), price = c.price || raw.price || 0, now = Math.round((raw.divRate || 0) * 10000) / 100;
+        var opts = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3].map(function (p) {
+          var perDay = held * price * p / 100, days = perDay ? Math.floor(raw.treasury / perDay) : 0;
+          var txt = p === 0 ? 'None' : p + '% a day: ' + amt(price * p / 100) + ' a share, ' + amt(perDay) + ' a day' + (perDay > raw.treasury ? ' (more than the treasury holds)' : ', about ' + days + ' days from the treasury');
+          return '<option value="' + p + '"' + (p === now ? ' selected' : '') + '>' + txt + '</option>';
+        }).join('');
+        panel.innerHTML = '<label class="ce-lbl" for="ot-div">Paid to shareholders every day</label><div class="ce-row"><select id="ot-div" class="ce-hex" style="width:auto">' + opts + '</select><button type="button" class="rv-b success ot-go">Set it</button></div>' +
+          '<p class="rv-dim">A share of the price, from the treasury, while the market is open. If the treasury can\u2019t cover a day, dividends pause. Right now: ' + (now ? now + '% a day' : 'none') + '.</p>';
+        $('.ot-go', panel).onclick = function () { run('payout ' + $('#ot-div', panel).value); };
+      },
+      staff: function () {
+        panel.innerHTML = '<div class="ce-row"><button type="button" class="rv-b success ot-hire">Hire someone</button><button type="button" class="rv-b ot-list">See your staff</button></div>' +
+          '<label class="ce-lbl" for="ot-wage">Everyone\u2019s daily wage</label><div class="ce-row"><input id="ot-wage" class="ce-hex" inputmode="decimal" placeholder="50" style="width:8rem"><button type="button" class="rv-b ot-wage">Set wages</button><span class="rv-dim">Underpaid workers strike, then quit.</span></div>';
+        $('.ot-hire', panel).onclick = function () { run('company hire'); };
+        $('.ot-list', panel).onclick = function () { run('company staff'); };
+        $('.ot-wage', panel).onclick = function () { var v = $('#ot-wage', panel).value.trim(); if (v) run('company wage all ' + v); };
+        run('company staff');
+      },
+      announce: function () {
+        panel.innerHTML = '<label class="ce-lbl" for="ot-ann">Your announcement</label><textarea id="ot-ann" class="ot-ann" maxlength="280" rows="3" placeholder="' + escHtml(c.name) + ' is hiring! Shifts pay 1.5x this week."></textarea>' +
+          '<div class="ce-row"><button type="button" class="rv-b success ot-go">Announce it</button><span class="rv-dim ot-count">0 / 280 · goes on this page, to the market news and to your shareholders, one every 4 hours</span></div>';
+        var ta = $('#ot-ann', panel); ta.focus();
+        ta.oninput = function () { $('.ot-count', panel).textContent = ta.value.length + ' / 280 · goes on this page, to the market news and to your shareholders, one every 4 hours'; };
+        $('.ot-go', panel).onclick = function () { var v = ta.value.trim().replace(/\s*\n+\s*/g, ' '); if (v) run('company announce ' + v, close); };
+      },
+      upgrade: function () { confirmTool('Upgrade to <b>' + escHtml(raw.next.name) + '</b> for <b>' + amt(raw.next.cost) + '</b> from the treasury (it has ' + amt(raw.treasury) + ')?', 'Yes, upgrade', 'upgrade'); },
+      ipo: function () { confirmTool('Take ' + escHtml(c.name) + ' public for <b>' + amt(rules.listingFee || 0) + '</b>? Anyone can buy its shares after, and you can pay dividends.', 'Yes, go public', 'ipo'); }
+    };
+    Array.prototype.forEach.call(sec.querySelectorAll('.ot-b'), function (b) {
+      b.onclick = function () {
+        var t = b.getAttribute('data-tool');
+        if (open === t) { close(); return; }   // pressing it again closes it
+        close(); open = t; panel.hidden = false; out.innerHTML = '';
+        b.setAttribute('aria-expanded', 'true'); b.classList.add('on');
+        show[t]();
+      };
+    });
+  }
+
+  /** The page editor: description, color and shift flavor, with a live preview. */
+  function buildEditor(sec, c, done) {
+    var raw = c.raw;
     var start = raw.color || '#3ddc84';
-    sec.innerHTML = '<div class="section-head"><h2>Edit your page</h2><span>only you see this</span></div>' +
-      '<div class="ce-grid"><div><label class="ce-lbl" for="ce-text">Description</label>' +
+    sec.innerHTML = '<div class="ce-grid"><div><label class="ce-lbl" for="ce-text">Description</label>' +
       '<textarea id="ce-text" maxlength="500" rows="7" placeholder="What does ' + escHtml(c.name) + ' do? **bold**, *italic*, `code`, a blank line for a new paragraph, - for a list."></textarea>' +
       '<div class="ce-row"><span class="ce-count"></span></div>' +
       '<label class="ce-lbl">Page color</label><div class="ce-row"><input type="color" class="ce-pick"><input type="text" class="ce-hex" maxlength="7" spellcheck="false"><button type="button" class="rv-b ce-reset">Exchange green</button><span class="ce-warn"></span></div>' +
       '<label class="ce-lbl" for="ce-flavor">Shifts</label><div class="ce-row"><select id="ce-flavor" class="ce-hex" style="width:auto"><option value="">(not picked)</option>' +
         Object.keys(FLAVORS).map(function (k) { return '<option value="' + k + '">' + FLAVORS[k][0] + ': ' + FLAVORS[k][1] + '</option>'; }).join('') + '</select></div>' +
-      '<div class="ce-row"><span class="tp-pick"></span><button type="button" class="rv-b success ce-save">Save</button></div><div class="ce-out"></div></div>' +
+      '<div class="ce-row"><button type="button" class="rv-b success ce-save">Save</button><button type="button" class="rv-b ce-cancel">Cancel</button></div><div class="ce-out"></div></div>' +
       '<div><span class="ce-lbl">Preview</span><div class="prose ce-prev"></div></div></div>';
     var ta = $('#ce-text', sec), pick = $('.ce-pick', sec), hex = $('.ce-hex', sec), prev = $('.ce-prev', sec), warn = $('.ce-warn', sec), out = $('.ce-out', sec);
     ta.value = raw.blurb || '';
@@ -802,7 +891,7 @@
     pick.oninput = function () { hex.value = pick.value; draw(); };
     hex.oninput = function () { var col = colorNow(); if (col) pick.value = col; draw(); };
     $('.ce-reset', sec).onclick = function () { hex.value = ''; pick.value = '#3ddc84'; draw(); };
-    if (RV.token()) RV.picker($('.tp-pick', sec));
+    $('.ce-cancel', sec).onclick = function () { applyColor(raw.color); done(); };
     $('.ce-save', sec).onclick = function () {
       if (!RV.token()) { RV.login(); return; }
       var col = colorNow();

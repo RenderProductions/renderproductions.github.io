@@ -541,3 +541,26 @@ export function spark(history: number[]): string {
   const min = Math.min(...h), max = Math.max(...h), range = max - min || 1;
   return h.map((v) => bars[Math.round(((v - min) / range) * 7)]).join('');
 }
+
+// ---------------------------------------------------------------- announcements (NachoBellGrande1065's idea, Dec 2026)
+// A CEO can announce things, like the house companies' news: it goes on the company's news (its page on the site),
+// to the market news channel, and to the inbox of everyone holding its shares.
+export const ANNOUNCE = { max: 280, cooldownMs: 4 * 60 * 60_000 };
+let announcer: (c: Company, text: string) => void = () => {};
+export const setAnnouncer = (fn: (c: Company, text: string) => void): void => { announcer = fn; };
+
+export function announce(db: Db, c: Company, userId: string, text: string, now = Date.now()): { text: string; holders: number } {
+  if (c.owner_id !== userId) throw new GameError('co.owner', 'Only the CEO can make announcements.');
+  if (!alive(c)) throw new GameError('co.pending', 'The company must be approved first.');
+  const t = cleanBlurb(text).replace(/\s*\n+\s*/g, ' ').replace(/^(#+|-#|>)\s*/, '').trim();
+  if (!t) throw new GameError('co.announce', 'What\'s the announcement? (Links and mentions are removed.)');
+  if (t.length > ANNOUNCE.max) throw new GameError('co.announce', `An announcement can be at most ${ANNOUNCE.max} characters (that one is ${t.length}).`);
+  const last = Number(db.meta(`co.announce:${c.ticker}`) ?? 0);
+  if (now - last < ANNOUNCE.cooldownMs) throw new GameError('co.announce', `${c.name} made an announcement recently. The next one can go out ${discordTime(last + ANNOUNCE.cooldownMs, 'R')}.`);
+  db.setMeta(`co.announce:${c.ticker}`, String(now));
+  addNews(db, c.ticker, 'announce', t, null, now);
+  const holders = db.all<{ guild_id: string; user_id: string }>('SELECT guild_id, user_id FROM company_holdings WHERE ticker = ? AND shares > 0 AND user_id != ?', c.ticker, c.owner_id);
+  for (const h of holders) addInbox(db, h.user_id, h.guild_id, `📣 ${c.name} (${c.ticker})`, t, now);
+  announcer(c, t);
+  return { text: t, holders: holders.length };
+}

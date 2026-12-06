@@ -4,7 +4,7 @@ import { onLeasesButton } from './property';
 import { onCrewButton } from './crews';
 import { onBondsButton } from './bonds';
 import { onSuggestButton } from './suggestions';
-import { onContractsButton, onFoundFormButton } from './companies';
+import { onContractsButton, onFoundFormButton, onPanelButton } from './companies';
 import { onChartOrderButton } from './market';
 import { onGiftNoteButton } from './social';
 import { onEightBallButton } from './fun';
@@ -44,6 +44,7 @@ export const handlers: Record<string, SessionHandler> = {
   giftnote: { onButton: onGiftNoteButton as SessionHandler['onButton'] },
   '8ball': { onButton: onEightBallButton as SessionHandler['onButton'] },
   race: { onButton: onRaceButton as SessionHandler['onButton'] },
+  copanel: { onButton: onPanelButton as SessionHandler['onButton'] },
   chartorder: { onButton: onChartOrderButton as SessionHandler['onButton'] },
   foundform: { onButton: onFoundFormButton as SessionHandler['onButton'] },
   suggest: { onButton: onSuggestButton as SessionHandler['onButton'] },

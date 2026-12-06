@@ -224,3 +224,9 @@
 .ce-hex { width: 90px; font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .4rem .5rem; }
 .ce-prev { border: 1px solid var(--line); padding: .3rem .9rem; min-height: 6rem; }
 @media (max-width: 760px) { .ce-grid { grid-template-columns: 1fr; } }
+/* the owner's tools: a row of buttons, one opens at a time (pressing it again closes it) */
+.ot-row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 .2rem; }
+.ot-b.on { border-color: var(--bright); color: var(--bright); background: color-mix(in srgb, var(--bright) 12%, transparent); }
+.ot-panel { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .6rem; }
+.ot-out:not(:empty) { margin-top: .8rem; }
+.ot-ann { width: 100%; box-sizing: border-box; font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .6rem; resize: vertical; }
