@@ -10,22 +10,26 @@ import { RFT, rftAchieve, rftCashout, rftStatus } from '../src/games/rft';
 
 const G = 'g1', A = '111111111111111111';
 
-test('File Tycoon: ⬡5 per ⬡1,000 earned in the game, ⬡500 a day, never the same earnings twice', () => {
+test('File Tycoon: ⬡5 per ⬡1,000 earned, from an allowance that refills over time (no daily cap), never the same earnings twice', () => {
   const db = freshDb();
-  const day1 = Date.UTC(2026, 10, 25, 17), day2 = day1 + 86_400_000;
-  player(db, G, A, polygons(500), day1);
+  const t0 = Date.UTC(2026, 10, 25, 17), HOUR = 3_600_000;
+  player(db, G, A, polygons(500), t0);
   const start = balance(db, wallet(G, A));
-  assert.match(rftCashout(db, G, A, '{"earned":900}', day1), /Nothing new/);
-  assert.match(rftCashout(db, G, A, '{"earned":12345}', day1), /paid ⬡60\.00/);           // 12 thousands
+  assert.equal(rftStatus(db, A, t0).room, 2000, 'a new player starts with two days\' worth');
+  assert.match(rftCashout(db, G, A, '{"earned":900}', t0), /Nothing new/);
+  assert.match(rftCashout(db, G, A, '{"earned":12345}', t0), /paid ⬡60\.00/);           // 12 thousands
   assert.equal(balance(db, wallet(G, A)) - start, polygons(60));
-  assert.match(rftCashout(db, G, A, '{"earned":12345}', day1), /Nothing new/, 'the same earnings never pay twice');
-  assert.match(rftCashout(db, G, A, '{"earned":1012345}', day1), /paid ⬡440\.00[\s\S]*the rest keeps/);   // capped at 500 for the day
-  assert.match(rftCashout(db, G, A, '{"earned":1012345}', day1), /already cashed out today/);
-  assert.match(rftCashout(db, G, A, '{"earned":1012345}', day2), /paid ⬡500\.00/, 'the rest pays the next day');
-  assert.equal(rftStatus(db, A, day2).paid, 500);
-  assert.match(rftCashout(db, G, A, '{"earned":-5}', day2), /didn't believe/);
-  assert.match(rftCashout(db, G, A, 'nope', day2), /could not be read/);
-  assert.equal(RFT.dailyCap, polygons(500));
+  assert.match(rftCashout(db, G, A, '{"earned":12345}', t0), /Nothing new/, 'the same earnings never pay twice');
+  // a big session: everything that's left in the allowance
+  assert.match(rftCashout(db, G, A, '{"earned":1012345}', t0), /paid ⬡1,940\.00[\s\S]*rest keeps/);
+  assert.match(rftCashout(db, G, A, '{"earned":1012345}', t0), /all you can for now/);
+  // six hours later: a quarter of a day's ⬡1,000 has come back
+  assert.match(rftCashout(db, G, A, '{"earned":1012345}', t0 + 6 * HOUR), /paid ⬡250\.00/);
+  // three days off: it holds two days' worth, no more
+  assert.equal(rftStatus(db, A, t0 + 6 * HOUR + 3 * 24 * HOUR).room, 2000);
+  assert.match(rftCashout(db, G, A, '{"earned":-5}', t0), /didn't believe/);
+  assert.match(rftCashout(db, G, A, 'nope', t0), /could not be read/);
+  assert.equal(RFT.perDay, polygons(1000));
   assert.ok(audit(db).ok);
 });
 

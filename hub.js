@@ -26,6 +26,8 @@
   };
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var small = window.innerWidth < 700;
+  // full-screen games (<body data-hub="corner">): folded to start with, in the bottom-right corner, out of the way
+  var corner = document.body.getAttribute('data-hub') === 'corner';
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   var B = 'var(--bright,var(--accent,#ffe600))';
@@ -188,6 +190,7 @@
       var tb = document.querySelector('.nav:not(.nav-keep), .topbar, #rp-bar');
       if (tb) y = Math.max(y, tb.getBoundingClientRect().bottom + 8);
     }
+    if (corner) y = window.innerHeight - hub.offsetHeight - 16 - (parseInt(getComputedStyle(document.body).getPropertyValue('--hub-gap'), 10) || 0);
     place(window.innerWidth - hub.offsetWidth - 16, y);
   }
   function settle() { if (saved.x != null) place(saved.x, saved.y); else home(); }
@@ -198,7 +201,7 @@
     head.setAttribute('aria-expanded', String(!closed));
     if (keep) { saved.closed = closed; store.set(saved); }
   }
-  fold(saved.closed != null ? saved.closed : small, false);
+  fold(saved.closed != null ? saved.closed : small || corner, false);
   settle();
 
   // ---- dragging (a press that doesn't move is a click, which folds it) ----

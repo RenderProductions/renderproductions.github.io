@@ -310,3 +310,88 @@ body.connecting .port.cut[data-type="in"]:hover{background:var(--red);transform:
 /* The Community Hub (/hub.js) carries the site links, unless Settings says "Top bar" */
 html:not(.rp-topbar) #rp-bar{display:none}
 html:not(.rp-topbar) #app{height:100vh}
+
+/* ═══ Layout (December 2026): a bar across the top, the board fills the rest, a drawer with tabs ═══ */
+#app{display:flex;flex-direction:column}
+#hud{display:flex;align-items:stretch;gap:0;border-bottom:1px solid var(--border);background:var(--bg1);min-height:52px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+#hud::-webkit-scrollbar{display:none}
+#hud .game-title{font-family:var(--display);font-size:22px;color:var(--accent);text-shadow:0 0 12px rgba(255,230,0,.4);letter-spacing:2px;padding:0 16px;display:flex;align-items:center;white-space:nowrap;border-right:1px solid var(--border)}
+#hud #stats{display:flex;gap:0;background:none;border:0;border-right:1px solid var(--border)}
+#hud .stat{background:none;padding:7px 14px;justify-content:center;min-width:92px}
+#hud .stat-val{font-size:14px;white-space:nowrap}
+#hud #pc-hud{display:flex;gap:6px;border:0;border-right:1px solid var(--border);padding:6px 10px;align-items:center}
+#hud .hud-item{min-width:112px;padding:4px 8px;border-radius:5px}
+#hud .hud-sub{display:none}
+#hud #mkt{border:0;padding:6px 12px;display:flex;align-items:center;gap:10px;flex:1}
+#hud #mkt-head{flex-direction:column;align-items:flex-start;gap:2px;margin:0}
+#hud #mkt-rows{display:flex;gap:6px;flex-wrap:nowrap}
+#hud .mkt-row{display:flex;gap:6px;align-items:baseline;border:1px solid var(--border);border-radius:5px;padding:4px 8px;white-space:nowrap;background:var(--bg2)}
+#hud .mkt-row .ty{font-size:8px;color:var(--t2)}
+
+#main{flex:1;display:flex;min-height:0;position:relative}
+#drawer{width:300px;min-width:300px;background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;transition:margin-left .2s ease}
+#app.drawer-folded #drawer{margin-left:-301px}
+#tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+#tabs [role=tab]{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--t2);font-size:10px;padding:9px 4px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;letter-spacing:.04em}
+#tabs [role=tab] i{font-size:16px}
+#tabs [role=tab]:hover{color:var(--t0)}
+#tabs [role=tab][aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,230,0,.05)}
+#drawer-fold{background:none;border:0;border-left:1px solid var(--border);color:var(--t2);padding:0 10px;cursor:pointer;font-size:16px}
+#drawer-fold:hover{color:var(--accent)}
+.tab-panel{flex:1;overflow-y:auto;min-height:0;padding:8px 10px;scrollbar-width:thin;scrollbar-color:var(--bg4) transparent}
+.panel-hint{font-size:9.5px;color:var(--t2);padding:2px 2px 8px;line-height:1.5}
+.tab-panel #module-list{overflow:visible;padding:0}
+/* modules as a two-column grid of tiles */
+.tab-panel #module-list{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.tab-panel .cat-label{grid-column:1/-1}
+.tab-panel .mod-card{margin:0;cursor:pointer}
+.tab-panel .mod-card:hover{transform:translateY(-1px)}
+.tab-panel #wal{border:0;padding:0}
+.tab-panel #log-bar{position:static;height:auto;background:none;border:0;padding:0;backdrop-filter:none;overflow:visible}
+.tab-panel .log-line{font-size:10px;border-bottom:1px solid rgba(255,230,0,.05);padding:4px 0}
+
+#drawer-open{position:absolute;top:10px;left:10px;z-index:20}
+#toolbar .tmenu{position:relative}
+.tmenu-list{position:absolute;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;gap:5px;background:var(--bg1);border:1px solid var(--border2);border-radius:8px;padding:6px;min-width:150px;z-index:30}
+.tmenu-list[hidden]{display:none}
+.tmenu-list .tbtn{text-align:left;white-space:nowrap}
+
+#tip{position:absolute;left:12px;bottom:12px;z-index:20;max-width:min(460px,calc(100% - 24px));display:flex;gap:10px;align-items:flex-start;background:rgba(9,14,26,.94);border:1px solid var(--border2);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;font-size:10.5px;color:var(--t0);line-height:1.5;backdrop-filter:blur(6px)}
+#tip[hidden]{display:none}
+#tip-text{flex:1}
+#tip button{background:none;border:1px solid var(--border2);color:var(--accent);border-radius:5px;font-size:9.5px;padding:3px 7px;cursor:pointer;white-space:nowrap}
+#tip #tip-close{border:0;color:var(--t2);font-size:12px;padding:0 2px}
+#toast{position:absolute;left:50%;top:12px;transform:translate(-50%,-8px);z-index:25;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;background:rgba(9,14,26,.94);border:1px solid var(--border2);border-radius:7px;padding:6px 12px;font-size:10.5px;color:var(--t1);max-width:min(560px,70%);text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.err{color:var(--red);border-color:rgba(255,107,107,.4)}#toast.info{color:var(--accent)}#toast.ok{color:var(--green)}
+#zoom-hud{bottom:12px}
+
+/* phones: the top bar scrolls sideways, the drawer is a sheet from the bottom, the toolbar shrinks to icons */
+@media (max-width:760px){
+  #hud{min-height:46px}
+  #hud .game-title{display:none}
+  #hud .stat{min-width:78px;padding:6px 10px}
+  #hud .hud-item{min-width:92px}
+  #drawer{position:absolute;left:0;right:0;bottom:0;width:auto;min-width:0;height:min(58vh,460px);z-index:35;border-right:0;border-top:1px solid var(--border2);border-radius:12px 12px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.5);transition:transform .2s ease;margin:0!important}
+  #app.drawer-folded #drawer{transform:translateY(calc(100% - 46px))}
+  #drawer-fold{display:none}
+  #drawer-open{display:none}
+  #tabs [role=tab]{flex-direction:row;justify-content:center;font-size:11px;padding:12px 4px}
+  #toolbar .tbtn span{display:none}
+  #toolbar{top:8px;right:8px;gap:4px}
+  #tip{bottom:58px;left:8px;right:8px;max-width:none}
+  #zoom-hud{bottom:58px}
+}
+/* the Community Hub sits folded in the bottom-right corner here, so the zoom readout moves up under the toolbar */
+#zoom-hud{bottom:auto;top:48px;right:12px}
+@media (max-width:760px){#zoom-hud{top:44px;bottom:auto}}
+/* a tighter top bar: the market shows ticker and multiplier (hover for the file types) */
+#hud .game-title{font-size:19px;padding:0 14px}
+#hud .stat{min-width:0;padding:7px 12px}
+#hud .hud-item{min-width:96px}
+#hud .mkt-row .ty{display:none}
+body{--hub-gap:0px}
+@media (max-width:760px){
+  body{--hub-gap:52px}
+  #tip{bottom:auto;top:76px}
+}
