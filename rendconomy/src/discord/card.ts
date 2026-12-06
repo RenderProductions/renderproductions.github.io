@@ -38,9 +38,17 @@ const countOf = (cs: { components?: unknown[]; accessory?: unknown }[]): number 
 
 const divider = (): APIComponentInContainer => ({ type: ComponentType.Separator, divider: true, spacing: SeparatorSpacingSize.Small });
 
+/** A title as a link. Discord won't make a link out of text with a custom emoji in it (it shows the raw
+ *  markdown instead), so any emoji at the front stay outside the link. */
+export function linked(title: string, url: string): string {
+  const [, emoji = '', rest = title] = /^((?:<a?:\w+:\d+>\s*)*)([\s\S]*)$/.exec(title) ?? [];
+  const text = rest.replace(/<a?:\w+:\d+>/g, '').replace(/[[\]]/g, '').trim();
+  return text ? `${emoji}[${text}](${url})` : title;
+}
+
 /** An embed's text in the order a card shows it. Inline fields with one-line values sit one per line, "**Name:** value". */
 function embedText(e: APIEmbed): { top: string; rest: string; foot: string } {
-  const head = [e.author?.name ? `-# ${e.author.name}` : '', e.title ? `### ${e.url ? `[${e.title}](${e.url})` : e.title}` : ''].filter(Boolean).join('\n');
+  const head = [e.author?.name ? `-# ${e.author.name}` : '', e.title ? `### ${e.url ? linked(e.title, e.url) : e.title}` : ''].filter(Boolean).join('\n');
   const top = [head, e.description ?? ''].filter(Boolean).join('\n');
   const parts: string[] = [];
   let compact: string[] = [];
