@@ -1,19 +1,22 @@
 // Off the Clock: silly commands that never touch the economy. No Polygons in, none out.
-import { embed } from '../discord/style';
+import { SITE, embed } from '../discord/style';
+import * as sessions from '../core/sessions';
 import { GameError } from '../core/errors';
-import type { Command } from './types';
+import type { Command, Ctx, ReplyObject, SessionReply } from './types';
 
-const EIGHT_BALL = [
-  // yes
-  'Yes. TODD would bet the farm on it, and TODD has bet worse.', 'Absolutely. Buy the dip.', 'All signs point to yes.',
-  'The Reserve has spoken: yes.', 'Without a doubt.', 'Yes, but tell no one.',
-  // maybe
-  'Ask again after the market opens.', 'The lake is murky. Try again.', 'TODD is on break. Ask later.',
-  'Hard to say. The chart looks like a heartbeat.', 'Maybe. Marquez is giving you a look.',
-  // no
-  'No. Not even with a Hard Hat.', 'TODD says no, and TODD is wrong about most things, so... still no.',
-  'Absolutely not.', 'The crows have voted. No.', 'Short it.'
+/** The twenty answers inside a real Magic 8-Ball: ten yes, five maybe, five no. Each has a picture on the site
+ *  (bot/8ball/, drawn by tools/8ball/build.py: keep the two lists the same). */
+export const EIGHT_BALL: { kind: 'yes' | 'maybe' | 'no'; text: string }[] = [
+  { kind: 'yes', text: 'It is certain.' }, { kind: 'yes', text: 'It is decidedly so.' }, { kind: 'yes', text: 'Without a doubt.' },
+  { kind: 'yes', text: 'Yes, definitely.' }, { kind: 'yes', text: 'You may rely on it.' }, { kind: 'yes', text: 'As I see it, yes.' },
+  { kind: 'yes', text: 'Most likely.' }, { kind: 'yes', text: 'Outlook good.' }, { kind: 'yes', text: 'Yes.' }, { kind: 'yes', text: 'Signs point to yes.' },
+  { kind: 'maybe', text: 'Reply hazy, try again.' }, { kind: 'maybe', text: 'Ask again later.' }, { kind: 'maybe', text: 'Better not tell you now.' },
+  { kind: 'maybe', text: 'Cannot predict now.' }, { kind: 'maybe', text: 'Concentrate and ask again.' },
+  { kind: 'no', text: 'Don\'t count on it.' }, { kind: 'no', text: 'My reply is no.' }, { kind: 'no', text: 'My sources say no.' },
+  { kind: 'no', text: 'Outlook not so good.' }, { kind: 'no', text: 'Very doubtful.' }
 ];
+export const eightBallImage = (text: string): string => `${SITE}/bot/8ball/${text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
+const SHAKE = `${SITE}/bot/8ball/shake.gif`, SHAKE_MS = 1500, BALL_COLOR = 0x2b4fd6;
 
 const FORTUNES = [
   'The market smiles upon carrots.', 'A golden pumpkin is closer than you think.', 'Do not trust a broker who smiles.',
@@ -33,15 +36,34 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
+/** Asking: the ball shakes, then the die floats up with the answer. "Shake again" asks the same question again. */
+function shake(ctx: Ctx, q: string, sid: string): ReplyObject {
+  const a = ctx.rng.pick(EIGHT_BALL);
+  const ask = `> ${q}`;
+  return {
+    embeds: [embed('general', '🎱 Magic 8-Ball', [ask, '', '-# *Shaking...*'], { color: BALL_COLOR, image: { url: SHAKE } })],
+    later: { ms: SHAKE_MS, edit: {
+      embeds: [embed('general', '🎱 Magic 8-Ball', [ask, '', `**${a.text}**`], { color: BALL_COLOR, image: { url: eightBallImage(a.text) } })],
+      buttons: [[{ label: 'Shake again', emoji: '🎱', id: sessions.buttonId(sid, 'again'), style: 'secondary' }]]
+    } }
+  };
+}
+
 export const eightBall: Command = {
-  name: '8ball', aliases: ['eightball', 'ask'], description: 'Ask the magic 8-ball a yes-or-no question', system: 'general',
+  name: '8ball', aliases: ['eightball', 'ask', 'magic8ball'], description: 'Ask the Magic 8-Ball a yes-or-no question', system: 'general',
   options: [{ name: 'question', type: 'string', description: 'Your question', required: true }],
   run(ctx, args) {
-    const q = String(args.question ?? '').trim();
-    if (!q) throw new GameError('fun.noq', 'Ask it something.');
-    return { embeds: [embed('general', '🎱 The magic 8-ball', [`> ${q.slice(0, 300)}`, '', `**${ctx.rng.pick(EIGHT_BALL)}**`])] };
+    const q = String(args.question ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!q) throw new GameError('fun.noq', `Ask it a yes-or-no question: \`${ctx.config.prefix}8ball Will RRM go up?\``);
+    const s = sessions.create<{ q: string }>(ctx.db, { kind: '8ball', guildId: ctx.guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { q }, ttlMs: 15 * 60_000, now: ctx.now });
+    return { ...shake(ctx, q, s.id), session: s.id };
   }
 };
+
+export function onEightBallButton(ctx: Ctx, s: sessions.Session<{ q: string }>, _value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: 'Ask your own question: `r!8ball`.' };
+  return { update: { ...shake(ctx, s.state.q, s.id), buttons: [] } };
+}
 
 export const rate: Command = {
   name: 'rate', description: 'TODD rates anything out of 10 (badly)', system: 'general',

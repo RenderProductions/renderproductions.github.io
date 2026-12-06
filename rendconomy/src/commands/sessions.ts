@@ -7,6 +7,7 @@ import { onSuggestButton } from './suggestions';
 import { onContractsButton, onFoundFormButton } from './companies';
 import { onChartOrderButton } from './market';
 import { onGiftNoteButton } from './social';
+import { onEightBallButton } from './fun';
 import * as shift from '../work/shift';
 import { onWipeButton } from './admin';
 import { onAchievementsButton } from './achievements';
@@ -41,6 +42,7 @@ export const handlers: Record<string, SessionHandler> = {
   interview: { onButton: onInterviewButton as SessionHandler['onButton'] },
   hiring: { onButton: onHiringButton as SessionHandler['onButton'] },
   giftnote: { onButton: onGiftNoteButton as SessionHandler['onButton'] },
+  '8ball': { onButton: onEightBallButton as SessionHandler['onButton'] },
   chartorder: { onButton: onChartOrderButton as SessionHandler['onButton'] },
   foundform: { onButton: onFoundFormButton as SessionHandler['onButton'] },
   suggest: { onButton: onSuggestButton as SessionHandler['onButton'] },

@@ -8,7 +8,7 @@ import { balance, wallet } from '../src/core/ledger';
 import { polygons } from '../src/core/money';
 import { consoleFromDm, consoleRun, onRainButton, startConsole, type ConsoleDeps } from '../src/discord/console';
 import { find } from '../src/commands';
-import { execute } from '../src/discord/router';
+import { execute, press } from '../src/discord/router';
 import { siteLink } from '../src/discord/style';
 import { resolveItem } from '../src/commands/admin';
 
@@ -131,4 +131,23 @@ test('console: additem and removeitem by player name, with amounts', async () =>
   assert.match((await run(`removeitem ${G} ${B} 10 golden pumpkin`))!, /Took 3 × Golden Pumpkin/);
   assert.match((await run(`additem ${G} nobody coffee`))!, /No player called/);
   assert.match((await run(`additem ${G} ${B} unobtainium`))!, /No item called/);
+});
+
+test('the Magic 8-Ball shakes, then shows one of its twenty answers in the window; Shake again asks again', async () => {
+  const { ctx } = setup();
+  const fs = require('node:fs'), path = require('node:path');
+  const { EIGHT_BALL, eightBallImage } = require('../src/commands/fun');
+  assert.equal(EIGHT_BALL.length, 20);
+  for (const a of EIGHT_BALL) assert.ok(fs.existsSync(path.join(__dirname, '..', '..', '..', 'bot', '8ball', eightBallImage(a.text).split('/bot/8ball/')[1])), `a picture for "${a.text}"`);
+  const r = await execute(find('8ball')!, ctx(A), { question: 'Will RRM\ngo up?' });
+  assert.match(r.embeds![0]!.description!, /> Will RRM go up\?/);
+  assert.match(r.embeds![0]!.image!.url, /shake\.gif$/);
+  const done = r.later!.edit;
+  const answer = /\*\*(.+)\*\*/.exec(done.embeds![0]!.description!)![1];
+  assert.ok(EIGHT_BALL.some((a: { text: string }) => a.text === answer));
+  assert.equal(done.embeds![0]!.image!.url, eightBallImage(answer!));
+  const again = press(ctx(A), done.buttons![0]![0]!.id);
+  assert.match(again.update!.embeds![0]!.image!.url, /shake\.gif$/);
+  assert.ok(again.update!.later);
+  assert.match(press(ctx(B), done.buttons![0]![0]!.id).notice!, /your own question/);
 });
