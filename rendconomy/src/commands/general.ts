@@ -51,11 +51,11 @@ function helpPage(ctx: Ctx, page: System | 'home', sessionId: string): ReplyObje
     // A section that ever grows past the limit is cut short, never refused by Discord
     while (lines.join('\n').length > 3900) lines.pop();
   }
-  const btns: Button[] = [{ label: 'Overview', id: sessions.buttonId(sessionId, 'home'), style: page === 'home' ? 'primary' : 'secondary' },
-    ...systems.map((s) => ({ label: SECTIONS[s].label, emoji: sectionE(s, SECTIONS[s].emoji), id: sessions.buttonId(sessionId, s), style: (s === page ? 'primary' : 'secondary') as Button['style'] }))];
-  const rows: Button[][] = [];
-  btns.forEach((b, i) => { if (i % 5 === 0) rows.push([]); rows[rows.length - 1]!.push(b); });
-  return { embeds: [embed(page === 'home' ? 'general' : page, `${ctx.config.name} commands`, lines)], buttons: rows, session: sessionId };
+  // a dropdown of sections (An Update Sized Update), with the overview a button away
+  const menu: Button = { label: 'Sections', id: sessions.buttonId(sessionId, 'sec'), placeholder: 'Pick a section…',
+    options: systems.map((s) => ({ label: SECTIONS[s].label, value: s, emoji: sectionE(s, SECTIONS[s].emoji), description: `${cmds.filter((c) => c.system === s).length} commands`, default: s === page })) };
+  const rows: Button[][] = [[menu], [{ label: 'Overview', id: sessions.buttonId(sessionId, 'home'), style: page === 'home' ? 'primary' : 'secondary', disabled: page === 'home' }]];
+  return { card: true, embeds: [embed(page === 'home' ? 'general' : page, `${ctx.config.name} commands`, lines)], buttons: rows, session: sessionId };
 }
 
 /** Built from the command list, so it can never fall out of date. */
@@ -88,6 +88,7 @@ export function makeHelp(list: () => Command[]): Command {
 
 export function onHelpButton(ctx: Ctx, s: sessions.Session<Record<string, never>>, value: string): SessionReply {
   if (ctx.user.id !== s.user_id) return { notice: `Use \`${ctx.config.prefix}help\` to open your own.` };
+  value = value.replace(/^sec:/, '');   // the dropdown sends sec:<section>
   if (value !== 'home' && !(ORDER as string[]).includes(value)) return {};
   if (value === 'admin' && !ctx.isMod) return {};
   const { session: _s, ...v } = helpPage(ctx, value as System | 'home', s.id);

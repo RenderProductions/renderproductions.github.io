@@ -1,4 +1,5 @@
 import { FALLBACK, emoji, emojiOr, type EmojiKey } from '../discord/emoji';
+import { RCX, buyRcx, isRcx, rcxChange, rcxOf, rcxPrice, sellRcx } from '../market/rcx';
 import { nameOf, receipt } from '../social/receipts';
 import { balance, wallet } from '../core/ledger';
 import { format, parseCount } from '../core/money';
@@ -27,7 +28,10 @@ function playerCompany(t: string, ctx: Ctx) {
 }
 import { netWorth, savingsTotal, worthLines, type WorthLine } from '../social/worth';
 import { timedUntil } from '../shop/inventory';
-import type { Command } from './types';
+import type { Command, ReplyObject, SessionReply } from './types';
+import * as sessions from '../core/sessions';
+import { hasPerk } from '../work/career';
+import { order } from './schemes';
 
 const pct = (n: number) => `${emoji(n >= 0 ? 'up' : 'down')} ${Math.abs(n).toFixed(2)}%`;
 const plain = (s: unknown) => String(s ?? '').replace(/\*\*/g, '');
@@ -51,7 +55,8 @@ export const market: Command = {
         m.crashText && plain(m.crashText),
         m.boostText && plain(m.boostText),
         '',
-        ...lines
+        ...lines,
+        `**${RCX.id}** · ${RCX.name}\n${format(rcxPrice(m))}  ${pct(rcxChange(m))}  -# all five in one: \`${ctx.config.prefix}buy RCX 10\``
       ], { footer: { text: 'Change is over the last 24 hours. Prices update every 5 minutes.' } })]
     };
   }
@@ -69,6 +74,12 @@ export const buy: Command = {
   run(ctx, args) {
     const m = current(ctx.db);
     const { wallet, guildId } = me(ctx);
+    if (isRcx(String(args.ticker ?? ''))) {   // the index fund: a slice of all five house companies
+      const units = parseCount(args.shares, { all: affordable(balance(ctx.db, wallet), rcxPrice(m)) });
+      const r = buyRcx(ctx.db, m, guildId, ctx.user.id, units, ctx.now);
+      receipt(ctx.db, guildId, ctx.user.id, `Bought ${units} RCX`, [['Fund', RCX.name], ['Units', String(units)], ['Price per unit', format(r.price)], ['Total cost', format(r.cost), '-'], ['You now hold', `${r.held} RCX`], ['Balance', format(balance(ctx.db, wallet))]]);
+      return { embeds: [embed('market', `📈 Bought ${units} RCX`, [`${units} × ${format(r.price)} = **${format(r.cost)}**`, `A fifth went to each of ${TICKERS.join(', ')}. RCX held: ${r.held}`, `Balance: ${format(balance(ctx.db, wallet))}`])] };
+    }
     const pc = playerCompany(String(args.ticker ?? ''), ctx);
     if (pc) {
       const qty = parseCount(args.shares, { all: affordable(balance(ctx.db, wallet), Math.ceil(pc.price * 100 * 1.5)) });
@@ -105,6 +116,12 @@ export const sell: Command = {
   run(ctx, args) {
     const m = current(ctx.db);
     const { guildId } = me(ctx);
+    if (isRcx(String(args.ticker ?? ''))) {
+      const units = parseCount(args.shares, { all: rcxOf(ctx.db, guildId, ctx.user.id).units });
+      const r = sellRcx(ctx.db, m, guildId, ctx.user.id, units, ctx.now);
+      receipt(ctx.db, guildId, ctx.user.id, `Sold ${units} RCX`, [['Fund', RCX.name], ['Units', String(units)], ['Price per unit', format(r.price)], ['You received', format(r.proceeds), '+'], ['You still hold', `${r.held} RCX`]]);
+      return { embeds: [embed('market', `📉 Sold ${units} RCX`, [`${units} × ${format(r.price)} = **${format(r.proceeds)}**`, `${r.gain >= 0 ? 'Gain' : 'Loss'}: ${format(Math.abs(r.gain))} · RCX held: ${r.held}`])] };
+    }
     const pc = playerCompany(String(args.ticker ?? ''), ctx);
     if (pc) {
       const qty = parseCount(args.shares, { all: companyHolding(ctx.db, guildId, ctx.user.id, pc.ticker) });
@@ -256,7 +273,39 @@ export const chart: Command = {
       throw new GameError('stock.unknown', `There is no company with the ticker ${t}. Tickers: ${m.companies.map((c) => c.id).join(', ')}, or a public player company.`);
     }
     const url = (m.charts as Record<string, string> | undefined)?.[t];
-    return { embeds: [embed('market', `${q.name} (${t})`, [`**${format(q.priceCents)}**  ${pct(q.change)}`, q.spark, q.status !== 'ok' ? plain(q.statusText) : null],
+    return { ...orderButton(ctx, t), embeds: [embed('market', `${q.name} (${t})`, [`**${format(q.priceCents)}**  ${pct(q.change)}`, q.spark, q.status !== 'ok' ? plain(q.statusText) : null, analystTake(ctx, t, q.priceCents)],
       url ? { image: { url }, footer: { text: 'Last 24 hours · prices update every 5 minutes' } } : { footer: { text: 'Last 24 hours' } })] };
   }
 };
+
+/** A BNW perk: what an analyst makes of the price (the stock's real worth against its price, and the mood). */
+function analystTake(ctx: Ctx, t: string, priceCents: number): string | null {
+  if (!ctx.guildId || !hasPerk(ctx.db, ctx.guildId, ctx.user.id, 'BNW')) return null;
+  const state = (() => { try { return JSON.parse(ctx.db.meta('market.state') ?? 'null') as { co?: Record<string, { lnFair?: number; mood?: { trend?: number } }> } | null; } catch { return null; } })();
+  const s = state?.co?.[t];
+  if (!s || typeof s.lnFair !== 'number' || priceCents <= 0) return null;
+  const r = Math.exp(s.lnFair) / (priceCents / 100), trend = s.mood?.trend ?? 0;
+  const view = r > 1.2 ? 'looks like a bargain' : r < 0.8 ? 'looks overpriced' : 'is about where it should be';
+  return `-# 📊 BNW analyst: ${t} ${view}${trend > 0.05 ? ', and the mood is good' : trend < -0.05 ? ', and the mood is sour' : ''}.`;
+}
+
+/** A "Set order…" button under a chart: a form for a limit or stop order on that stock. */
+function orderButton(ctx: Ctx, t: string): Partial<ReplyObject> {
+  if (!ctx.guildId) return {};
+  const s = sessions.create(ctx.db, { kind: 'chartorder', guildId: ctx.guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { t }, ttlMs: 15 * 60_000, now: ctx.now });
+  return { session: s.id, buttons: [[{ label: 'Set order…', emoji: emoji('stonks'), id: sessions.buttonId(s.id, 'open'), style: 'secondary' }]] };
+}
+export function onChartOrderButton(ctx: Ctx, s: sessions.Session<{ t: string }>, value: string): SessionReply {
+  const t = s.state.t;
+  if (value === 'open') return { modal: { id: sessions.buttonId(s.id, 'save'), title: `An order for ${t}`, fields: [
+    { id: 'kind', label: 'What kind of order?', style: 'select', options: [
+      { label: 'Buy when it\'s at or under a price', value: 'buy', description: 'The money is set aside until it fills' },
+      { label: 'Sell when it\'s at or over a price', value: 'sell', description: 'Take profit' },
+      { label: 'Sell if it falls under a price', value: 'stop', description: 'A stop: cut your losses' }] },
+    { id: 'qty', label: 'How many shares?', placeholder: '10 (or "all" to sell everything)', max: 8 },
+    { id: 'price', label: 'At what price?', placeholder: '150', max: 12 }] } };
+  const f = ctx.form ?? {};
+  const kind = f.kind === 'stop' ? 'stop' : f.kind === 'sell' ? 'sell' : 'buy';
+  const line = `${kind === 'buy' ? 'buy' : 'sell'} ${t} ${String(f.qty ?? '').trim() || '1'} ${kind === 'stop' ? 'below' : 'at'} ${String(f.price ?? '').trim()}`;
+  return { followUp: order.run(ctx, { action: line }) as ReplyObject };
+}

@@ -21,6 +21,7 @@ test('every shift task has buttons, and exactly the right one passes', () => {
       const t = makeTask(style, seededRng(seed), { kind, tier });
       assert.ok(t.choices?.length, `${style} ${kind} has buttons`);
       if (t.steps) { assert.ok(isRight(t, t.steps.join(' '))); continue; }
+      if (t.pickAll) { assert.ok(isRight(t, [...t.pickAll].sort().join(' '))); continue; }   // Raid Alert: every bot, any order
       const right = t.choices!.filter((c) => isRight(t, c.value));
       assert.equal(right.length, 1, `${style} ${kind} tier ${tier} seed ${seed}: one right button (${t.choices!.map((c) => c.label).join(', ')}; ${t.shown})`);
     }

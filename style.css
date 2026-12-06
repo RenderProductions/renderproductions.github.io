@@ -108,7 +108,7 @@ a:hover { background: rgba(var(--accent-rgb), 0.14); }
 }
 .nav .navrow { display: none; }
 /* The Community Hub (hub.js) carries the site's links now, so the top bar stays hidden. The backstage keeps its own (.nav-keep). */
-.nav:not(.nav-keep) { display: none; }
+html:not(.rp-topbar) .nav:not(.nav-keep) { display: none; }   /* the Community Hub carries the links, unless Settings says "Top bar" */
 @media (max-width: 640px) {
   .nav .navrow { display: flex; flex-wrap: wrap; gap: 0.35rem; flex-basis: 100%; margin-top: 0.2rem; }
   .nav .navrow a { padding: 0.3rem 0.7rem; border: 1px solid var(--line); background: var(--panel); font-size: 12px; color: var(--grey); }

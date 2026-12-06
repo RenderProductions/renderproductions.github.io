@@ -1,6 +1,7 @@
 // Buying from Marquez: each server's shelves are filled by the delivery truck (Main Street), prices move with
 // demand and sales, the Mystery price is rolled each delivery, and one collectible is on sale each week, one per customer.
 import type { Db } from '../core/db';
+import { perkOf } from '../work/career';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { award } from '../achievements/achievements';
@@ -90,7 +91,9 @@ export function priceOf(db: Db, g: string, id: string): Cents {
   return it.price ?? (Number(db.meta(`shop.mystery:${g}`)) || polygons(SHOP_RULES.mystery[0]));
 }
 
-export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number; sale: Sale | null; loyalty: number; relief?: Cents }
+export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number; sale: Sale | null; loyalty: number; relief?: Cents   /** Saved by a job's rank perk. */
+  perk?: Cents;
+}
 /** The mayor's price relief on this item today (December 2nd, 2026 Patch), as a share off; the city pays the rest. */
 function reliefOff(db: Db, g: string, id: string, now: number): number {
   try { const r = JSON.parse(db.meta(`city.relief:${g}`) || 'null') as { item: string; off: number; until: number } | null; return r && r.item === id && r.until > now ? r.off : 0; } catch { return 0; }
@@ -100,10 +103,13 @@ function reliefOff(db: Db, g: string, id: string, now: number): number {
 export function quote(db: Db, g: string, id: string, userId: string | null, now = Date.now()): Quote {
   const base = priceOf(db, g, id);
   const it = ITEMS[id];
+  // a rank perk: some jobs get money off one of Marquez's shelves after their first promotion
+  const perk = userId && it && regular(it) ? perkOf(db, g, userId)?.perk : undefined;
+  const perkOff = (n: Cents): Cents => (perk && it && perk.shelf === it.shelf && perk.off ? Math.max(1, Math.floor(n * (1 - perk.off))) : n);
   if (!regular(it) || !TUNING.prices) {
     const off = regular(it) ? reliefOff(db, g, id, now) : 0;
-    const each = off ? Math.max(1, Math.floor(base * (1 - off))) : base;
-    return { base, shelf: base, each, factor: 1, sale: null, loyalty: 0, ...(off ? { relief: base - each } : {}) };
+    const relieved = off ? Math.max(1, Math.floor(base * (1 - off))) : base, each = perkOff(relieved);
+    return { base, shelf: base, each, factor: 1, sale: null, loyalty: 0, ...(off ? { relief: base - relieved } : {}), ...(each < relieved ? { perk: relieved - each } : {}) };
   }
   const factor = factorOf(db, g, id);
   const shelf = Math.round(base * factor);
@@ -111,8 +117,9 @@ export function quote(db: Db, g: string, id: string, userId: string | null, now 
   const loyalty = userId ? levelOf(db, g, userId).off : 0;
   const full = Math.max(1, Math.floor(shelf * (1 - (sale?.off ?? 0)) * (1 - loyalty)));
   const off = reliefOff(db, g, id, now);
-  const each = off ? Math.max(1, Math.floor(full * (1 - off))) : full;
-  return { base, shelf, each, factor, sale, loyalty, ...(off ? { relief: full - each } : {}) };
+  const relieved = off ? Math.max(1, Math.floor(full * (1 - off))) : full;
+  const each = perkOff(relieved);
+  return { base, shelf, each, factor, sale, loyalty, ...(off ? { relief: full - relieved } : {}), ...(each < relieved ? { perk: relieved - each } : {}) };
 }
 
 /** Refined Everything!: Marquez buys things back at a share of his price (well under it, so buying and selling

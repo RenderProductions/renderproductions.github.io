@@ -1,10 +1,11 @@
 // RendConomy: starts the bot.
 import { voteOnSuggestion } from './discord/suggestions';
+import { setSuggestionPoster } from './commands/suggestions';
 import { postHook, publish, setPublisher } from './discord/publish';
 import { loadAppEmojis, syncAppEmojis } from './discord/emoji';
 import { COLORS } from './discord/style';
 import { receiptView, setReceiptSender } from './social/receipts';
-import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import type { Ctx } from './commands/types';
 import { welcome } from './discord/welcome';
 import { botConfig, economy, loadEnv } from './config';
@@ -15,7 +16,7 @@ import { audit, balance, RESERVE } from './core/ledger';
 import { format } from './core/money';
 import { cryptoRng } from './core/rng';
 import { HOUR, pruneCooldowns } from './core/time';
-import { onButton, onMessage, onSlash, slashBody, type Deps } from './discord/router';
+import { onButton, onMessage, onModal, onSlash, slashBody, type Deps } from './discord/router';
 import { prune as pruneSessions } from './core/sessions';
 import * as market from './market/market';
 import { on } from './core/events';
@@ -144,6 +145,7 @@ async function main(): Promise<void> {
 
   const deps: Deps = {
     db, config, rng, ping: () => client.ws.ping, botId: () => client.user?.id,
+    avatarOf: (id: string) => client.users.cache.get(id)?.displayAvatarURL({ size: 128 }) ?? null,
     // Ordinary chat: TODD drop-in answers, chat pay, and sometimes a new drop-in
     onChat: async (ctx, msg) => {
       const won = runInRequest({ db, guildId: ctx.guildId, userId: ctx.user.id, now: ctx.now, notes: ctx.notes }, () => db.tx(() => {
@@ -280,6 +282,14 @@ async function main(): Promise<void> {
       .catch((err: unknown) => console.error('[mod log]', err));
   });
 
+  // r!suggest: the form's suggestion becomes a post in the server's suggestion forum (which then gets voted open)
+  setSuggestionPoster((guildId, forumId, title, body, userId) => {
+    client.channels.fetch(forumId).then(async (ch) => {
+      if (!ch || ch.type !== ChannelType.GuildForum) return;
+      await ch.threads.create({ name: title.slice(0, 100), message: { content: `${body}\n\n-# Suggested by <@${userId}> with \`r!suggest\``, allowedMentions: { parse: [] } } });
+    }).catch((e: unknown) => console.error('[suggest]', e));
+  });
+
   // a new post in a server's suggestion forum: vote it open
   client.on(Events.ThreadCreate, (thread, newlyCreated) => {
     voteOnSuggestion(db, thread, newlyCreated).catch((e) => console.error('[suggestions]', e));
@@ -302,6 +312,7 @@ async function main(): Promise<void> {
   client.on(Events.InteractionCreate, (i) => {
     if (i.isChatInputCommand()) onSlash(deps, i).catch((e) => console.error('[slash]', e));
     else if (i.isStringSelectMenu()) onButton(deps, i).catch((e) => console.error('[select]', e));
+    else if (i.isModalSubmit()) onModal(deps, i).catch((e) => console.error('[form]', e));
     else if (i.isButton() && i.customId.startsWith('drop:') && i.guildId) {
       // a drop-in answer: the first right press wins, a wrong one is out for this question
       const [, ends, n] = i.customId.split(':');

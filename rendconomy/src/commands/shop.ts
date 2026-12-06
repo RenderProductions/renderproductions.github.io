@@ -2,6 +2,9 @@
 // Friday every Friday, his loyalty card and back room), Chuck Alfrey's Bait & Tackle, and player stores in Corner
 // Shops. The hub, every view and the r!shop words live here; the engines are in src/shop/.
 import { itemE } from '../discord/icons';
+import { earnedTitles } from '../achievements/rewards';
+import { netCast, netPlaces } from './fishing';
+import { PLACES } from '../fishing/fishing';
 import { emoji, emojiOr } from '../discord/emoji';
 import { nameOf, receipt } from '../social/receipts';
 import { GameError } from '../core/errors';
@@ -319,7 +322,7 @@ function storeView(ctx: Ctx, g: string, sid: string, owner: string, line?: strin
       tax && !self ? `\n-# Plus ${Math.round(tax * 100)}% city sales tax.` : null
     ], { footer: { text: self ? `${P}shop stock <item> [n] at <price> · ${P}shop unstock <item> [n|all] · under ${STORES.minCondition}% condition (or with squatters) a store closes` : 'Pick something to buy it.' } })],
     buttons: [
-      self ? [] : pick(sid, 'lst', 'Pick something to buy…', mine.map((l) => ({ label: itemName(l.item), value: String(l.id), emoji: listingIcon(l), description: `${format(l.price)} each · ${l.qty} in stock${listingOpen(ctx, g, l) ? '' : ' · closed'}` }))),
+      self ? [{ label: 'Stock an item…', emoji: emojiOr('stall', '🛒'), id: sessions.buttonId(sid, 'stockform'), style: 'success' as const }] : pick(sid, 'lst', 'Pick something to buy…', mine.map((l) => ({ label: itemName(l.item), value: String(l.id), emoji: listingIcon(l), description: `${format(l.price)} each · ${l.qty} in stock${listingOpen(ctx, g, l) ? '' : ' · closed'}` }))),
       navRow(sid, 'stores').map((b) => (b.id.endsWith('go:stores') ? { ...b, disabled: false } : b))
     ].filter((x) => x.length)
   };
@@ -359,6 +362,22 @@ export function onShopButton(ctx: Ctx, s: sessions.Session<{ view: View }>, valu
     return { update: r };
   };
   const lastShelf = (): Shelf => ('shelf' in view ? view.shelf : 'work');
+  if (kind === 'stockform') {   // your own store: a form to put something on the shelf
+    const inv = invItems(ctx.db, g, ctx.user.id).filter((r) => anyItem(r.item) && !isCatch(r.item) && !isCropItem(r.item)).slice(0, 25);
+    if (!inv.length) return { notice: 'You have nothing to put on a shelf.' };
+    return { modal: { id: sessions.buttonId(s.id, 'stocksave'), title: 'Stock your store', fields: [
+      { id: 'item', label: 'What?', style: 'select', placeholder: 'Pick an item…', options: inv.map((r) => ({ label: `${anyItem(r.item)!.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, anyItem(r.item)!.emoji),
+        description: ITEMS[r.item] && regular(ITEMS[r.item]!) ? `Marquez sells it for ${format(quote(ctx.db, g, r.item, null, ctx.now).each)}` : undefined })) },
+      { id: 'qty', label: 'How many? (a number, or "all")', placeholder: '1', required: false, max: 6 },
+      { id: 'price', label: 'Price each', placeholder: '150', max: 12 }] } };
+  }
+  if (kind === 'stocksave') {
+    const f = ctx.form ?? {};
+    let r: ReplyObject;
+    try { r = stockCmd(ctx, g, `${f.item ?? ''} ${String(f.qty ?? '').trim() || '1'} at ${String(f.price ?? '').trim()}`); } catch (e) { return go({ v: 'store', owner: ctx.user.id }, refusal(e, ctx)); }
+    sessions.end(ctx.db, s.id);   // the store view comes back with a fresh panel of its own
+    return { update: r };
+  }
   switch (kind) {
     case 'go':
       if (a === 'shelf') return go({ v: 'shelf', shelf: lastShelf() });
@@ -549,7 +568,7 @@ export const purchase: Command = {
 
 export const inventory: Command = {
   name: 'inventory',
-  aliases: ['inv', 'items', 'bag'],
+  aliases: ['inv', 'items', 'bag', 'settitle', 'title'],   // titles are set from here now
   description: 'The items you own in this server',
   system: 'wallet',
   guildOnly: true,
@@ -595,17 +614,26 @@ function invView(ctx: Ctx, guildId: string, sid: string, chosen: string | null, 
     if (fish || list.some((r) => r.item === 'rod')) lines.push(`${emojiOr('fishing', '🎣')} **Fishing bag** (${fish}/${bagMax(ctx.db, guildId, ctx.user.id)}) · \`${ctx.config.prefix}fish bag\``);
     // anything you can use or sell back: Marquez buys his own stock back (not collectibles)
     const sellable = (id: string) => !!ITEMS[id] && ITEMS[id]!.ready !== false && sellBackPrice(ctx.db, guildId, id) > 0;
-    const canAct = list.filter((r) => anyItem(r.item) && (usable(r.item) || sellable(r.item)));
+    const canAct = list.filter((r) => anyItem(r.item) && (usable(r.item) || sellable(r.item) || r.item === 'title'));
     const p = chosen && canAct.find((r) => r.item === chosen) ? anyItem(chosen)! : null;
     const have = p ? count(ctx.db, guildId, ctx.user.id, p.id) : 0;
     const buttons: Button[][] = [];
     const sel = pick(sid, 'pick', 'Pick an item to use or sell…', canAct.slice(0, 25).map((r) => {
-      const it = anyItem(r.item)!, what = [usable(r.item) ? 'use' : '', sellable(r.item) ? `sells for ${format(sellBackPrice(ctx.db, guildId, r.item))}` : ''].filter(Boolean).join(' · ');
+      const it = anyItem(r.item)!, what = [usable(r.item) ? 'use' : r.item === 'title' ? 'set your title' : '', sellable(r.item) ? `sells for ${format(sellBackPrice(ctx.db, guildId, r.item))}` : ''].filter(Boolean).join(' · ');
       return { label: `${it.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, it.emoji), description: what.slice(0, 100), default: r.item === p?.id };
     }));
     if (sel.length) buttons.push(sel);
+    const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id)?.title ?? null;
+    if (p && have && p.id === 'title') buttons.push([{ label: 'Set title…', emoji: itemE('title', p.emoji), id: sessions.buttonId(sid, 'title:open'), style: 'success' }]);
+    const earned = earnedTitles(ctx.db, ctx.user.id);
+    const titleRow: Button[] = [];
+    if (earned.length) titleRow.push({ label: 'Earned titles…', emoji: '🏷️', id: sessions.buttonId(sid, 'title:earned'), style: 'primary' });
+    if (current) titleRow.push({ label: `Clear title "${current}"`.slice(0, 80), id: sessions.buttonId(sid, 'title:clear'), style: 'secondary' });
+    if (titleRow.length && buttons.length < 5) buttons.push(titleRow);
+    if (p && have && p.id === 'net') buttons.push([{ label: 'Cast it…', emoji: itemE('net', p.emoji), id: sessions.buttonId(sid, 'net:open'), style: 'success' }]);
+    if (p && have && p.id === 'rushorder') buttons.push([{ label: 'Place a Rush Order…', emoji: itemE('rushorder', p.emoji), id: sessions.buttonId(sid, 'rush:open'), style: 'success' }]);
     if (p && have) {
-      if (usable(p.id)) {
+      if (usable(p.id) && p.id !== 'rushorder') {
         const many = !ONE_AT_A_TIME.has(p.id);
         const row: Button[] = [{ label: 'Use 1', id: sessions.buttonId(sid, `use:${p.id}:1`), style: 'success' }];
         if (many && have >= 5) row.push({ label: 'Use 5', id: sessions.buttonId(sid, `use:${p.id}:5`), style: 'success' });
@@ -633,6 +661,54 @@ export function onInvButton(ctx: Ctx, s: sessions.Session<{ pick?: string }>, va
   const g = s.guild_id!;
   const [kind, a, b] = value.split(':') as [string, string | undefined, string | undefined];
   if (kind === 'pick' && a) { sessions.save(ctx.db, s.id, { pick: a }); return { update: invView(ctx, g, s.id, a) }; }
+  if (kind === 'net') {   // the Fishing Net: a form to pick the water, then the haul comes up as its own message
+    if (a === 'open') {
+      const places = netPlaces(ctx, g);
+      if (!places.length) return { notice: 'There\'s nowhere you can cast a net right now.' };
+      return { modal: { id: sessions.buttonId(s.id, 'net:save'), title: 'Cast your Fishing Net', fields: [{ id: 'place', label: 'Where?', style: 'select', placeholder: 'Pick the water…',
+        options: places.map((pl) => ({ label: PLACES[pl].name, value: pl, emoji: PLACES[pl].emoji, description: PLACES[pl].desc, default: pl === 'lake' })) }] } };
+    }
+    try {
+      const haul = netCast(ctx, g, [ctx.form?.place ?? 'lake']);
+      const still = count(ctx.db, g, ctx.user.id, 'net') > 0 ? 'net' : null;
+      sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+      return { update: invView(ctx, g, s.id, still), followUp: haul };
+    } catch (e) { return { update: invView(ctx, g, s.id, 'net', refusal(e, ctx)) }; }
+  }
+  if (kind === 'rush') {   // a Rush Order: a form with a dropdown of what Marquez can restock right now
+    if (a === 'open') {
+      const low = Object.values(ITEMS).filter((it) => it.ready !== false && it.id !== 'rushorder' && !isCollectible(it.id) && stockOf(ctx.db, g, it.id) < it.stock)
+        .sort((x, y) => stockOf(ctx.db, g, x.id) / x.stock - stockOf(ctx.db, g, y.id) / y.stock).slice(0, 25);
+      if (!low.length) return { notice: 'Everything on Marquez\'s shelves is fully stocked. Keep your Rush Order for later.' };
+      return { modal: { id: sessions.buttonId(s.id, 'rush:save'), title: 'Place a Rush Order', fields: [{ id: 'item', label: 'Restock which item?', style: 'select', hint: 'For everyone in the server. Emptiest shelves first.', placeholder: 'Pick an item…',
+        options: low.map((it) => ({ label: it.name, value: it.id, emoji: itemE(it.id, it.emoji), description: `${stockOf(ctx.db, g, it.id)} of ${it.stock} in stock` })) }] } };
+    }
+    let line: string;
+    try { line = `${itemE('rushorder', '📦')} ${useItem(ctx, g, 'rushorder', ctx.form?.item ?? '')}`; } catch (e) { line = refusal(e, ctx); }
+    const still = count(ctx.db, g, ctx.user.id, 'rushorder') > 0 ? 'rushorder' : null;
+    sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+    return { update: invView(ctx, g, s.id, still, line) };
+  }
+  if (kind === 'title') {   // the profile title: a form to type it into, or clearing it
+    const current = ctx.db.get<{ title: string | null }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', g, ctx.user.id)?.title ?? '';
+    if (a === 'earned') {   // titles earned from achievements: free to wear
+      const earned = earnedTitles(ctx.db, ctx.user.id);
+      if (!earned.length) return { notice: 'Finish a whole category of achievements (or reach 25) to earn a title.' };
+      return { modal: { id: sessions.buttonId(s.id, 'title:earnsave'), title: 'Wear an earned title', fields: [{ id: 'title', label: 'Which title?', style: 'select',
+        options: earned.slice(0, 25).map((x) => ({ label: x.title, value: x.title, description: x.why, default: x.title === current })) }] } };
+    }
+    if (a === 'earnsave') {
+      const pick = earnedTitles(ctx.db, ctx.user.id).find((x) => x.title === ctx.form?.title);
+      if (pick) ctx.db.run('UPDATE players SET title = ? WHERE guild_id = ? AND user_id = ?', pick.title, g, ctx.user.id);
+      return { update: invView(ctx, g, s.id, s.state.pick ?? null, pick ? `🏷️ You're now **${pick.title}**. Earned titles are free to wear.` : 'That title isn\'t one of yours.') };
+    }
+    if (a === 'open') return { modal: { id: sessions.buttonId(s.id, 'title:save'), title: 'Set your profile title', fields: [{ id: 'title', label: 'Your title (uses one Title item)', placeholder: 'The Nacho Baron', value: current || undefined, min: 1, max: TITLE_MAX }] } };
+    let line: string;
+    try { line = a === 'clear' ? clearTitle(ctx, g) : setTitle(ctx, g, ctx.form?.title ?? ''); } catch (e) { line = refusal(e, ctx); }
+    const still = count(ctx.db, g, ctx.user.id, 'title') > 0 ? 'title' : null;
+    sessions.save(ctx.db, s.id, { pick: still ?? undefined });
+    return { update: invView(ctx, g, s.id, still, line) };
+  }
   if (kind === 'use' && a) {
     let line: string;
     try {
@@ -749,27 +825,21 @@ export const discard: Command = {
   }
 };
 
-export const settitle: Command = {
-  name: 'settitle', aliases: ['title'],
-  description: 'Set your profile title (uses a Title item), or "clear" to remove it',
-  system: 'wallet',
-  guildOnly: true,
-  options: [{ name: 'title', type: 'string', description: 'Up to 32 characters, or "clear" to remove yours', required: true }],
-  run(ctx, args) {
-    const { guildId } = me(ctx);
-    if (/^(clear|remove|none|off)$/i.test(String(args.title ?? '').trim())) {
-      ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id);
-      return { embeds: [embed('wallet', 'Title cleared', ['Your profile has no title now. A new one takes another Title item.'])] };
-    }
-    const t = String(args.title ?? '').replace(/[\n\r`*_~|<>@#]/g, '').trim().slice(0, 32);
-    if (!t) throw new GameError('title.empty', 'Enter a title of up to 32 characters.');
-    return ctx.db.tx(() => {
-      if (!takeItem(ctx.db, guildId, ctx.user.id, 'title')) throw new GameError('title.none', `A Title item is required. Marquez sells them (${format(priceOf(ctx.db, guildId, 'title'))}).`);
-      ctx.db.run('UPDATE players SET title = ? WHERE guild_id = ? AND user_id = ?', t, guildId, ctx.user.id);
-      return { embeds: [embed('wallet', 'Title set', [`Your title is now *${t}*.`])] };
-    });
-  }
-};
+const TITLE_MAX = 32;
+/** Sets the profile title, using a Title item. (It used to be /settitle; now it's a form in the inventory.) */
+function setTitle(ctx: Ctx, guildId: string, raw: string): string {
+  const t = String(raw ?? '').replace(/[\n\r`*_~|<>@#]/g, '').trim().slice(0, TITLE_MAX);
+  if (!t) throw new GameError('title.empty', `Enter a title of up to ${TITLE_MAX} characters.`);
+  return ctx.db.tx(() => {
+    if (!takeItem(ctx.db, guildId, ctx.user.id, 'title')) throw new GameError('title.none', `A Title item is required. Marquez sells them (${format(priceOf(ctx.db, guildId, 'title'))}).`);
+    ctx.db.run('UPDATE players SET title = ? WHERE guild_id = ? AND user_id = ?', t, guildId, ctx.user.id);
+    return `${itemE('title', '🏷️')} Your profile title is now **${t}**.`;
+  });
+}
+function clearTitle(ctx: Ctx, guildId: string): string {
+  ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id);
+  return 'Your profile has no title now. A new one takes another Title item.';
+}
 
 export const cleartitle: Command = {
   name: 'cleartitle',
@@ -779,7 +849,8 @@ export const cleartitle: Command = {
   options: [{ name: 'player', type: 'user', description: 'Whose title', required: true }],
   run(ctx, args) {
     if (!ctx.isMod) throw new GameError('mod.only', 'This command is restricted to moderators (Manage Server).');
-    ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', ctx.guildId, String(args.player ?? ''));
+    if (!args.player) throw new GameError('usage', 'Name the player: `r!cleartitle @player`.');
+    ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', ctx.guildId, String(args.player));
     return { embeds: [embed('admin', 'Title cleared', [`<@${args.player}>`])] };
   }
 };

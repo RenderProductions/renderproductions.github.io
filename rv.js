@@ -10,6 +10,9 @@
 // It also puts a notification bell in the site's nav for logged-in players.
 (function () {
   'use strict';
+  // Settings on the profile page: "Top bar" brings back the old bar in place of the Community Hub (hub.js)
+  function topBar() { try { return (JSON.parse(localStorage.getItem('rp_prefs') || '{}')).nav === 'bar'; } catch (e) { return false; } }
+  document.documentElement.classList.toggle('rp-topbar', topBar());
   var CLIENT_ID = '1569206837352337609';
   var RELAY = 'https://rend-conomy.lowrendergaming.workers.dev';
   var PROFILES = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/profiles.json';
@@ -370,7 +373,7 @@
 
   function hub() {
     if (document.querySelector('script[src^="/hub.js"]')) return;
-    var s = document.createElement('script'); s.src = '/hub.js?v=7'; s.defer = true; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '/hub.js?v=8'; s.defer = true; document.head.appendChild(s);
   }
   function start() { bell(); account(); pixelEmoji(); hub(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

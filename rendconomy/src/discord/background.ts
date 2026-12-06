@@ -403,6 +403,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
     if (line.startsWith('__poll ')) return pollRelay(db, line.slice(7).trim(), now);
     if (line.startsWith('__press ')) {
       const r = press(ctx, line.slice(8).trim());
+      if (r.modal) return { notice: 'This opens a form in Discord. Press it there.' };   // the site has no forms (yet)
       return { update: r.update ? toRelay(r.update, now) : undefined, followUp: r.followUp ? toRelay(r.followUp, now) : undefined, notice: r.notice };
     }
     const parsed = parsePrefix(config.prefix + line.replace(/^\S*?!/, ''), config.prefix);

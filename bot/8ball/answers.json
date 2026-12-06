@@ -1,0 +1,102 @@
+[
+ {
+  "kind": "yes",
+  "text": "It is certain.",
+  "image": "it-is-certain.png"
+ },
+ {
+  "kind": "yes",
+  "text": "It is decidedly so.",
+  "image": "it-is-decidedly-so.png"
+ },
+ {
+  "kind": "yes",
+  "text": "Without a doubt.",
+  "image": "without-a-doubt.png"
+ },
+ {
+  "kind": "yes",
+  "text": "Yes, definitely.",
+  "image": "yes-definitely.png"
+ },
+ {
+  "kind": "yes",
+  "text": "You may rely on it.",
+  "image": "you-may-rely-on-it.png"
+ },
+ {
+  "kind": "yes",
+  "text": "As I see it, yes.",
+  "image": "as-i-see-it-yes.png"
+ },
+ {
+  "kind": "yes",
+  "text": "Most likely.",
+  "image": "most-likely.png"
+ },
+ {
+  "kind": "yes",
+  "text": "Outlook good.",
+  "image": "outlook-good.png"
+ },
+ {
+  "kind": "yes",
+  "text": "Yes.",
+  "image": "yes.png"
+ },
+ {
+  "kind": "yes",
+  "text": "Signs point to yes.",
+  "image": "signs-point-to-yes.png"
+ },
+ {
+  "kind": "maybe",
+  "text": "Reply hazy, try again.",
+  "image": "reply-hazy-try-again.png"
+ },
+ {
+  "kind": "maybe",
+  "text": "Ask again later.",
+  "image": "ask-again-later.png"
+ },
+ {
+  "kind": "maybe",
+  "text": "Better not tell you now.",
+  "image": "better-not-tell-you-now.png"
+ },
+ {
+  "kind": "maybe",
+  "text": "Cannot predict now.",
+  "image": "cannot-predict-now.png"
+ },
+ {
+  "kind": "maybe",
+  "text": "Concentrate and ask again.",
+  "image": "concentrate-and-ask-again.png"
+ },
+ {
+  "kind": "no",
+  "text": "Don't count on it.",
+  "image": "don-t-count-on-it.png"
+ },
+ {
+  "kind": "no",
+  "text": "My reply is no.",
+  "image": "my-reply-is-no.png"
+ },
+ {
+  "kind": "no",
+  "text": "My sources say no.",
+  "image": "my-sources-say-no.png"
+ },
+ {
+  "kind": "no",
+  "text": "Outlook not so good.",
+  "image": "outlook-not-so-good.png"
+ },
+ {
+  "kind": "no",
+  "text": "Very doubtful.",
+  "image": "very-doubtful.png"
+ }
+]

@@ -30,7 +30,7 @@ const item = (id: string, emoji: string, name: string, price: number | null, sto
 export const ITEMS: Record<string, Item> = Object.fromEntries([
   item('coffee', '☕', 'Coffee', 100, 5, 'work', 'Resets your work cooldown.'),
   // Refined Everything! (Kine's idea): restocks one item of your choice, for every server
-  item('rushorder', '📦', 'Rush Order', 1_500, 2, 'fun', 'Marquez restocks one item of your choice right now, for everyone: /use rush order <item>. Not for collectibles.'),
+  item('rushorder', '📦', 'Rush Order', 1_500, 2, 'fun', 'Marquez restocks one item of your choice right now, for everyone. Pick it in your inventory, or /use rush order <item>. Not for collectibles.'),
   item('overtime', '⏰', 'Overtime', 250, 3, 'work', 'Your next shift pays double.'),
   item('resume', '📄', 'Resume', 350, 2, 'work', 'Skips the 24-hour quit lock. Used automatically when you quit.', { passive: true }),
   item('stopwatch', '⏱️', 'Stopwatch', 150, 4, 'work', 'Your next 3 shifts get 10 extra seconds.'),
@@ -45,7 +45,7 @@ export const ITEMS: Record<string, Item> = Object.fromEntries([
   item('floppy', '💾', "TODD's Floppy Disk", 150, 3, 'fun', "Does... something. TODD won't say what."),
   item('wrap', '🎀', 'Gift Wrap', 75, 5, 'fun', 'Your next gift has no fee.'),
   item('megaphone', '📣', 'Megaphone', 1000, 1, 'fun', 'An ad for your player company in the market news feed.'),
-  item('title', '🏷️', 'Title', 5000, 1, 'fun', 'A custom title on your profile. Set it with /settitle.', { passive: true }),
+  item('title', '🏷️', 'Title', 5000, 1, 'fun', 'A custom title on your profile. Set it from your inventory.', { passive: true }),
   item('rod', '🎣', 'Bamboo Rod', 300, 5, 'tackle', 'Lets you fish the Lake and the Sewer. Yours for good. Each cast costs ⬡5 of bait.', { passive: true }),
   // The Fishy Deep: Chuck Alfrey's gear at the docks (r!fish shop). Not on Marquez's shelves.
   item('rod_fiberglass', '🎣', 'Fiberglass Rod', 2_500, 0, 'tackle', 'Opens the River. Bigger fish a bit more often, and it holds more tension.', { passive: true, ready: false }),

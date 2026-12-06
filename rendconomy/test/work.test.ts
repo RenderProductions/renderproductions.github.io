@@ -15,6 +15,7 @@ import { load, tick } from '../src/market/market';
 import { JOB_RULES, shiftPay } from '../src/work/jobs';
 import { KIND, TUNING, type WorkState } from '../src/work/shift';
 import { KINDS, isRight, makeTask } from '../src/work/tasks';
+import { FLAVORS, styleFor } from '../src/companies/companies';
 
 const G = 'g1', C = 'chan1';
 const config = { ...botConfig(), prefix: 'r!' };
@@ -61,7 +62,7 @@ test('apply, then a shift paid by button press', async () => {
   const s = pending()!;
   const before = balance(db, wallet(G, 'u1'));
   const out = typedAnswer(ctx('u1', noRush), answerOf(s.state));
-  assert.match(text(out!.reply), /Shift complete\.\*\* \S+ Correct/);
+  assert.match(text(out!.reply), /Shift complete[\s\S]*Correct/);
   const paid = balance(db, wallet(G, 'u1')) - before;
   const base = shiftPay('NACH', undefined, 0);
   assert.ok(paid >= base * 0.9 && paid <= base * 2, `paid about a shift's worth (${paid} vs ${base})`);
@@ -161,8 +162,20 @@ test('performance review: 8 of 10 right is a promotion', async () => {
     later(JOB_RULES.workCooldownMs);
   }
   TUNING.kind = undefined;
-  assert.match(text(last), /Performance review: 8\/10\.\*\* Promoted to Builder/);
-  assert.match(text(await run('job')), /\*\*Builder\*\*/);
+  // 8 of 10 earns an interview now; pass it from the job card to be promoted
+  assert.match(text(last), /Performance review: 8\/10\.\*\* You've earned an interview for \*\*Builder\*\*/);
+  const card = await run('job');
+  const iv = card.buttons!.flat().find((b) => /Interview for Builder/.test(b.label))!;
+  let q = press(ctx(), iv.id).followUp!;
+  for (let n = 0; n < 3; n++) {
+    const sid = q.session!;
+    const st = sessions.get<{ q: { choices: { value: string }[] } }>(db, sid, 0)!.state;
+    const right = st.q.choices.find((c) => isRight(st.q as never, c.value))!;
+    const r = press(ctx(), sessions.buttonId(sid, right.value));
+    q = { ...r.update!, session: sid };
+  }
+  assert.match(text(q), /Promoted to Builder/);
+  assert.match(text(await run('job')), /\*\*▸ Builder\*\*/);
   assert.ok(audit(db).ok);
 });
 
@@ -221,4 +234,70 @@ test('strikes: when the Reserve is low, join for strike pay or cross the line fo
   const before = balance(db, wallet(G, 'u1'));
   assert.match(text(press(ctx('u1', noRush), sessions.buttonId(r.session!, 'strike')).update), /Solidarity/);
   assert.ok(balance(db, wallet(G, 'u1')) > before);
+});
+
+test('a task with no buttons to pick from gets a box to type the answer in', async () => {
+  const { db, run, ctx, pending } = setup();
+  await run('balance');
+  await run('apply', { ticker: 'NACH' });
+  await run('work');
+  const s = pending()!;
+  // turn it into a typed task
+  s.state.task = { ...s.state.task, choices: undefined, grade: { type: 'exact', value: 'guac' }, shown: 'guac' };
+  sessions.save(db, s.id, s.state);
+  const form = press(ctx(), sessions.buttonId(s.id, '__form')).modal!;
+  assert.equal(form.fields[0]!.id, 'answer');
+  const c = ctx(); c.form = { answer: ' Guac ' };
+  const out = press(c, form.id);
+  assert.match([out.followUp?.embeds?.[0]?.title, out.followUp?.embeds?.[0]?.description].join('\n'), /Shift complete[\s\S]*Correct/);
+});
+
+test('An Update Sized Update: every new task has exactly one right answer, at every rank', () => {
+  const NEW: Record<string, string[]> = { RRM: ['raid', 'appeal'], NACH: ['plate', 'rushhour'], BLU: ['measure'], BNW: ['fraud', 'books'], BSTG: ['patchcheck', 'split'] };
+  for (const [c, ks] of Object.entries(NEW)) for (const k of ks) {
+    assert.ok(KINDS[c]!.includes(k), `${k} is one of ${c}'s tasks`);
+    for (let i = 0; i < 300; i++) {
+      const t = makeTask(c, seededRng(i), { kind: k, tier: i % 4 });
+      const vals = t.choices!.map((x) => x.value);
+      assert.ok(vals.length <= 25 && Math.ceil(vals.length / (t.perRow ?? 5)) <= 5, 'fits in five rows of buttons');
+      if (t.steps) assert.ok(t.steps.every((s) => vals.includes(s)) && isRight(t, t.steps.join(' ')), `${k} ${i}`);
+      else if (t.pickAll) assert.ok(t.pickAll.every((s) => vals.includes(s)) && isRight(t, [...t.pickAll].sort().join(' ')), `${k} ${i}`);
+      else assert.equal(vals.filter((v) => isRight(t, v)).length, 1, `${k} ${i}: ${t.shown}`);
+    }
+  }
+});
+
+test('Raid Alert: press every bot in any order; pressing a real member ends it', async () => {
+  const { db, run, ctx, pending } = setup();
+  await run('balance');
+  await run('apply', { ticker: 'RRM' });
+  const play = async (wrongFirst: boolean) => {
+    await run('work');
+    const s = pending()!;
+    s.state.task = makeTask('RRM', seededRng(3), { kind: 'raid' });
+    sessions.save(db, s.id, s.state);
+    const bots = s.state.task.pickAll!;
+    if (wrongFirst) {
+      const person = s.state.task.choices!.find((c) => !bots.includes(c.value))!.value;
+      return press(ctx(), sessions.buttonId(s.id, person));
+    }
+    const first = press(ctx(), sessions.buttonId(s.id, bots[1]!));
+    assert.ok(first.update!.buttons!.flat().find((b) => b.label.toLowerCase() === bots[1])!.disabled, 'a picked bot stays pressed');
+    let out = first;
+    for (const b of [bots[0]!, ...bots.slice(2)]) out = press(ctx(), sessions.buttonId(s.id, b));
+    return out;
+  };
+  const won = await play(false);
+  assert.match(text(won.followUp), /Shift complete[\s\S]*Correct/);
+  db.run('DELETE FROM cooldowns');
+  const lost = await play(true);
+  assert.doesNotMatch(text(lost.followUp), /Correct/);
+});
+
+test('a player company picks what its staff do on a shift', () => {
+  const pick = <T,>(xs: T[]) => xs[0]!;
+  assert.equal(styleFor({ ticker: 'MEOW', flavor: 'kitchen' }, pick), 'NACH');
+  assert.equal(styleFor({ ticker: 'MEOW', flavor: 'mix' }, pick), 'RRM');
+  assert.ok(['RRM', 'NACH', 'BLU', 'BNW', 'BSTG'].includes(styleFor({ ticker: 'MEOW', flavor: null }, pick)), 'not picked: what it always was');
+  assert.equal(Object.keys(FLAVORS).length, 6);
 });

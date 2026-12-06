@@ -8,6 +8,7 @@
 // Success: the haul is split evenly. Failure: stakes are lost, and if TODD catches the crew, a fine too.
 // Hauls come out of the Polygon Reserve, so robbing it really does hurt everyone.
 import { addMoment, compact } from '../core/moments';
+import { CREW, crewJob, sharedCrew } from '../social/crews';
 import { LOOT, UG, dropLoot, useCharge } from '../underground/underground';
 import { award } from '../achievements/achievements';
 import { economy } from '../config';
@@ -52,7 +53,7 @@ export function heistOdds(target: Target, crew: Member[], bonus = 0): number {
   return Math.max(0.05, Math.min(0.9, p));
 }
 
-export interface HeistResult { outcome: 'clean' | 'escaped' | 'caught' | 'short'; haul: Cents; each: Cents; crew: Member[]; dropped: Member[]; odds: number; picked?: boolean; loot?: { name: string; who: string; emoji: string; value: Cents }[] }
+export interface HeistResult { outcome: 'clean' | 'escaped' | 'caught' | 'short'; haul: Cents; each: Cents; crew: Member[]; dropped: Member[]; odds: number; picked?: boolean; crewName?: string; crewBonus?: Cents; loot?: { name: string; who: string; emoji: string; value: Cents }[] }
 
 /** Plays a heist out: stakes, the roll, the haul or the fines. Members who can't pay the stake are left behind. */
 export function runHeist(db: Db, g: string, target: Target, members: Member[], rng: Rng, now = Date.now()): HeistResult {
@@ -60,7 +61,9 @@ export function runHeist(db: Db, g: string, target: Target, members: Member[], r
   const crew: Member[] = [], dropped: Member[] = [];
   for (const m of members) (balance(db, wallet(g, m.id)) >= T.stake ? crew : dropped).push(m);
   if (crew.length < HEIST.minCrew) return { outcome: 'short', haul: 0, each: 0, crew, dropped, odds: 0 };
-  let odds = heistOdds(target, crew, heistBonus(db, now));
+  // a lasting crew pulling a job together: better odds (An Update Sized Update)
+  const together = sharedCrew(db, g, crew.map((m) => m.id));
+  let odds = Math.min(0.9, heistOdds(target, crew, heistBonus(db, now)) + (together ? CREW.odds : 0));
   return db.tx(() => {
     // No Questions Asked: a Lockpick Set in the crew (everyone who has one uses it up)
     let picked = false;
@@ -104,9 +107,10 @@ export function runHeist(db: Db, g: string, target: Target, members: Member[], r
       }
     }
     for (const m of crew) db.setMeta(`heist.cd:${g}:${m.id}`, now + (outcome === 'caught' ? HEIST.caughtMs : HEIST.playerGapMs));
+    const crewBonus = together ? crewJob(db, g, together, outcome === 'clean', haul, now) : 0;
     addMoment(outcome === 'clean' ? `🦹 A heist on ${T.label} just got away with ${compact(haul)}` : outcome === 'caught' ? '🚔 A heist crew just got caught red-handed' : '🚗 A heist crew just made a clean getaway (with nothing)', now);
     db.run('INSERT INTO heist_log (guild_id, target, crew, outcome, haul, at) VALUES (?, ?, ?, ?, ?, ?)', g, target, JSON.stringify(crew.map((m) => [m.id, m.role, m.name])), outcome, haul, now);
-    return { outcome, haul, each, crew, dropped, odds, picked, loot };
+    return { outcome, haul, each, crew, dropped, odds, picked, loot, crewName: together?.name, crewBonus };
   });
 }
 

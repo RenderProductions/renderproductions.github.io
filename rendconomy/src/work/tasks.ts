@@ -25,6 +25,8 @@ export interface Task {
   perRow?: number;
   /** Press several buttons in order; steps is the right order. */
   steps?: string[];
+  /** Press every one of these, in any order (a wrong press ends it). */
+  pickAll?: string[];
 }
 
 export const normalize = (s: string): string => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -70,9 +72,31 @@ const BLU_TOOLS: [string, string][] = [['hammering in nails', 'hammer'], ['cutti
 const BSTG_BUGS: [string, string][] = [['🟩', '👾'], ['🟩', '🟥'], ['🟦', '🟪'], ['⬜', '⬛'], ['🟩', '🟢'], ['🟦', '🔵']]; // later ones are sneakier
 const ARROWS: [string, string][] = [['up', '⬆️'], ['down', '⬇️'], ['left', '⬅️'], ['right', '➡️']];
 
+// Raid Alert: real members and the bots that came with the raid
+const RRM_MEMBERS = ['NachoFan22', 'quietkoi', 'BuilderBen', 'MarketMaya', 'pixelpaws', 'Juniper.exe', 'tacoTuesday', 'SlowRiver', 'gremlin_gwen', 'LateNightLeo', 'mossy', 'DividendDan'];
+const RRM_BOTS = ['xX_FreeNitro_Xx', 'nitro-gift-4821', 'Crypto_Giveaway_2026', 'user83920174', 'polygon.seller.bot', 'claim-your-prize', 'h0t_singles_bot', 'airdrop_official_77', 'Steam Gift Card', 'dm_me_for_robux'];
+// Appeal Review: what they were banned for, what they wrote, and whether they get another chance
+const RRM_APPEALS: [string, string, 'unban' | 'keep'][] = [
+  ['Spam (posted a meme in every channel)', 'Sorry, that was dumb of me. I didn\'t know it went to every channel. Won\'t happen again.', 'unban'],
+  ['Spam (@everyone ping)', 'my little brother grabbed my phone, I changed my password. really sorry about the ping', 'unban'],
+  ['Off topic (long rant in #announcements)', 'I posted in the wrong channel, my bad. I\'ll keep it in #general.', 'unban'],
+  ['Scam (selling Polygons for real money)', 'it wasnt a scam i was just selling them cheap, unban me or ill make an alt', 'keep'],
+  ['Scam (fake Nitro link)', 'Not my fault, someone hacked me. Anyway can I get my stuff back? Also check out my new server', 'keep'],
+  ['Harassment (insulting another member)', 'they started it and they deserved it honestly', 'keep'],
+  ['Be respectful (rude to a mod)', 'I was having a really bad day and took it out on the mod. I apologized to them in DMs. Sorry.', 'unban'],
+  ['Raid (joined with 20 bot accounts)', 'lol it was a joke, relax. unban', 'keep']
+];
+// Plate It: a ticket written out the way the line cook reads it
+const PLATE_WORDS = ['Start with', 'then', 'then', 'then', 'and finish with'];
+// Spot the Fraud: vendors on the BNW books
+const BNW_VENDORS = ['De Nacho Catering', 'BLU Supply Co.', 'Marquez\'s Shop', 'Render Room Hosting', 'Bastardly Glory Licenses', 'Chuck\'s Docks', 'Office Paper Plus', 'City Water'];
+// Patch-Note Check: what changed, in Bastardly Glory's patch notes
+const BSTG_STATS = ['sword damage', 'jump height', 'reload time', 'dragon health', 'shield block', 'potion heal', 'sprint speed', 'arrow damage'];
+const BSTG_LEVELS = ['Tutorial', 'Sewers', 'Castle', 'Lava Pits', 'Sky Bridge', 'Final Boss'];
+
 export const KINDS: Record<string, string[]> = {
-  RRM: ['queue', 'links', 'rule'], NACH: ['order', 'memory', 'count'], BLU: ['steps', 'bricks', 'tool'],
-  BNW: ['math', 'sheet', 'percent'], BSTG: ['tile', 'grid', 'repro']
+  RRM: ['queue', 'links', 'rule', 'raid', 'appeal'], NACH: ['order', 'memory', 'count', 'plate', 'rushhour'], BLU: ['steps', 'bricks', 'tool', 'measure'],
+  BNW: ['math', 'sheet', 'percent', 'fraud', 'books'], BSTG: ['tile', 'grid', 'repro', 'patchcheck', 'split']
 };
 const MEMORY_KINDS = ['memory', 'repro'];
 
@@ -267,6 +291,106 @@ export function makeTask(style: string, rng: Rng, opts: TaskOptions = {}): Task 
         prompt: `🎮 **Bastardly Glory bug report:** the game crashes after this combo. Remember it; it disappears in ${hideMs / 1000} seconds:\n## ${seq.map(([, e]) => e).join(' ')}`,
         hidden: `🎮 **Reproduce the bug.** Press the combo **in order**.\n## ${seq.map(() => '❔').join(' ')}`,
         choices: ARROWS.map(([w, e]) => ({ label: w, value: w, emoji: e })) };
+    }
+    // ---------------- December 5th, 2026: An Update Sized Update ----------------
+    case 'raid': {
+      const nBots = Math.min(4, 2 + Math.floor(tier / 2) + rng.int(0, 1)), nPeople = 5 - nBots + Math.min(tier, 2);
+      const bots = rng.shuffle(RRM_BOTS).slice(0, nBots), people = rng.shuffle(RRM_MEMBERS).slice(0, nPeople);
+      const joined = rng.shuffle([...bots, ...people]);
+      return { kind, limitSec, grade: exact([...bots].map(normalize).sort().join(' ')), shown: bots.join(', '), pickAll: bots.map(normalize),
+        prompt: `🚨 ${head('**Render Room raid alert!**')}${joined.length} accounts joined in the same second. Press **every bot** (and only the bots).`,
+        choices: joined.map((n) => ({ label: n, value: normalize(n) })), perRow: 4 };
+    }
+    case 'appeal': {
+      const [why, text, verdict] = rng.pick(RRM_APPEALS);
+      return { kind, limitSec, grade: exact(verdict), shown: verdict === 'unban' ? 'Unban' : 'Keep banned',
+        prompt: `🛡️ ${head('**Render Room ban appeal.**')}Banned for: **${why}**\nTheir appeal:\n> ${text}\nOwning up to it gets a second chance; scams, raids and excuses don't.`,
+        choices: [{ label: 'Unban', value: 'unban', style: 'success' }, { label: 'Keep banned', value: 'keep', style: 'danger' }] };
+    }
+    case 'plate': {
+      const n = 3 + Math.min(tier, 2);
+      const order = rng.shuffle(NACH_ITEMS).slice(0, n);
+      const steps = order.map(([w]) => w);
+      const words = order.map(([w], i) => `${i === 0 ? PLATE_WORDS[0] : i === n - 1 ? PLATE_WORDS[4] : PLATE_WORDS[i]} **${w}**`).join(', ');
+      return { kind, limitSec, grade: exact(steps.join(' ')), shown: steps.join(', '), steps,
+        prompt: `🧀 ${head('**De Nacho, plate it!**')}The ticket says: ${words}.\nPress the ingredients **in that order**.`,
+        choices: NACH_ITEMS.map(([w, e]) => ({ label: w, value: w, emoji: e })) };
+    }
+    case 'rushhour': {
+      const n = 3 + Math.min(tier, 2);
+      const start = rng.int(11 * 60, 13 * 60);
+      const nums = rng.shuffle(Array.from({ length: n }, (_, i) => 20 + i * rng.int(1, 3) + rng.int(0, 40)));
+      let at = start;
+      const tickets = Array.from(new Set(nums)).slice(0, n).map((num, i) => ({ num: String(num), at: i ? (at += rng.int(1, 5)) : at }));   // a few minutes apart, never at the same minute
+      const shuffled = rng.shuffle(tickets);
+      const clock = (m: number) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')}`;
+      const steps = [...tickets].sort((a, b) => a.at - b.at).map((x) => x.num);
+      return { kind, limitSec, grade: exact(steps.join(' ')), shown: steps.map((x) => `#${x}`).join(', '), steps,
+        prompt: `🔥 ${head('**De Nacho rush hour!**')}Tickets are piling up. Send them out **oldest first**:\n${shuffled.map((x) => `• Ticket **#${x.num}** · in at ${clock(x.at)}`).join('\n')}`,
+        choices: shuffled.map((x) => ({ label: `#${x.num}`, value: x.num })) };
+    }
+    case 'measure': {
+      if (tier < 2 || rng.chance(0.5)) {
+        const ft = rng.int(6, 12 + tier * 6), gap = tier >= 1 && rng.chance(0.5) ? 24 : 16;
+        const n = Math.floor((ft * 12) / gap) + 1;
+        return { kind, limitSec, grade: exact(String(n)), shown: String(n),
+          prompt: `🏗️ ${head('**BLU, measure twice.**')}A **${ft} ft** wall needs a stud every **${gap} inches**, plus one at each end. How many studs?\n-# ${ft} ft = ${ft * 12} inches`,
+          choices: numberChoices(rng, n, [-1, 1, 2, -2]) };
+      }
+      const board = rng.pick([8, 10, 12, 16]), cut = rng.pick([1.5, 2, 2.5, 3, 4].filter((c) => c < board));
+      const n = Math.floor(board / cut);
+      return { kind, limitSec, grade: exact(String(n)), shown: String(n),
+        prompt: `🏗️ ${head('**BLU, measure twice.**')}You need **${cut} ft** pieces. How many whole pieces come out of a **${board} ft** board?`,
+        choices: numberChoices(rng, n, [1, -1, 2]) };
+    }
+    case 'fraud': {
+      const n = 4 + (tier >= 2 ? 1 : 0);
+      const used = new Set<number>();
+      const rows = Array.from({ length: n }, () => {
+        let inv: number; do inv = rng.int(1000, 1999); while (used.has(inv)); used.add(inv);
+        return { inv, vendor: rng.pick(BNW_VENDORS), day: rng.int(1, 4), amt: rng.int(40, 900) + rng.int(0, 99) / 100 };
+      });
+      let fake: number;
+      if (tier >= 1 && rng.chance(0.6)) {   // billed twice: the second copy of an earlier receipt is the fake
+        const a = rng.int(0, n - 2); fake = rng.int(a + 1, n - 1);
+        rows[fake] = { ...rows[a]!, day: Math.min(4, rows[a]!.day + rng.int(0, 1)) };
+      } else { fake = rng.int(0, n - 1); rows[fake]!.day = rng.int(9, 28); }   // dated after today
+      const label = (i: number) => `Receipt ${String.fromCharCode(65 + i)}`;
+      return { kind, limitSec, grade: { type: 'oneOf', values: [String(fake + 1), normalize(label(fake)), String.fromCharCode(97 + fake)] }, shown: label(fake),
+        prompt: `🧾 ${head('**BNW, spot the fraud.**')}Today is December 5th. One of these receipts is fake: billed twice (the same invoice number again) or dated in the future.\n\`\`\`\n${rows.map((x, i) => `${String.fromCharCode(65 + i)}  #${x.inv}  Dec ${String(x.day).padStart(2, ' ')}  ${x.vendor.padEnd(24)} ⬡${x.amt.toFixed(2)}`).join('\n')}\n\`\`\``,
+        choices: rows.map((_, i) => ({ label: label(i), value: String(i + 1) })) };
+    }
+    case 'books': {
+      const open_ = rng.int(5, 20) * 10, sales = Array.from({ length: 2 + Math.min(tier, 2) }, () => rng.int(12, 60 + tier * 30));
+      const refund = rng.int(5, 30), payout = tier >= 2 ? rng.int(10, 40) : 0;
+      const n = open_ + sales.reduce((a, b) => a + b, 0) - refund - payout;
+      return { kind, limitSec, grade: exact(String(n)), shown: String(n),
+        prompt: `📊 ${head('**BNW, balance the books.**')}The register opened with **⬡${open_}**. Sales: ${sales.map((x) => `**+${x}**`).join(', ')}. A refund: **−${refund}**${payout ? `. Petty cash out: **−${payout}**` : ''}. What should be in the register now?`,
+        choices: numberChoices(rng, n, [refund, -refund, 10, -10, 2 * refund]) };
+    }
+    case 'patchcheck': {
+      const stat = rng.pick(BSTG_STATS), before = rng.int(6, 20) * 5;
+      const up = rng.chance(0.5), by = rng.pick([5, 10, 15, 20, 25]);
+      const after = up ? before + by : before - by;
+      const fixed = rng.chance(0.5);
+      const pct = tier >= 2 && rng.chance(0.5);
+      const note = pct ? `${up ? 'Increased' : 'Reduced'} ${stat} by ${Math.round((by / before) * 100)}%` : `${up ? 'Increased' : 'Reduced'} ${stat} from ${before} to ${after}`;
+      const seen = fixed ? after : rng.pick([before, up ? before - by : before + by, after + (up ? by : -by)]);
+      return { kind, limitSec, grade: exact(fixed || seen === after ? 'fixed' : 'not'), shown: fixed || seen === after ? 'It shipped' : 'It did not ship',
+        prompt: `📝 ${head('**Bastardly Glory patch-note check.**')}The patch note says:\n> ${note}${pct ? ` (it was ${before})` : ''}.\nIn the new build, ${stat} is **${seen}**. Did the change ship?`,
+        choices: [{ label: 'It shipped', value: 'fixed', style: 'success' }, { label: 'It did not', value: 'not', style: 'danger' }] };
+    }
+    case 'split': {
+      const n = 4 + Math.min(tier, 2);
+      const levels = BSTG_LEVELS.slice(0, n);
+      const secs = levels.map(() => rng.int(40, 120));
+      const slow = rng.int(0, n - 1);
+      secs[slow] = Math.max(...secs.filter((_, i) => i !== slow)) + rng.int(4 - Math.min(tier, 2), 20 - tier * 4);   // one clear winner, closer at higher ranks
+      let run = 0;
+      const t = (x: number) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`;
+      return { kind, limitSec, grade: exact(normalize(levels[slow]!)), shown: levels[slow]!,
+        prompt: `⏱️ ${head('**Bastardly Glory speedrun.**')}The timer shows the **running total** at the end of each level. Which level took the longest?\n\`\`\`\n${levels.map((l, i) => `${l.padEnd(11)} ${t((run += secs[i]!))}`).join('\n')}\n\`\`\``,
+        choices: levels.map((l) => ({ label: l, value: normalize(l) })), perRow: 3 };
     }
   }
   return makeTask('RRM', rng, { ...opts, kind: undefined });

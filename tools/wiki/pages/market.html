@@ -47,3 +47,6 @@
 <p>Think a stock will fall? <code>r!short BSTG 20</code> bets on it: you profit by however much it drops, and lose by however much it rises. Opening one holds half its value as margin, plus a 1% fee, and you can short up to 100 shares of a company. If your loss reaches 90% of the margin, the short is closed for you. <code>r!cover</code> closes one. If a company goes bankrupt, every short on it pays out in full.</p>
 <p>On a player company you can short up to <span data-v="market.shorts.playerMax" data-f="raw">40</span> shares, and never your own company. If it goes under (its share price hits zero or it can't pay its upkeep), shorts pay out in full; if its owner closes it or it merges, shorts close at its last price.</p>
 <div class="note tip"><b>TIP</b><span>The <strong>Bear Rumors</strong> and <strong>Fire Sale</strong> <a href="/wiki/events/">events</a> make shorts free to open for an hour.</span></div>
+
+<h2 id="rcx">RCX, the index fund</h2>
+<p>Don't want to pick a company? <strong>RCX</strong> follows all five house companies at once: its price is the average of theirs. Buy and sell it like any stock (<code>r!buy RCX 10</code>). A fifth of what you pay goes into each house company's treasury, and selling pays back out of them. RCX counts in your net worth but pays no dividends.</p>

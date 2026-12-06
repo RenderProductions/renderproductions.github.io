@@ -18,10 +18,12 @@ import type { Db } from '../core/db';
 import { payFromReserve } from '../core/economy';
 import { RESERVE, balance, ensureEscrow, escrow, transfer, wallet, ensureAccount } from '../core/ledger';
 import { cityAccount, propertyTax, workBonus } from '../city/state';
-import { polygons, type Cents } from '../core/money';
+import { format, polygons, type Cents } from '../core/money';
 import { DAY, HOUR } from '../core/time';
 import { roll, weatherLog } from '../farming/farming';
 import { addItem } from '../shop/inventory';
+import { currentRequest } from '../core/request';
+import { addInbox } from '../social/inbox';
 
 export type Kind = 'shack' | 'apartment' | 'shop' | 'lighthouse' | 'mansion' | 'station' | 'factory' | 'barn' | 'bank' | 'warehouse' | 'park' | 'police';
 export interface KindInfo {
@@ -135,6 +137,7 @@ export function lotsOf(db: Db, guildId: string, _now = Date.now()): Lot[] {
 }
 export const lotAt = (lots: Lot[], t: number): Lot | undefined => lots.find((l) => l.lot === t);
 export function saveLot(db: Db, l: Lot): void {
+  endLease(db, l.guild_id, l.lot, l);
   db.run(`INSERT INTO estates (guild_id, lot, kind, owner_id, status, level, condition, settled_at, built_at, build_until, spent, squatters, shield_until, storefront, auction_until, bidder_id, bid_cents, bid_until)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (guild_id, lot) DO UPDATE SET kind = excluded.kind, owner_id = excluded.owner_id, status = excluded.status, level = excluded.level, condition = excluded.condition,
@@ -143,7 +146,25 @@ export function saveLot(db: Db, l: Lot): void {
     l.guild_id, l.lot, l.kind, l.owner_id, l.status, l.level, l.condition, l.settled_at, l.built_at, l.build_until, l.spent, l.squatters, l.shield_until, l.storefront,
     l.auction_until, l.bidder_id, l.bid_cents, l.bid_until);
 }
-export const clearLot = (db: Db, guildId: string, t: number): void => { db.run('DELETE FROM estates WHERE guild_id = ? AND lot = ?', guildId, t); };
+export const clearLot = (db: Db, guildId: string, t: number): void => { endLease(db, guildId, t, null); db.run('DELETE FROM estates WHERE guild_id = ? AND lot = ?', guildId, t); };
+
+/** Buildings whose perk can be leased to someone else (see estate/leases.ts). */
+export const LEASABLE: Kind[] = ['shack', 'mansion', 'lighthouse', 'station', 'barn', 'bank', 'warehouse'];
+/** A building that's sold, torn down, rebuilt as something else or taken by the bank ends its lease, and the
+ *  tenant gets back the days they paid for and didn't get (as much as the owner has). */
+function endLease(db: Db, g: string, t: number, next: Lot | null): void {
+  const l = db.get<{ owner_id: string; price: number; tenant_id: string | null; until: number }>('SELECT owner_id, price, tenant_id, until FROM leases WHERE guild_id = ? AND lot = ?', g, t);
+  if (!l) return;
+  const old = db.get<{ owner_id: string; kind: Kind; status: string }>('SELECT owner_id, kind, status FROM estates WHERE guild_id = ? AND lot = ?', g, t);
+  if (old && next && next.owner_id === old.owner_id && next.kind === old.kind && next.status === old.status) return;
+  if (old && next && old.status !== 'owned') return;   // nothing changed that the lease cares about
+  const now = currentRequest()?.now ?? Date.now();
+  db.run('DELETE FROM leases WHERE guild_id = ? AND lot = ?', g, t);
+  if (!l.tenant_id || l.until <= now) return;
+  const owed = Math.min(Math.floor(l.price * (l.until - now) / DAY), Math.max(0, balance(db, wallet(g, l.owner_id))));
+  if (owed > 0) transfer(db, { from: wallet(g, l.owner_id), to: wallet(g, l.tenant_id), cents: owed, reason: 'lease.refund', guildId: g, now, note: { lot: t } });
+  addInbox(db, l.tenant_id, g, '🔑 Your lease ended early', `The building you were renting changed hands or was torn down, so the lease is over.${owed > 0 ? ` ${format(owed)} came back for the days left.` : ''}`, now);
+}
 /** A new building, just started. */
 export function newLot(guildId: string, t: number, k: Kind, owner: string, now: number, spent: Cents): Lot {
   const until = now + buildMs(k);
@@ -152,13 +173,17 @@ export function newLot(guildId: string, t: number, k: Kind, owner: string, now: 
 }
 export const ownedBy = (lots: Lot[], userId: string): Lot[] => lots.filter((l) => l.status === 'owned' && l.owner_id === userId);
 /** Owns a finished one of this kind that isn't overrun by squatters (for the perks). Returns its best level, or 0. */
+/** A building's perk belongs to its owner, or to its tenant while it's leased out (An Update Sized Update). */
+const LEASED = `LEFT JOIN leases l ON l.guild_id = e.guild_id AND l.lot = e.lot AND l.owner_id = e.owner_id AND l.tenant_id IS NOT NULL AND l.until > ? AND e.kind IN ('shack', 'mansion', 'lighthouse', 'station', 'barn', 'bank', 'warehouse')`;
+const MINE = `((e.owner_id = ? AND l.tenant_id IS NULL) OR l.tenant_id = ?)`;
 export function perkLevel(db: Db, guildId: string, userId: string, k: Kind, now = Date.now()): number {
-  return db.get<{ n: number | null }>("SELECT MAX(level) AS n FROM estates WHERE guild_id = ? AND owner_id = ? AND status = 'owned' AND kind = ? AND squatters = 0 AND build_until <= ?", guildId, userId, k, now)?.n ?? 0;
+  return db.get<{ n: number | null }>(`SELECT MAX(e.level) AS n FROM estates e ${LEASED} WHERE e.guild_id = ? AND e.status = 'owned' AND e.kind = ? AND e.squatters = 0 AND e.build_until <= ? AND ${MINE}`,
+    now, guildId, k, now, userId, userId)?.n ?? 0;
 }
 export const hasPerk = (db: Db, guildId: string, userId: string, k: Kind, now = Date.now()): boolean => perkLevel(db, guildId, userId, k, now) > 0;
 /** A Barn (finished, any condition) unlocks the extra farm plots for good while you own it. */
 export const hasBarn = (db: Db, guildId: string, userId: string, now = Date.now()): boolean =>
-  !!db.get("SELECT 1 FROM estates WHERE guild_id = ? AND owner_id = ? AND status = 'owned' AND kind = 'barn' AND build_until <= ? LIMIT 1", guildId, userId, now);
+  !!db.get(`SELECT 1 FROM estates e ${LEASED} WHERE e.guild_id = ? AND e.status = 'owned' AND e.kind = 'barn' AND e.build_until <= ? AND ${MINE} LIMIT 1`, now, guildId, now, userId, userId);
 
 // ---------------------------------------------------------------- neighbors
 export interface Effects { mult: number; parks: number; factories: number; rail: boolean; customers: number; watched: boolean; notes: string[] }

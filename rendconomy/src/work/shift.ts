@@ -2,6 +2,7 @@
 // The task waits in a stored session, so a restart mid-task doesn't break its buttons, and exactly
 // one answer is ever graded (sessions.end only succeeds once).
 import { museumPay } from '../museum/museum';
+import { CAREER, bumpShiftStreak, countWeekShift, settleWeeks, streakBonus } from './career';
 import { emoji } from '../discord/emoji';
 import { line } from '../discord/flavor';
 import { hint } from '../core/hints';
@@ -20,8 +21,10 @@ import { CO, addRevenue, getCompany, levelOf, payFactor } from '../companies/com
 import { shiftMultiplier } from '../events/world';
 import { diffBlock, type DiffRow } from '../discord/diff';
 import { workBonus } from '../city/state';
+import { embed } from '../discord/style';
 
 export const KIND = 'work';
+const FORM = '__form', TYPED = '__typed';
 
 /** A full shift's pay before bonuses, for a house company (follows its stock) or a player company (its level,
  *  and its share price once it's public). */
@@ -42,6 +45,8 @@ export interface WorkState {
   pressed: string[];
   /** Crossed a picket line: 10% less pay, and the stock takes a small hit. */
   scab?: boolean;
+  /** Stayed late: one more task right after a shift, 1.5× pay if right, nothing if not. */
+  late?: boolean;
 }
 
 /** Forces a task kind (tests only). */
@@ -65,19 +70,20 @@ function saveCareer(ctx: Ctx, guildId: string, ticker: string, c: Career): void 
   );
 }
 
-function buttonsFor(sessionId: string, task: Task): Button[][] {
+function buttonsFor(sessionId: string, task: Task, pressed: string[] = []): Button[][] {
   if (!task.choices?.length) return [];
   const per = task.perRow ?? 5;
   const rows: Button[][] = [];
   task.choices.forEach((c, i) => {
     if (i % per === 0) rows.push([]);
-    rows[rows.length - 1]!.push({ label: c.label, id: sessions.buttonId(sessionId, c.value), style: c.style ?? 'secondary', emoji: c.emoji });
+    const done = pressed.includes(c.value);   // already picked (Raid Alert): shown, pressed down
+    rows[rows.length - 1]!.push({ label: c.label, id: sessions.buttonId(sessionId, c.value), style: done ? 'danger' : c.style ?? 'secondary', emoji: c.emoji, disabled: done });
   });
   return rows.slice(0, 5);
 }
 
 /** Hands out a task and stores it. Returns the message to send (with its buttons). */
-export function startTask(ctx: Ctx, o: { mode: 'work' | 'gig'; ticker: string | null; style: string; rush?: number; tier?: number; intro?: string; scab?: boolean }): ReplyObject {
+export function startTask(ctx: Ctx, o: { mode: 'work' | 'gig'; ticker: string | null; style: string; rush?: number; tier?: number; intro?: string; scab?: boolean; late?: boolean }): ReplyObject {
   const rush = o.rush ?? 0;
   const m = loadMarket(ctx.db);
   const c = m?.companies.find((x) => x.id === o.ticker && x.history?.length > 13);
@@ -90,13 +96,19 @@ export function startTask(ctx: Ctx, o: { mode: 'work' | 'gig'; ticker: string | 
     intro += '-# Stopwatch: 10 extra seconds.\n';
   }
   const hide = task.hideMs ?? 0;
-  const state: WorkState = { mode: o.mode, ticker: o.ticker, style: o.style, rush, tier: o.tier ?? 0, task, startedAt: ctx.now + hide, pressed: [], scab: o.scab };
+  const state: WorkState = { mode: o.mode, ticker: o.ticker, style: o.style, rush, tier: o.tier ?? 0, task, startedAt: ctx.now + hide, pressed: [], scab: o.scab, late: o.late };
   const s = sessions.create(ctx.db, { kind: KIND, guildId: ctx.guildId, channelId: ctx.channelId, userId: ctx.user.id, state, ttlMs: JOB_RULES.abandonMs + hide, now: ctx.now });
-  const timer = `-# Time limit: ${task.limitSec} seconds.${task.steps ? ' Press them in order.' : ''}`;
-  const buttons = buttonsFor(s.id, task);
-  if (hide) return { content: `${intro}${task.prompt}`, buttons: [], session: s.id, later: { ms: hide, edit: { content: `${intro}${task.hidden}\n${timer}`, buttons } } };
-  return { content: `${intro}${task.prompt}\n${timer}`, buttons, session: s.id };
+  const timer = `-# ${emoji('time')} ${task.limitSec} seconds${task.steps ? ' · press them in order' : ''}`;
+  // a typed answer: a button that opens a box to type it in (typing it in the channel still works)
+  const buttons = task.choices?.length ? buttonsFor(s.id, task) : [[{ label: 'Type your answer', id: sessions.buttonId(s.id, FORM), style: 'primary' as const }]];
+  // the task in a card: who you're working for, then the task, then the clock
+  const title = o.late ? `🌙 Staying late · ${companyName(ctx, o.ticker!)}` : rush ? `⚡ Rush order #${rush}` : o.mode === 'gig' ? `${emoji('gig')} Gig` : `${emoji('work')} ${companyName(ctx, o.ticker!)} · ${rankName(o.ticker!, o.tier ?? 0)}`;
+  const card = (body: string, clock: boolean) => [embed('work', title, [intro.trim() || null, intro.trim() ? '' : null, body, clock ? `\n${timer}` : null])];
+  if (hide) return { embeds: card(task.prompt, false), buttons: [], card: true, session: s.id, later: { ms: hide, edit: { embeds: card(task.hidden!, true), buttons } } };
+  return { embeds: card(task.prompt, true), buttons, card: true, session: s.id };
 }
+
+const companyName = (ctx: Ctx, ticker: string): string => COMPANIES[ticker]?.name ?? getCompany(ctx.db, ticker)?.name ?? ticker;
 
 type Result = 'pass' | 'wrong' | 'slow';
 
@@ -122,12 +134,13 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     const tip = Math.round(pay * speed);
     const paid = payFromReserve(ctx.db, economy.reserveStart, { to: w, cents: pay + tip, reason: 'work.gig', guildId, actorId: ctx.user.id, now: ctx.now });
     emit('work.gig', { guildId, userId: ctx.user.id, result, cents: paid });
-    return { content: slip(`${emoji('gig')} **Gig complete.** ` + verdict, [['Gig pay', pay], ['Speed bonus', tip]], paid, balance(ctx.db, w)) + shortfall +
-      `\n-# For steady pay, apply for a job with \`${ctx.config.prefix}apply <ticker>\`.` };
+    return { embeds: [embed('work', `${emoji('gig')} Gig complete`, [slip(verdict, [['Gig pay', pay], ['Speed bonus', tip]], paid, balance(ctx.db, w)) + shortfall,
+      `-# For steady pay, apply for a job with \`${ctx.config.prefix}apply <ticker>\`.`])] };
   }
 
   // ---------------- shifts ----------------
   const ticker = st.ticker!;
+  settleWeeks(ctx.db, guildId, ctx.now);   // last week's Employees of the Week, if nobody has crowned them yet
   const m = loadMarket(ctx.db);
   const q = m ? quote(m, ticker) : null;
   const career = careerOf(ctx, guildId, ticker);
@@ -139,7 +152,8 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
   if (st.rush > 0) {
     pay = result === 'pass' ? Math.round(pay * JOB_RULES.rushShare) : 0;
   } else {
-    if (result !== 'pass') pay = Math.round(pay * JOB_RULES.missShare);
+    if (st.late) { pay = result === 'pass' ? Math.round(pay * CAREER.late.mult) : 0; extras.push(result === 'pass' ? `Stayed late: ${CAREER.late.mult}×` : 'Stayed late: nothing for a miss'); }
+    else if (result !== 'pass') pay = Math.round(pay * JOB_RULES.missShare);
     if (useEffect(ctx.db, guildId, ctx.user.id, 'overtime')) { pay *= 2; extras.push('Overtime: pay doubled'); }
     if (st.scab) { pay = Math.round(pay * 0.9); extras.push('Crossed the picket line: -10%'); }
     const world = shiftMultiplier(ctx.db, ticker, ctx.now);
@@ -162,14 +176,23 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     crew.set(ctx.user.id, { at: ctx.now, name: ctx.user.name });
     recent.set(key, crew);
   }
+  // working on back-to-back days builds a streak: +2% a day, up to +20%
+  let streak = 0, streakPay = 0;
+  if (st.rush === 0) {
+    streak = bumpShiftStreak(ctx.db, guildId, ctx.user.id, ctx.now);
+    streakPay = Math.round(pay * streakBonus(streak));
+    if (streak >= 2) extras.push(`🔥 ${streak}-day shift streak: +${Math.round(streakBonus(streak) * 100)}%`);
+  }
 
   let review = '';
   let reviewBonus = 0;
   const reply = ctx.db.tx(() => {
-    const raw = pay + tip + team;
+    const raw = pay + tip + team + streakPay;
     const paid = raw > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: w, cents: raw, reason: st.rush ? 'work.rush' : 'work.shift', guildId, actorId: ctx.user.id, now: ctx.now, note: { ticker, result } }) : 0;
     const next: Career = { ...career, earned: career.earned + paid };
     if (st.rush === 0) {
+      countWeekShift(ctx.db, guildId, ctx.user.id, ticker, ctx.now);
+      if (interviewOf(ctx, guildId, ticker) === 2) setInterview(ctx, guildId, ticker, 1);   // failed an interview: one more shift and it's open again
       next.shifts++; next.rev_total++;
       if (result === 'pass') { next.correct++; next.rev_right++; }
       if (next.rev_total >= JOB_RULES.review.every) {
@@ -177,8 +200,9 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
         next.rev_total = 0; next.rev_right = 0;
         let outcome: 'promoted' | 'bonus' | 'kept' | 'demoted' = 'kept';
         if (score >= JOB_RULES.review.promote && career.rank < 3) {
-          next.rank = career.rank + 1; outcome = 'promoted';
-          review = `${emoji('promoted')} **Performance review: ${score}/10.** Promoted to ${rankName(ticker, next.rank)}. Pay multiplier: ${RANK_PAY[clampRank(next.rank)]}×. Tasks will be more demanding.`;
+          // a promotion takes an interview now: a few of the next rank's tasks, from the job card
+          setInterview(ctx, guildId, ticker, 1); outcome = 'kept';
+          review = `${emoji('promoted')} **Performance review: ${score}/10.** You've earned an interview for **${rankName(ticker, career.rank + 1)}**! Open \`${ctx.config.prefix}job\` and press **Interview** when you're ready.`;
         } else if (score >= JOB_RULES.review.promote) {
           reviewBonus = payFromReserve(ctx.db, economy.reserveStart, { to: w, cents: Math.round(JOB_RULES.basePay * RANK_PAY[3] * JOB_RULES.review.topBonusShifts), reason: 'work.review', guildId, actorId: ctx.user.id, now: ctx.now });
           next.earned += reviewBonus; outcome = 'bonus';
@@ -201,17 +225,17 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     if (st.rush === 0) hint(ctx, 'work');
 
     const cash = balance(ctx.db, w);
-    let content: string;
+    let content: string, title: string;
     if (st.rush > 0) {
-      content = result === 'pass'
-        ? `⚡ **Rush order cleared!** ${verdict} Bonus: **+${format(paid)}**\n-# Balance: ${format(cash)}`
-        : `⚡ **Rush order missed.** ${verdict} No bonus is paid.`;
+      title = result === 'pass' ? '⚡ Rush order cleared!' : '⚡ Rush order missed';
+      content = result === 'pass' ? `${verdict}\nBonus: **+${format(paid)}**\n-# Balance: ${format(cash)}` : `${verdict}\nNo bonus is paid.`;
     } else {
-      content = slip(`${emoji('work')} **Shift complete.** ${verdict}`, [['Shift pay', pay], ['Speed bonus', tip], ['Team bonus', team], ['Review bonus', reviewBonus]], paid + reviewBonus, cash);
+      title = `${emoji('work')} Shift complete · ${companyName(ctx, ticker)}`;
+      content = slip(verdict, [['Shift pay', pay], ['Speed bonus', tip], ['Team bonus', team], ['Streak bonus', streakPay], ['Review bonus', reviewBonus]], paid + reviewBonus, cash);
       if (extras.length) content += `\n-# ${extras.join(' · ')}`;
     }
     if (review) content += `\n\n${review}`;
-    return content + shortfall;
+    return embed('work', title, [content + shortfall]);
   });
 
   // After a correct answer, sometimes another task comes in right away
@@ -219,9 +243,30 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     const n = st.rush + 1;
     const nextTask = startTask(ctx, { mode: 'work', ticker, style: st.style, rush: n, tier: st.tier,
       intro: `**Rush order #${n}.** Another task has arrived. Bonus pay applies if it is completed correctly.` });
-    return { ...nextTask, content: `${reply}\n\n${nextTask.content}`, later: nextTask.later && { ...nextTask.later, edit: { ...nextTask.later.edit, content: `${reply}\n\n${nextTask.later.edit.content}` } } };
+    return { ...nextTask, embeds: [reply, ...(nextTask.embeds ?? [])], later: nextTask.later && { ...nextTask.later, edit: { ...nextTask.later.edit, embeds: [reply, ...(nextTask.later.edit.embeds ?? [])] } } };
   }
-  return { content: reply };
+  // Sometimes, after a right answer, you can stay late for one more task at 1.5× pay
+  if (result === 'pass' && st.rush === 0 && !st.late && ctx.rng.chance(CAREER.late.chance)) {
+    const late = sessions.create(ctx.db, { kind: LATE_KIND, guildId, channelId: s.channel_id, userId: ctx.user.id, state: { ticker, style: st.style, tier: st.tier }, ttlMs: CAREER.late.offerMs, now: ctx.now });
+    return { embeds: [reply], card: true, session: late.id, buttons: [[{ label: `Stay late (${CAREER.late.mult}× pay)`, emoji: '🌙', id: sessions.buttonId(late.id, 'go'), style: 'primary' }, { label: 'Clock out', id: sessions.buttonId(late.id, 'no'), style: 'secondary' }]] };
+  }
+  return { embeds: [reply], card: true };
+}
+
+export const LATE_KIND = 'late';
+/** "Stay late?" after a shift: one more task now, or clock out. */
+export function onLateButton(ctx: Ctx, s: sessions.Session<{ ticker: string; style: string; tier: number }>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: 'That offer is for someone else.' };
+  sessions.end(ctx.db, s.id);
+  if (value !== 'go') return { update: { buttons: [] } };
+  if (sessions.active(ctx.db, KIND, s.guild_id!, ctx.user.id, ctx.now)) return { update: { buttons: [] }, notice: 'Finish the task you have first.' };
+  return { update: { buttons: [] }, followUp: startTask(ctx, { mode: 'work', ticker: s.state.ticker, style: s.state.style, tier: s.state.tier, late: true, intro: 'You stay late. One more task, and it pays 1.5× if you get it right.' }) };
+}
+
+const interviewOf = (ctx: Ctx, g: string, ticker: string): number =>
+  ctx.db.get<{ interview: number }>('SELECT interview FROM careers WHERE guild_id = ? AND user_id = ? AND ticker = ?', g, ctx.user.id, ticker)?.interview ?? 0;
+function setInterview(ctx: Ctx, g: string, ticker: string, v: number): void {
+  ctx.db.run(`INSERT INTO careers (guild_id, user_id, ticker, interview) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, user_id, ticker) DO UPDATE SET interview = excluded.interview`, g, ctx.user.id, ticker, v);
 }
 
 /** The payslip: each part on its own line, then the total. */
@@ -237,12 +282,29 @@ function slip(head: string, parts: [string, Cents][], total: Cents, cash: Cents)
 export function onButton(ctx: Ctx, s: sessions.Session<WorkState>, value: string): SessionReply {
   if (ctx.user.id !== s.user_id) return { notice: `This task belongs to another player. Start your own with \`${ctx.config.prefix}work\`.` };
   const st = s.state;
+  if (value === FORM) return { modal: { id: sessions.buttonId(s.id, TYPED), title: 'Your answer', fields: [{ id: 'answer', label: 'Answer', placeholder: 'Type it here', max: 100 }] } };
+  if (value === TYPED) {   // the box was sent: grade what's in it
+    const out = grade(ctx, s, ctx.form?.answer ?? '');
+    return out ? { update: { buttons: [] }, followUp: out } : { update: { buttons: [] } };
+  }
+  if (st.task.pickAll) {   // press every right one, any order; a wrong one ends it
+    if (st.pressed.includes(value)) return {};
+    st.pressed.push(value);
+    const wrong = !st.task.pickAll.includes(value);
+    if (!wrong && st.pressed.length < st.task.pickAll.length) {
+      sessions.save(ctx.db, s.id, st);
+      return { update: { buttons: buttonsFor(s.id, st.task, st.pressed) } };
+    }
+    const out = grade(ctx, s, wrong ? `wrong:${value}` : [...st.pressed].sort().join(' '));
+    return out ? { update: { buttons: [] }, followUp: out } : { update: { buttons: [] } };
+  }
   if (st.task.steps) {
     st.pressed.push(value);
     const soFar = st.pressed.every((v, i) => v === st.task.steps![i]);
     if (soFar && st.pressed.length < st.task.steps.length) {
       sessions.save(ctx.db, s.id, st);
-      return {};
+      // no repeats in this order (Plate It, Rush Hour): what's been pressed stays pressed down
+      return ['plate', 'rushhour'].includes(st.task.kind) ? { update: { buttons: buttonsFor(s.id, st.task, st.pressed) } } : {};
     }
     const out = grade(ctx, s, st.pressed.join(' '));
     return out ? { update: { buttons: [] }, followUp: out } : { update: { buttons: [] } };

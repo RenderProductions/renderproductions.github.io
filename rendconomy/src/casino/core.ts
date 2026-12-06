@@ -1,5 +1,6 @@
 // The Rend-Sino: rules every game shares. Bets go into the Reserve and winnings come out of it, paid
 // in full. Every game has a stated house edge (see /odds), so over time the casino refills the Reserve.
+import { errandProgress } from '../social/errands';
 import { addMoment, compact } from '../core/moments';
 import { emojiOr } from '../discord/emoji';
 import { bigNumber, compactPolygons } from '../discord/icons';
@@ -191,6 +192,7 @@ export function settle(ctx: Ctx, guildId: string, game: Game, bet: Cents, payout
     lines.push(`🏛️ City tax on winnings: ${format(winTax)}.`);
   }
   stat(ctx, guildId, game, { paid, biggest: paid });
+  errandProgress(ctx.db, guildId, ctx.user.id, 'casino', 1, ctx.now);
 
   const result = payout > bet ? 'win' : payout === bet ? 'push' : 'loss';
   // a real win gets its amount in big gold digits above the result

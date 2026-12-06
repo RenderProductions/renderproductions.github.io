@@ -1,6 +1,10 @@
 // Achievements: earned once, kept forever (through the reset too), and they follow a player across
 // servers. Each pays out once by rarity, from the Reserve, in the server it was unlocked in.
 import { addMoment, compact } from '../core/moments';
+import { CATEGORY_TITLES, COUNT_TITLES, REWARDS } from './rewards';
+import { completionOf } from './list';
+import { addItem } from '../shop/inventory';
+import { ownsPaint, unlockPaint } from '../profile/styles';
 import { rarityE } from '../discord/icons';
 import { economy } from '../config';
 import type { Db } from '../core/db';
@@ -45,6 +49,12 @@ export function award(db: Db, guildId: string | null, userId: string, id: string
     if (paid > 0) line += ` Reward: ${format(paid)}.`;
   }
   emit('achievement.unlocked', { guildId, userId, id });
+  // more rewards: a Mystery box every 10 achievements, the Holographic paint at 50, and titles (An Update Sized Update)
+  const total = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM achievements WHERE user_id = ?', userId)!.n;
+  if (guildId && total % REWARDS.boxEvery === 0) { addItem(db, guildId, userId, 'mystery', 1); line += `\n🎁 **${total} achievements!** A Mystery box is in your inventory.`; }
+  if (total >= REWARDS.paintAt && !ownsPaint(db, userId, REWARDS.paint)) { unlockPaint(db, userId, REWARDS.paint); line += `\n🌈 **${REWARDS.paintAt} achievements:** the Holographic profile paint is yours.`; }
+  const title = completionOf(id) ? CATEGORY_TITLES[completionOf(id)!] : COUNT_TITLES.find(([n]) => n === total)?.[1];
+  if (title) line += `\n🏷️ **New title earned: ${title}.** Set it from your inventory (\`r!inventory\`).`;
   const req = currentRequest();
   if (req && req.userId === userId) req.notes.push(line);
   // every achievement in a category: its completion achievement

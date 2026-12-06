@@ -4,14 +4,16 @@
 import { isParty, partyGuest } from '../birthday/birthday';
 import {
   ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type StringSelectMenuInteraction, MessageFlags, PermissionFlagsBits, type PermissionsBitField,
-  type APIEmbed, type APIMessageTopLevelComponent, ComponentType, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody
+  type APIEmbed, type APIMessageTopLevelComponent, ComponentType, type ButtonInteraction, type ChatInputCommandInteraction, type Message, type RESTPostAPIChatInputApplicationCommandsJSONBody,
+  LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, type ModalSubmitInteraction,
 } from 'discord.js';
 import { commands, find, suggest } from '../commands';
+import { errandOfCommand, errandProgress } from '../social/errands';
 import { checkMillionaire } from '../achievements/listeners';
 import { pixOne, pixText } from './emoji';
 import { flattenList, swapControls, toCard, wantsCard } from './card';
 import { handlers } from '../commands/sessions';
-import type { Args, Button, Command, Ctx, Reply, ReplyObject, SessionReply } from '../commands/types';
+import type { Args, Button, Command, Ctx, Modal, Reply, ReplyObject, SessionReply } from '../commands/types';
 import type { BotConfig } from '../config';
 import type { Db } from '../core/db';
 import { isGameError } from '../core/errors';
@@ -23,7 +25,7 @@ import { COLORS } from './style';
 import { subscriptions, timerForCode } from '../reminders/reminders';
 import { withRunButtons } from '../commands/runbuttons';
 
-export interface Deps { db: Db; config: BotConfig; rng: Rng; ping?: () => number; botId?: () => string | undefined; onChat?: (ctx: Ctx, msg: Message) => Promise<void> }
+export interface Deps { db: Db; config: BotConfig; rng: Rng; ping?: () => number; botId?: () => string | undefined; avatarOf?: (id: string) => string | null; onChat?: (ctx: Ctx, msg: Message) => Promise<void> }
 
 const errorReply = (e: unknown, where: string): ReplyObject => {
   if (isGameError(e)) return { embeds: [{ color: COLORS.error, description: e.message }], ephemeral: true };
@@ -44,7 +46,13 @@ export async function execute(cmd: Command, ctx: Ctx, args: Args): Promise<Reply
   try {
     if (cmd.guildOnly && !ctx.guildId) return { content: 'This command is only available in a server.', ephemeral: true };
     ctx.db.setMeta('commands_run', Number(ctx.db.meta('commands_run') ?? 0) + 1);
-    const reply = await runInRequest(requestOf(ctx), () => cmd.run(ctx, args));
+    const reply = await runInRequest(requestOf(ctx), async () => {
+      const r = await cmd.run(ctx, args);
+      // a command that worked can count toward today's errands (fishing, the casino, City Hall...)
+      const errand = errandOfCommand(cmd.name, String(Object.values(args)[0] ?? '').trim().split(/\s+/)[0]!.toLowerCase());
+      if (errand && ctx.guildId) errandProgress(ctx.db, ctx.guildId, ctx.user.id, errand, 1, ctx.now);
+      return r;
+    });
     afterAny(ctx);
     return withNotes(withBig(normalize(reply), ctx.big), ctx.notes);
   } catch (e) {
@@ -240,7 +248,8 @@ function ctxFor(deps: Deps, guildId: string | null, channelId: string | null, us
     isOwner,
     notes: [],
     ping: deps.ping?.(),
-    botId: deps.botId?.()
+    botId: deps.botId?.(),
+    avatarOf: deps.avatarOf
   };
 }
 
@@ -355,11 +364,52 @@ export async function onSlash(deps: Deps, i: ChatInputCommandInteraction): Promi
   if (sent) revealThen(deps, reply, sent, (p) => i.editReply(payload(p, sent)));
 }
 
+/** A form (modal) for Discord: a labelled text box or dropdown per field. */
+function modalOf(m: Modal): ModalBuilder {
+  return new ModalBuilder().setCustomId(m.id).setTitle(m.title.slice(0, 45)).addLabelComponents(...m.fields.slice(0, 5).map((f) => {
+    const label = new LabelBuilder().setLabel(f.label.slice(0, 45));
+    if (f.hint) label.setDescription(f.hint.slice(0, 100));
+    if (f.style === 'select') {
+      const sel = new StringSelectMenuBuilder().setCustomId(f.id).setRequired(f.required ?? true)
+        .addOptions((f.options ?? []).slice(0, 25).map((o) => ({ label: o.label.slice(0, 100), value: o.value, ...(o.description ? { description: o.description.slice(0, 100) } : {}), ...(o.default ? { default: true } : {}), ...(o.emoji ? { emoji: emojiOf(o.emoji) } : {}) })));
+      if (f.placeholder) sel.setPlaceholder(f.placeholder.slice(0, 150));
+      return label.setStringSelectMenuComponent(sel);
+    }
+    const box = new TextInputBuilder().setCustomId(f.id).setStyle(f.style === 'paragraph' ? TextInputStyle.Paragraph : TextInputStyle.Short).setRequired(f.required ?? true);
+    if (f.placeholder) box.setPlaceholder(f.placeholder.slice(0, 100));
+    if (f.value) box.setValue(f.value.slice(0, f.max ?? 4000));
+    if (f.min !== undefined) box.setMinLength(f.min);
+    if (f.max !== undefined) box.setMaxLength(f.max);
+    return label.setTextInputComponent(box);
+  }));
+}
+
+/** A submitted form: handled like a button press on its session, with what was typed in ctx.form. */
+export async function onModal(deps: Deps, i: ModalSubmitInteraction): Promise<void> {
+  const ctx = ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions);
+  ctx.form = {};
+  for (const [k, f] of i.fields.fields) {   // a text box has a value, a dropdown the values picked
+    if ('values' in f && Array.isArray(f.values)) ctx.form[k] = String(f.values[0] ?? '');
+    else if ('value' in f) ctx.form[k] = String(f.value ?? '');
+  }
+  const r = press(ctx, i.customId);
+  if (r.update && i.isFromMessage()) await i.update(payload(r.update, i.message));
+  else if (r.notice && !r.followUp) { await i.reply({ content: r.notice, flags: MessageFlags.Ephemeral }); return; }
+  else if (i.isFromMessage()) await i.deferUpdate();
+  else await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (r.notice) await i.followUp({ content: r.notice, flags: MessageFlags.Ephemeral });
+  if (r.followUp) {
+    const sent = await i.followUp(payload(r.followUp, undefined, !!r.followUp.ephemeral));
+    afterSend(deps, r.followUp, sent, (p) => sent.edit(payload(p, sent)));
+  }
+}
+
 export async function onButton(deps: Deps, i: ButtonInteraction | StringSelectMenuInteraction): Promise<void> {
   if (i.isButton() && i.customId === 'updates:role') return toggleUpdateRole(deps, i);
   // a dropdown presses its id with the picked value on the end
   const id = i.isStringSelectMenu() ? `${i.customId}:${i.values[0] ?? ''}` : i.customId;
   const r = press(ctxFor(deps, i.guildId, i.channelId, i.user, i.memberPermissions), id);
+  if (r.modal) { await i.showModal(modalOf(r.modal)); return; }   // a form has to be the first answer to a press
   if (r.update) {
     await i.update(payload(r.update, i.message));
     if (r.update.live || r.update.later) afterSend(deps, r.update, i.message, (p) => i.editReply(payload(p, i.message)));   // e.g. reels that keep spinning
@@ -406,3 +456,6 @@ async function toggleUpdateRole(deps: Deps, i: ButtonInteraction): Promise<void>
     await i.reply({ content: 'The bot cannot manage that role. A moderator needs to give the bot Manage Roles, above the updates role.', flags: MessageFlags.Ephemeral });
   }
 }
+
+/** For test/bug-sweep.ts: the exact payloads Discord would get. */
+export const forSweep = { payload, modalOf };

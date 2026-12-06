@@ -1,5 +1,6 @@
 // The Fishy Deep: r!fish. Cast at one of six places, reel in the big ones, fill the Fishdex, chase records, mount
 // a trophy, enter the Saturday tournament, and shop at Chuck Alfrey's. See src/fishing/.
+import { errandProgress } from '../social/errands';
 import { claimBounties } from '../city/powers';
 import { BIRTHDAY, cakeHere, isParty, partyDid } from '../birthday/birthday';
 import { awardHere, bump, sameDay } from '../achievements/achievements';
@@ -125,6 +126,7 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
     const heat = place === 'sewer' ? (ugRow(ctx.db, g, ctx.user.id, ctx.now), addHeat(ctx.db, g, ctx.user.id, 3, ctx.now)) : [];
     const cond = { rodTier: rodTier(ctx.db, g, ctx.user.id), hour: easternHour(ctx.now), rain: isEvent(ctx.db, 'rain', undefined, ctx.now), storm: isEvent(ctx.db, 'storm', undefined, ctx.now), luck: workBonus(ctx.db, g, 'fishing', ctx.now) };
     let r = cast(place, (frenzy || beacon) && bait === 'bait' ? 'lure' : bait, cond, ctx.rng);
+    errandProgress(ctx.db, g, ctx.user.id, 'fish', 1, ctx.now);
     // a birthday party: Chuck's Party Fish turns up anywhere, now and then
     if (r.kind === 'fish' && isParty(ctx.now) && ctx.rng.chance(BIRTHDAY.partyFishChance)) r = { kind: 'fish', id: 'partyfish', ...rollWeight(SPECIES.partyfish!, ctx.rng) };
     // Fih doesn't bite. Fih calls.
@@ -244,7 +246,11 @@ export function onFihButton(ctx: Ctx, s: sessions.Session<FihCall>, value: strin
 
 // ================================================================ the Fishing Net (December 1st, 2026 Patch; NachoBellGrande1065's idea)
 
-function netCast(ctx: Ctx, g: string, words: string[]): ReplyObject {
+/** Where you could cast a net right now (not the Deep: a net won't reach). */
+export const netPlaces = (ctx: Ctx, g: string): Place[] =>
+  (Object.keys(PLACES) as Place[]).filter((pl) => pl !== 'deep' && !cantFish(ctx.db, g, ctx.user.id, pl, ctx.now));
+
+export function netCast(ctx: Ctx, g: string, words: string[]): ReplyObject {
   const P = ctx.config.prefix;
   const place: Place = words[0] && PLACE_WORDS[words[0]] ? PLACE_WORDS[words[0]]! : 'lake';
   if (!count(ctx.db, g, ctx.user.id, 'net')) throw new GameError('fish.nonet', `You have no Fishing Net. ${CHUCK.name} and Marquez sell them: \`${P}fish shop\`.`);

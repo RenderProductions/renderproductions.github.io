@@ -25,10 +25,10 @@
 <div class="crumbs"><a href="/wiki/">Wiki</a> / Systems / Everyday money</div>
 <header class="ahead"><img src="/bot/emojis/rc_daily.png" alt=""><div><h1>Everyday money</h1><div class="meta"><code>r!daily</code></div></div></header>
 <div class="layout">
-<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#daily">The daily allowance</a><a href="#chat">Chat pay and drop-ins</a><a href="#savings">Savings</a><a href="#loans">Loans</a><a href="#gifts">Gifts and trades</a><a href="#inbox">Your inbox</a><a href="#profile">Profile and leaderboards</a><a href="#site">Playing from the site</a><hr><div class="lbl">See also</div><a href="/wiki/first-day/">Your first day</a><a href="/wiki/reserve/">The Polygon Reserve</a><a href="/wiki/glossary/">Glossary</a></nav>
+<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#daily">The daily allowance</a><a href="#chat">Chat pay and drop-ins</a><a href="#savings">Savings</a><a href="#loans">Loans</a><a href="#gifts">Gifts and trades</a><a href="#errands">Errands</a><a href="#item-gifts">Gifting items</a><a href="#inbox">Your inbox</a><a href="#profile">Profile and leaderboards</a><a href="#site">Playing from the site</a><hr><div class="lbl">See also</div><a href="/wiki/first-day/">Your first day</a><a href="/wiki/reserve/">The Polygon Reserve</a><a href="/wiki/glossary/">Glossary</a></nav>
 <article>
 <h2 id="daily"><img class="hi" src="/bot/emojis/rc_daily.png" alt="">The daily allowance</h2>
-<p><code>r!daily</code> pays <span data-v="economy.daily">⬡250</span> once per day; the day turns over at midnight Eastern. Claim it every day to build a streak.</p>
+<p><code>r!daily</code> pays <span data-v="economy.daily">⬡250</span> once per day; the day turns over at midnight Eastern. Claim it every day to build a streak: each day in a row adds 5% on top, up to +50%, and milestone days bring a gift (a Mystery box at 7 days, 3 Coffees at 14, a Title at 30, then 3 Mystery boxes every 30 days). Miss a day and the streak starts over.</p>
 
 <h2 id="chat"><img class="hi" src="/bot/emojis/rc_megaphone.png" alt="">Chat pay and drop-ins</h2>
 <p>Talking in the server pays <span data-v="chatter.min">⬡5</span> to <span data-v="chatter.max">⬡15</span> a message, once a minute, up to <span data-v="chatter.perDay">⬡300</span> a day. Very short messages don't count. Now and then <strong>TODD drops in</strong> with a question and a pot of Polygons. Press an answer: the first right one wins, and a wrong guess sits you out for that question. A Mansion party, the Stadium landmark and the Gossip Hour event all raise chat pay.</p>
@@ -46,15 +46,21 @@
 
 <h2 id="gifts"><img class="hi" src="/bot/emojis/rc_gift.png" alt="">Gifts and trades</h2>
 <ul>
-<li><strong>Gifts:</strong> <code>r!gift @player 500</code> sends Polygons with a 5% fee, up to ⬡5,000 a day.</li>
+<li><strong>Gifts:</strong> <code>r!gift @player 500</code> sends Polygons with a 5% fee, up to ⬡5,000 a day. Press <strong>Add a note</strong> under it to send a message to their inbox.</li>
 <li><strong>Trades:</strong> offer Polygons and/or an item for someone else's (<code>r!trade @player 500 for rod</code>). What you offer is held safely until they answer; offers expire in a day (you get it back), and you can have three open.</li>
 </ul>
+
+<h2 id="errands">Errands</h2>
+<p><code>r!errands</code> gives you three small jobs a day, picked from things you can already do: work a shift, catch a fish, water your plots, buy from a shop, visit the museum, and so on. Finish all three for ⬡200. Doing them on back-to-back days builds a streak worth 10% more per day, up to double, and every seventh day adds a Mystery box.</p>
+
+<h2 id="item-gifts">Gifting items</h2>
+<p>Give an item instead of Polygons: <code>r!gift @player coffee 3</code>. There's no fee, you can send up to 10 items a day, and the gift lands in their inbox. Add a note with the button on the reply.</p>
 
 <h2 id="inbox"><img class="hi" src="/bot/emojis/rc_bell.png" alt="">Your inbox</h2>
 <p><code>r!inbox</code> collects what happened while you were away: receipts, price alerts, bids on your buildings, ready crops, trade offers. On the site, the bell in the top bar shows new ones. <code>r!receipts on</code> also sends receipts by DM.</p>
 
 <h2 id="profile"><img class="hi" src="/bot/emojis/rc_title.png" alt="">Profile and leaderboards</h2>
-<p>A Title item sets the line under your name (<code>r!settitle</code>); <code>r!settitle clear</code> removes it. <code>r!profile</code> shows your net worth, achievements and pinned showcase (<code>r!showcase</code>). Customize its color, theme, banner and frame, or edit it on <a href="/profile/">your profile page</a> on the site. <code>r!leaderboard</code> ranks the server by net worth, Polygons or shifts.</p>
+<p>A Title item sets the line under your name: pick it in <code>r!inventory</code> and type your title into the box that pops up. The inventory can clear it too. <code>r!profile</code> shows your net worth, achievements and pinned showcase (<code>r!showcase</code>). Customize its color, theme, banner and frame, or edit it on <a href="/profile/">your profile page</a> on the site. <code>r!leaderboard</code> ranks the server by net worth, Polygons or shifts.</p>
 
 <h2 id="site"><img class="hi" src="/bot/emojis/rc_connector.png" alt="">Playing from the site</h2>
 <p>Log in with Discord on <a href="/play/">the Play hub</a> to work, farm, build, trade and read your inbox from a browser, and open <strong>the Trading Floor</strong> Activity right inside Discord.</p>

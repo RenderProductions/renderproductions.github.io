@@ -22,22 +22,22 @@
   "social": {
    "label": "Players",
    "emoji": "👥",
-   "count": 20
+   "count": 21
   },
   "work": {
    "label": "Work",
    "emoji": "💼",
-   "count": 7
+   "count": 8
   },
   "market": {
    "label": "Stock market",
    "emoji": "📈",
-   "count": 23
+   "count": 24
   },
   "casino": {
    "label": "Rend-Sino",
    "emoji": "🎰",
-   "count": 16
+   "count": 17
   },
   "reserve": {
    "label": "The Reserve",
@@ -52,7 +52,7 @@
   "property": {
    "label": "The city",
    "emoji": "🏙️",
-   "count": 5
+   "count": 6
   },
   "underground": {
    "label": "The Underground",
@@ -143,6 +143,53 @@
    "section": "wallet",
    "slash": "/daily",
    "options": []
+  },
+  {
+   "name": "errands",
+   "aliases": [
+    "todo",
+    "chore",
+    "chores",
+    "dailies"
+   ],
+   "description": "Today's three errands: finish them all for a bonus and an errand streak",
+   "section": "wallet",
+   "slash": "/errands",
+   "options": []
+  },
+  {
+   "name": "bonds",
+   "aliases": [
+    "bond",
+    "citybonds"
+   ],
+   "description": "City bonds: lend the city Polygons and get them back with interest (the mayor issues them)",
+   "section": "property",
+   "slash": "/mayor bonds",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank to see them, or (the mayor) \"issue <units> <7|14> <what it's for>\"",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "crew",
+   "aliases": [
+    "crews",
+    "gang"
+   ],
+   "description": "Your heist crew: members, the crew bank, invites (crews pulling a heist together get better odds)",
+   "section": "casino",
+   "slash": "/crew",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank, or: invite @player, kick @player, top",
+     "required": false
+    }
+   ]
   },
   {
    "name": "balance",
@@ -406,7 +453,9 @@
    "aliases": [
     "inv",
     "items",
-    "bag"
+    "bag",
+    "settitle",
+    "title"
    ],
    "description": "The items you own in this server",
    "section": "wallet",
@@ -476,22 +525,6 @@
      "name": "quantity",
      "description": "How many (default 1), or \"all\"",
      "required": false
-    }
-   ]
-  },
-  {
-   "name": "settitle",
-   "aliases": [
-    "title"
-   ],
-   "description": "Set your profile title (uses a Title item), or \"clear\" to remove it",
-   "section": "wallet",
-   "slash": "/settitle",
-   "options": [
-    {
-     "name": "title",
-     "description": "Up to 32 characters, or \"clear\" to remove yours",
-     "required": true
     }
    ]
   },
@@ -820,8 +853,7 @@
   {
    "name": "oddjob",
    "aliases": [
-    "odd",
-    "chore"
+    "odd"
    ],
    "description": "A quick odd job for a little pay (up to 10 a day)",
    "section": "work",
@@ -838,9 +870,10 @@
    "name": "8ball",
    "aliases": [
     "eightball",
-    "ask"
+    "ask",
+    "magic8ball"
    ],
-   "description": "Ask the magic 8-ball a yes-or-no question",
+   "description": "Ask the Magic 8-Ball a yes-or-no question",
    "section": "general",
    "slash": "/8ball",
    "options": [
@@ -892,7 +925,7 @@
    "options": [
     {
      "name": "action",
-     "description": "Blank for yours, or: map, buildings, build, upgrade, sell, teardown, repair, wholesale, evict, bid, accept, refuse, storefront, party, freight, goods, landmark, info",
+     "description": "Blank for yours, or: map, buildings, build, upgrade, sell, repair, lease, leases, rent, bid, storefront, party, freight, landmark, info…",
      "required": false
     },
     {
@@ -979,7 +1012,7 @@
     "send",
     "tip"
    ],
-   "description": "Send Polygons to another player (5% fee, up to ⬡5,000 a day)",
+   "description": "Send Polygons (5% fee, up to ⬡5,000 a day) or an item to another player",
    "section": "social",
    "slash": "/gift",
    "options": [
@@ -990,7 +1023,7 @@
     },
     {
      "name": "polygons",
-     "description": "How much they receive",
+     "description": "How much they receive, or an item (and how many): coffee 3",
      "required": true
     },
     {
@@ -1110,6 +1143,18 @@
      "required": false
     }
    ]
+  },
+  {
+   "name": "hiring",
+   "aliases": [
+    "hiringboard",
+    "openings",
+    "jobboard"
+   ],
+   "description": "The hiring board: player companies taking staff, with an Apply button for each",
+   "section": "work",
+   "slash": "/job hiring",
+   "options": []
   },
   {
    "name": "market",
@@ -1285,13 +1330,13 @@
    "options": [
     {
      "name": "ticker",
-     "description": "2 to 5 letters, e.g. MEOW",
-     "required": true
+     "description": "2 to 5 letters, e.g. MEOW (or leave both blank for a form)",
+     "required": false
     },
     {
      "name": "name",
      "description": "The company name",
-     "required": true
+     "required": false
     }
    ]
   },
@@ -1306,7 +1351,7 @@
    "options": [
     {
      "name": "ticker",
-     "description": "A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire, describe, color…",
+     "description": "A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, describe, color, flavor…",
      "required": false
     },
     {
@@ -1315,6 +1360,17 @@
      "required": false
     }
    ]
+  },
+  {
+   "name": "contracts",
+   "aliases": [
+    "contractboard",
+    "deliveries"
+   ],
+   "description": "The contract board: companies ordering crops and fish, with a Deliver button for each",
+   "section": "market",
+   "slash": "/company contracts",
+   "options": []
   },
   {
    "name": "exchange",
@@ -2047,7 +2103,6 @@
   {
    "name": "suggestions",
    "aliases": [
-    "suggest",
     "suggestforum"
    ],
    "description": "Moderators: the forum where new posts get up and down votes, or off",
@@ -2060,6 +2115,17 @@
      "required": false
     }
    ]
+  },
+  {
+   "name": "suggest",
+   "aliases": [
+    "idea",
+    "pitch"
+   ],
+   "description": "Suggest something: a form, posted to the suggestion forum",
+   "section": "social",
+   "slash": "/suggest",
+   "options": []
   },
   {
    "name": "review",
@@ -2153,7 +2219,7 @@
    "price": 1500,
    "stock": 2,
    "shelf": "Odds & Ends",
-   "desc": "Marquez restocks one item of your choice right now, for everyone: /use rush order <item>. Not for collectibles.",
+   "desc": "Marquez restocks one item of your choice right now, for everyone. Pick it in your inventory, or /use rush order <item>. Not for collectibles.",
    "passive": false,
    "unlock": false
   },
@@ -2318,7 +2384,7 @@
    "price": 5000,
    "stock": 1,
    "shelf": "Odds & Ends",
-   "desc": "A custom title on your profile. Set it with /settitle.",
+   "desc": "A custom title on your profile. Set it from your inventory.",
    "passive": true,
    "unlock": false
   },
