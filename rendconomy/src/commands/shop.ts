@@ -321,7 +321,7 @@ function storeView(ctx: Ctx, g: string, sid: string, owner: string, line?: strin
       tax && !self ? `\n-# Plus ${Math.round(tax * 100)}% city sales tax.` : null
     ], { footer: { text: self ? `${P}shop stock <item> [n] at <price> · ${P}shop unstock <item> [n|all] · under ${STORES.minCondition}% condition (or with squatters) a store closes` : 'Pick something to buy it.' } })],
     buttons: [
-      self ? [] : pick(sid, 'lst', 'Pick something to buy…', mine.map((l) => ({ label: itemName(l.item), value: String(l.id), emoji: listingIcon(l), description: `${format(l.price)} each · ${l.qty} in stock${listingOpen(ctx, g, l) ? '' : ' · closed'}` }))),
+      self ? [{ label: 'Stock an item…', emoji: emojiOr('stall', '🛒'), id: sessions.buttonId(sid, 'stockform'), style: 'success' as const }] : pick(sid, 'lst', 'Pick something to buy…', mine.map((l) => ({ label: itemName(l.item), value: String(l.id), emoji: listingIcon(l), description: `${format(l.price)} each · ${l.qty} in stock${listingOpen(ctx, g, l) ? '' : ' · closed'}` }))),
       navRow(sid, 'stores').map((b) => (b.id.endsWith('go:stores') ? { ...b, disabled: false } : b))
     ].filter((x) => x.length)
   };
@@ -361,6 +361,22 @@ export function onShopButton(ctx: Ctx, s: sessions.Session<{ view: View }>, valu
     return { update: r };
   };
   const lastShelf = (): Shelf => ('shelf' in view ? view.shelf : 'work');
+  if (kind === 'stockform') {   // your own store: a form to put something on the shelf
+    const inv = invItems(ctx.db, g, ctx.user.id).filter((r) => anyItem(r.item) && !isCatch(r.item) && !isCropItem(r.item)).slice(0, 25);
+    if (!inv.length) return { notice: 'You have nothing to put on a shelf.' };
+    return { modal: { id: sessions.buttonId(s.id, 'stocksave'), title: 'Stock your store', fields: [
+      { id: 'item', label: 'What?', style: 'select', placeholder: 'Pick an item…', options: inv.map((r) => ({ label: `${anyItem(r.item)!.name} × ${r.qty}`, value: r.item, emoji: itemE(r.item, anyItem(r.item)!.emoji),
+        description: ITEMS[r.item] && regular(ITEMS[r.item]!) ? `Marquez sells it for ${format(quote(ctx.db, g, r.item, null, ctx.now).each)}` : undefined })) },
+      { id: 'qty', label: 'How many? (a number, or "all")', placeholder: '1', required: false, max: 6 },
+      { id: 'price', label: 'Price each', placeholder: '150', max: 12 }] } };
+  }
+  if (kind === 'stocksave') {
+    const f = ctx.form ?? {};
+    let r: ReplyObject;
+    try { r = stockCmd(ctx, g, `${f.item ?? ''} ${String(f.qty ?? '').trim() || '1'} at ${String(f.price ?? '').trim()}`); } catch (e) { return go({ v: 'store', owner: ctx.user.id }, refusal(e, ctx)); }
+    sessions.end(ctx.db, s.id);   // the store view comes back with a fresh panel of its own
+    return { update: r };
+  }
   switch (kind) {
     case 'go':
       if (a === 'shelf') return go({ v: 'shelf', shelf: lastShelf() });

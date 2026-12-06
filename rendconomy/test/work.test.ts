@@ -162,8 +162,20 @@ test('performance review: 8 of 10 right is a promotion', async () => {
     later(JOB_RULES.workCooldownMs);
   }
   TUNING.kind = undefined;
-  assert.match(text(last), /Performance review: 8\/10\.\*\* Promoted to Builder/);
-  assert.match(text(await run('job')), /\*\*Builder\*\*/);
+  // 8 of 10 earns an interview now; pass it from the job card to be promoted
+  assert.match(text(last), /Performance review: 8\/10\.\*\* You've earned an interview for \*\*Builder\*\*/);
+  const card = await run('job');
+  const iv = card.buttons!.flat().find((b) => /Interview for Builder/.test(b.label))!;
+  let q = press(ctx(), iv.id).followUp!;
+  for (let n = 0; n < 3; n++) {
+    const sid = q.session!;
+    const st = sessions.get<{ q: { choices: { value: string }[] } }>(db, sid, 0)!.state;
+    const right = st.q.choices.find((c) => isRight(st.q as never, c.value))!;
+    const r = press(ctx(), sessions.buttonId(sid, right.value));
+    q = { ...r.update!, session: sid };
+  }
+  assert.match(text(q), /Promoted to Builder/);
+  assert.match(text(await run('job')), /\*\*▸ Builder\*\*/);
   assert.ok(audit(db).ok);
 });
 

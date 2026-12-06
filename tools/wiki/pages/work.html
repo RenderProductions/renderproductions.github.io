@@ -31,10 +31,18 @@
 <li><strong>Coworkers:</strong> people working in the same channel within two minutes add <span data-v="work.team.each" data-f="pct">15%</span> each (up to <span data-v="work.team.max" data-f="raw">3</span>).</li>
 <li><strong>Pay:</strong> <span data-v="work.basePay">⬡35</span> × the company's price compared to where it started × your rank. Bastardly Glory's swings are capped so its pay stays sane.</li>
 </ul>
-<p><code>r!job</code> shows your rank, accuracy, next review and next shift; <code>r!job remind on</code> pings you when a shift is ready.</p>
+<p><code>r!job</code> is your job card: your rank on the ladder, a bar to your next review, your shift streak, how you're doing this week, your perk and your coworkers, with buttons to work a shift, interview, open the hiring board or resign. <code>r!job remind on</code> pings you when a shift is ready.</p>
+<ul>
+<li><strong>Shift streaks:</strong> work on back-to-back days for +2% shift pay per day in a row, up to +20%. Miss a day and it starts over.</li>
+<li><strong>Staying late:</strong> after a right answer you're sometimes offered one more task right away. Right pays 1.5×; wrong pays nothing.</li>
+<li><strong>Employee of the Week:</strong> whoever works the most shifts at a company in a week (at least 5) gets a bonus worth 10 top-rank shifts and a badge on their profile. The week starts Monday at midnight Eastern.</li>
+</ul>
 
 <h2 id="reviews">Reviews and promotions</h2>
 <p>Every <span data-v="work.review.every" data-f="raw">10</span> shifts you get a review. Get <span data-v="work.review.promote" data-f="raw">8</span> or more right and you're promoted; <span data-v="work.review.demote" data-f="raw">4</span> or fewer and you're demoted. A great review at the top rank pays a bonus instead. You can quit 24 hours after being hired (<code>r!quit</code>), and you keep your rank if you come back.</p>
+<p>A promotion now takes an <strong>interview</strong>: a good review earns one, and you take it from your job card when you're ready. It's three of the next rank's tasks with no clock; get two right and you're promoted. Miss it and you can try again after one more shift.</p>
+<p><strong>Perks:</strong> your first promotion at one of the big five unlocks a perk while you work there: Render Room, half the gift fee; De Nacho, 10% off Marquez's Work shelf; BLU, 10% off his Garden shelf; BNW, an analyst's take on every <code>r!chart</code>; Bastardly Glory, 10% off his Odds &amp; Ends.</p>
+<p><code>r!hiring</code> is the hiring board: player companies taking staff, with what their shifts are like, what they pay and an Apply button for each.</p>
 <div class="note warn"><b>LAYOFFS</b><span>If your company goes bankrupt, you're laid off with a few shifts' pay. A Hard Hat from Marquez keeps your job through one layoff.</span></div>
 
 <h2 id="gigs">Gigs and odd jobs</h2>

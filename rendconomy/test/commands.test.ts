@@ -76,7 +76,10 @@ test('help: every command is on a section page, and every page fits in a Discord
   assert.ok(r.session && r.buttons?.length);
   const pressButton = (id: string) => press(ctx('alice', eastern('2026-11-13T22:00', -5)), id);
   let all = '';
-  for (const row of r.buttons!) for (const b of row) {
+  // the sections are a dropdown now: press each option (and the Overview button)
+  const ids = r.buttons!.flat().flatMap((b) => (b.options ? b.options.map((o) => `${b.id}:${o.value}`) : [b.id]));
+  for (const id of ids) {
+    const b = { id, label: id };
     const page = pressButton(b.id);
     const d = page.update?.embeds?.[0]?.description ?? '';
     assert.ok(d.length <= 4096, `${b.label} page is ${d.length} characters`);

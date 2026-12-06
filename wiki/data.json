@@ -22,12 +22,12 @@
   "social": {
    "label": "Players",
    "emoji": "👥",
-   "count": 20
+   "count": 21
   },
   "work": {
    "label": "Work",
    "emoji": "💼",
-   "count": 7
+   "count": 8
   },
   "market": {
    "label": "Stock market",
@@ -1098,6 +1098,18 @@
    ]
   },
   {
+   "name": "hiring",
+   "aliases": [
+    "hiringboard",
+    "openings",
+    "jobboard"
+   ],
+   "description": "The hiring board: player companies taking staff, with an Apply button for each",
+   "section": "work",
+   "slash": "/hiring",
+   "options": []
+  },
+  {
    "name": "market",
    "aliases": [
     "stocks",
@@ -1271,13 +1283,13 @@
    "options": [
     {
      "name": "ticker",
-     "description": "2 to 5 letters, e.g. MEOW",
-     "required": true
+     "description": "2 to 5 letters, e.g. MEOW (or leave both blank for a form)",
+     "required": false
     },
     {
      "name": "name",
      "description": "The company name",
-     "required": true
+     "required": false
     }
    ]
   },
@@ -2033,7 +2045,6 @@
   {
    "name": "suggestions",
    "aliases": [
-    "suggest",
     "suggestforum"
    ],
    "description": "Moderators: the forum where new posts get up and down votes, or off",
@@ -2046,6 +2057,17 @@
      "required": false
     }
    ]
+  },
+  {
+   "name": "suggest",
+   "aliases": [
+    "idea",
+    "pitch"
+   ],
+   "description": "Suggest something: a form, posted to the suggestion forum",
+   "section": "social",
+   "slash": "/suggest",
+   "options": []
   },
   {
    "name": "review",

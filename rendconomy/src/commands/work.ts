@@ -16,8 +16,11 @@ import { awardHere } from '../achievements/achievements';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
 import { RESERVE, balance, wallet } from '../core/ledger';
-import { alive, getCompany } from '../companies/companies';
-import type { Command, Ctx, SessionReply } from './types';
+import { FLAVORS, alive, employees, getCompany, type Company } from '../companies/companies';
+import { CAREER, PERKS, eotwCount, perkOf, shiftStreak, streakBonus, weekLeader, weekShifts } from '../work/career';
+import { KINDS, isRight, makeTask, type Task } from '../work/tasks';
+import { emit } from '../core/events';
+import type { Button, Command, Ctx, ReplyObject, SessionReply } from './types';
 
 const tickers = () => Object.keys(COMPANIES).join(', ');
 const subject = (ctx: Ctx) => `${ctx.guildId}:${ctx.user.id}`;
@@ -178,23 +181,150 @@ export const job: Command = {
         ...pastLines
       ])] };
     }
-    const c = careerOf(ctx, guildId, p.job);
-    const co = COMPANIES[p.job] ?? { name: getCompany(ctx.db, p.job)?.name ?? p.job, ranks: ['Intern', 'Employee', 'Manager', 'Executive'] };
-    const m = loadMarket(ctx.db);
-    const q = m ? quote(m, p.job) : null;
-    const ladder = co.ranks.map((n, i) => (i === c.rank ? `**${n}**` : n)).join(' → ');
-    const w = cooldown(ctx.db, 'work', `${guildId}:${ctx.user.id}`, ctx.now);
-    return { embeds: [embed('work', `Career: ${ctx.user.name}`, [
-      `**${co.name}** (${p.job})`,
-      ladder,
-      `Pay multiplier: ${RANK_PAY[clampRank(c.rank)]}×. A correct shift currently pays about ${format(payFor(ctx.db, p.job, c.rank, q?.priceCents))}.`,
-      `Next review in ${JOB_RULES.review.every - c.rev_total} ${JOB_RULES.review.every - c.rev_total === 1 ? 'shift' : 'shifts'} (${c.rev_right}/${c.rev_total} correct so far).`,
-      `Shifts: ${c.shifts} · Accuracy: ${c.shifts ? Math.round((c.correct / c.shifts) * 100) : 0}% · Earned: ${format(c.earned)}`,
-      w.ready ? 'Your next shift is available now.' : `Next shift: ${discordTime(w.until)}`,
-      m?.statuses?.[p.job] === 'bankrupt' ? '**The company is bankrupt.** Your next shift will be a layoff.' : null,
-      ...pastLines
-    ])] };
+    return jobCard(ctx, guildId, p.job, pastLines);
   }
+};
+
+// ---------------------------------------------------------------- the job card (An Update Sized Update)
+
+const RANKS4 = ['Intern', 'Employee', 'Manager', 'Executive'];
+const bar = (n: number, of: number, w = 10) => '▰'.repeat(Math.round((Math.min(n, of) / of) * w)) + '▱'.repeat(w - Math.round((Math.min(n, of) / of) * w));
+
+/** Your job at a glance: the rank ladder, the next review, your streak, this week, your perk, and buttons to act. */
+function jobCard(ctx: Ctx, guildId: string, job: string, pastLines: string[] = [], line?: string): ReplyObject {
+  const c = careerOf(ctx, guildId, job);
+  const pc = COMPANIES[job] ? null : getCompany(ctx.db, job);
+  const co = COMPANIES[job] ?? { name: pc?.name ?? job, ranks: RANKS4 };
+  const m = loadMarket(ctx.db);
+  const q = m ? quote(m, job) : null;
+  const ladder = co.ranks.map((n, i) => (i < c.rank ? `~~${n}~~` : i === c.rank ? `**▸ ${n}**` : n)).join('  →  ');
+  const w = cooldown(ctx.db, 'work', `${guildId}:${ctx.user.id}`, ctx.now);
+  const interview = ctx.db.get<{ interview: number }>('SELECT interview FROM careers WHERE guild_id = ? AND user_id = ? AND ticker = ?', guildId, ctx.user.id, job)?.interview ?? 0;
+  const streak = shiftStreak(ctx.db, guildId, ctx.user.id, ctx.now);
+  const week = weekShifts(ctx.db, guildId, ctx.user.id, job, ctx.now), lead = weekLeader(ctx.db, guildId, job, ctx.now);
+  const perk = perkOf(ctx.db, guildId, ctx.user.id), crowns = eotwCount(ctx.db, guildId, ctx.user.id);
+  const left = JOB_RULES.review.every - c.rev_total;
+  const coworkers = ctx.db.all<{ user_id: string }>('SELECT user_id FROM players WHERE guild_id = ? AND job = ? AND user_id <> ? LIMIT 8', guildId, job, ctx.user.id);
+  const s = sessions.create(ctx.db, { kind: 'jobcard', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { job }, ttlMs: 10 * 60_000, now: ctx.now });
+  const buttons = [[
+    { label: w.ready ? 'Work a shift' : 'Next shift soon', emoji: emoji('work'), id: sessions.buttonId(s.id, 'work'), style: 'success' as const, disabled: !w.ready },
+    ...(interview === 1 && c.rank < 3 ? [{ label: `Interview for ${co.ranks[c.rank + 1]}`, emoji: emoji('promoted'), id: sessions.buttonId(s.id, 'interview'), style: 'primary' as const }] : []),
+    { label: 'Hiring board', id: sessions.buttonId(s.id, 'hiring'), style: 'secondary' as const },
+    { label: 'Resign', id: sessions.buttonId(s.id, 'resign'), style: 'danger' as const }
+  ]];
+  return {
+    card: true, session: s.id, buttons,
+    embeds: [embed('work', `${emoji('work')} ${co.name} (${job})`, [
+      line ?? null, line ? '' : null,
+      ladder,
+      `Pay ×${RANK_PAY[clampRank(c.rank)]}: a right answer pays about **${format(payFor(ctx.db, job, c.rank, q?.priceCents))}**.`,
+      '',
+      `**Next review** in ${left} ${left === 1 ? 'shift' : 'shifts'}  ${bar(c.rev_total, JOB_RULES.review.every)}  ${c.rev_right}/${c.rev_total} right`,
+      interview === 1 ? `${emoji('promoted')} **You've earned an interview for ${co.ranks[c.rank + 1]}.** ${CAREER.interview.questions} of that rank's tasks; get ${CAREER.interview.pass} right.` : interview === 2 ? '-# The interview didn\'t go your way. Work one more shift and you can try again.' : null,
+      `🔥 **Shift streak:** ${streak} ${streak === 1 ? 'day' : 'days'}${streak >= 2 ? ` (+${Math.round(streakBonus(streak) * 100)}% pay)` : ' · work tomorrow to start one'}`,
+      `🏅 **This week:** ${week} ${week === 1 ? 'shift' : 'shifts'}${lead && lead.user_id !== ctx.user.id ? ` · the leader has ${lead.shifts}` : week ? ' · you\'re in the lead' : ''}${crowns ? ` · Employee of the Week ×${crowns}` : ''}`,
+      perk ? `🎁 **Perk:** ${perk.perk.text}` : COMPANIES[job] ? `-# 🎁 Your first promotion unlocks a perk: ${PERKS[job]!.text.toLowerCase()}.` : null,
+      '',
+      `Shifts: ${c.shifts} · Accuracy: ${c.shifts ? Math.round((c.correct / c.shifts) * 100) : 0}% · Earned: ${format(c.earned)}`,
+      coworkers.length ? `Coworkers here: ${coworkers.map((x) => `<@${x.user_id}>`).join(', ')}` : null,
+      w.ready ? null : `-# Next shift ${discordTime(w.until)}`,
+      m?.statuses?.[job] === 'bankrupt' ? '**The company is bankrupt.** Your next shift will be a layoff.' : null,
+      ...pastLines
+    ])]
+  };
+}
+
+export function onJobCardButton(ctx: Ctx, s: sessions.Session<{ job: string }>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `Open your own with \`${ctx.config.prefix}job\`.` };
+  const g = s.guild_id!;
+  if (value === 'work') return { update: { buttons: [] }, followUp: work.run(ctx, {}) as ReplyObject };
+  if (value === 'resign') return { followUp: quit.run(ctx, {}) as ReplyObject };
+  if (value === 'hiring') return { followUp: hiringBoard(ctx, g) };
+  if (value === 'interview') return { update: { buttons: [] }, followUp: startInterview(ctx, g, s.state.job) };
+  return {};
+}
+
+// ---------------------------------------------------------------- promotion interviews
+
+interface InterviewState { job: string; style: string; tier: number; q: Task; n: number; right: number; log: string[] }
+/** A question from the next rank's tasks that works as one press (no memory, no ordering, no multi-press). */
+function interviewTask(ctx: Ctx, style: string, tier: number): Task {
+  for (let i = 0; i < 30; i++) {
+    const t = makeTask(style, ctx.rng, { tier });
+    if (!t.steps && !t.pickAll && !t.hideMs && t.choices?.length) return t;
+  }
+  return makeTask(style, ctx.rng, { tier, kind: KINDS[style]![0] });
+}
+function startInterview(ctx: Ctx, g: string, job: string): ReplyObject {
+  const c = careerOf(ctx, g, job);
+  const style = COMPANIES[job] ? job : styleFor(getCompany(ctx.db, job)!, (xs) => ctx.rng.pick(xs));
+  const st: InterviewState = { job, style, tier: Math.min(3, c.rank + 1), q: interviewTask(ctx, style, Math.min(3, c.rank + 1)), n: 1, right: 0, log: [] };
+  const s = sessions.create(ctx.db, { kind: 'interview', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: st, ttlMs: 5 * 60_000, now: ctx.now });
+  return interviewView(ctx, s.id, st);
+}
+function interviewView(ctx: Ctx, sid: string, st: InterviewState): ReplyObject {
+  const ranks = COMPANIES[st.job]?.ranks ?? RANKS4;
+  return { card: true, session: sid,
+    embeds: [embed('work', `${emoji('promoted')} Interview for ${ranks[st.tier]} · question ${st.n} of ${CAREER.interview.questions}`, [
+      st.log.length ? st.log.map((l) => `-# ${l}`).join('\n') : `-# No clock. Get ${CAREER.interview.pass} of ${CAREER.interview.questions} right.`, '',
+      st.q.prompt
+    ])],
+    buttons: (() => { const per = st.q.perRow ?? 5, rows: Button[][] = []; st.q.choices!.forEach((ch, i) => { if (i % per === 0) rows.push([]); rows[rows.length - 1]!.push({ label: ch.label, emoji: ch.emoji, id: sessions.buttonId(sid, ch.value), style: ch.style ?? 'secondary' }); }); return rows.slice(0, 5); })() };
+}
+export function onInterviewButton(ctx: Ctx, s: sessions.Session<InterviewState>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: 'This is someone else\'s interview.' };
+  const st = s.state, g = s.guild_id!;
+  const ok = isRight(st.q, value);
+  if (ok) st.right++;
+  st.log.push(ok ? `${emoji('yes')} Question ${st.n}: right.` : `${emoji('no')} Question ${st.n}: the answer was ${st.q.shown}.`);
+  if (st.n < CAREER.interview.questions) {
+    st.n++; st.q = interviewTask(ctx, st.style, st.tier);
+    sessions.save(ctx.db, s.id, st);
+    return { update: interviewView(ctx, s.id, st) };
+  }
+  sessions.end(ctx.db, s.id);
+  const ranks = COMPANIES[st.job]?.ranks ?? RANKS4;
+  const passed = st.right >= CAREER.interview.pass;
+  if (passed) {
+    ctx.db.run('UPDATE careers SET rank = MIN(3, rank + 1), interview = 0 WHERE guild_id = ? AND user_id = ? AND ticker = ?', g, ctx.user.id, st.job);
+    emit('work.review', { guildId: g, userId: ctx.user.id, ticker: st.job, score: 10, outcome: 'promoted', rank: st.tier });
+  } else ctx.db.run('UPDATE careers SET interview = 2 WHERE guild_id = ? AND user_id = ? AND ticker = ?', g, ctx.user.id, st.job);
+  return { update: { card: true, buttons: [], embeds: [embed('work', passed ? `${emoji('promoted')} Promoted to ${ranks[st.tier]}!` : 'Not this time', [
+    st.log.join('\n'), '',
+    passed ? `${st.right} of ${CAREER.interview.questions}. Welcome aboard, **${ranks[st.tier]}**. Pay multiplier: ${RANK_PAY[clampRank(st.tier)]}×. Tasks will be more demanding.${COMPANIES[st.job] && st.tier === CAREER.perkRank ? `\n🎁 Perk unlocked: ${PERKS[st.job]!.text.toLowerCase()}.` : ''}`
+      : `${st.right} of ${CAREER.interview.questions}. Work one more shift and you can interview again from \`${ctx.config.prefix}job\`.`
+  ])] } };
+}
+
+// ---------------------------------------------------------------- the hiring board
+
+/** Player companies taking staff: what the shifts are like, what they pay, and an Apply button beside each. */
+export function hiringBoard(ctx: Ctx, g: string): ReplyObject {
+  const open = ctx.db.all<Company>("SELECT * FROM companies WHERE status IN ('private', 'public') ORDER BY level DESC, price DESC LIMIT 8").map((c) => getCompany(ctx.db, c.ticker)!).filter(alive);
+  const s = sessions.create(ctx.db, { kind: 'hiring', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 10 * 60_000, now: ctx.now });
+  const mine = ctx.db.get<{ job: string | null }>('SELECT job FROM players WHERE guild_id = ? AND user_id = ?', g, ctx.user.id)?.job ?? null;
+  return { card: true, session: s.id,
+    embeds: [embed('work', '📋 Hiring board', [
+      open.length ? 'Player companies taking staff. Their owners earn from every shift you work.' : 'No player companies are hiring right now.',
+      `-# The big five are always hiring too: ${tickers()} (\`${ctx.config.prefix}apply <ticker>\`).`
+    ])],
+    list: open.map((c) => {
+      const f = c.flavor && FLAVORS[c.flavor] ? FLAVORS[c.flavor]!.name : 'Not picked';
+      return { text: `**${c.name}** (${c.ticker}) · ${c.status === 'public' ? 'public' : 'private'}, level ${c.level}\n-# Shifts: ${f} · ${employees(ctx.db, c.ticker)} on staff · a first shift pays about ${format(payFor(ctx.db, c.ticker, 0, Math.round(c.price * 100)))}`,
+        button: { label: mine === c.ticker ? 'Your job' : 'Apply', id: sessions.buttonId(s.id, `apply:${c.ticker}`), style: 'success' as const, disabled: mine === c.ticker || c.owner_id === ctx.user.id } };
+    }) };
+}
+export function onHiringButton(ctx: Ctx, s: sessions.Session<Record<string, never>>, value: string): SessionReply {
+  const [k, t] = value.split(':');
+  if (k !== 'apply' || !t) return {};
+  return { followUp: apply.run(ctx, { ticker: t }) as ReplyObject };
+}
+
+export const hiring: Command = {
+  name: 'hiring', aliases: ['hiringboard', 'openings', 'jobboard'],
+  description: 'The hiring board: player companies taking staff, with an Apply button for each',
+  system: 'work', guildOnly: true,
+  run(ctx) { const { guildId } = me(ctx); return hiringBoard(ctx, guildId); }
 };
 
 export function onStrikeButton(ctx: Ctx, s: sessions.Session<{ job: string; tier: number }>, value: string): SessionReply {

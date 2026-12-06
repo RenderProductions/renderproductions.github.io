@@ -1,4 +1,5 @@
 import { itemE } from '../discord/icons';
+import { eotwCount, shiftStreak } from '../work/career';
 import { emojiOr } from '../discord/emoji';
 import { keyFor } from '../city/powers';
 import { unlocked } from '../achievements/achievements';
@@ -64,14 +65,17 @@ export const profile: Command = {
     const cols = Object.keys(COLLECTIBLES).filter((id) => count(ctx.db, guildId, target, id) > 0);
     const st = getStyle(ctx.db, target);
     const name = target === ctx.user.id ? ctx.user.name : p.name ?? 'Player';
-    return { embeds: [{
+    const face = ctx.avatarOf?.(target);   // the card shows their avatar beside the name (An Update Sized Update)
+    const crowns = eotwCount(ctx.db, guildId, target), streak = shiftStreak(ctx.db, guildId, target, ctx.now);
+    return { card: true, embeds: [{
       color: styleColor(ctx.db, target, COLORS.social),
       title: `${name}${p.title ? ` · *${p.title}*` : ''}`,
       url: `${SITE}?id=${target}`,
+      ...(face ? { thumbnail: { url: face } } : {}),
       description: [
         `**Net worth:** ${format(netWorth(ctx.db, m, guildId, target))} · Polys ${format(balance(ctx.db, wallet(guildId, target)))}`,
         p.job ? `**Job:** ${rankName(p.job, career?.rank ?? 0)} at ${COMPANIES[p.job]?.name ?? p.job}` : '**Job:** none',
-        `**Shifts worked:** ${shifts} · **Best Rend-Sino hit:** ${format(best)}`,
+        `**Shifts worked:** ${shifts}${streak >= 2 ? ` · 🔥 ${streak}-day streak` : ''}${crowns ? ` · 🏅 Employee of the Week ×${crowns}` : ''} · **Best Rend-Sino hit:** ${format(best)}`,
         `**Achievements:** ${ach.length} of ${ACHIEVEMENTS.length}`,
         (() => { const k = keyFor(ctx.db, guildId, target); return k ? `${emojiOr('key_city', '🔑')} **Key to the City:** ${k.title}` : null; })(),
         cols.length ? `**Collectibles:** ${cols.map((c) => COLLECTIBLES[c]!.emoji).join(' ')}` : null,

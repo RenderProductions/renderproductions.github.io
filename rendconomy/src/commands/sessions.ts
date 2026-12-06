@@ -1,5 +1,9 @@
 // Who answers each kind of session: button presses, and typed answers where the kind takes them.
 import type { Session } from '../core/sessions';
+import { onSuggestButton } from './suggestions';
+import { onFoundFormButton } from './companies';
+import { onChartOrderButton } from './market';
+import { onGiftNoteButton } from './social';
 import * as shift from '../work/shift';
 import { onWipeButton } from './admin';
 import { onAchievementsButton } from './achievements';
@@ -11,7 +15,7 @@ import { onBrokerButton } from './schemes';
 import { onBus } from './extras';
 import { onHeistButton } from './heists';
 import { onHelpButton } from './general';
-import { onQuitButton, onStrikeButton } from './work';
+import { onHiringButton, onInterviewButton, onJobCardButton, onQuitButton, onStrikeButton } from './work';
 import { onRemindButton } from './remind';
 import type { Ctx, ReplyObject, SessionReply } from './types';
 
@@ -29,6 +33,14 @@ export interface SessionHandler {
 
 export const handlers: Record<string, SessionHandler> = {
   [shift.KIND]: { onButton: shift.onButton, onText: shift.onText },
+  [shift.LATE_KIND]: { onButton: shift.onLateButton as SessionHandler['onButton'] },
+  jobcard: { onButton: onJobCardButton as SessionHandler['onButton'] },
+  interview: { onButton: onInterviewButton as SessionHandler['onButton'] },
+  hiring: { onButton: onHiringButton as SessionHandler['onButton'] },
+  giftnote: { onButton: onGiftNoteButton as SessionHandler['onButton'] },
+  chartorder: { onButton: onChartOrderButton as SessionHandler['onButton'] },
+  foundform: { onButton: onFoundFormButton as SessionHandler['onButton'] },
+  suggest: { onButton: onSuggestButton as SessionHandler['onButton'] },
   oddjob: { onButton: onOddjobButton as SessionHandler['onButton'], onText: onOddjobText },
   quit: { onButton: onQuitButton },
   strike: { onButton: onStrikeButton },

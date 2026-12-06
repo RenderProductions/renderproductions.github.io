@@ -25,7 +25,7 @@ import { undergroundCommands } from './underground';
 import { approve, closecompany, company, exchange, found, invest, ipo, merge, payout, reject, review, salary, sellcompany, takeover, upgrade } from './companies';
 import { installCompanies } from '../companies/install';
 import { profile } from './profile';
-import { suggestions } from './suggestions';
+import { suggest as suggestCmd, suggestions } from './suggestions';
 import { remind } from './remind';
 import { mydata } from './mydata';
 import { bus, derby, dropin, gambling, installExtras, lottery, notFound, receipts } from './extras';
@@ -38,14 +38,14 @@ import { installCity } from '../city/install';
 import { installLoans } from '../loans/loans';
 import { cleartitle, discard, inventory, purchase, sellitem, shop, use } from './shop';
 import { gift, leaderboard, savings } from './social';
-import { apply, gig, job, quit, work } from './work';
+import { apply, gig, hiring, job, quit, work } from './work';
 import { beg } from './beg';
 import { wiki } from './wiki';
 import { support } from './support';
 import type { Command } from './types';
 
 export const commands: Command[] = [];
-commands.push(wiki, support, remind, mydata, daily, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, review, approve, reject, announce, makeHelp(() => commands));
+commands.push(wiki, support, remind, mydata, daily, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
 
 // Helpers: commands folded under a parent, to keep under Discord's 100 slash commands and keep families together.
 // r!company close runs r!closecompany (which still works); /company action:close does the same.

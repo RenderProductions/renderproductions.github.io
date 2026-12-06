@@ -35,6 +35,13 @@ export function previousDay(key: string): string {
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
+/** The Monday (Eastern) that starts the week an instant is in, as YYYY-MM-DD. */
+export function weekKey(at: number = Date.now()): string {
+  let k = dayKey(at);
+  for (let i = 0; i < 6 && new Date(k + 'T12:00:00Z').getUTCDay() !== 1; i++) k = previousDay(k);
+  return k;
+}
+
 /** The date after a YYYY-MM-DD date. */
 export function nextDay(key: string): string {
   const [y, m, d] = key.split('-').map(Number) as [number, number, number];

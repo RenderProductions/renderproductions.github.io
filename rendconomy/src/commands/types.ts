@@ -31,6 +31,8 @@ export interface Ctx {
   notes: string[];
   /** A big-digit line for the top of the reply's card, e.g. a casino win. */
   big?: string;
+  /** A player's avatar, from the live Discord client (when it knows them). */
+  avatarOf?: (id: string) => string | null;
   /** What someone typed into a form (a modal), by field id, when its submit is being handled. */
   form?: Record<string, string>;
   /** The bot's own user id, when known. */

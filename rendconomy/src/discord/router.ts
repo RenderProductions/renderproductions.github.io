@@ -24,7 +24,7 @@ import { COLORS } from './style';
 import { subscriptions, timerForCode } from '../reminders/reminders';
 import { withRunButtons } from '../commands/runbuttons';
 
-export interface Deps { db: Db; config: BotConfig; rng: Rng; ping?: () => number; botId?: () => string | undefined; onChat?: (ctx: Ctx, msg: Message) => Promise<void> }
+export interface Deps { db: Db; config: BotConfig; rng: Rng; ping?: () => number; botId?: () => string | undefined; avatarOf?: (id: string) => string | null; onChat?: (ctx: Ctx, msg: Message) => Promise<void> }
 
 const errorReply = (e: unknown, where: string): ReplyObject => {
   if (isGameError(e)) return { embeds: [{ color: COLORS.error, description: e.message }], ephemeral: true };
@@ -241,7 +241,8 @@ function ctxFor(deps: Deps, guildId: string | null, channelId: string | null, us
     isOwner,
     notes: [],
     ping: deps.ping?.(),
-    botId: deps.botId?.()
+    botId: deps.botId?.(),
+    avatarOf: deps.avatarOf
   };
 }
 

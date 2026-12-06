@@ -816,5 +816,15 @@ export const MIGRATIONS: readonly string[] = [
 
   /* v31: the kind of shifts a player company's staff work (An Update Sized Update). */ `
   ALTER TABLE companies ADD COLUMN flavor TEXT;
+  `,
+
+  /* v32: careers grow up (An Update Sized Update): shift streaks, promotion interviews, Employee of the Week, gift notes. */ `
+  ALTER TABLE players ADD COLUMN shift_day TEXT;
+  ALTER TABLE players ADD COLUMN shift_streak INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE careers ADD COLUMN interview INTEGER NOT NULL DEFAULT 0;   -- 1: earned an interview for the next rank; 2: failed one, retry after a shift
+  CREATE TABLE work_week (guild_id TEXT NOT NULL, week TEXT NOT NULL, ticker TEXT NOT NULL, user_id TEXT NOT NULL, shifts INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, week, ticker, user_id));
+  CREATE TABLE eotw (guild_id TEXT NOT NULL, week TEXT NOT NULL, ticker TEXT NOT NULL, user_id TEXT NOT NULL, shifts INTEGER NOT NULL, paid INTEGER NOT NULL,
+    PRIMARY KEY (guild_id, week, ticker));
   `
 ];

@@ -1,4 +1,5 @@
 import { line } from '../discord/flavor';
+import { profile } from './profile';
 import { nameOf, receipt } from '../social/receipts';
 import { economy } from '../config';
 import { player as ensurePlayer } from '../core/economy';
@@ -14,6 +15,8 @@ import { SAVINGS, close, collect, deposit, interestOf, list } from '../social/sa
 import { netWorth } from '../social/worth';
 import { awardHere } from '../achievements/achievements';
 import { charges, useEffect } from '../shop/inventory';
+import { hasPerk } from '../work/career';
+import { addInbox } from './../social/inbox';
 import { activeLoans, overdue, toddDebt } from '../loans/loans';
 import { guildOf, me } from './shared';
 import type { Button, Command, Ctx, ReplyObject, SessionReply } from './types';
@@ -53,7 +56,8 @@ export const gift: Command = {
     const sent = giftedToday(ctx, guildId);
     if (sent + cents > GIFT.perDay) throw new GameError('gift.limit', `The daily gift limit is ${format(GIFT.perDay)}. Remaining today: ${format(Math.max(0, GIFT.perDay - sent))}.`);
     const wrapped = charges(ctx.db, guildId, ctx.user.id, 'wrap') > 0;
-    const fee = wrapped ? 0 : Math.max(1, Math.round(cents * GIFT.fee));
+    const half = hasPerk(ctx.db, guildId, ctx.user.id, 'RRM');   // a Render Room perk: half the fee
+    const fee = wrapped ? 0 : Math.max(1, Math.round(cents * GIFT.fee * (half ? 0.5 : 1)));
     if (balance(ctx.db, from) < cents + fee) throw new GameError('funds.short', `A gift of ${format(cents)} costs ${format(cents + fee)} including the ${GIFT.fee * 100}% fee. The balance is ${format(balance(ctx.db, from))}.`);
     const note = String(args.note ?? '').trim().slice(0, 200);
     ctx.db.tx(() => {
@@ -67,12 +71,26 @@ export const gift: Command = {
     receipt(ctx.db, guildId, to, `Gift from ${ctx.user.name}`, [['Received', format(cents), '+'], note ? ['Note', note] : null, ['Balance', format(balance(ctx.db, wallet(guildId, to)))]]);
     return { embeds: [embed('social', '🎁 Gift sent', [
       `<@${to}> received **${format(cents)}**. *${line(ctx.rng, 'gift')}*`,
-      wrapped ? 'Gift Wrap: no fee.' : `Fee: ${format(fee)}`,
+      wrapped ? 'Gift Wrap: no fee.' : `Fee: ${format(fee)}${half ? ' (half, a Render Room perk)' : ''}`,
       note && `Note: ${note}`,
       `Balance: ${format(balance(ctx.db, from))}`
-    ])] };
+    ])], ...(note ? {} : (() => {   // no note? a button to write one, sent to their inbox
+      const s = sessions.create(ctx.db, { kind: 'giftnote', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { to, cents }, ttlMs: 10 * 60_000, now: ctx.now });
+      return { session: s.id, buttons: [[{ label: 'Add a note', emoji: '✉️', id: sessions.buttonId(s.id, 'open'), style: 'secondary' as const }]] };
+    })()) };
   }
 };
+
+/** "Add a note" under a sent gift: a form, then the note goes to their inbox. */
+export function onGiftNoteButton(ctx: Ctx, s: sessions.Session<{ to: string; cents: number }>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: 'Only the sender can add a note.' };
+  if (value === 'open') return { modal: { id: sessions.buttonId(s.id, 'save'), title: 'A note with your gift', fields: [{ id: 'note', label: 'Your note', style: 'paragraph', placeholder: 'Happy birthday! Don\'t spend it all on BSTG.', max: 200 }] } };
+  const note = String(ctx.form?.note ?? '').replace(/<[@#&!]?[\w:]*>|@everyone|@here/gi, '').trim().slice(0, 200);
+  if (!note) return { notice: 'The note was empty.' };
+  sessions.end(ctx.db, s.id);
+  addInbox(ctx.db, s.state.to, s.guild_id, `✉️ A note from ${ctx.user.name}`, `With the ${format(s.state.cents)} they sent you: "${note}"`, ctx.now);
+  return { update: { buttons: [] }, followUp: { content: `✉️ Your note is on its way to <@${s.state.to}>'s inbox:\n> ${note}`, ephemeral: true } };
+}
 
 // ---------------------------------------------------------------- leaderboard
 
@@ -99,13 +117,18 @@ function boardView(ctx: Ctx, guildId: string, board: Board, sessionId: string): 
   const b = BOARDS[board];
   const ranked = scores(ctx, guildId, board).sort((x, y) => y.v - x.v);
   const lines = ranked.slice(0, 10).map((r, i) => `\`${String(i + 1).padStart(2, ' ')}.\` ${r.id === ctx.user.id ? `**${r.name} (you)**` : r.name} · ${b.show(r.v)}`);
+  // the top 8 sit beside a Profile button each (a card holds 40 parts); 9 and 10 are plain lines under them
+  const top = ranked.slice(0, 8);
   const mine = ranked.findIndex((r) => r.id === ctx.user.id);
   const buttons: Button[][] = [(Object.keys(BOARDS) as Board[]).map((k) => ({ label: BOARDS[k].label, id: sessions.buttonId(sessionId, k), style: k === board ? 'primary' : 'secondary' }))];
   return {
+    card: true,
     embeds: [embed('social', `Leaderboard: ${b.label}`, [
-      ...(lines.length ? lines : ['No players yet.']),
-      mine >= 10 ? `\nYour position: #${mine + 1} of ${ranked.length} · ${b.show(ranked[mine]!.v)}` : null
+      lines.length ? null : 'No players yet.'
     ])],
+    list: [...top.map((r, i) => ({ text: lines[i]!, button: { label: 'Profile', id: sessions.buttonId(sessionId, `who:${r.id}`), style: 'secondary' as const } })),
+      ...lines.slice(8).map((text) => ({ text })),
+      ...(mine >= 10 ? [{ text: `-# Your position: #${mine + 1} of ${ranked.length} · ${b.show(ranked[mine]!.v)}` }] : [])],
     buttons, session: sessionId
   };
 }
@@ -130,6 +153,7 @@ export const leaderboard: Command = {
 
 export function onLeaderboardButton(ctx: Ctx, s: sessions.Session, value: string): SessionReply {
   if (ctx.user.id !== s.user_id) return { notice: `Use \`${ctx.config.prefix}leaderboard\` to open your own.` };
+  if (value.startsWith('who:')) return { followUp: { ...(profile.run(ctx, { action: `<@${value.slice(4)}>` }) as ReplyObject), ephemeral: true } };   // a peek at their profile, just for you
   if (!(value in BOARDS)) return {};
   const { session: _s, ...view } = boardView(ctx, s.guild_id!, value as Board, s.id);
   return { update: view };

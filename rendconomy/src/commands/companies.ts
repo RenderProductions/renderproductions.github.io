@@ -14,7 +14,8 @@ import { FLAVORS, PROFILE, setBlurb, setColor, setFlavor } from '../companies/co
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
 import { withRunButtons } from './runbuttons';
 import { MAX_RATE, setDividend } from '../companies/dividends';
-import type { Command, Ctx, ReplyObject } from './types';
+import type { Command, Ctx, ReplyObject, SessionReply } from './types';
+import * as sessions from '../core/sessions';
 
 const canApprove = (ctx: Ctx) => ctx.isOwner || (!!ctx.config.homeGuildId && ctx.guildId === ctx.config.homeGuildId && ctx.isMod);
 function mine(ctx: Ctx) {
@@ -79,14 +80,31 @@ function profile(ctx: Ctx, word: string, rest: string): ReplyObject {
 
 export const found: Command = {
   name: 'found', aliases: ['startup'], description: `Found a player company (${'⬡2,500'}; approved by moderators)`, system: 'market', guildOnly: true,
-  options: [{ name: 'ticker', type: 'string', description: '2 to 5 letters, e.g. MEOW', required: true }, { name: 'name', type: 'string', description: 'The company name', required: true }],
+  options: [{ name: 'ticker', type: 'string', description: '2 to 5 letters, e.g. MEOW (or leave both blank for a form)' }, { name: 'name', type: 'string', description: 'The company name' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
+    if (!String(args.ticker ?? '').trim() || !String(args.name ?? '').trim()) {   // nothing typed: a button that opens a form
+      const s = sessions.create(ctx.db, { kind: 'foundform', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 15 * 60_000, now: ctx.now });
+      return { card: true, session: s.id, embeds: [embed('market', 'Start a company', [
+        `Founding costs **${format(LEVELS[0]!.cost)}**, which goes into its treasury. A moderator approves the name; if it's rejected, you get it all back.`,
+        `-# Or type it: \`${ctx.config.prefix}found MEOW Cat Corp\``])],
+        buttons: [[{ label: 'Start a company…', emoji: emoji('stonks'), id: sessions.buttonId(s.id, 'open'), style: 'success' }]] };
+    }
     const c = foundCo(ctx.db, guildId, ctx.user.id, ctx.user.name, String(args.ticker ?? '').trim().toUpperCase(), cleanName(String(args.name ?? '')), TICKERS, ctx.now);
     emit('mod.action', { guildId, modId: ctx.user.id, action: `company founded: ${c.ticker} (${c.name}), awaiting approval` });
     return { embeds: [embed('market', `Founded: ${c.name} (${c.ticker})`, [`${format(LEVELS[0]!.cost)} is in the treasury. The company is awaiting approval; if the name is rejected, it is refunded in full.`])] };
   }
 };
+
+export function onFoundFormButton(ctx: Ctx, s: sessions.Session<Record<string, never>>, value: string): SessionReply {
+  if (ctx.user.id !== s.user_id) return { notice: `Start your own with \`${ctx.config.prefix}found\`.` };
+  if (value === 'open') return { modal: { id: sessions.buttonId(s.id, 'save'), title: 'Start a company', fields: [
+    { id: 'ticker', label: 'Ticker (2 to 5 letters)', placeholder: 'MEOW', min: 2, max: 5 },
+    { id: 'name', label: 'Company name', placeholder: 'Cat Corp', max: 40 }] } };
+  const r = found.run(ctx, { ticker: ctx.form?.ticker ?? '', name: ctx.form?.name ?? '' }) as ReplyObject;
+  sessions.end(ctx.db, s.id);
+  return { update: { buttons: [] }, followUp: r };
+}
 
 export const company: Command = {
   name: 'company', aliases: ['co'], description: 'A player company (yours if blank), or: found, invest, upgrade, ipo, close, sell, staff, hire…', system: 'market',
