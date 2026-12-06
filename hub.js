@@ -185,7 +185,7 @@
   function home() {
     var y = document.querySelector('.rp-lights') ? 40 : 16;
     if (bar) {   // under the top bar, not on top of it
-      var tb = document.querySelector('.nav:not(.nav-keep), .topbar');
+      var tb = document.querySelector('.nav:not(.nav-keep), .topbar, #rp-bar');
       if (tb) y = Math.max(y, tb.getBoundingClientRect().bottom + 8);
     }
     place(window.innerWidth - hub.offsetWidth - 16, y);
