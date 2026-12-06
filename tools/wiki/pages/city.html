@@ -1,4 +1,4 @@
-<!--{"title": "The City", "section": "Systems", "icon": "property", "summary": "Building on your server's 8×8 map: the twelve buildings, levels, neighbors, tax, freight and train robberies, landmarks, squatters, bids and condemnation.", "prev": "farming", "next": "city-hall", "also": ["farming", "underground", "heists"], "meta": "Added in Oh My God, 2 in 1!", "command": "r!property"}-->
+<!--{"title": "The City", "section": "Systems", "icon": "property", "summary": "Building on your server's 8×8 map: the thirteen buildings, levels, neighbors, tax, freight and train robberies, landmarks, squatters, bids and condemnation.", "prev": "farming", "next": "city-hall", "also": ["farming", "underground", "heists"], "meta": "Added in Oh My God, 2 in 1!", "command": "r!property"}-->
 <div class="lede">
 <p>Every server has one map: an 8×8 grid of open land, A1 to H8. Anyone can claim a tile and build on it. Buildings pay rent every day, cost upkeep, wear down, and change the tiles around them. Nobody is capped, but property tax climbs with every building you own, rivals can bid to buy you out, and a place you neglect gets squatters before it falls apart.</p>
 <div class="glance"><div class="lbl">At a glance</div>
@@ -58,6 +58,9 @@
 
 <h2 id="leases">Leasing buildings</h2>
 <p>Own a Shack, Mansion, Lighthouse, Station, Barn, Bank or Warehouse and not using its perk? List it: <code>r!property lease C4 100</code> asks ⬡100 a day (up to 3× its rent). <code>r!property leases</code> shows what's for rent, and the Rent button pays for 1 to 7 days up front, straight to the owner. While it's rented the tenant gets the building's perk and the owner doesn't; the owner still keeps its rent. A tenant can extend, but never more than 7 days ahead. <code>r!property lease C4 off</code> stops new rentals.</p>
+
+<h2 id="casino">The Casino</h2>
+<p>Each server has room for one <strong>Casino</strong> (⬡250,000, a day to build, ⬡1,500 a day upkeep, no rent). Its owner is the house: they take 0.5% of every bet anyone else places at the Rend-Sino in the server (1% at level 2, 1.5% at level 3), paid by the Reserve, plus the house cut of the weekend tournament. Their own bets don't count. Building it unlocks <strong>The House Always Wins</strong>.</p>
 
 <h2 id="freight">Freight and train robberies</h2>
 <p>Own a finished Station and you can ship your whole crop basket and your Goods by train, once every <span data-v="city.freight.gapHours" data-f="raw">6</span> hours: crops at <span data-v="city.freight.bonus" data-f="pct">15%</span> over market, Goods at <span data-v="city.freight.goods">⬡30</span> a crate. The train takes half an hour. While it's on the rails, any crew can rob it with <code>r!heist train</code> and take up to half of what it carries.</p>

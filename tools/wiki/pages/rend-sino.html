@@ -29,6 +29,22 @@
 <h2 id="table">The blackjack table</h2>
 <p><code>r!table 100</code> opens a table in the channel. Up to five players press <strong>Sit down</strong>, the host presses <strong>Deal</strong>, and everyone pays the stake. Hands are played in turn with Hit, Stand and Double; each player has 45 seconds before TODD stands for them. Then TODD plays his hand and every seat is paid like solo blackjack. Win at a table of three or more for <strong>House Party</strong>.</p>
 
+<h2 id="side-bets">Side bets and inside bets</h2>
+<p><strong>Blackjack side bets</strong> settle the moment the cards are dealt, each up to your main bet: <code>r!blackjack 100 pairs 20</code>, <code>21+3 20</code> or <code>both 20</code>.</p>
+<ul>
+<li><strong>Perfect Pairs</strong> (your first two cards): a mixed pair pays 6:1, a same-color pair 12:1, a same-suit pair 25:1.</li>
+<li><strong>21+3</strong> (your two cards and TODD's up card as a poker hand): flush 5:1, straight 10:1, three of a kind 30:1, straight flush 40:1, suited three of a kind 100:1.</li>
+<li><strong>Insurance</strong>: when TODD shows an ace, the Insurance button bets half your stake that he has blackjack. It pays 2:1.</li>
+</ul>
+<p><strong>Roulette inside bets</strong>: a <strong>split</strong> (two numbers side by side on the table, or 0 with 1, 2 or 3) pays 18x, a <strong>street</strong> (a row of three) 12x, and a <strong>corner</strong> (four in a square) 9x. <code>r!roulette 50 split 17 18</code>, <code>street 4</code>, <code>corner 1</code> (1, 2, 4 and 5).</p>
+
+<h2 id="poker">Poker night</h2>
+<p><code>r!poker 1000</code> opens a <strong>Texas Hold'em</strong> table in the channel for 2 to 6 players. Sitting down buys you in: the buy-in comes out of your wallet as chips, and the blinds are 1% and 2% of it. The host deals; everyone gets two cards (press <strong>My cards</strong> to see yours: nobody else can), and the betting goes around with Fold, Check or Call, Bet or Raise, Pot and All in. Take longer than 45 seconds and TODD checks or folds for you. All-ins make side pots, and ties split.</p>
+<p>The house takes a 5% rake from every pot that sees the flop (at most three big blinds a hand); it counts toward VIP, the jackpot and the tournament like any bet. Between hands you can top up, cash out and leave, or join. When the table closes, or everyone wanders off, every seat's chips go back to their wallets. Make everyone fold to your bet on the river for <strong>Poker Face</strong>.</p>
+
+<h2 id="tournament">The weekend tournament</h2>
+<p>Every weekend, from Friday until Sunday at 9 PM Eastern (while the mayor's election votes), the server runs a tournament: <code>r!tournament</code>, then <strong>Join</strong> for ⬡500. Your score is your <strong>net result</strong> at the Rend-Sino over the weekend: everything that came back minus everything you bet, poker included. It takes ⬡2,500 in bets to place. The top three split the pool 60% / 30% / 10%, after a 10% house cut (to the Casino's owner, if the server has one). If nobody places, everyone gets their entry back. Win it for <strong>Champion</strong>.</p>
+
 <h2 id="happy-hour">Happy Hour</h2>
 <p>A <a href="/wiki/events/">world event</a> that comes around now and then: the jackpot grows three times as fast, VIPs get a second free spin, and TODD looks the other way on hot streaks.</p>
 
