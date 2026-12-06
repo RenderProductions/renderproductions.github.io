@@ -390,8 +390,8 @@
    "options": [
     {
      "name": "candidate",
-     "description": "Who you're voting for",
-     "required": true
+     "description": "Who you're voting for (blank shows the race)",
+     "required": false
     }
    ]
   },

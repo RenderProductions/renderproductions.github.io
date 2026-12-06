@@ -42,6 +42,7 @@ import { runInRequest } from './core/request';
 import { importOnStartup, oldDbFile } from './achievements/import';
 import { runFixes } from './fixes';
 import { addInbox } from './social/inbox';
+import { catchUpCompletions } from './achievements/achievements';
 import { startWikiBadges } from './site/wikirole';
 import { startCommunityPages } from './site/wikivote';
 import { setOwners } from './profile/staff';
@@ -199,6 +200,17 @@ async function main(): Promise<void> {
       const content = `${text}\n-# ${server ? `${server} · ` : ''}Turn these off with ${config.prefix}receipts off`;
       c.users.fetch(userId).then((u) => u.send({ content, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     });
+    // Category completions anyone is owed (finished before the check counted it): award them, and DM what they got
+    try {
+      const owed = db.tx(() => catchUpCompletions(db, Date.now()));
+      for (const o of owed) {
+        const server = o.guildId ? c.guilds.cache.get(o.guildId)?.name : null;
+        const text = `🏆 **You'd already finished ${o.lines.length === 1 ? 'a category' : `${o.lines.length} categories`}, so here's what you were owed.**\n\n${o.lines.join('\n\n')}${server ? `\n-# ${server}` : ''}`;
+        addInbox(db, o.userId, o.guildId, 'Achievements', text.replace(/<a?:\w+:\d+>\s*/g, ''));
+        c.users.fetch(o.userId).then((u) => u.send({ content: text.slice(0, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+      }
+      if (owed.length) console.log(`[${config.name}] completions caught up for ${owed.length} players`);
+    } catch (e) { console.error('[completions]', e); }
     setLotteryAnnouncer((guildId, ...texts) => {
       const chId = db.meta(`lottery.channel:${guildId}`);
       if (!chId) return;

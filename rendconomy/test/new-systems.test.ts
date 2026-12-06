@@ -233,3 +233,19 @@ test('sweep fixes: anyone already past 50 achievements gets the Holographic pain
   award(db, G, A, ids[51]!, noon);
   assert.ok(ownsPaint(db, A, 'holo'));
 });
+
+test('completions: secret achievements don\'t count, and anyone already owed one gets it (with what it pays)', () => {
+  const { db } = setup();
+  const { catchUpCompletions, completionNeeds } = require('../src/achievements/achievements');
+  const needs: string[] = completionNeeds('fishing');
+  assert.ok(!needs.includes('one_that_got_away'), 'the secret one isn\'t needed');
+  // finished Fishing before the check counted it
+  for (const id of needs) db.run('INSERT INTO achievements (user_id, id, guild_id, unlocked_at) VALUES (?, ?, ?, ?)', A, id, G, noon);
+  const owed = catchUpCompletions(db, noon);
+  assert.equal(owed.length, 1);
+  assert.equal(owed[0].userId, A);
+  assert.equal(owed[0].guildId, G);
+  assert.match(owed[0].lines.join('\n'), /Fishing: Complete[\s\S]*Master Angler/);
+  assert.ok(db.get("SELECT 1 FROM achievements WHERE user_id = ? AND id = 'complete_fishing'", A));
+  assert.equal(catchUpCompletions(db, noon).length, 0, 'only once');
+});

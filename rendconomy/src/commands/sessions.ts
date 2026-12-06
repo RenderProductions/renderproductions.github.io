@@ -24,7 +24,7 @@ import { onRemindButton } from './remind';
 import type { Ctx, ReplyObject, SessionReply } from './types';
 
 import { onOddjobButton, onOddjobText } from './connections';
-import { onFileButton } from './city';
+import { onFileButton, onRaceButton } from './city';
 import { RUN_KIND, onRunButton } from './runbuttons';
 import { onWholesaleButton } from './property';
 import { onReelButton, onFihButton } from './fishing';
@@ -43,6 +43,7 @@ export const handlers: Record<string, SessionHandler> = {
   hiring: { onButton: onHiringButton as SessionHandler['onButton'] },
   giftnote: { onButton: onGiftNoteButton as SessionHandler['onButton'] },
   '8ball': { onButton: onEightBallButton as SessionHandler['onButton'] },
+  race: { onButton: onRaceButton as SessionHandler['onButton'] },
   chartorder: { onButton: onChartOrderButton as SessionHandler['onButton'] },
   foundform: { onButton: onFoundFormButton as SessionHandler['onButton'] },
   suggest: { onButton: onSuggestButton as SessionHandler['onButton'] },

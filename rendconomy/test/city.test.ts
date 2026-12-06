@@ -10,7 +10,7 @@ import { audit, balance, transfer, wallet, RESERVE } from '../src/core/ledger';
 import { polygons } from '../src/core/money';
 import { seededRng } from '../src/core/rng';
 import { DAY, HOUR } from '../src/core/time';
-import { execute } from '../src/discord/router';
+import { execute, press } from '../src/discord/router';
 import { tick } from '../src/market/market';
 import { getCompany, treasury, treasuryId } from '../src/companies/companies';
 import { cityAccount, closesAt, phaseOf, weekOf, workBonus } from '../src/city/state';
@@ -62,7 +62,7 @@ test('running, voting, the count, and the mayor taking office', async () => {
   await run('vote', { candidate: A }, B);
   assert.match(text(await run('vote', { candidate: B }, B)), /changed your vote/);
   await run('vote', { candidate: A });
-  assert.match(text(await run('mayor', { action: 'race' })), /<@111111111111111111> · \*\*2\*\* votes[\s\S]*A Polygon in every pot/);
+  assert.match(text(await run('mayor', { action: 'race' })), /<@111111111111111111>\*\* · \*\*2\*\* votes\n\*"A Polygon in every pot"/);
   assert.match(text(await run('mayor', { action: 'tax', details: 'shop 5' })), /no mayor this week/);
   s.at(eastern('2026-11-22T21:01', -5));
   assert.match(text(await run('mayor')), /Mayor:\*\* <@111111111111111111> \(2 of 3 votes\)/);
@@ -199,4 +199,29 @@ test('NPC workers: hire, earn, moods, strikes and quitting', async () => {
   assert.ok(db.get("SELECT 1 FROM inbox WHERE user_id = ? AND title LIKE '% quit'", A), `${w!.name} told the owner why`);
   assert.equal(WORKERS.cap[0], 2);
   assert.ok(audit(db).ok);
+});
+
+test('the race card: run from a form, vote and withdraw with buttons, anyone can use it', async () => {
+  const s = setup();
+  const { run } = s;
+  await veterans(s, A, B);
+  const ctxOf = (u: string): Ctx => ({ db: s.db, config: botConfig(), rng: seededRng(1), now: s.now(), guildId: G, channelId: 'c', user: { id: u, name: u }, isOwner: false, isMod: false, notes: [] });
+  const card = await run('mayor', { action: 'race' });
+  assert.ok(card.card);
+  const btn = (r: ReplyObject, label: string) => r.buttons!.flat().find((b) => b.label === label)!;
+  const form = press(ctxOf(A), btn(card, 'Run for mayor').id).modal!;
+  const c = ctxOf(A); c.form = { slogan: 'Fih for all' };
+  const after = press(c, form.id).update!;
+  assert.match(text(after), /<@111111111111111111> is running for mayor: \*"Fih for all"\*/);
+  assert.equal(after.list!.length, 1);
+  assert.ok(after.list![0]!.button!.disabled, 'no voting until Friday');
+  s.at(eastern('2026-11-20T12:00', -5));
+  const friday = await run('vote', {}, B);   // r!vote on its own shows the race
+  const voted = press(ctxOf(B), friday.list![0]!.button!.id);
+  assert.match(voted.notice!, /You voted for <@111111111111111111>/);
+  assert.match(voted.update!.list![0]!.text, /\*\*1\*\* vote\b/);
+  const out = press(ctxOf(A), btn(friday, 'Withdraw from the race').id);
+  assert.match(text(out.update), /withdrew/);
+  assert.equal(out.update!.list!.length, 0);
+  assert.match(press(ctxOf(C), btn(friday, 'Withdraw from the race').id).notice!, /./, 'not running: a message, not a crash');
 });

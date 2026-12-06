@@ -14,7 +14,7 @@ import { wallet } from '../core/ledger';
 import { format, type Cents } from '../core/money';
 import { currentRequest } from '../core/request';
 import { dayKey } from '../core/time';
-import { ACHIEVEMENTS, BY_ID, NO_COMPLETION, RARITY } from './list';
+import { ACHIEVEMENTS, BY_ID, CATEGORIES, NO_COMPLETION, RARITY, type Category } from './list';
 
 /** Server bonuses on achievement rewards (the museum's Full Collection). */
 let awardBoost: (db: Db, guildId: string) => number = () => 1;
@@ -60,7 +60,7 @@ export function award(db: Db, guildId: string | null, userId: string, id: string
   // every achievement in a category: its completion achievement
   const done = `complete_${a.cat}`;
   if (BY_ID[done] && !NO_COMPLETION.includes(a.cat)) {
-    const ids = ACHIEVEMENTS.filter((x) => x.cat === a.cat).map((x) => x.id);
+    const ids = completionNeeds(a.cat);
     const n = db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM achievements WHERE user_id = ? AND id IN (${ids.map(() => '?').join(',')})`, userId, ...ids)!.n;
     if (n >= ids.length) {
       const more = award(db, guildId, userId, done, now);
@@ -68,6 +68,33 @@ export function award(db: Db, guildId: string | null, userId: string, id: string
     }
   }
   return line;
+}
+
+/** What a category's completion achievement asks for: every achievement in it except the secret ones (they're
+ *  hidden, and some, like Impeached, nobody should have to go after). */
+export const completionNeeds = (cat: Category): string[] => ACHIEVEMENTS.filter((x) => x.cat === cat && !x.secret).map((x) => x.id);
+
+/**
+ * Completion achievements anyone is owed: they finished a category before the completion check counted it (it used
+ * to need the secret ones too, and it only looked when something new in the category unlocked). Runs at startup;
+ * awards them in the server of their latest achievement in that category, and says what each player got.
+ */
+export function catchUpCompletions(db: Db, now = Date.now()): { userId: string; guildId: string | null; lines: string[] }[] {
+  const out = new Map<string, { userId: string; guildId: string | null; lines: string[] }>();
+  const cats = (Object.keys(CATEGORIES) as Category[]).filter((c) => BY_ID[`complete_${c}`] && !NO_COMPLETION.includes(c));
+  for (const { user_id: u } of db.all<{ user_id: string }>('SELECT DISTINCT user_id FROM achievements')) {
+    for (const cat of cats) {
+      const have = new Set(db.all<{ id: string }>('SELECT id FROM achievements WHERE user_id = ?', u).map((r) => r.id));
+      const needs = completionNeeds(cat);
+      if (have.has(`complete_${cat}`) || !needs.every((id) => have.has(id))) continue;
+      const g = db.get<{ guild_id: string | null }>(`SELECT guild_id FROM achievements WHERE user_id = ? AND guild_id IS NOT NULL AND id IN (${needs.map(() => '?').join(',')}) ORDER BY unlocked_at DESC LIMIT 1`, u, ...needs)?.guild_id ?? null;
+      const line = award(db, g, u, `complete_${cat}`, now);
+      if (!line) continue;
+      const e = out.get(u) ?? { userId: u, guildId: g, lines: [] };
+      e.lines.push(line); out.set(u, e);
+    }
+  }
+  return [...out.values()];
 }
 
 /** Awards in the current request (the usual case: something the player just did). */

@@ -142,6 +142,66 @@ export function onFileButton(ctx: Ctx, s: sessions.Session<FileState>, value: st
   return { update: v };
 }
 
+// ---------------------------------------------------------------- the race, as a card (like the shops)
+/** Every candidate with their votes, their slogan and a Vote button; Run and Withdraw underneath. Anyone can use it. */
+export function raceView(ctx: Ctx, g: string, line?: string, sessionId?: string): ReplyObject {
+  const { week, phase } = phaseOf(ctx.now);
+  const cs = candidatesOf(ctx.db, g, week);
+  const voting = phase === 'voting';
+  const sid = sessionId ?? sessions.create(ctx.db, { kind: 'race', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 60 * 60_000, now: ctx.now }).id;
+  const head = [
+    ...(line ? [line, ''] : []),
+    voting ? `**Voting is open** until ${discordTime(closesAt(week))}. Pick someone below; you can change your vote until then.`
+      : `**Nominations are open** until ${discordTime(votingOpensAt(week))}. Voting runs from then until ${discordTime(closesAt(week))}.`
+  ];
+  if (!cs.length) head.push('', 'Nobody is running yet.');
+  head.push('', `-# Candidates need ${CITY.run.activeDays} active days in the last 7 and an account ${CITY.run.accountAgeMs / 86_400_000}+ days old. Two terms in a row, then sit one out.`);
+  return {
+    card: true,
+    embeds: [embed('property', `${emojiOr('ballot', '🗳️')} The race for mayor`, head)],
+    list: cs.map((c, i) => ({
+      text: `**${i + 1}. <@${c.user_id}>**${voting ? ` · **${c.votes}** vote${c.votes === 1 ? '' : 's'}` : ''}${c.slogan ? `\n*"${c.slogan}"*` : ''}`,
+      button: { label: 'Vote', emoji: '🗳️', id: sessions.buttonId(sid, `vote:${c.user_id}`), style: 'primary' as const, disabled: !voting }
+    })),
+    buttons: [[
+      ...(!voting ? [{ label: 'Run for mayor', emoji: '📝', id: sessions.buttonId(sid, 'run'), style: 'success' as const }] : []),
+      { label: 'Withdraw from the race', emoji: '🚪', id: sessions.buttonId(sid, 'withdraw'), style: 'danger' as const, disabled: !cs.length },
+      { label: 'Can I run?', emoji: '❔', id: sessions.buttonId(sid, 'eligible'), style: 'secondary' as const },
+      { label: 'Refresh', id: sessions.buttonId(sid, 'refresh'), style: 'secondary' as const }
+    ]],
+    session: sid
+  };
+}
+
+/** Anyone can press: Vote votes as them, Withdraw takes them out, Run asks for a slogan. */
+export function onRaceButton(ctx: Ctx, s: sessions.Session<Record<string, never>>, value: string): SessionReply {
+  const g = s.guild_id!;
+  const [k, who] = value.split(':');
+  const fresh = (line?: string): SessionReply => { const { session: _s, ...v } = raceView(ctx, g, line, s.id); return { update: v }; };
+  if (k === 'refresh') return fresh();
+  if (k === 'eligible') return { notice: cannotRun(ctx.db, g, ctx.user.id, ctx.now) ?? 'Yes, you can run. Press Run for mayor while nominations are open.' };
+  if (k === 'run') return { modal: { id: sessions.buttonId(s.id, 'runsave'), title: 'Run for mayor', fields: [{ id: 'slogan', label: 'Your slogan (optional)', placeholder: 'A Coffee in every cup', required: false, max: CITY.run.sloganMax }] } };
+  try {
+    return ctx.db.tx(() => {
+      if (k === 'vote' && who) {
+        const r = castVote(ctx.db, g, ctx.user.id, who, ctx.now);
+        award(ctx.db, g, ctx.user.id, 'i_voted', ctx.now);
+        return { ...fresh(), notice: `${r.changed ? 'You changed your vote to' : 'You voted for'} <@${who}>. You can change it until ${discordTime(closesAt(r.week))}.` };
+      }
+      if (k === 'withdraw') {
+        withdraw(ctx.db, g, ctx.user.id, ctx.now);
+        return fresh(`🚪 <@${ctx.user.id}> withdrew from the race.`);
+      }
+      if (k === 'runsave') {
+        const slogan = (ctx.form?.slogan ?? '').trim();
+        runFor(ctx.db, g, ctx.user.id, slogan || null, ctx.now);
+        return fresh(`📝 <@${ctx.user.id}> is running for mayor${slogan ? `: *"${slogan.slice(0, CITY.run.sloganMax)}"*` : ''}.`);
+      }
+      return {};
+    });
+  } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; }
+}
+
 export const mayorCmd: Command = {
   name: 'mayor', aliases: ['cityhall', 'townhall'], description: 'City Hall: the mayor, the election, and the mayor\'s powers', system: 'property', guildOnly: true,
   options: [
@@ -159,7 +219,10 @@ export const mayorCmd: Command = {
     const after = (n: number) => words.slice(n).join(' ');
     return ctx.db.tx(() => {
       switch (action) {
-        case '': case 'status': case 'hall': return overview(ctx, g);
+        case '': case 'status': case 'hall': {
+          const o = overview(ctx, g), r = raceView(ctx, g);
+          return { ...o, session: r.session, buttons: [[{ label: phaseOf(ctx.now).phase === 'voting' ? 'Vote' : 'See the race', emoji: '🗳️', id: sessions.buttonId(r.session!, 'refresh'), style: 'primary' }]] };
+        }
         case 'help': case 'powers': return hall(ctx, 'The mayor\'s powers', HELP(P));
         case 'file': case 'files': {
           const t = (words[0] ?? '').toUpperCase();
@@ -168,16 +231,7 @@ export const mayorCmd: Command = {
           return companyFileView(ctx, g, t, 0);
         }
         case 'log': case 'record': return hall(ctx, 'The public record', recentLog(ctx.db, g, 20).map((r) => `${discordTime(r.at, 'R')} · ${r.detail}${r.cents ? ` (${format(r.cents)})` : ''}`).concat(recentLog(ctx.db, g, 1).length ? [] : ['Nothing yet.']));
-        case 'race': case 'ballot': case 'candidates': {
-          const { week, phase } = phaseOf(ctx.now);
-          const cs = candidatesOf(ctx.db, g, week);
-          return hall(ctx, 'The race', [
-            phase === 'voting' ? `Voting closes ${discordTime(closesAt(week))}. \`${P}vote @player\`` : `Nominations close ${discordTime(votingOpensAt(week))}; voting runs until ${discordTime(closesAt(week))}.`,
-            '',
-            ...(cs.length ? cs.map((c, i) => `${i + 1}. <@${c.user_id}>${phase === 'voting' ? ` · **${c.votes}** vote${c.votes === 1 ? '' : 's'}` : ''}${c.slogan ? ` · *"${c.slogan}"*` : ''}`) : ['Nobody is running yet.']),
-            '', `-# Candidates need ${CITY.run.activeDays} active days in the last 7 and an account ${CITY.run.accountAgeMs / 86_400_000}+ days old. Two terms in a row, then sit one out.`
-          ]);
-        }
+        case 'race': case 'ballot': case 'candidates': case 'election': return raceView(ctx, g);
         case 'run': case 'campaign': {
           const r = runFor(ctx.db, g, ctx.user.id, rest || null, ctx.now);
           return hall(ctx, 'You\'re on the ballot', [`<@${ctx.user.id}> is running for mayor${rest ? `: *"${rest.slice(0, CITY.run.sloganMax)}"*` : ''}.`, `Voting opens ${discordTime(votingOpensAt(r.week))} and closes ${discordTime(closesAt(r.week))}. Tell people to \`${P}vote @${ctx.user.name}\`.`]);
@@ -320,10 +374,11 @@ const done = (ctx: Ctx, text: string): ReplyObject => hall(ctx, 'City Hall', [te
 
 export const vote: Command = {
   name: 'vote', aliases: ['ballot'], description: 'Vote for mayor (Friday to Sunday 9 PM Eastern)', system: 'property', guildOnly: true,
-  options: [{ name: 'candidate', type: 'user', description: 'Who you\'re voting for', required: true }],
+  options: [{ name: 'candidate', type: 'user', description: 'Who you\'re voting for (blank shows the race)' }],
   run(ctx, args) {
     const { guildId: g } = me(ctx);
     const who = String(args.candidate ?? '');
+    if (!who) { ensureCity(ctx.db, g, ctx.now); countElections(ctx.db, g, ctx.now); return raceView(ctx, g); }
     const r = castVote(ctx.db, g, ctx.user.id, who, ctx.now);
     award(ctx.db, g, ctx.user.id, 'i_voted', ctx.now);
     return { embeds: [embed('property', `${emojiOr('ballot', '🗳️')} Vote cast`, [`${r.changed ? 'You changed your vote to' : 'You voted for'} <@${who}>. You can change it until ${discordTime(closesAt(r.week))}.`])], ephemeral: true };
