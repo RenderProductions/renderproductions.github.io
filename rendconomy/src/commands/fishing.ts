@@ -1,5 +1,6 @@
 // The Fishy Deep: r!fish. Cast at one of six places, reel in the big ones, fill the Fishdex, chase records, mount
 // a trophy, enter the Saturday tournament, and shop at Chuck Alfrey's. See src/fishing/.
+import { errandProgress } from '../social/errands';
 import { claimBounties } from '../city/powers';
 import { BIRTHDAY, cakeHere, isParty, partyDid } from '../birthday/birthday';
 import { awardHere, bump, sameDay } from '../achievements/achievements';
@@ -125,6 +126,7 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
     const heat = place === 'sewer' ? (ugRow(ctx.db, g, ctx.user.id, ctx.now), addHeat(ctx.db, g, ctx.user.id, 3, ctx.now)) : [];
     const cond = { rodTier: rodTier(ctx.db, g, ctx.user.id), hour: easternHour(ctx.now), rain: isEvent(ctx.db, 'rain', undefined, ctx.now), storm: isEvent(ctx.db, 'storm', undefined, ctx.now), luck: workBonus(ctx.db, g, 'fishing', ctx.now) };
     let r = cast(place, (frenzy || beacon) && bait === 'bait' ? 'lure' : bait, cond, ctx.rng);
+    errandProgress(ctx.db, g, ctx.user.id, 'fish', 1, ctx.now);
     // a birthday party: Chuck's Party Fish turns up anywhere, now and then
     if (r.kind === 'fish' && isParty(ctx.now) && ctx.rng.chance(BIRTHDAY.partyFishChance)) r = { kind: 'fish', id: 'partyfish', ...rollWeight(SPECIES.partyfish!, ctx.rng) };
     // Fih doesn't bite. Fih calls.

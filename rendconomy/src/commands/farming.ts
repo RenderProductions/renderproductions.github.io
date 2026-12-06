@@ -1,4 +1,5 @@
 // Farming commands: /farm, /plant, /water, /harvest, /sellcrops, /fertilize, /compost, /buyplot.
+import { errandProgress } from '../social/errands';
 import { bigNumber } from '../discord/icons';
 import { cakeHere } from '../birthday/birthday';
 import { addRevenue, alive, getCompany } from '../companies/companies';
@@ -298,6 +299,7 @@ export const water: Command = {
         throw new GameError('farm.wet', growing ? 'Everything is already watered. Crops need water again when they move to the next stage.' : `Nothing is growing. Plant something: \`${ctx.config.prefix}plant carrot\`.`);
       }
       for (const p of dry) savePlot(ctx.db, { ...p, watered: 1 });
+      errandProgress(ctx.db, guildId, ctx.user.id, 'water', 1, ctx.now);
       return farmView(ctx, guildId, [...n, `${emoji('wateringcan')} You water ${dry.length === 1 ? `your ${CROPS[dry[0]!.crop]!.name}` : `${dry.length} crops`}.`]);
     });
   }
@@ -316,6 +318,7 @@ export const harvest: Command = {
         throw new GameError('farm.notready', plots.length ? `Nothing is ready yet.${soon ? ` The next crop is ready ${discordTime(soon)}.` : ' Some crops need water first.'}` : `Nothing is planted. \`${P}plant carrot\` to start.`);
       }
       const { lines } = harvestPlots(ctx, guildId, [...wilted, ...ready], false);
+      if (ready.length) errandProgress(ctx.db, guildId, ctx.user.id, 'harvest', 1, ctx.now);
       return farmView(ctx, guildId, [...n, ready.length ? `${emoji('harvest')} **Harvest time!**` : null, ...lines].filter((x): x is string => x !== null));
     });
   }

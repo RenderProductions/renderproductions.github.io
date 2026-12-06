@@ -49,4 +49,6 @@ test('a linked title keeps its emoji outside the link, so Discord still makes it
   assert.equal(linked('<:rc_toolbox:1576520451558088764> Odd job', 'https://x.test/'), '<:rc_toolbox:1576520451558088764> [Odd job](https://x.test/)');
   assert.equal(linked('Balance', 'https://x.test/'), '[Balance](https://x.test/)');
   assert.equal(linked('Ruby [rare] <:a:1>', 'https://x.test/'), '[Ruby rare](https://x.test/)');
+  assert.equal(linked('🧰 Odd job', 'https://x.test/'), '🧰 [Odd job](https://x.test/)', 'standard emojis become custom ones later, so they stay out too');
+  assert.equal(linked('Sold for ⬡500 🎉', 'https://x.test/'), '[Sold for ⬡500](https://x.test/)');
 });

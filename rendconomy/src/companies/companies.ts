@@ -149,8 +149,18 @@ export function ipo(db: Db, c: Company, now = Date.now()): number {
   });
 }
 
+/** Open delivery contracts end when a company closes or merges: what's set aside goes back to its treasury first. */
+export function cancelContracts(db: Db, ticker: string, now: number): void {
+  for (const k of db.all<{ id: number; guild_id: string }>("SELECT id, guild_id FROM contracts WHERE ticker = ? AND status = 'open'", ticker)) {
+    const left = balance(db, `contract:${k.id}`);
+    if (left > 0) transfer(db, { from: `contract:${k.id}`, to: treasuryId(ticker), cents: left, reason: 'contract.cancelled', guildId: k.guild_id, now });
+    db.run("UPDATE contracts SET status = 'cancelled' WHERE id = ?", k.id);
+  }
+}
+
 export function die(db: Db, c: Company, reason: string, now = Date.now()): void {
   db.tx(() => {
+    cancelContracts(db, c.ticker, now);
     const left = treasury(db, c);
     if (left > 0) transfer(db, { from: treasuryId(c.ticker), to: RESERVE, cents: left, reason: 'company.closed', now, note: { ticker: c.ticker } });
     update(db, c.ticker, { status: 'dead', price: 0, died_at: now, note: reason });
@@ -180,6 +190,7 @@ export function closeCompany(db: Db, c: Company, now = Date.now()): ReturnType<t
   if (c.status !== 'private' && c.status !== 'public') throw new GameError('co.close', c.status === 'pending' ? 'Your company is still waiting for approval. If you change your mind, ask a moderator to reject it: you get everything back.' : 'That company is already closed.');
   if (bidOn(db, c.ticker)) throw new GameError('co.close', 'There is a takeover bid on your company. Fight it off or let it finish first.');
   return db.tx(() => {
+    cancelContracts(db, c.ticker, now);
     const q = closeQuote(db, c);
     const owner = wallet(c.owner_guild, c.owner_id);
     if (q.fromOwner > balance(db, owner)) throw new GameError('funds.short', `Buying out your shareholders costs ${format(q.buyout)}. The treasury covers ${format(q.fromTreasury)}, so you need ${format(q.fromOwner)} in your wallet.`);
@@ -503,6 +514,7 @@ export function mergerFor(db: Db, ticker: string, now = Date.now()): string | nu
 export function merge(db: Db, a: Company, b: Company, now = Date.now()): Company {
   const [big, small] = worthOf(db, a) >= worthOf(db, b) ? [a, b] : [b, a];
   return db.tx(() => {
+    cancelContracts(db, small.ticker, now);
     const st = treasury(db, small);
     if (st > 0) transfer(db, { from: treasuryId(small.ticker), to: treasuryId(big.ticker), cents: st, reason: 'company.merge', now });
     for (const h of db.all<{ guild_id: string; user_id: string; shares: number }>('SELECT guild_id, user_id, shares FROM company_holdings WHERE ticker = ? AND shares > 0', small.ticker)) {

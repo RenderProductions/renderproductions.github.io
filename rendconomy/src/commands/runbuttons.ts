@@ -1,6 +1,7 @@
 // Buttons that run a command line for whoever presses them, so nothing extra has to be typed: "Close it" on
 // r!closecompany runs `closecompany confirm`, "Accept" on a trade offer runs `trade accept 12`. The command does
 // all its own checks (only the buyer can accept), so a button can never do more than typing the line would.
+import { errandOfCommand, errandProgress } from '../social/errands';
 import * as sessions from '../core/sessions';
 import type { Button, Ctx, ReplyObject, SessionReply } from './types';
 
@@ -35,6 +36,8 @@ export function onRunButton(ctx: Ctx, s: sessions.Session<RunState>, value: stri
   const out = parsed.cmd.run(ctx, parsed.args);
   if (out instanceof Promise) return { notice: `Type \`${P}${line}\` instead.` };
   const r: ReplyObject = typeof out === 'string' ? { content: out } : out;
+  const errand = errandOfCommand(parsed.cmd.name);
+  if (errand && ctx.guildId) errandProgress(ctx.db, ctx.guildId, ctx.user.id, errand, 1, ctx.now);
   if (r.ephemeral && !r.buttons?.length) return { notice: r.content ?? r.embeds?.[0]?.description ?? 'Done.' };
   sessions.end(ctx.db, s.id);
   return { update: { content: r.content ?? '', embeds: r.embeds ?? [], buttons: r.buttons ?? [], ...(r.session ? { session: r.session } : {}) } };

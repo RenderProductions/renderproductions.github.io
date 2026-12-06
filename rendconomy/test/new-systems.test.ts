@@ -184,3 +184,52 @@ test('item gifts and achievement rewards', async () => {
   assert.match(text(press(c, form.id).update), /You're now \*\*All Settled In\*\*/);
   assert.equal(db.get<{ title: string }>('SELECT title FROM players WHERE guild_id = ? AND user_id = ?', G, A)!.title, 'All Settled In');
 });
+
+test('sweep fixes: errands count from buttons and games, not just typed commands', async () => {
+  const { db, run, rich, ctx } = setup();
+  await rich();
+  // a casino game that finishes counts, wherever it was played from
+  db.run("INSERT OR REPLACE INTO errands (guild_id, user_id, day, list) VALUES (?, ?, ?, ?)", G, A, require('../src/core/time').dayKey(noon), JSON.stringify(['casino', 'museum', 'beg']));
+  await run('slots', { bet: '10' });
+  assert.equal(todays(db, G, A, noon).progress.casino, 1);
+  // a run button for a command counts too
+  const { withRunButtons } = require('../src/commands/runbuttons');
+  const r = withRunButtons(ctx(), { content: 'x' }, [{ label: 'Museum', line: 'museum' }]);
+  press(ctx(), r.buttons!.flat()[0]!.id);
+  assert.equal(todays(db, G, A, noon).progress.museum, 1);
+});
+
+test('sweep fixes: a closed company gives back its contracts; a sold or rebuilt building ends its lease with a refund', async () => {
+  const { db, rich, now } = setup();
+  await rich(A); await rich(B);
+  found(db, G, A, 'Ana', 'MEOW', 'Cat Corp', TICKERS, noon); approve(db, 'MEOW', noon);
+  invest(db, getCompany(db, 'MEOW')!, G, A, polygons(10_000), noon);
+  const k = postContract(db, G, getCompany(db, 'MEOW')!, 'crop:tomato', 10, polygons(40), noon);
+  const { closeCompany } = require('../src/companies/companies');
+  closeCompany(db, getCompany(db, 'MEOW')!, noon);
+  assert.equal(db.get<{ status: string }>('SELECT status FROM contracts WHERE id = ?', k.id)!.status, 'cancelled');
+  assert.equal(balance(db, `contract:${k.id}`), 0, 'nothing left stuck in the contract');
+  // leases
+  const lot = newLot(G, 1, 'lighthouse', A, noon - 2 * DAY, polygons(45_000));
+  saveLot(db, lot);
+  listLease(db, G, A, 1, polygons(100), noon);
+  const { runInRequest } = require('../src/core/request');
+  const r = rent(db, G, B, 1, 4, noon);
+  const wB = balance(db, wallet(G, B));
+  runInRequest({ db, guildId: G, userId: A, now: noon + DAY, notes: [] }, () => saveLot(db, { ...r.lot, kind: 'park' }));
+  assert.equal(balance(db, wallet(G, B)) - wB, polygons(300), 'three unused days come back');
+  assert.ok(!hasPerk(db, G, B, 'lighthouse', noon + DAY));
+  assert.equal(leasesOf(db, G, noon + DAY).length, 0);
+  void now;
+  assert.ok(audit(db).ok);
+});
+
+test('sweep fixes: anyone already past 50 achievements gets the Holographic paint with their next one', () => {
+  const { db } = setup();
+  const ids = ACHIEVEMENTS.filter((a) => !a.secret).map((a) => a.id).slice(0, 52);
+  const { ownsPaint } = require('../src/profile/styles');
+  for (const id of ids.slice(0, 51)) db.run('INSERT OR IGNORE INTO achievements (user_id, id, guild_id, unlocked_at) VALUES (?, ?, ?, ?)', A, id, G, noon);
+  assert.ok(!ownsPaint(db, A, 'holo'));
+  award(db, G, A, ids[51]!, noon);
+  assert.ok(ownsPaint(db, A, 'holo'));
+});

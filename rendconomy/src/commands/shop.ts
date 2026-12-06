@@ -849,7 +849,8 @@ export const cleartitle: Command = {
   options: [{ name: 'player', type: 'user', description: 'Whose title', required: true }],
   run(ctx, args) {
     if (!ctx.isMod) throw new GameError('mod.only', 'This command is restricted to moderators (Manage Server).');
-    ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', ctx.guildId, String(args.player ?? ''));
+    if (!args.player) throw new GameError('usage', 'Name the player: `r!cleartitle @player`.');
+    ctx.db.run('UPDATE players SET title = NULL WHERE guild_id = ? AND user_id = ?', ctx.guildId, String(args.player));
     return { embeds: [embed('admin', 'Title cleared', [`<@${args.player}>`])] };
   }
 };

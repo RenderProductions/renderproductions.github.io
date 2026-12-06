@@ -95,6 +95,7 @@ export function kick(db: Db, g: string, u: string, target: string): Crew {
 export function deposit(db: Db, g: string, u: string, cents: Cents, now: number): Crew {
   const c = crewOf(db, g, u);
   if (!c) throw new GameError('crew.none', 'You\'re not in a crew.');
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new GameError('amount.bad', 'Deposit at least ⬡0.01.');
   if (balance(db, wallet(g, u)) < cents) throw new GameError('funds.short', `You have ${format(balance(db, wallet(g, u)))}.`);
   transfer(db, { from: wallet(g, u), to: bankId(c.id), cents, reason: 'crew.deposit', guildId: g, actorId: u, now });
   return c;
@@ -102,6 +103,7 @@ export function deposit(db: Db, g: string, u: string, cents: Cents, now: number)
 export function withdraw(db: Db, g: string, u: string, cents: Cents, to: string, now: number): Crew {
   const c = leaderOnly(crewOf(db, g, u), u);
   if (crewOf(db, g, to)?.id !== c.id) throw new GameError('crew.notmember', 'The crew bank only pays out to members.');
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new GameError('amount.bad', 'Pay out at least ⬡0.01.');
   if (crewBank(db, c) < cents) throw new GameError('funds.short', `The crew bank has ${format(crewBank(db, c))}.`);
   transfer(db, { from: bankId(c.id), to: wallet(g, to), cents, reason: 'crew.withdraw', guildId: g, actorId: u, now });
   return c;

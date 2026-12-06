@@ -456,3 +456,6 @@ async function toggleUpdateRole(deps: Deps, i: ButtonInteraction): Promise<void>
     await i.reply({ content: 'The bot cannot manage that role. A moderator needs to give the bot Manage Roles, above the updates role.', flags: MessageFlags.Ephemeral });
   }
 }
+
+/** For test/bug-sweep.ts: the exact payloads Discord would get. */
+export const forSweep = { payload, modalOf };

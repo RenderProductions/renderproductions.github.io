@@ -8,15 +8,14 @@ import { balance, transfer, wallet } from '../core/ledger';
 import { format, type Cents } from '../core/money';
 import { DAY } from '../core/time';
 import { addInbox } from '../social/inbox';
-import { KINDS, building, lotsOf, lotAt, rentAt, tileName, type Kind, type Lot } from './estate';
+import { KINDS, LEASABLE, building, lotsOf, lotAt, rentAt, tileName, type Kind, type Lot } from './estate';
 
-/** Buildings whose perk works for whoever holds it. */
-export const LEASABLE: Kind[] = ['shack', 'mansion', 'lighthouse', 'station', 'barn', 'bank', 'warehouse'];
+export { LEASABLE } from './estate';
 export const LEASE = { maxDays: 7, priceMax: 3 };   // up to 3× the building's own daily rent
 export interface Lease { guild_id: string; lot: number; owner_id: string; price: Cents; tenant_id: string | null; until: number }
 
 const leaseAt = (db: Db, g: string, t: number): Lease | null => db.get<Lease>('SELECT * FROM leases WHERE guild_id = ? AND lot = ?', g, t) ?? null;
-export const activeLease = (l: Lease | null, lot: Lot | undefined, now: number): boolean => !!l && !!lot && lot.owner_id === l.owner_id && lot.status === 'owned' && !!l.tenant_id && l.until > now;
+export const activeLease = (l: Lease | null, lot: Lot | undefined, now: number): boolean => !!l && !!lot && lot.owner_id === l.owner_id && lot.status === 'owned' && LEASABLE.includes(lot.kind) && !!l.tenant_id && l.until > now;
 const maxPrice = (lot: Lot): Cents => Math.max(rentAt(lot.kind, lot.level), Math.round(KINDS[lot.kind].upkeep * 2)) * LEASE.priceMax;
 
 export function listLease(db: Db, g: string, u: string, t: number, price: Cents | null, now: number): Lease | null {

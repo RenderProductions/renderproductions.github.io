@@ -32,20 +32,17 @@ export const ERRANDS: Errand[] = [
   { id: 'museum', text: 'Visit the museum', n: 1, emoji: '🏛️' },
   { id: 'cityhall', text: 'Check in at City Hall', n: 1, emoji: '🏛️' },
   { id: 'map', text: 'Look over the city map', n: 1, emoji: '🗺️' },
-  { id: 'contract', text: 'Deliver on a company contract', n: 1, emoji: '📦' },
+  { id: 'contract', text: 'Deliver on a company contract', n: 1, emoji: '📦', can: (db, g, u) => !!db.get("SELECT 1 FROM contracts c JOIN companies co ON co.ticker = c.ticker WHERE c.guild_id = ? AND c.status = 'open' AND co.owner_id != ?", g, u) },
   { id: 'beg', text: 'Ask around for spare change', n: 1, emoji: '🪙' }
 ];
 const BY = Object.fromEntries(ERRANDS.map((e) => [e.id, e]));
 
 export const ERRAND = { perDay: 3, pay: polygons(200), streakStep: 0.1, streakMax: 1, weeklyGift: ['mystery', 1] as [string, number] };
 
-/** Which commands count toward which errand (the rest come from game events). */
-const CASINO = ['slots', 'coinflip', 'dice', 'roulette', 'blackjack', 'hilo', 'mines', 'rocket', 'bus'];
-const FISH_NOT = ['bag', 'catch', 'inv', 'inventory', 'sell', 'shop', 'docks', 'chuck', 'dex', 'records', 'mount', 'tournament', 'tourney', 'buy'];
-export function errandOfCommand(name: string, firstWord: string): string | null {
-  if (name === 'fish') return FISH_NOT.includes(firstWord) ? null : 'fish';
-  if (CASINO.includes(name)) return 'casino';
-  return ({ oddjob: 'oddjob', water: 'water', harvest: 'harvest', museum: 'museum', mayor: 'cityhall', property: 'map', beg: 'beg' } as Record<string, string>)[name] ?? null;
+/** The errands a command counts toward just by running (fishing, the casino, the farm and odd jobs count where
+ *  they happen, so buttons count too). */
+export function errandOfCommand(name: string, _firstWord = ''): string | null {
+  return ({ museum: 'museum', mayor: 'cityhall', property: 'map', map: 'map', beg: 'beg' } as Record<string, string>)[name] ?? null;
 }
 
 interface Row { list: string; progress: string; done: number }
