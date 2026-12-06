@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentType } from 'discord.js';
-import { hasDropdown, swapControls, toCard } from '../src/discord/card';
+import { hasDropdown, linked, swapControls, toCard } from '../src/discord/card';
 
 const pix = (t: string) => t;
 const row = (id: string) => ({ type: ComponentType.ActionRow, components: [{ type: ComponentType.StringSelect, custom_id: id, options: [{ label: 'A', value: 'a' }] }] }) as never;
@@ -43,4 +43,10 @@ test('Cards: swapping controls keeps the text and replaces (or clears) the dropd
   const cleared = swapControls(card, []) as { components: { type: number }[] }[];
   assert.deepEqual(cleared[0]!.components.map((c) => c.type), [ComponentType.TextDisplay], 'the divider above the controls goes with them');
   assert.deepEqual(texts(cleared), ['### Remind\nWhat should I remind you about?']);
+});
+
+test('a linked title keeps its emoji outside the link, so Discord still makes it a link', () => {
+  assert.equal(linked('<:rc_toolbox:1576520451558088764> Odd job', 'https://x.test/'), '<:rc_toolbox:1576520451558088764> [Odd job](https://x.test/)');
+  assert.equal(linked('Balance', 'https://x.test/'), '[Balance](https://x.test/)');
+  assert.equal(linked('Ruby [rare] <:a:1>', 'https://x.test/'), '[Ruby rare](https://x.test/)');
 });
