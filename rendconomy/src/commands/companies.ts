@@ -15,7 +15,7 @@ import { me } from './shared';
 import { frozenUntil } from '../city/state';
 import { FLAVORS, PROFILE, setBlurb, setColor, setFlavor } from '../companies/companies';
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
-import { withRunButtons } from './runbuttons';
+import { runLine, withRunButtons } from './runbuttons';
 import { MAX_RATE, setDividend } from '../companies/dividends';
 import type { Command, Ctx, ReplyObject, SessionReply } from './types';
 import * as sessions from '../core/sessions';
@@ -183,7 +183,7 @@ export const company: Command = {
     if (word === 'contract') return contractCmd(ctx, String(args.details ?? '').trim());
     if (['describe', 'about', 'bio', 'color', 'colour', 'clear', 'flavor', 'flavour', 'shifts'].includes(word)) return profile(ctx, word, String(args.details ?? '').trim());
     const t = word.toUpperCase() || mine(ctx).ticker;
-    return { embeds: [card(ctx, t)] };
+    return companyPanel(ctx, t);
   }
 };
 
@@ -214,6 +214,13 @@ function staff(ctx: Ctx, word: string, rest: string): ReplyObject {
       const mood = moodChange(cents);
       return { embeds: [embed('market', 'Wages set', [`${list.length === 1 ? list[0]!.name : `All ${list.length} workers`} now ${list.length === 1 ? 'earns' : 'earn'} **${format(cents)}** a day.`, mood > 0 ? `That's ${cents >= WORKERS.rate * 1.5 ? 'generous' : 'fair'}: moods will rise.` : `That's under the going rate (${format(WORKERS.rate)}): moods will fall.`])] };
     }
+    return staffView(ctx, c);
+  });
+}
+
+function staffView(ctx: Ctx, c: NonNullable<ReturnType<typeof getCompany>>): ReplyObject {
+  const P = ctx.config.prefix;
+  {
     const list = staffOf(ctx.db, c.ticker);
     return { embeds: [embed('market', `${c.name}'s staff`, [
       list.length ? list.map((w) => `${emojiOr('worker', '👷')} ${moodEmoji(w.mood)} **${w.name}** · ${moodWord(w.mood)} (${w.mood}) · ${format(w.wage)}/day · earns ~${format(dayRevenue(c, w.mood))}/day${w.strike_until > ctx.now ? ' · **on strike**' : ''}`).join('\n') : 'No staff yet.',
@@ -221,7 +228,7 @@ function staff(ctx: Ctx, word: string, rest: string): ReplyObject {
       `**${list.length} of ${capOf(c)}** · payroll ${format(payroll(ctx.db, c.ticker))} a day · going rate ${format(WORKERS.rate)}`,
       `-# \`${P}company hire\` (${format(WORKERS.hireFee)}) · \`${P}company wage <name|all> <amount>\` · \`${P}company fire <name>\`. Wages are paid from the treasury daily; unpaid or underpaid workers get unhappy, strike below ${WORKERS.strikeBelow} mood, and quit at 0.`
     ])] };
-  });
+  }
 }
 
 export const exchange: Command = {
@@ -452,3 +459,113 @@ export const merge: Command = {
   }
 };
 
+
+// ---------------------------------------------------------------- the control panel (December 2026)
+// r!company on your own company: buttons for everything an owner does, so nobody has to know r!payout or
+// r!company wage. Every button runs the same command a player could type, so it can't do more than typing would.
+interface PanelState { ticker: string }
+const DIV_STEPS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3].filter((p) => p <= MAX_RATE * 100);
+const OWNER_ONLY = new Set(['invest', 'investsave', 'salary', 'salarysave', 'div', 'divsave', 'staff', 'hire', 'wage', 'wagesave', 'fire', 'firesave', 'contracts', 'upgrade', 'upgrade!', 'ipo', 'ipo!', 'close', 'close!', 'edit', 'editsave', 'flavor', 'flavorsave', 'back']);
+
+/** What a reply said, in one or two lines, to show at the top of the panel. */
+const said = (r: ReplyObject | null): string => {
+  const e = r?.embeds?.[0];
+  const text = [e?.title ? `**${e.title}**` : null, e?.description ?? r?.content ?? null].filter(Boolean).join(': ');
+  return text.length > 700 ? `${text.slice(0, 697)}…` : text;
+};
+
+export function companyPanel(ctx: Ctx, t: string, line?: string, sid?: string, confirm?: string): ReplyObject {
+  const e = card(ctx, t);
+  const c = getCompany(ctx.db, t)!;
+  const owner = c.owner_id === ctx.user.id;
+  if (line) e.description = `${line}\n\n${e.description ?? ''}`;
+  if (!alive(c) || (!owner && c.status !== 'public') || !ctx.guildId) return { embeds: [e] };
+  const id = sid ?? sessions.create<PanelState>(ctx.db, { kind: 'copanel', guildId: ctx.guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { ticker: c.ticker }, ttlMs: 30 * 60_000, now: ctx.now }).id;
+  const b = (label: string, value: string, style: 'primary' | 'secondary' | 'success' | 'danger' = 'secondary', em?: string) => ({ label, id: sessions.buttonId(id, value), style, ...(em ? { emoji: em } : {}) });
+  let buttons;
+  if (confirm) {
+    const what = { upgrade: 'Yes, upgrade', ipo: 'Yes, go public', close: 'Yes, close it for good' }[confirm] ?? 'Yes';
+    buttons = [[b(what, `${confirm}!`, confirm === 'close' ? 'danger' : 'success'), b('Cancel', 'back')]];
+  } else if (owner) {
+    const next = LEVELS[c.level];
+    buttons = [
+      [b('Invest…', 'invest', 'success', '💰'), b('Pay yourself…', 'salary', 'secondary', '💸'), ...(c.status === 'public' ? [b('Dividend…', 'div', 'primary', '📈')] : []), b('Staff', 'staff', 'secondary', '👷'), b('Contracts', 'contracts', 'secondary', '📦')],
+      [...(next ? [b(`Upgrade (${format(next.cost)})`, 'upgrade', 'secondary', '⬆️')] : []), ...(c.status === 'private' && c.level >= CO.ipoLevel ? [b('Go public', 'ipo', 'primary', '🔔')] : []),
+        b('Edit page…', 'edit', 'secondary', '📝'), b('Shift flavor…', 'flavor', 'secondary', '🧰'), b('Close…', 'close', 'danger')]
+    ];
+  } else buttons = [[b('Buy shares…', 'buy', 'success'), b('Sell shares…', 'sell', 'secondary'), b('Refresh', 'refresh')]];
+  return { embeds: [e], buttons, session: id };
+}
+
+function dividendOptions(ctx: Ctx, c: NonNullable<ReturnType<typeof getCompany>>) {
+  const held = sharesHeld(ctx.db, c.ticker), t = treasury(ctx.db, c), now = Math.round((c.div_rate ?? 0) * 10000) / 100;
+  return DIV_STEPS.map((p) => {
+    const perDay = Math.round(held * c.price * (p / 100) * 100);
+    const desc = p === 0 ? 'No dividend' : perDay > t ? `${format(perDay)} a day: more than the treasury holds` : `${format(Math.round(c.price * p))} a share · ${format(perDay)} a day · the treasury covers ~${perDay ? Math.floor(t / perDay) : '∞'} days`;
+    return { label: p === 0 ? 'None (0%)' : `${p}% a day`, value: String(p), description: desc.slice(0, 100), default: p === now };
+  });
+}
+
+export function onPanelButton(ctx: Ctx, s: sessions.Session<PanelState>, value: string): SessionReply {
+  const c = getCompany(ctx.db, s.state.ticker);
+  if (!c || !alive(c)) return { update: { buttons: [] }, notice: 'That company is closed.' };
+  const owner = c.owner_id === ctx.user.id;
+  if (OWNER_ONLY.has(value) && !owner) return { notice: `Only ${c.name}'s CEO can do that.` };
+  const P = ctx.config.prefix;
+  const view = (line?: string, confirm?: string): SessionReply => { const { session: _s, ...v } = companyPanel(ctx, c.ticker, line, s.id, confirm); return { update: v }; };
+  const amountForm = (save: string, title: string, label: string, hint?: string): SessionReply => ({ modal: { id: sessions.buttonId(s.id, save), title, fields: [{ id: 'amount', label, placeholder: '1,000', max: 16, ...(hint ? { hint } : {}) }] } });
+  const run = (line: string): SessionReply => {
+    try { return view(said(ctx.db.tx(() => runLine(ctx, line)))); } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; }
+  };
+  const form = (k: string) => (ctx.form?.[k] ?? '').trim();
+  switch (value) {
+    case 'refresh': case 'back': return view();
+    case 'invest': return amountForm('investsave', `Invest in ${c.name}`.slice(0, 45), 'How much from your wallet?', `The treasury has ${format(treasury(ctx.db, c))}.`);
+    case 'investsave': return run(`invest ${form('amount')}`);
+    case 'salary': return amountForm('salarysave', 'Pay yourself', 'How much? (or "max")', `Up to ${Math.round(CO.salaryMaxPct * 100)}% of the treasury a day.`);
+    case 'salarysave': return run(`salary ${form('amount')}`);
+    case 'div': return { modal: { id: sessions.buttonId(s.id, 'divsave'), title: 'Set the dividend', fields: [{ id: 'pct', label: 'Paid to shareholders every day', style: 'select', options: dividendOptions(ctx, c), hint: 'A share of the price, from the treasury, while the market is open.' }] } };
+    case 'divsave': return run(`payout ${form('pct') || '0'}`);
+    case 'staff': case 'hire': case 'fire': case 'wage': {
+      if (value === 'hire') { try { ctx.db.tx(() => runLine(ctx, 'company hire')); } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; } }
+      if (value === 'wage') return amountForm('wagesave', 'Set everyone\'s wage', 'Daily wage for every worker', `The going rate is ${format(WORKERS.rate)}. Underpaid workers strike.`);
+      const list = staffOf(ctx.db, c.ticker);
+      if (value === 'fire') {
+        if (!list.length) return { notice: 'Nobody works there yet.' };
+        return { modal: { id: sessions.buttonId(s.id, 'firesave'), title: 'Let someone go', fields: [{ id: 'who', label: 'Who?', style: 'select', options: list.slice(0, 25).map((w) => ({ label: w.name, value: w.name, description: `${moodWord(w.mood)} (${w.mood}) · ${format(w.wage)}/day` })) }] } };
+      }
+      const r = staffView(ctx, c);
+      return { update: { ...r, buttons: [[
+        ...(list.length < capOf(c) ? [{ label: `Hire (${format(WORKERS.hireFee)})`, id: sessions.buttonId(s.id, 'hire'), style: 'success' as const }] : []),
+        ...(list.length ? [{ label: 'Set wages…', id: sessions.buttonId(s.id, 'wage'), style: 'secondary' as const }, { label: 'Let go…', id: sessions.buttonId(s.id, 'fire'), style: 'danger' as const }] : []),
+        { label: 'Back', id: sessions.buttonId(s.id, 'back'), style: 'secondary' as const }
+      ]] } };
+    }
+    case 'wagesave': try { ctx.db.tx(() => runLine(ctx, `company wage all ${form('amount')}`)); return onPanelButton(ctx, s, 'staff'); } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; }
+    case 'firesave': try { ctx.db.tx(() => runLine(ctx, `company fire ${form('who')}`)); return onPanelButton(ctx, s, 'staff'); } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; }
+    case 'contracts': { const r = runLine(ctx, 'contracts'); return r ? { followUp: { ...r, ephemeral: true } } : {}; }
+    case 'upgrade': { const n = LEVELS[c.level]; return n ? view(`Upgrade to **${n.name}** for **${format(n.cost)}** from the treasury (it has ${format(treasury(ctx.db, c))})?`, 'upgrade') : view('Top level reached.'); }
+    case 'upgrade!': return run('upgrade');
+    case 'ipo': return view(`Take ${c.name} public for **${format(CO.listingFee)}**? Anyone can buy its shares after, and you can pay dividends.`, 'ipo');
+    case 'ipo!': return run('ipo');
+    case 'close': { const r = runLine(ctx, 'closecompany'); return view(said(r), 'close'); }
+    case 'close!': return run('closecompany confirm');
+    case 'edit': return { modal: { id: sessions.buttonId(s.id, 'editsave'), title: 'Edit your company page', fields: [
+      { id: 'blurb', label: 'Description', style: 'paragraph', value: c.blurb ?? '', max: PROFILE.blurbMax, required: false, placeholder: `What does ${c.name} do? **bold**, *italic*, - for a list` },
+      { id: 'color', label: 'Page color (blank for the Exchange green)', value: c.color ?? '', max: 7, required: false, placeholder: '#ff9f1c' }] } };
+    case 'editsave': {
+      try {
+        ctx.db.tx(() => {
+          if ((form('blurb') || null) !== (c.blurb ?? null)) runLine(ctx, `company describe ${form('blurb') || 'reset'}`);
+          if ((form('color') || null) !== (c.color ?? null)) runLine(ctx, `company color ${form('color') || 'reset'}`);
+        });
+      } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; }
+      return view('📝 **Page saved.** The Exchange shows it within a few minutes.');
+    }
+    case 'flavor': return { modal: { id: sessions.buttonId(s.id, 'flavorsave'), title: 'Shift flavor', fields: [{ id: 'flavor', label: 'What your staff do on a shift', style: 'select', options: Object.entries(FLAVORS).map(([fid, f]) => ({ label: f.name, value: fid, description: f.desc.slice(0, 100), default: c.flavor === fid })) }] } };
+    case 'flavorsave': return run(`company flavor ${form('flavor')}`);
+    case 'buy': case 'sell': return amountForm(`${value}save`, `${value === 'buy' ? 'Buy' : 'Sell'} ${c.ticker} shares`, 'How many shares?', `${format(Math.round(c.price * 100))} a share right now.`);
+    case 'buysave': case 'sellsave': return run(`${value.slice(0, -4)} ${c.ticker} ${form('amount')}`);
+    default: return {};
+  }
+}

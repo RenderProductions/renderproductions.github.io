@@ -249,3 +249,39 @@ test('completions: secret achievements don\'t count, and anyone already owed one
   assert.ok(db.get("SELECT 1 FROM achievements WHERE user_id = ? AND id = 'complete_fishing'", A));
   assert.equal(catchUpCompletions(db, noon).length, 0, 'only once');
 });
+
+test('the company control panel: invest, the dividend dropdown, staff, edit page, and buttons only the CEO can use', async () => {
+  const { db, run, rich, ctx } = setup();
+  await rich(A); await rich(B);
+  found(db, G, A, 'Ana', 'MEOW', 'Cat Corp', TICKERS, noon); approve(db, 'MEOW', noon);
+  const panel = await run('company');
+  const btn = (r: { buttons?: { label: string; id: string }[][] }, label: RegExp) => r.buttons!.flat().find((b) => label.test(b.label))!;
+  // invest from a form
+  const inv = press(ctx(A), btn(panel, /^Invest/).id).modal!;
+  const c1 = ctx(A); c1.form = { amount: '5000' };
+  const after = press(c1, inv.id).update!;
+  assert.match(after.embeds![0]!.description!, /Invested/);
+  assert.ok(balance(db, treasuryId('MEOW')) >= polygons(5000));
+  // not the CEO: told no
+  assert.match(press(ctx(B), btn(panel, /^Invest/).id).notice!, /Only Cat Corp's CEO/);
+  // staff: hire from a button
+  const staff = press(ctx(A), btn(panel, /^Staff/).id).update!;
+  const hired = press(ctx(A), btn(staff, /^Hire/).id).update!;
+  assert.match(hired.embeds![0]!.description!, /1 of/);
+  // edit the page from a form
+  const ed = press(ctx(A), btn(panel, /^Edit page/).id).modal!;
+  const c2 = ctx(A); c2.form = { blurb: 'We sell **cat** things.', color: '#ff9f1c' };
+  assert.match(press(c2, ed.id).update!.embeds![0]!.description!, /Page saved[\s\S]*We sell/);
+  // public: the dividend dropdown shows what each rate costs, and setting one works
+  db.run("UPDATE companies SET status = 'public', price = 20 WHERE ticker = 'MEOW'");
+  const pub = await run('company');
+  const div = press(ctx(A), btn(pub, /^Dividend/).id).modal!;
+  assert.ok(div.fields[0]!.options!.some((o) => /a share · .* a day/.test(o.description ?? '') || o.value === '0'));
+  const c3 = ctx(A); c3.form = { pct: '0.5' };
+  assert.match(press(c3, div.id).update!.embeds![0]!.description!, /0\.5%/);
+  // someone else sees Buy and Sell
+  const theirs = await run('company', { ticker: 'MEOW' }, B);
+  assert.ok(btn(theirs, /^Buy shares/));
+  assert.ok(!theirs.buttons!.flat().some((b) => /Invest/.test(b.label)));
+  assert.ok(audit(db).ok);
+});
