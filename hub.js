@@ -5,6 +5,8 @@
 // Where it sits and whether it's folded are remembered in this browser (localStorage "rp_hub").
 // Takes each page's colors (--bright on the site, --accent on the wiki).
 // Other scripts can add to it: window.RPHub.add(html) puts a row in a "For you" box.
+// Settings on the profile page can pick "Top bar" (rp_prefs.nav = 'bar'): the old bar comes back with the links,
+// bell, profile and search, and the hub only shows up for its "For you" rows (the wiki's editing tools).
 (function () {
   'use strict';
   if (window.RPHub || !document.body) return;
@@ -75,6 +77,9 @@
     '#rpHub ul.hub-list a{color:' + B + ';text-decoration:none;background:none}' +
     '#rpHub ul.hub-list a:hover{text-decoration:underline}' +
     '#rpHub .hub-you[hidden]{display:none}' +
+    '#rpHub[hidden]{display:none}' +
+    '#rpHub.barmode nav,#rpHub.barmode .hub-search{display:none}' +
+    '#rpHub.barmode .hub-you{margin-top:0;padding-top:0;border-top:0}' +
     '@keyframes hubIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}' +
     '@keyframes hubShimmer{from{background-position:200% 0}to{background-position:-200% 0}}' +
     '@media print{#rpHub{display:none}}';
@@ -110,10 +115,14 @@
     '</div>';
   document.body.appendChild(hub);
   var head = hub.querySelector('.hub-head');
+  var you = hub.querySelector('.hub-you');
+  var topBar = function () { try { return (JSON.parse(localStorage.getItem('rp_prefs') || '{}')).nav === 'bar'; } catch (e) { return false; } };
+  var bar = topBar();
 
   // ---- the bell and your profile (rv.js puts them in the old top bar; they move here) ----
   var acct = hub.querySelector('.hub-acct');
   function grabAccount() {
+    if (bar) return;
     ['.rv-bell', '.rv-me'].forEach(function (sel) {
       var a = document.querySelector('.nav ' + sel + ', .topbar ' + sel);
       if (a) acct.appendChild(a.closest('li') || a);
@@ -138,11 +147,31 @@
   if (oldNav && window.MutationObserver) new MutationObserver(grabAccount).observe(oldNav, { childList: true });
 
   // ---- the wiki's search moves in too ----
-  var ts = document.querySelector('.topbar .topsearch');
+  var ts = document.querySelector('.topbar .topsearch'), tsHome = ts && ts.parentNode, box = null;
   if (ts) {
-    var box = document.createElement('div'); box.className = 'hub-search'; box.appendChild(ts);
+    box = document.createElement('div'); box.className = 'hub-search';
     hub.querySelector('.hub-content').insertAdjacentElement('beforebegin', box);
   }
+
+  // ---- Community Hub or the old top bar (Settings), switched live when Settings changes ----
+  function mode() {
+    bar = topBar();
+    document.documentElement.classList.toggle('rp-topbar', bar);
+    hub.classList.toggle('barmode', bar);
+    if (bar) {
+      var navUl = document.querySelector('.nav ul');
+      if (navUl) Array.prototype.slice.call(acct.children).forEach(function (li) { navUl.appendChild(li); });
+      if (ts && tsHome) tsHome.appendChild(ts);
+    } else {
+      grabAccount();
+      if (ts && box) box.appendChild(ts);
+    }
+    hub.hidden = bar && you.hidden;   // in top-bar mode the hub only shows for its "For you" rows
+    if (saved && !hub.hidden) settle();   // (not on the first run: placing comes further down)
+  }
+  mode();
+  document.addEventListener('rp:prefs', function () { mode(); });
+  window.addEventListener('storage', function (e) { if (e.key === 'rp_prefs') mode(); });
 
   // ---- where it sits ----
   var saved = store.get();
@@ -153,7 +182,15 @@
     hub.style.left = x + 'px';
     hub.style.top = y + 'px';
   }
-  function home() { place(window.innerWidth - hub.offsetWidth - 16, document.querySelector('.rp-lights') ? 40 : 16); }
+  function home() {
+    var y = document.querySelector('.rp-lights') ? 40 : 16;
+    if (bar) {   // under the top bar, not on top of it
+      var tb = document.querySelector('.nav:not(.nav-keep), .topbar');
+      if (tb) y = Math.max(y, tb.getBoundingClientRect().bottom + 8);
+    }
+    place(window.innerWidth - hub.offsetWidth - 16, y);
+  }
+  function settle() { if (saved.x != null) place(saved.x, saved.y); else home(); }
 
   // ---- folding ----
   function fold(closed, keep) {
@@ -162,7 +199,7 @@
     if (keep) { saved.closed = closed; store.set(saved); }
   }
   fold(saved.closed != null ? saved.closed : small, false);
-  if (saved.x != null) place(saved.x, saved.y); else home();
+  settle();
 
   // ---- dragging (a press that doesn't move is a click, which folds it) ----
   var drag = null;
@@ -199,15 +236,15 @@
   head.addEventListener('dblclick', function () { delete saved.x; delete saved.y; store.set(saved); home(); });
   head.addEventListener('mouseenter', function () { hub.classList.add('hot'); });
   head.addEventListener('mouseleave', function () { hub.classList.remove('hot'); });
-  window.addEventListener('resize', function () { if (saved.x != null) place(saved.x, saved.y); else home(); });
+  window.addEventListener('resize', settle);
 
   // ---- for other scripts ----
-  var you = hub.querySelector('.hub-you');
   window.RPHub = {
     /** Adds a row to "For you". Returns the <li> so it can be changed or removed. */
     add: function (html) {
       var row = document.createElement('li'); row.innerHTML = html;
       you.querySelector('ul').appendChild(row); you.hidden = false;
+      if (hub.hidden) { hub.hidden = false; settle(); }
       return row;
     },
     open: function () { fold(false, true); }

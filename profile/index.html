@@ -218,6 +218,8 @@
     <h1 id="set-h">SETTINGS</h1>
     <p>Render Vision likes attention. Here's how to get some peace. These are saved in this browser and work whether you're logged in or not.</p>
     <ul class="sw-list" id="sw-list"></ul>
+    <div class="sw-row"><div class="txt"><b>Navigation</b><small>The Community Hub is the panel you can drag anywhere. The top bar puts the links back across the top of every page.</small></div>
+      <select id="sw-nav" class="sw-style" aria-label="Navigation"><option value="">Community Hub</option><option value="bar">Top bar</option></select></div>
     <div class="sw-row"><div class="txt"><b>Pop-up and peeper style</b><small>Mixed gives each one a random look. Or pick your favorite.</small></div>
       <select id="sw-style" class="sw-style"><option value="">Mixed</option><option value="pixel">Pixel</option><option value="win95">Windows 95</option><option value="crt">Terminal</option></select>
       <button class="try" type="button" id="sw-style-try">Show me</button></div>
@@ -1076,6 +1078,7 @@
   function drawPrefs() {
     var p = prefs(), list = $('sw-list');
     $('sw-style').value = p.style || '';
+    $('sw-nav').value = p.nav || '';
     if (p.sound === undefined) { try { if (localStorage.getItem('rvPopupSound') === 'off') p.sound = false; } catch (e) {} }
     list.textContent = '';
     PREFS.forEach(function (d) {
@@ -1089,13 +1092,14 @@
       list.appendChild(li);
     });
   }
+  $('sw-nav').onchange = function () { var q = prefs(); if (this.value) q.nav = this.value; else delete q.nav; savePrefs(q); };
   $('sw-style').onchange = function () { var q = prefs(); if (this.value) q.style = this.value; else delete q.style; savePrefs(q); };
   $('sw-style-try').onclick = function () {
     if (window.RenderPopup) RenderPopup.spawn({ force: true, title: 'Settings', message: 'HOW DO I LOOK?' });
     if (window.RenderEggs) RenderEggs.peek(1);
   };
-  $('sw-off').onclick = function () { var q = { style: prefs().style }; PREFS.forEach(function (d) { q[d[0]] = false; }); savePrefs(q); drawPrefs(); };
-  $('sw-on').onclick = function () { savePrefs({ style: prefs().style }); drawPrefs(); };
+  $('sw-off').onclick = function () { var q = { style: prefs().style, nav: prefs().nav }; PREFS.forEach(function (d) { q[d[0]] = false; }); savePrefs(q); drawPrefs(); };
+  $('sw-on').onclick = function () { savePrefs({ style: prefs().style, nav: prefs().nav }); drawPrefs(); };
   // Settings hides the profile views with one class, so whatever they were doing is there when you come back
   function settingsTab(on) {
     $('tab-settings').setAttribute('aria-selected', String(on));
