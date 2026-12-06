@@ -13,7 +13,7 @@ import { TICKERS } from '../market/market';
 import { CO, LEVELS, TAKEOVER, shieldedUntil, alive, approve as approveCo, bidOn, change, cleanName, employees, found as foundCo, getCompany, invest as investCo, ipo as ipoCo, levelOf, listCompanies, merge as mergeCo, mergerFor, ownedBy, poisonPill, proposeMerger, reject as rejectCo, salary as salaryCo, sharesHeld, CLOSE, closeQuote, closeCompany as closeCo, saleOf, saleFor, offerSale, cancelSale, acceptSale, spark, startBid, treasury, upgrade as upgradeCo, worthOf, completeBid } from '../companies/companies';
 import { me } from './shared';
 import { frozenUntil } from '../city/state';
-import { FLAVORS, PROFILE, setBlurb, setColor, setFlavor } from '../companies/companies';
+import { ANNOUNCE, FLAVORS, PROFILE, announce, setBlurb, setColor, setFlavor } from '../companies/companies';
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
 import { runLine, withRunButtons } from './runbuttons';
 import { MAX_RATE, setDividend } from '../companies/dividends';
@@ -47,6 +47,16 @@ const card = (ctx: Ctx, t: string) => {
   ]);
 };
 
+/** r!company announce <text>: news from the CEO, like the house companies' (NachoBellGrande1065's idea). */
+function announceCmd(ctx: Ctx, text: string): ReplyObject {
+  const P = ctx.config.prefix;
+  const c = mine(ctx);
+  if (!text) return { embeds: [embed('market', '📣 Announcements', [`Tell everyone what ${c.name} is up to: \`${P}company announce <text>\` (up to ${ANNOUNCE.max} characters, one every ${ANNOUNCE.cooldownMs / 3_600_000} hours).`, 'It goes on the company\'s page, to the market news channel, and to everyone holding its shares.', '-# Links and mentions are removed. Moderators can take one down.'])] };
+  const r = ctx.db.tx(() => announce(ctx.db, c, ctx.user.id, text, ctx.now));
+  emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `${c.ticker} announcement: ${r.text}` });
+  return { embeds: [embed('market', `📣 ${c.name} announces`, [`> ${r.text}`, '', `On ${c.name}'s page and in the market news${r.holders ? `, and in the inbox of ${r.holders} shareholder${r.holders === 1 ? '' : 's'}` : ''}.`])] };
+}
+
 /** The owner's page on the Exchange: their own description and color. Moderators can clear either. */
 function profile(ctx: Ctx, word: string, rest: string): ReplyObject {
   const P = ctx.config.prefix;
@@ -55,8 +65,9 @@ function profile(ctx: Ctx, word: string, rest: string): ReplyObject {
     const c = getCompany(ctx.db, rest.split(/\s+/)[0] ?? '');
     if (!c) throw new GameError('co.unknown', `Which company? \`${P}company clear TICKER\``);
     setBlurb(ctx.db, c, null); setColor(ctx.db, c, null);
+    ctx.db.run("DELETE FROM company_news WHERE ticker = ? AND kind = 'announce'", c.ticker);
     emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `cleared ${c.ticker}'s company page` });
-    return { embeds: [embed('market', 'Company page cleared', [`${c.name}'s description and color are gone.`])] };
+    return { embeds: [embed('market', 'Company page cleared', [`${c.name}'s description, color and announcements are gone.`])] };
   }
   const c = mine(ctx);
   const page = `https://renderproductions.github.io/rend-conomy/exchange/co/?t=${c.ticker}`;
@@ -181,6 +192,7 @@ export const company: Command = {
     const word = String(args.ticker ?? '').trim().toLowerCase();
     if (['staff', 'workers', 'hire', 'fire', 'wage', 'pay'].includes(word)) return staff(ctx, word, String(args.details ?? '').trim());
     if (word === 'contract') return contractCmd(ctx, String(args.details ?? '').trim());
+    if (['announce', 'announcement', 'news', 'press'].includes(word)) return announceCmd(ctx, String(args.details ?? '').trim());
     if (['describe', 'about', 'bio', 'color', 'colour', 'clear', 'flavor', 'flavour', 'shifts'].includes(word)) return profile(ctx, word, String(args.details ?? '').trim());
     const t = word.toUpperCase() || mine(ctx).ticker;
     return companyPanel(ctx, t);
@@ -465,7 +477,7 @@ export const merge: Command = {
 // r!company wage. Every button runs the same command a player could type, so it can't do more than typing would.
 interface PanelState { ticker: string }
 const DIV_STEPS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3].filter((p) => p <= MAX_RATE * 100);
-const OWNER_ONLY = new Set(['invest', 'investsave', 'salary', 'salarysave', 'div', 'divsave', 'staff', 'hire', 'wage', 'wagesave', 'fire', 'firesave', 'contracts', 'upgrade', 'upgrade!', 'ipo', 'ipo!', 'close', 'close!', 'edit', 'editsave', 'flavor', 'flavorsave', 'back']);
+const OWNER_ONLY = new Set(['invest', 'investsave', 'salary', 'salarysave', 'div', 'divsave', 'staff', 'hire', 'wage', 'wagesave', 'fire', 'firesave', 'contracts', 'upgrade', 'upgrade!', 'ipo', 'ipo!', 'close', 'close!', 'edit', 'editsave', 'flavor', 'flavorsave', 'announce', 'announcesave', 'back']);
 
 /** What a reply said, in one or two lines, to show at the top of the panel. */
 const said = (r: ReplyObject | null): string => {
@@ -491,7 +503,8 @@ export function companyPanel(ctx: Ctx, t: string, line?: string, sid?: string, c
     buttons = [
       [b('Invest…', 'invest', 'success', '💰'), b('Pay yourself…', 'salary', 'secondary', '💸'), ...(c.status === 'public' ? [b('Dividend…', 'div', 'primary', '📈')] : []), b('Staff', 'staff', 'secondary', '👷'), b('Contracts', 'contracts', 'secondary', '📦')],
       [...(next ? [b(`Upgrade (${format(next.cost)})`, 'upgrade', 'secondary', '⬆️')] : []), ...(c.status === 'private' && c.level >= CO.ipoLevel ? [b('Go public', 'ipo', 'primary', '🔔')] : []),
-        b('Edit page…', 'edit', 'secondary', '📝'), b('Shift flavor…', 'flavor', 'secondary', '🧰'), b('Close…', 'close', 'danger')]
+        b('Announce…', 'announce', 'secondary', '📣'), b('Edit page…', 'edit', 'secondary', '📝'), b('Shift flavor…', 'flavor', 'secondary', '🧰')],
+      [b('Close…', 'close', 'danger')]
     ];
   } else buttons = [[b('Buy shares…', 'buy', 'success'), b('Sell shares…', 'sell', 'secondary'), b('Refresh', 'refresh')]];
   return { embeds: [e], buttons, session: id };
@@ -562,6 +575,8 @@ export function onPanelButton(ctx: Ctx, s: sessions.Session<PanelState>, value: 
       } catch (e) { if (!(e instanceof GameError)) throw e; return { notice: e.message }; }
       return view('📝 **Page saved.** The Exchange shows it within a few minutes.');
     }
+    case 'announce': return { modal: { id: sessions.buttonId(s.id, 'announcesave'), title: `Announce for ${c.name}`.slice(0, 45), fields: [{ id: 'text', label: 'Your announcement', style: 'paragraph', max: ANNOUNCE.max, placeholder: 'Cat Corp is hiring! Shifts pay 1.5x this week.', hint: 'Goes on your page, to the market news and to your shareholders.' }] } };
+    case 'announcesave': return run(`company announce ${form('text')}`);
     case 'flavor': return { modal: { id: sessions.buttonId(s.id, 'flavorsave'), title: 'Shift flavor', fields: [{ id: 'flavor', label: 'What your staff do on a shift', style: 'select', options: Object.entries(FLAVORS).map(([fid, f]) => ({ label: f.name, value: fid, description: f.desc.slice(0, 100), default: c.flavor === fid })) }] } };
     case 'flavorsave': return run(`company flavor ${form('flavor')}`);
     case 'buy': case 'sell': return amountForm(`${value}save`, `${value === 'buy' ? 'Buy' : 'Sell'} ${c.ticker} shares`, 'How many shares?', `${format(Math.round(c.price * 100))} a share right now.`);

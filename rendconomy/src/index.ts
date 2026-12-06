@@ -26,6 +26,7 @@ import { setEventAnnouncer } from './events/install';
 import { setBirthdayAnnouncer } from './birthday/install';
 import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
+import { setAnnouncer } from './companies/companies';
 import { ROLE_BUTTON_ID, pendingUpdates, postUpdate, readAllUpdates, setUpdatePoster, updateEmbed } from './site/updates';
 import { ButtonStyle, ComponentType, type SendableChannels } from 'discord.js';
 import { consoleFromDm, onRainButton, startConsole, startRain } from './discord/console';
@@ -118,6 +119,12 @@ async function main(): Promise<void> {
   setAdPoster((text) => {
     for (const hook of config.newsWebhook.split(/[\s,]+/).filter(Boolean)) {
       postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: 'Advertisement', description: text, color: 0xff9f1c }] }).catch(() => {});
+    }
+  });
+  // a player company's announcement goes to the market news channel, like the house companies' news
+  setAnnouncer((c, text) => {
+    for (const hook of config.newsWebhook.split(/[\s,]+/).filter(Boolean)) {
+      postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: `📣 ${c.name} (${c.ticker})`, url: `https://renderproductions.github.io/rend-conomy/exchange/co/?t=${c.ticker}`, description: text, color: c.color ? parseInt(c.color.slice(1), 16) : 0x3ddc84, footer: { text: 'An announcement from the CEO of a player company' } }] }).catch(() => {});
     }
   });
   market.start(db, rng, (posts) => {

@@ -45,6 +45,7 @@
     bankrupt:  ['BANKRUPT', 'down'],
     // player companies
     founded:   ['NEW COMPANY', 'muted'],
+    announce:  ['📣 ANNOUNCEMENT', 'muted'],
     invest:    ['CEO INVESTS', 'up'],
     withdraw:  ['CEO CASHES OUT', 'down'],
     upgrade:   ['LEVEL UP', 'up'],
@@ -783,6 +784,7 @@
     var pub = c.status === 'public';
     var tools = [['edit', '📝 Edit page'], ['invest', '💰 Invest'], ['salary', '💸 Pay yourself']];
     if (pub) tools.push(['div', '📈 Dividend']);
+    tools.push(['announce', '📣 Announce']);
     tools.push(['staff', '👷 Staff']);
     if (raw.next) tools.push(['upgrade', '⬆️ Upgrade (' + amt(raw.next.cost) + ')']);
     if (!pub && raw.level >= (rules.ipoLevel || 3)) tools.push(['ipo', '🔔 Go public']);
@@ -836,6 +838,13 @@
         $('.ot-list', panel).onclick = function () { run('company staff'); };
         $('.ot-wage', panel).onclick = function () { var v = $('#ot-wage', panel).value.trim(); if (v) run('company wage all ' + v); };
         run('company staff');
+      },
+      announce: function () {
+        panel.innerHTML = '<label class="ce-lbl" for="ot-ann">Your announcement</label><textarea id="ot-ann" class="ot-ann" maxlength="280" rows="3" placeholder="' + escHtml(c.name) + ' is hiring! Shifts pay 1.5x this week."></textarea>' +
+          '<div class="ce-row"><button type="button" class="rv-b success ot-go">Announce it</button><span class="rv-dim ot-count">0 / 280 · goes on this page, to the market news and to your shareholders, one every 4 hours</span></div>';
+        var ta = $('#ot-ann', panel); ta.focus();
+        ta.oninput = function () { $('.ot-count', panel).textContent = ta.value.length + ' / 280 · goes on this page, to the market news and to your shareholders, one every 4 hours'; };
+        $('.ot-go', panel).onclick = function () { var v = ta.value.trim().replace(/\s*\n+\s*/g, ' '); if (v) run('company announce ' + v, close); };
       },
       upgrade: function () { confirmTool('Upgrade to <b>' + escHtml(raw.next.name) + '</b> for <b>' + amt(raw.next.cost) + '</b> from the treasury (it has ' + amt(raw.treasury) + ')?', 'Yes, upgrade', 'upgrade'); },
       ipo: function () { confirmTool('Take ' + escHtml(c.name) + ' public for <b>' + amt(rules.listingFee || 0) + '</b>? Anyone can buy its shares after, and you can pay dividends.', 'Yes, go public', 'ipo'); }
