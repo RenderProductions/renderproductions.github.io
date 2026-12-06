@@ -1562,7 +1562,7 @@ function gameTick(ts){
           const pay=Math.round(f.value*(nodeStat(n,'bounty')||0.4));
           G.money+=pay;G.totalEarned+=pay;incomeNow+=pay;G.incomeLog.push({t:G.clock,v:pay});
           n._trapped=(n._trapped||0)+1;n._lastBounty=pay;
-          log('Honeypot trapped a corrupt '+f.type+' → '+fmtMoney(pay),'info');
+          log('Honeypot trapped a corrupt '+f.type+' → '+fmtMoney(pay),'info',false);
         } else if(outRoom(id,0)){
           n._rTimer=0;n.queue.shift();
           const o=G.wires.find(w=>w.fromNode===id&&w.fromPort===0);
@@ -1707,7 +1707,7 @@ function gameTick(ts){
       if(G.soldCount===1000)setFlag('rft_sold_1000');
       n._lastSell=val;
       n.state='active';
-      log(`Sold ${f.type} (${fmtSize(f.sizeMB)}) → ${fmtMoney(val)} · ${TYPE_TICKER[f.type]} ×${mm.toFixed(2)}${f.tags.length?' ['+f.tags.join(',')+']':''}${f.corrupt?' ⚠CORRUPT':''}`,f.corrupt?'err':'ok');
+      log(`Sold ${f.type} (${fmtSize(f.sizeMB)}) → ${fmtMoney(val)} · ${TYPE_TICKER[f.type]} ×${mm.toFixed(2)}${f.tags.length?' ['+f.tags.join(',')+']':''}${f.corrupt?' ⚠CORRUPT':''}`,f.corrupt?'err':'ok',false);
     } else n.state=n.queue.length?'active':'idle';
   });
 
@@ -1740,13 +1740,13 @@ function updateStats(){
 }
 
 const logEl=document.getElementById('log-bar');
-function log(msg,cls=''){
+function log(msg,cls='',pop=true){
   const d=document.createElement('div');
   d.className='log-line'+(cls?' '+cls:'');
   d.textContent=msg;
   logEl.prepend(d);
   while(logEl.children.length>60)logEl.lastChild.remove();
-  toast(msg,cls);
+  if(pop)toast(msg,cls);   // sales happen all the time: they only go to the Log
 }
 
 function autoLayout(){

@@ -395,3 +395,6 @@ body{--hub-gap:0px}
   body{--hub-gap:52px}
   #tip{bottom:auto;top:76px}
 }
+/* the toast sits under the toolbar, not on top of it */
+#toast{top:56px}
+@media (max-width:760px){#toast{top:48px;max-width:calc(100% - 24px)}#tip{top:100px}}
