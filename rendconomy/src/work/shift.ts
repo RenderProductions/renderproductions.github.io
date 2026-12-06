@@ -67,13 +67,14 @@ function saveCareer(ctx: Ctx, guildId: string, ticker: string, c: Career): void 
   );
 }
 
-function buttonsFor(sessionId: string, task: Task): Button[][] {
+function buttonsFor(sessionId: string, task: Task, pressed: string[] = []): Button[][] {
   if (!task.choices?.length) return [];
   const per = task.perRow ?? 5;
   const rows: Button[][] = [];
   task.choices.forEach((c, i) => {
     if (i % per === 0) rows.push([]);
-    rows[rows.length - 1]!.push({ label: c.label, id: sessions.buttonId(sessionId, c.value), style: c.style ?? 'secondary', emoji: c.emoji });
+    const done = pressed.includes(c.value);   // already picked (Raid Alert): shown, pressed down
+    rows[rows.length - 1]!.push({ label: c.label, id: sessions.buttonId(sessionId, c.value), style: done ? 'danger' : c.style ?? 'secondary', emoji: c.emoji, disabled: done });
   });
   return rows.slice(0, 5);
 }
@@ -250,12 +251,24 @@ export function onButton(ctx: Ctx, s: sessions.Session<WorkState>, value: string
     const out = grade(ctx, s, ctx.form?.answer ?? '');
     return out ? { update: { buttons: [] }, followUp: out } : { update: { buttons: [] } };
   }
+  if (st.task.pickAll) {   // press every right one, any order; a wrong one ends it
+    if (st.pressed.includes(value)) return {};
+    st.pressed.push(value);
+    const wrong = !st.task.pickAll.includes(value);
+    if (!wrong && st.pressed.length < st.task.pickAll.length) {
+      sessions.save(ctx.db, s.id, st);
+      return { update: { buttons: buttonsFor(s.id, st.task, st.pressed) } };
+    }
+    const out = grade(ctx, s, wrong ? `wrong:${value}` : [...st.pressed].sort().join(' '));
+    return out ? { update: { buttons: [] }, followUp: out } : { update: { buttons: [] } };
+  }
   if (st.task.steps) {
     st.pressed.push(value);
     const soFar = st.pressed.every((v, i) => v === st.task.steps![i]);
     if (soFar && st.pressed.length < st.task.steps.length) {
       sessions.save(ctx.db, s.id, st);
-      return {};
+      // no repeats in this order (Plate It, Rush Hour): what's been pressed stays pressed down
+      return ['plate', 'rushhour'].includes(st.task.kind) ? { update: { buttons: buttonsFor(s.id, st.task, st.pressed) } } : {};
     }
     const out = grade(ctx, s, st.pressed.join(' '));
     return out ? { update: { buttons: [] }, followUp: out } : { update: { buttons: [] } };

@@ -744,6 +744,7 @@
       box.appendChild(stat('PUBLIC SHARES', (raw.available != null ? raw.available : '--') + ' / ' + (raw.float || 400), 'still available to buy'));
     }
     box.appendChild(stat('STAFF', String(raw.employees), 'Pay ×' + (raw.payMult || 1).toFixed(2) + ' per shift'));
+    if (raw.flavor && FLAVORS[raw.flavor]) box.appendChild(stat('SHIFTS', FLAVORS[raw.flavor][0], FLAVORS[raw.flavor][1]));
     var lad = $('.co-ladder', top);
     lad.innerHTML = '';
     LEVELS.forEach(function (l, i) { lad.appendChild(el('div', i + 1 < raw.level ? 'done' : i + 1 === raw.level ? 'here' : '', l.name)); });
@@ -757,6 +758,11 @@
       nx.appendChild(el('p', 'empty', 'Next: ' + raw.next.name + ' for ' + amt(raw.next.cost) + ' from the treasury (' + Math.floor(p) + '% there).'));
     } else nx.appendChild(el('p', 'empty', 'Top level. It doesn\u2019t get bigger than this.'));
   }
+
+  // what a player company's staff do on a shift (the owner picks; the bot has the same list)
+  var FLAVORS = { moderation: ['Moderation', 'mod queues, raids and ban appeals'], kitchen: ['Kitchen', 'orders, plating and rush hour'],
+    construction: ['Construction', 'build steps, bricks and measuring'], accounting: ['Accounting', 'sums, audits and fraud'],
+    playtesting: ['Playtesting', 'glitches, patch notes and speedruns'], mix: ['A bit of everything', 'a different kind of task every shift'] };
 
   /** The owner, logged in, can write the description and pick the color right here (the bot checks it's really them). */
   var editing = false;
@@ -773,10 +779,13 @@
       '<textarea id="ce-text" maxlength="500" rows="7" placeholder="What does ' + escHtml(c.name) + ' do? **bold**, *italic*, `code`, a blank line for a new paragraph, - for a list."></textarea>' +
       '<div class="ce-row"><span class="ce-count"></span></div>' +
       '<label class="ce-lbl">Page color</label><div class="ce-row"><input type="color" class="ce-pick"><input type="text" class="ce-hex" maxlength="7" spellcheck="false"><button type="button" class="rv-b ce-reset">Exchange green</button><span class="ce-warn"></span></div>' +
+      '<label class="ce-lbl" for="ce-flavor">Shifts</label><div class="ce-row"><select id="ce-flavor" class="ce-hex" style="width:auto"><option value="">(not picked)</option>' +
+        Object.keys(FLAVORS).map(function (k) { return '<option value="' + k + '">' + FLAVORS[k][0] + ': ' + FLAVORS[k][1] + '</option>'; }).join('') + '</select></div>' +
       '<div class="ce-row"><span class="tp-pick"></span><button type="button" class="rv-b success ce-save">Save</button></div><div class="ce-out"></div></div>' +
       '<div><span class="ce-lbl">Preview</span><div class="prose ce-prev"></div></div></div>';
     var ta = $('#ce-text', sec), pick = $('.ce-pick', sec), hex = $('.ce-hex', sec), prev = $('.ce-prev', sec), warn = $('.ce-warn', sec), out = $('.ce-out', sec);
     ta.value = raw.blurb || '';
+    var fl = $('#ce-flavor', sec); fl.value = raw.flavor || '';
     pick.value = start; hex.value = raw.color || '';
     // the same readability test as the bot: contrast of at least 4.5 on the darkest page background
     var lum = function (h) { return [1, 3, 5].map(function (i) { var v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (s, v, i) { return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); };
@@ -802,10 +811,11 @@
       var jobs = [];
       if (text !== (raw.blurb || '')) jobs.push('company describe ' + (text || 'reset'));
       if ((col || '') !== (raw.color || '')) jobs.push('company color ' + (col || 'reset'));
+      if (fl.value && fl.value !== (raw.flavor || '')) jobs.push('company flavor ' + fl.value);
       if (!jobs.length) { out.textContent = 'Nothing changed.'; return; }
       out.innerHTML = '<span class="rv-dim">Saving…</span>';
       var run = function (i) {
-        if (i >= jobs.length) { out.insertAdjacentHTML('beforeend', '<p class="rv-dim">Saved. The page shows it for everyone within a few minutes.</p>'); raw.blurb = text || null; raw.color = col || null; return; }
+        if (i >= jobs.length) { out.insertAdjacentHTML('beforeend', '<p class="rv-dim">Saved. The page shows it for everyone within a few minutes.</p>'); raw.blurb = text || null; raw.color = col || null; raw.flavor = fl.value || raw.flavor; return; }
         RV.run(jobs[i]).then(function (r) {
           if (i === 0) out.innerHTML = '';
           var box = document.createElement('div'); out.appendChild(box); RV.show(box, jobs[i], r);

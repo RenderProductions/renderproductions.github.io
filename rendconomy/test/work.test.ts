@@ -15,6 +15,7 @@ import { load, tick } from '../src/market/market';
 import { JOB_RULES, shiftPay } from '../src/work/jobs';
 import { KIND, TUNING, type WorkState } from '../src/work/shift';
 import { KINDS, isRight, makeTask } from '../src/work/tasks';
+import { FLAVORS, styleFor } from '../src/companies/companies';
 
 const G = 'g1', C = 'chan1';
 const config = { ...botConfig(), prefix: 'r!' };
@@ -237,4 +238,54 @@ test('a task with no buttons to pick from gets a box to type the answer in', asy
   const c = ctx(); c.form = { answer: ' Guac ' };
   const out = press(c, form.id);
   assert.match([out.followUp?.embeds?.[0]?.title, out.followUp?.embeds?.[0]?.description].join('\n'), /Shift complete[\s\S]*Correct/);
+});
+
+test('An Update Sized Update: every new task has exactly one right answer, at every rank', () => {
+  const NEW: Record<string, string[]> = { RRM: ['raid', 'appeal'], NACH: ['plate', 'rushhour'], BLU: ['measure'], BNW: ['fraud', 'books'], BSTG: ['patchcheck', 'split'] };
+  for (const [c, ks] of Object.entries(NEW)) for (const k of ks) {
+    assert.ok(KINDS[c]!.includes(k), `${k} is one of ${c}'s tasks`);
+    for (let i = 0; i < 300; i++) {
+      const t = makeTask(c, seededRng(i), { kind: k, tier: i % 4 });
+      const vals = t.choices!.map((x) => x.value);
+      assert.ok(vals.length <= 25 && Math.ceil(vals.length / (t.perRow ?? 5)) <= 5, 'fits in five rows of buttons');
+      if (t.steps) assert.ok(t.steps.every((s) => vals.includes(s)) && isRight(t, t.steps.join(' ')), `${k} ${i}`);
+      else if (t.pickAll) assert.ok(t.pickAll.every((s) => vals.includes(s)) && isRight(t, [...t.pickAll].sort().join(' ')), `${k} ${i}`);
+      else assert.equal(vals.filter((v) => isRight(t, v)).length, 1, `${k} ${i}: ${t.shown}`);
+    }
+  }
+});
+
+test('Raid Alert: press every bot in any order; pressing a real member ends it', async () => {
+  const { db, run, ctx, pending } = setup();
+  await run('balance');
+  await run('apply', { ticker: 'RRM' });
+  const play = async (wrongFirst: boolean) => {
+    await run('work');
+    const s = pending()!;
+    s.state.task = makeTask('RRM', seededRng(3), { kind: 'raid' });
+    sessions.save(db, s.id, s.state);
+    const bots = s.state.task.pickAll!;
+    if (wrongFirst) {
+      const person = s.state.task.choices!.find((c) => !bots.includes(c.value))!.value;
+      return press(ctx(), sessions.buttonId(s.id, person));
+    }
+    const first = press(ctx(), sessions.buttonId(s.id, bots[1]!));
+    assert.ok(first.update!.buttons!.flat().find((b) => b.label.toLowerCase() === bots[1])!.disabled, 'a picked bot stays pressed');
+    let out = first;
+    for (const b of [bots[0]!, ...bots.slice(2)]) out = press(ctx(), sessions.buttonId(s.id, b));
+    return out;
+  };
+  const won = await play(false);
+  assert.match(text(won.followUp), /Shift complete[\s\S]*Correct/);
+  db.run('DELETE FROM cooldowns');
+  const lost = await play(true);
+  assert.doesNotMatch(text(lost.followUp), /Correct/);
+});
+
+test('a player company picks what its staff do on a shift', () => {
+  const pick = <T,>(xs: T[]) => xs[0]!;
+  assert.equal(styleFor({ ticker: 'MEOW', flavor: 'kitchen' }, pick), 'NACH');
+  assert.equal(styleFor({ ticker: 'MEOW', flavor: 'mix' }, pick), 'RRM');
+  assert.ok(['RRM', 'NACH', 'BLU', 'BNW', 'BSTG'].includes(styleFor({ ticker: 'MEOW', flavor: null }, pick)), 'not picked: what it always was');
+  assert.equal(Object.keys(FLAVORS).length, 6);
 });

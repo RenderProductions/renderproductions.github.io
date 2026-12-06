@@ -10,7 +10,7 @@ import { TICKERS } from '../market/market';
 import { CO, LEVELS, TAKEOVER, shieldedUntil, alive, approve as approveCo, bidOn, change, cleanName, employees, found as foundCo, getCompany, invest as investCo, ipo as ipoCo, levelOf, listCompanies, merge as mergeCo, mergerFor, ownedBy, poisonPill, proposeMerger, reject as rejectCo, salary as salaryCo, sharesHeld, CLOSE, closeQuote, closeCompany as closeCo, saleOf, saleFor, offerSale, cancelSale, acceptSale, spark, startBid, treasury, upgrade as upgradeCo, worthOf, completeBid } from '../companies/companies';
 import { me } from './shared';
 import { frozenUntil } from '../city/state';
-import { PROFILE, setBlurb, setColor } from '../companies/companies';
+import { FLAVORS, PROFILE, setBlurb, setColor, setFlavor } from '../companies/companies';
 import { WORKERS, capOf, dayRevenue, findWorker, fire, hire, moodChange, moodEmoji, moodWord, payroll, setWage, staffOf } from '../companies/workers';
 import { withRunButtons } from './runbuttons';
 import { MAX_RATE, setDividend } from '../companies/dividends';
@@ -56,6 +56,13 @@ function profile(ctx: Ctx, word: string, rest: string): ReplyObject {
   }
   const c = mine(ctx);
   const page = `https://renderproductions.github.io/rend-conomy/exchange/co/?t=${c.ticker}`;
+  if (word === 'flavor' || word === 'flavour' || word === 'shifts') {   // what kind of tasks the staff's shifts are
+    const list = Object.entries(FLAVORS).map(([id, f]) => `${c.flavor === id ? '▸' : '•'} **${f.name}** (\`${id}\`): ${f.desc}`);
+    if (!rest) return { embeds: [embed('market', 'Shift flavor', [`What ${c.name}'s staff do on a shift:`, ...list, '', `\`${P}company flavor kitchen\` to pick one.`])] };
+    const id = setFlavor(ctx.db, c, rest);
+    emit('mod.action', { guildId: ctx.guildId ?? '', modId: ctx.user.id, action: `${c.ticker} shift flavor: ${id}` });
+    return { embeds: [embed('market', 'Shift flavor set', [`${c.name}'s staff now work **${FLAVORS[id]!.name}** shifts: ${FLAVORS[id]!.desc}.`])] };
+  }
   if (word === 'color' || word === 'colour') {
     if (!rest) return { embeds: [embed('market', 'Page color', [c.color ? `${c.name}'s page is **${c.color}**.` : `${c.name}'s page uses the Exchange green.`, `\`${P}company color #ff9f1c\` to change it, \`${P}company color reset\` to go back.`, `-# Dark colors are refused so the page stays readable.`])] };
     const hex = setColor(ctx.db, c, /^(reset|none|default|clear)$/i.test(rest) ? null : rest);
@@ -84,13 +91,13 @@ export const found: Command = {
 export const company: Command = {
   name: 'company', aliases: ['co'], description: 'A player company (yours if blank), or: found, invest, upgrade, ipo, close, sell, staff, hire…', system: 'market',
   options: [
-    { name: 'ticker', type: 'string', description: 'A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire, describe, color…' },
+    { name: 'ticker', type: 'string', description: 'A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, describe, color, flavor…' },
     { name: 'details', type: 'string', description: 'The rest: e.g. "MEOW Cat Corp" to found, an amount to invest, "@player 5000" to sell' }
   ],
   run(ctx, args) {
     const word = String(args.ticker ?? '').trim().toLowerCase();
     if (['staff', 'workers', 'hire', 'fire', 'wage', 'pay'].includes(word)) return staff(ctx, word, String(args.details ?? '').trim());
-    if (['describe', 'about', 'bio', 'color', 'colour', 'clear'].includes(word)) return profile(ctx, word, String(args.details ?? '').trim());
+    if (['describe', 'about', 'bio', 'color', 'colour', 'clear', 'flavor', 'flavour', 'shifts'].includes(word)) return profile(ctx, word, String(args.details ?? '').trim());
     const t = word.toUpperCase() || mine(ctx).ticker;
     return { embeds: [card(ctx, t)] };
   }

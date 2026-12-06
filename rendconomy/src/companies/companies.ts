@@ -36,7 +36,7 @@ export function payFactor(db: Db, c: Company): number {
 export const CLOSE = { fee: 0.1, refoundMs: 7 * DAY, saleMs: DAY };
 export const TAKEOVER = { stake: 0.5, premium: 0.25, poisonPill: 0.1, bidMs: DAY, mergeMs: DAY, shieldMs: 7 * DAY, breakFee: 0.2 };
 
-export interface Company { ticker: string; name: string; owner_id: string; owner_name: string | null; owner_guild: string; status: string; level: number; price: number; offering_left: number; strikes: number; created_at: number; approved_at: number | null; ipo_at: number | null; died_at: number | null; last_upkeep: number | null; last_salary: number | null; history: number[]; note: string | null; div_rate?: number; div_index?: number; blurb?: string | null; color?: string | null }
+export interface Company { ticker: string; name: string; owner_id: string; owner_name: string | null; owner_guild: string; status: string; level: number; price: number; offering_left: number; strikes: number; created_at: number; approved_at: number | null; ipo_at: number | null; died_at: number | null; last_upkeep: number | null; last_salary: number | null; history: number[]; note: string | null; div_rate?: number; div_index?: number; blurb?: string | null; color?: string | null; flavor?: string | null }
 type Row = Omit<Company, 'history'> & { history: string };
 
 export const treasuryId = (t: string): string => `company:${t}`;
@@ -350,6 +350,30 @@ export function setColor(db: Db, c: Company, input: string | null): string | nul
   if (k < PROFILE.minContrast) throw new GameError('co.color', `${hex} is too dark to read on the page (contrast ${k.toFixed(1)}, needs ${PROFILE.minContrast}). Try a lighter shade.`);
   update(db, c.ticker, { color: hex });
   return hex;
+}
+
+/** The kind of shifts a player company's staff work: one house company's tasks, or a mix of all of them. */
+export const FLAVORS: Record<string, { name: string; style: string | null; desc: string }> = {
+  moderation: { name: 'Moderation', style: 'RRM', desc: 'mod queues, raids and ban appeals' },
+  kitchen: { name: 'Kitchen', style: 'NACH', desc: 'orders, plating and rush hour' },
+  construction: { name: 'Construction', style: 'BLU', desc: 'build steps, bricks and measuring' },
+  accounting: { name: 'Accounting', style: 'BNW', desc: 'sums, audits and fraud' },
+  playtesting: { name: 'Playtesting', style: 'BSTG', desc: 'glitches, patch notes and speedruns' },
+  mix: { name: 'A bit of everything', style: null, desc: 'a different kind of task every shift' }
+};
+const STYLES = ['RRM', 'NACH', 'BLU', 'BNW', 'BSTG'];
+/** Which house company's tasks a shift at this player company uses (a mix picks one each shift). */
+export function styleFor(c: Pick<Company, 'ticker' | 'flavor'>, pick: <T>(xs: T[]) => T): string {
+  const f = c.flavor ? FLAVORS[c.flavor] : undefined;
+  if (f) return f.style ?? pick(STYLES);
+  return STYLES[[...c.ticker].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 5]!;   // not picked yet: what it always was
+}
+export function setFlavor(db: Db, c: Company, flavor: string): string {
+  const k = String(flavor ?? '').trim().toLowerCase();
+  const id = FLAVORS[k] ? k : Object.keys(FLAVORS).find((x) => FLAVORS[x]!.name.toLowerCase() === k || FLAVORS[x]!.style?.toLowerCase() === k);
+  if (!id) throw new GameError('co.flavor', `Pick one of: ${Object.keys(FLAVORS).join(', ')}.`);
+  update(db, c.ticker, { flavor: id });
+  return id;
 }
 
 // ---------------------------------------------------------------- the daily cycle (run every market tick)

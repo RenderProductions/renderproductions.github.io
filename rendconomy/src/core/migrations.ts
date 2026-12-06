@@ -812,5 +812,9 @@ export const MIGRATIONS: readonly string[] = [
   /* v30: an owner's own words and color for their company's Exchange page. */ `
   ALTER TABLE companies ADD COLUMN blurb TEXT;
   ALTER TABLE companies ADD COLUMN color TEXT;
+  `,
+
+  /* v31: the kind of shifts a player company's staff work (An Update Sized Update). */ `
+  ALTER TABLE companies ADD COLUMN flavor TEXT;
   `
 ];

@@ -1,4 +1,5 @@
 import { isEvent } from '../events/world';
+import { styleFor } from '../companies/companies';
 import { setReminder } from '../reminders/reminders';
 import { emoji } from '../discord/emoji';
 import { GameError } from '../core/errors';
@@ -49,7 +50,7 @@ export const work: Command = {
       ctx.db.run('UPDATE players SET job = NULL WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id);
       throw new GameError('work.closed', 'Your company has closed. Apply somewhere else.');
     }
-    const style = COMPANIES[p.job] ? p.job : Object.keys(COMPANIES)[[...p.job].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 5]!;
+    const style = COMPANIES[p.job] ? p.job : styleFor(getCompany(ctx.db, p.job)!, (xs) => ctx.rng.pick(xs));   // a player company: the owner's pick
     // Strikes: when the Polygon Reserve is low, the union may walk out. Join them, or cross the line.
     if (COMPANIES[p.job] && balance(ctx.db, RESERVE) < economy.reserveStart * 0.25 && ctx.rng.chance(0.3)) {
       const s = sessions.create(ctx.db, { kind: 'strike', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { job: p.job, tier: career.rank }, ttlMs: JOB_RULES.abandonMs, now: ctx.now });

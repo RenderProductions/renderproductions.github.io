@@ -1292,7 +1292,7 @@
    "options": [
     {
      "name": "ticker",
-     "description": "A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, hire, describe, color…",
+     "description": "A ticker, or: found, invest, upgrade, ipo, salary, close, sell, takeover, merge, staff, describe, color, flavor…",
      "required": false
     },
     {
