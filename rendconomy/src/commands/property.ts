@@ -64,7 +64,7 @@ function catchUp(ctx: Ctx, guildId: string): { lots: Lot[]; news: string[] } {
 }
 
 /** What finishing a building unlocks. */
-const BUILT_AWARDS: Partial<Record<Kind, string>> = { park: 'green_space', station: 'all_aboard', factory: 'smokestack', barn: 'old_macdonald', police: 'law_and_order' };
+const BUILT_AWARDS: Partial<Record<Kind, string>> = { park: 'green_space', station: 'all_aboard', factory: 'smokestack', barn: 'old_macdonald', police: 'law_and_order', casino: 'the_house' };
 
 /**
  * What settling turned up, in words. Anything about someone other than `me` goes to their inbox; the lines
@@ -435,6 +435,7 @@ export const property: Command = {
         const z = zonesOf(ctx.db, guildId).find((x) => x.tile === t);
         if (z && (z.ban === 'park' || z.ban === 'any' || z.ban === k)) throw new GameError('estate.zoned', z.ban === 'park' ? `${tileName(t)} is a city park. Nobody can build on it.` : `City Hall zoned ${tileName(t)}: ${z.ban === 'any' ? 'no building at all' : `no ${KINDS[k].plural}`}.`);
         if (k === 'lighthouse' && !isEdge(t)) throw new GameError('estate.edge', 'A Lighthouse has to go on the edge of the map (column A or H, or row 1 or 8).');
+        if (k === 'casino' && lots.some((x) => x.kind === 'casino' && x.lot !== t)) throw new GameError('estate.casino', 'This server already has its Casino. There\'s only room for one house.');
         if (k === 'barn' && ownedBy(lots, ctx.user.id).some((x) => x.kind === 'barn')) throw new GameError('estate.barn', 'You already have a Barn. One is all a farm needs.');
         const cost = KINDS[k].price + ESTATE.land;
         if (balance(ctx.db, wallet) < cost) throw new GameError('funds.short', `A ${KINDS[k].name} on ${tileName(t)} costs ${format(cost)} (${format(KINDS[k].price)} + ${format(ESTATE.land)} for the land). You have ${format(balance(ctx.db, wallet))}.`);
@@ -482,6 +483,7 @@ export const property: Command = {
         if (!k) throw new GameError('estate.kind', `Tear down your ${KINDS[x.kind].name} and build what instead? Like \`${P}property teardown ${tileName(t)} shack\`. The crew pays **${format(salvage)}** in salvage and you keep the land. (Or sell it all to the bank for ${format(sellPrice(x))}: \`${P}property sell ${tileName(t)}\`.)`);
         if (k === x.kind) throw new GameError('estate.same', `It's already a ${KINDS[k].name}. Fix it up instead: \`${P}property repair ${tileName(t)}\`.`);
         if (k === 'lighthouse' && !isEdge(t)) throw new GameError('estate.edge', 'A Lighthouse has to go on the edge of the map (column A or H, or row 1 or 8).');
+        if (k === 'casino' && lots.some((x) => x.kind === 'casino' && x.lot !== t)) throw new GameError('estate.casino', 'This server already has its Casino. There\'s only room for one house.');
         if (k === 'barn' && ownedBy(lots, ctx.user.id).some((y) => y.kind === 'barn' && y.lot !== t)) throw new GameError('estate.barn', 'You already have a Barn. One is all a farm needs.');
         const cost = KINDS[k].price;
         if (balance(ctx.db, wallet) + salvage < cost) throw new GameError('funds.short', `A ${KINDS[k].name} costs ${format(cost)}. With ${format(salvage)} in salvage you'd still need ${format(cost - salvage - balance(ctx.db, wallet))} more.`);

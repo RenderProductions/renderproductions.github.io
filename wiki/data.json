@@ -37,7 +37,7 @@
   "casino": {
    "label": "Rend-Sino",
    "emoji": "🎰",
-   "count": 17
+   "count": 19
   },
   "reserve": {
    "label": "The Reserve",
@@ -1598,7 +1598,7 @@
     "rl",
     "wheel"
    ],
-   "description": "Bet on red, black, odd, even, low, high, a dozen, or a number",
+   "description": "Bet on a color, odd/even, low/high, a dozen, a split, street, corner or number",
    "section": "casino",
    "slash": "/roulette",
    "options": [
@@ -1609,7 +1609,7 @@
     },
     {
      "name": "on",
-     "description": "red, black, odd, even, low, high, 1st, 2nd, 3rd, or 0-36",
+     "description": "red, black, odd, even, low, high, 1st-3rd, 0-36, split 17 18, street 4, corner 1",
      "required": true
     }
    ]
@@ -1620,7 +1620,7 @@
     "bj",
     "21"
    ],
-   "description": "Blackjack against TODD: hit, stand or double",
+   "description": "Blackjack against TODD: hit, stand or double, with side bets",
    "section": "casino",
    "slash": "/blackjack",
    "options": [
@@ -1628,6 +1628,11 @@
      "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
+    },
+    {
+     "name": "side",
+     "description": "Side bets: pairs <amount>, 21+3 <amount> or both <amount>",
+     "required": false
     }
    ]
   },
@@ -1694,13 +1699,13 @@
     "freespin",
     "jackpot"
    ],
-   "description": "Your VIP level, the progressive jackpot, and your daily free spin",
+   "description": "The VIP Lounge: your VIP level, the jackpot, your free spin, poker and the tournament",
    "section": "casino",
    "slash": "/vip",
    "options": [
     {
      "name": "action",
-     "description": "Blank to look, or: spin",
+     "description": "Blank to look, or: spin, poker <buy-in>, tournament, odds",
      "required": false
     }
    ]
@@ -1720,6 +1725,41 @@
      "name": "bet",
      "description": "Your bet, ⬡10.00 to ⬡2,500.00, or \"max\"",
      "required": true
+    }
+   ]
+  },
+  {
+   "name": "poker",
+   "aliases": [
+    "holdem",
+    "pokernight",
+    "texasholdem"
+   ],
+   "description": "Open a Texas Hold'em table: 2 to 6 players, chips from your wallet",
+   "section": "casino",
+   "slash": "/vip poker",
+   "options": [
+    {
+     "name": "buyin",
+     "description": "The buy-in, ⬡100.00 to ⬡10,000.00 (blinds are 1% and 2% of it)",
+     "required": true
+    }
+   ]
+  },
+  {
+   "name": "tournament",
+   "aliases": [
+    "tourney",
+    "weekend"
+   ],
+   "description": "The weekend casino tournament: join, and see the standings",
+   "section": "casino",
+   "slash": "/vip tournament",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank for the standings, or: join",
+     "required": false
     }
    ]
   },
@@ -1819,7 +1859,7 @@
    ],
    "description": "The real odds and house edge of every Rend-Sino game",
    "section": "casino",
-   "slash": "/odds",
+   "slash": "/vip odds",
    "options": []
   },
   {
@@ -4124,6 +4164,14 @@
    "secret": false
   },
   {
+   "id": "the_house",
+   "name": "The House Always Wins",
+   "desc": "Build your server's Casino",
+   "category": "Real estate",
+   "rarity": "epic",
+   "secret": false
+  },
+  {
    "id": "monopoly",
    "name": "Monopoly, Baby!",
    "desc": "Own 16 tiles of the map",
@@ -4268,6 +4316,30 @@
    "secret": false
   },
   {
+   "id": "poker_face",
+   "name": "Poker Face",
+   "desc": "Make everyone fold to your bet on the river",
+   "category": "Rend-Sino",
+   "rarity": "epic",
+   "secret": false
+  },
+  {
+   "id": "royal_treatment",
+   "name": "Royal Treatment",
+   "desc": "Win a poker hand with a straight flush or better",
+   "category": "Rend-Sino",
+   "rarity": "legendary",
+   "secret": false
+  },
+  {
+   "id": "champion",
+   "name": "Champion",
+   "desc": "Win a weekend tournament",
+   "category": "Rend-Sino",
+   "rarity": "epic",
+   "secret": false
+  },
+  {
    "id": "password_please",
    "name": "Password, Please",
    "desc": "Get into the Underground on a password night",
@@ -4316,43 +4388,11 @@
    "secret": false
   },
   {
-   "id": "secret-168",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-169",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-170",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-171",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "common",
-   "secret": true
-  },
-  {
    "id": "secret-172",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4368,7 +4408,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4376,11 +4416,43 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
    "id": "secret-176",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-177",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-178",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-179",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-180",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4428,7 +4500,7 @@
    "secret": false
   },
   {
-   "id": "secret-182",
+   "id": "secret-186",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",
@@ -5027,13 +5099,13 @@
    {
     "id": "roulette",
     "name": "🎡 Roulette",
-    "odds": "Red/black, odd/even, low/high pay 2x; dozens pay 3x; a single number pays 36x. The green 0 is the edge. Expected return: 97.3%.",
+    "odds": "Red/black, odd/even, low/high pay 2x; dozens pay 3x; a corner (4 numbers) 9x, a street (3) 12x, a split (2) 18x, a single number 36x. The green 0 is the edge. Expected return: 97.3%.",
     "maxBet": 2500
    },
    {
     "id": "blackjack",
     "name": "🃏 Blackjack",
-    "odds": "A win pays 2x, a blackjack 2.5x, a tie returns the bet. TODD stands on 17. Expected return: about 99% with good play.",
+    "odds": "A win pays 2x, a blackjack 2.5x, a tie returns the bet. TODD stands on 17. Expected return: about 99% with good play. Side bets: **Perfect Pairs** (a mixed pair 6:1, same color 12:1, same suit 25:1) and **21+3** (your two cards and TODD's up card: flush 5:1, straight 10:1, three of a kind 30:1, straight flush 40:1, suited trips 100:1). **Insurance** when TODD shows an ace: half your bet, pays 2:1 if he has blackjack.",
     "maxBet": 2500
    },
    {
@@ -6189,6 +6261,18 @@
     "maxLevel": 1,
     "perk": "Neighborhood Watch",
     "perkText": "Mr. Glaz can't set up within 1 tile, and no squatters within 1 tile"
+   },
+   {
+    "id": "casino",
+    "name": "Casino",
+    "emoji": "🎰",
+    "price": 250000,
+    "rent": 0,
+    "upkeep": 1500,
+    "hours": 24,
+    "maxLevel": 3,
+    "perk": "The House",
+    "perkText": "you take 0.5% of every bet anyone else places at the Rend-Sino here (1% at level 2, 1.5% at level 3), paid by the Reserve, and the house cut of the weekend tournament. One per server"
    }
   ],
   "landmarks": [

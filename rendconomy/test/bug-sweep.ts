@@ -118,7 +118,8 @@ console.error = (...a: unknown[]) => { errors.push(a.map((x) => x instanceof Err
     company: [{}, { action: 'contract 10 tomato at 30' }, { action: 'flavor' }], contracts: [{}], bonds: [{}], crew: [{}, { action: 'top' }], errands: [{}],
     gift: [{ player: B, polygons: 'coffee', note: '2' }, { player: B, polygons: '10' }],
     help: [{}, { command: 'fish' }], slots: [{ bet: '10' }], coinflip: [{ bet: '10', side: 'heads' }], dice: [{ bet: '10' }],
-    roulette: [{ bet: '10', on: 'red' }], blackjack: [{ bet: '10' }], hilo: [{ bet: '10' }], mines: [{ bet: '10' }], rocket: [{ bet: '10' }], bus: [{ bet: '10' }],
+    roulette: [{ bet: '10', on: 'red' }, { bet: '10', on: 'corner 1' }], hilo: [{ bet: '10' }], mines: [{ bet: '10' }], rocket: [{ bet: '10' }], bus: [{ bet: '10' }],
+    poker: [{ buyin: '500' }], tournament: [{}, { action: 'join' }], blackjack: [{ bet: '10' }, { bet: '10', side: 'both 10' }],
     buy: [{ ticker: 'RCX', amount: '3' }], sell: [{ ticker: 'RCX', amount: '1' }], chart: [{ ticker: 'RRM' }, { ticker: 'RCX' }], market: [{}],
     work: [{}], gig: [{}], oddjob: [{}], job: [{}], hiring: [{}], inventory: [{}], profile: [{}], leaderboard: [{}], achievements: [{}], balance: [{}]
   };

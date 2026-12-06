@@ -16,6 +16,7 @@ import { HOUR, MINUTE, dayKey, discordTime, takeCooldown } from '../core/time';
 import type { Db } from '../core/db';
 import { useEffect } from '../shop/inventory';
 import { UG, useCharge } from '../underground/underground';
+import { houseSlice, tourneyRecord } from './house';
 
 export type Game = 'slots' | 'coinflip' | 'dice' | 'roulette' | 'blackjack' | 'hilo' | 'mines' | 'rocket';
 
@@ -43,8 +44,8 @@ export const ODDS: Record<Game, string> = {
   slots: 'Three of a kind: 🍒 3x · 🍋 5x · 🔔 8x · 🔺 10x · 💎 25x. Any pair returns the bet. Three 💎 also win the **progressive jackpot** (all of it at the max bet, a share of it below). Lose, and **Redeem yourself** spins 15 reels: 7 of a kind (about 9%) wins the bet back. Expected return: 93.2% before the jackpot.',
   coinflip: 'A correct call pays 1.95x. Expected return: 97.5%.',
   dice: 'Pays 96% of the fair odds for the chosen range. Expected return: 96%.',
-  roulette: 'Red/black, odd/even, low/high pay 2x; dozens pay 3x; a single number pays 36x. The green 0 is the edge. Expected return: 97.3%.',
-  blackjack: 'A win pays 2x, a blackjack 2.5x, a tie returns the bet. TODD stands on 17. Expected return: about 99% with good play.',
+  roulette: 'Red/black, odd/even, low/high pay 2x; dozens pay 3x; a corner (4 numbers) 9x, a street (3) 12x, a split (2) 18x, a single number 36x. The green 0 is the edge. Expected return: 97.3%.',
+  blackjack: 'A win pays 2x, a blackjack 2.5x, a tie returns the bet. TODD stands on 17. Expected return: about 99% with good play. Side bets: **Perfect Pairs** (a mixed pair 6:1, same color 12:1, same suit 25:1) and **21+3** (your two cards and TODD\'s up card: flush 5:1, straight 10:1, three of a kind 30:1, straight flush 40:1, suited trips 100:1). **Insurance** when TODD shows an ace: half your bet, pays 2:1 if he has blackjack.',
   hilo: 'Each correct guess multiplies by 96% of its fair odds (capped at 100x). Expected return: 96% per guess.',
   mines: 'Each safe tile multiplies by 96% of its fair odds. Expected return: 96%.',
   rocket: 'The chance of reaching a multiplier x is 96% ÷ x (capped at 50x, or 100x in a server that built the Rocket). Expected return: 96%.'
@@ -127,6 +128,29 @@ export function takeBet(ctx: Ctx, guildId: string, game: Game, raw: string | num
   return bet;
 }
 
+/** Whether this player may gamble here at all (TODD's ban, a Fake ID, the gates). Throws if not. */
+export function mayGamble(ctx: Ctx, guildId: string): void {
+  let ban = bannedUntil(ctx, guildId);
+  if (ban && useCharge(ctx.db, guildId, ctx.user.id, 'fake_id')) {
+    ctx.db.run('UPDATE casino SET ban_until = 0 WHERE guild_id = ? AND user_id = ?', guildId, ctx.user.id);
+    ctx.notes.push(`${emojiOr('fake_id', '🪪')} You show TODD a Fake ID. He squints at it for a long time, then lets you in.`);
+    ban = 0;
+  }
+  if (ban) throw new GameError('casino.banned', `TODD has barred you from the Rend-Sino for winning too much. You may return ${discordTime(ban)}.`);
+  for (const g of gates) { const no = g(ctx, guildId); if (no) throw new GameError('casino.gate', no); }
+}
+/** Poker and other games outside the usual list: the stats (and VIP), the jackpot, the Casino's slice, the tournament. */
+export function recordPlay(ctx: Ctx, guildId: string, game: string, wagered: Cents, paid: Cents): void {
+  stat(ctx, guildId, game, { played: 1, wagered, paid, biggest: paid });
+  if (wagered > 0) {
+    houseSlice(ctx.db, guildId, ctx.user.id, wagered, ctx.now);
+    const cut = Math.floor(wagered * (happyHour(ctx.db, ctx.now, guildId) ? JACKPOT.happyCut : JACKPOT.cut));
+    if (cut > 0) ctx.db.setMeta(`casino.jackpot:${guildId}`, String(jackpotOf(ctx.db, guildId) + cut));
+  }
+  tourneyRecord(ctx.db, guildId, ctx.user.id, wagered, paid, ctx.now);
+  errandProgress(ctx.db, guildId, ctx.user.id, 'casino', 1, ctx.now);
+}
+
 /** Everything takeBet checks (bans, gates, a game in progress, limits, funds) without taking anything. */
 export function checkBet(ctx: Ctx, guildId: string, game: Game, raw: string | number | undefined): Cents {
   let ban = bannedUntil(ctx, guildId);
@@ -155,6 +179,8 @@ export function afterBet(ctx: Ctx, guildId: string, game: Game, bet: Cents): voi
     ctx.notes.push(`${after.tier.emoji} **VIP: ${after.tier.name}!** You've bet ${format(after.tier.at)} here. Your daily free spin is worth ${format(after.tier.spin)}: \`${ctx.config.prefix}vip spin\``);
     if (after.level === VIP.length - 1) award(ctx.db, guildId, ctx.user.id, 'high_society', ctx.now);
   }
+  houseSlice(ctx.db, guildId, ctx.user.id, bet, ctx.now);   // Casino Night: the Casino owner's slice
+  tourneyRecord(ctx.db, guildId, ctx.user.id, bet, 0, ctx.now);
   const cut = Math.floor(bet * (happyHour(ctx.db, ctx.now, guildId) ? JACKPOT.happyCut : JACKPOT.cut));
   if (cut > 0) ctx.db.setMeta(`casino.jackpot:${guildId}`, String(jackpotOf(ctx.db, guildId) + cut));
   const today = Number(dayKey(ctx.now).replace(/-/g, ''));
@@ -192,6 +218,7 @@ export function settle(ctx: Ctx, guildId: string, game: Game, bet: Cents, payout
     lines.push(`🏛️ City tax on winnings: ${format(winTax)}.`);
   }
   stat(ctx, guildId, game, { paid, biggest: paid });
+  tourneyRecord(ctx.db, guildId, ctx.user.id, 0, paid, ctx.now);
   errandProgress(ctx.db, guildId, ctx.user.id, 'casino', 1, ctx.now);
 
   const result = payout > bet ? 'win' : payout === bet ? 'push' : 'loss';

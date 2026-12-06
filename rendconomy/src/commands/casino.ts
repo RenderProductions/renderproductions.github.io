@@ -4,14 +4,14 @@ import { isParty } from '../birthday/birthday';
 import { bigNumber } from '../discord/icons';
 import type { APIEmbed } from 'discord.js';
 import { award, awardHere } from '../achievements/achievements';
-import { CASINO, NAMES, ODDS, VIP, cardBack, checkBet, cardText, deck, freeSpinsLeft, happyHour, jackpotOf, mult, settle, takeBet, useFreeSpin, vipOf, winJackpot, type Card, type Game } from '../casino/core';
+import { CASINO, NAMES, ODDS, VIP, cardBack, checkBet, recordPlay, cardText, deck, freeSpinsLeft, happyHour, jackpotOf, mult, settle, takeBet, useFreeSpin, vipOf, winJackpot, type Card, type Game } from '../casino/core';
 import { isBuilt } from '../estate/landmarks';
 import { player } from '../core/economy';
 import { economy } from '../config';
 import { discordTime } from '../core/time';
 import { GameError } from '../core/errors';
 import { RESERVE, balance, transfer, wallet } from '../core/ledger';
-import { format, type Cents } from '../core/money';
+import { format, parseAmount, type Cents } from '../core/money';
 import * as sessions from '../core/sessions';
 import { COLORS } from '../discord/style';
 import { line, teaser } from '../discord/flavor';
@@ -175,7 +175,38 @@ function strip(i: number): string {
   return [-2, -1, 0, 1, 2].map((d) => { const v = at(i + d); return d === 0 ? `**[ ${pocket(v)} ]**` : pocket(v); }).join(hasEmoji('r0') ? ' ' : ' · ');
 }
 
+/** Casino Night: inside bets. A split is two numbers side by side on the table (or 0 with 1, 2 or 3), a street a row
+ *  of three, a corner four in a square. They pay 18x, 12x and 9x. */
+function insideBet(raw: string): { label: string; pays: number; wins: (n: number) => boolean } | null {
+  const m = /^(split|street|row|corner|square)\s*[:#]?\s*([\d\s,\-\/&]+)$/i.exec(raw.trim());
+  if (!m) return null;
+  const kind = m[1]!.toLowerCase(), nums = (m[2]!.match(/\d+/g) ?? []).map(Number);
+  if (nums.some((n) => n > 36)) return null;
+  const col = (n: number) => (n - 1) % 3, row = (n: number) => Math.floor((n - 1) / 3);
+  const set = (l: number[], label: string, pays: number) => ({ label, pays, wins: (n: number) => l.includes(n) });
+  if (kind === 'split') {
+    if (nums.length !== 2) return null;
+    const [a, b] = [Math.min(nums[0]!, nums[1]!), Math.max(nums[0]!, nums[1]!)];
+    const ok = a === 0 ? b >= 1 && b <= 3 : (b - a === 1 && row(a) === row(b)) || b - a === 3;
+    return ok ? set([a, b], `the split ${a}/${b}`, 18) : null;
+  }
+  if (kind === 'street' || kind === 'row') {
+    if (nums.length < 1 || !nums[0]) return null;
+    const first = row(nums[0]) * 3 + 1, l = [first, first + 1, first + 2];
+    if (nums.some((n) => !l.includes(n))) return null;
+    return set(l, `the street ${l.join('-')}`, 12);
+  }
+  // a corner: its top-left number, or all four
+  let tl = nums.length === 1 ? nums[0]! : Math.min(...nums);
+  if (!tl || col(tl) === 2 || tl > 32) return null;
+  const l = [tl, tl + 1, tl + 3, tl + 4];
+  if (nums.length > 1 && (nums.length !== 4 || nums.some((n) => !l.includes(n)))) return null;
+  return set(l, `the corner ${l.join('-')}`, 9);
+}
+
 function rouletteBet(raw: string): { label: string; pays: number; wins: (n: number) => boolean; straight?: boolean } | null {
+  const inside = insideBet(raw);
+  if (inside) return inside;
   const t = raw.trim().toLowerCase().replace(/\s+/g, '');
   if (/^\d{1,2}$/.test(t) && Number(t) <= 36) { const k = Number(t); return { label: pocket(k), pays: 36, wins: (n) => n === k, straight: true }; }
   const alias: Record<string, string> = { r: 'red', b: 'black', '1-18': 'low', '19-36': 'high', small: 'low', big: 'high', first: '1st', second: '2nd', third: '3rd' };
@@ -191,12 +222,12 @@ function rouletteBet(raw: string): { label: string; pays: number; wins: (n: numb
 }
 
 export const roulette: Command = {
-  name: 'roulette', aliases: ['rl', 'wheel'], description: 'Bet on red, black, odd, even, low, high, a dozen, or a number', system: 'casino', guildOnly: true,
-  options: [betOption('roulette'), { name: 'on', type: 'string', description: 'red, black, odd, even, low, high, 1st, 2nd, 3rd, or 0-36', required: true }],
+  name: 'roulette', aliases: ['rl', 'wheel'], description: 'Bet on a color, odd/even, low/high, a dozen, a split, street, corner or number', system: 'casino', guildOnly: true,
+  options: [betOption('roulette'), { name: 'on', type: 'string', description: 'red, black, odd, even, low, high, 1st-3rd, 0-36, split 17 18, street 4, corner 1', required: true }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     const b = rouletteBet(String(args.on ?? ''));
-    if (!b) throw new GameError('roulette.on', 'Bet on red, black, odd, even, low, high, 1st, 2nd, 3rd, or a number from 0 to 36.');
+    if (!b) throw new GameError('roulette.on', 'Bet on red, black, odd, even, low, high, 1st, 2nd, 3rd, a number from 0 to 36, or inside: `split 17 18` (side by side), `street 4` (a row of three), `corner 1` (1, 2, 4 and 5).');
     return ctx.db.tx(() => {
       const bet = takeBet(ctx, guildId, 'roulette', args.bet);
       const n = ctx.rng.int(0, 36);
@@ -224,7 +255,7 @@ const notYours = (ctx: Ctx, s: sessions.Session) => (ctx.user.id !== s.user_id ?
 const btn = (s: sessions.Session, value: string, label: string, style: Button['style'] = 'secondary', disabled = false): Button => ({ label, id: sessions.buttonId(s.id, value), style, disabled });
 
 // ----- Blackjack -----
-interface BJ { bet: Cents; deck: Card[]; hand: Card[]; dealer: Card[]; doubled: boolean }
+interface BJ { bet: Cents; deck: Card[]; hand: Card[]; dealer: Card[]; doubled: boolean; insured?: Cents; sideLines?: string[] }
 const rankValue = (c: Card) => (c.r === 14 ? 11 : Math.min(10, c.r));
 function handValue(h: Card[]): number {
   let v = h.reduce((s, c) => s + rankValue(c), 0), aces = h.filter((c) => c.r === 14).length;
@@ -237,8 +268,11 @@ const showHand = (h: Card[]) => h.map(cardText).join(' ');
 function bjView(s: sessions.Session<BJ>, line = '', done = false, tone: 'play' | 'win' | 'loss' | 'push' = 'play'): ReplyObject {
   const st = s.state;
   const dealer = done ? `${showHand(st.dealer)} (**${handValue(st.dealer)}**)` : `${cardText(st.dealer[0]!)} ${cardBack()}`;
-  const buttons = done ? [] : [[btn(s, 'hit', 'Hit', 'primary'), btn(s, 'stand', 'Stand'), ...(st.hand.length === 2 && !st.doubled ? [btn(s, 'double', `Double (${format(st.bet)})`, 'success')] : [])]];
-  return { embeds: [card('blackjack', [`**TODD:** ${dealer}`, `**You:** ${showHand(st.hand)} (**${handValue(st.hand)}**)`, `Bet: ${format(st.bet * (st.doubled ? 2 : 1))}`, line && `\n${line}`], tone)], buttons };
+  const canInsure = !done && st.dealer[0]!.r === 14 && st.hand.length === 2 && !st.doubled && st.insured === undefined;
+  const buttons = done ? [] : [[btn(s, 'hit', 'Hit', 'primary'), btn(s, 'stand', 'Stand'), ...(st.hand.length === 2 && !st.doubled ? [btn(s, 'double', `Double (${format(st.bet)})`, 'success')] : []),
+    ...(canInsure ? [btn(s, 'insure', `Insurance (${format(Math.floor(st.bet / 2))})`)] : [])]];
+  return { embeds: [card('blackjack', [`**TODD:** ${dealer}`, `**You:** ${showHand(st.hand)} (**${handValue(st.hand)}**)`, `Bet: ${format(st.bet * (st.doubled ? 2 : 1))}${st.insured ? ` · insured for ${format(st.insured)}` : ''}`,
+    ...(st.sideLines ?? []), canInsure ? '-# TODD shows an ace. Insurance pays 2:1 if he has blackjack.' : null, line && `\n${line}`], tone)], buttons };
 }
 
 function bjFinish(ctx: Ctx, s: sessions.Session<BJ>): ReplyObject {
@@ -256,18 +290,77 @@ function bjFinish(ctx: Ctx, s: sessions.Session<BJ>): ReplyObject {
     else line = `TODD wins with ${d}. Lost ${format(total)}.`;
   }
   const r = settle(ctx, s.guild_id!, 'blackjack', total, win);
-  return bjView(s, [line, ...r.lines].join('\n'), true, toneOf(total, win));
+  const ins: string[] = [];
+  if (st.insured) {
+    const paid = natural(st.dealer) ? st.insured * 3 : 0;
+    if (paid) transfer(ctx.db, { from: RESERVE, to: wallet(s.guild_id!, ctx.user.id), cents: paid, reason: 'casino.win', guildId: s.guild_id, actorId: ctx.user.id, now: ctx.now, note: { game: 'blackjack', insurance: true } });
+    recordPlay(ctx, s.guild_id!, 'sidebet', st.insured, paid);
+    ins.push(paid ? `🛡️ Insurance pays: TODD had blackjack. +${format(paid)}.` : 'Insurance lost: TODD didn\'t have blackjack.');
+  }
+  return bjView(s, [line, ...ins, ...r.lines].join('\n'), true, toneOf(total, win));
+}
+
+// ----- Casino Night: side bets, settled the moment the cards are dealt -----
+export const SIDE = { pairs: { mixed: 6, colored: 12, perfect: 25 }, trey: { flush: 5, straight: 10, trips: 30, straightFlush: 40, suitedTrips: 100 } };
+/** Perfect Pairs on your first two cards: what it pays to one (0 = lost) and its name. */
+export function perfectPairs(h: Card[]): [number, string] {
+  const [a, b] = h;
+  if (!a || !b || a.r !== b.r) return [0, ''];
+  if (a.suit === b.suit) return [SIDE.pairs.perfect, 'a perfect pair'];
+  if (a.red === b.red) return [SIDE.pairs.colored, 'a colored pair'];
+  return [SIDE.pairs.mixed, 'a mixed pair'];
+}
+/** 21+3: your two cards and TODD's up card as a three-card poker hand. */
+export function twentyOnePlus3(h: Card[], up: Card): [number, string] {
+  const c = [h[0]!, h[1]!, up];
+  const flush = c.every((x) => x.suit === c[0]!.suit);
+  const rs = c.map((x) => x.r).sort((a, b) => a - b);
+  const trips = rs[0] === rs[2];
+  const straight = !trips && new Set(rs).size === 3 && (rs[2]! - rs[0]! === 2 || (rs[0] === 2 && rs[1] === 3 && rs[2] === 14));
+  if (trips && flush) return [SIDE.trey.suitedTrips, 'suited three of a kind'];
+  if (straight && flush) return [SIDE.trey.straightFlush, 'a straight flush'];
+  if (trips) return [SIDE.trey.trips, 'three of a kind'];
+  if (straight) return [SIDE.trey.straight, 'a straight'];
+  if (flush) return [SIDE.trey.flush, 'a flush'];
+  return [0, ''];
+}
+/** "pairs 50", "21+3 50", "both 50" (each side bet that amount). */
+function parseSide(raw: unknown): { pairs: boolean; trey: boolean; amount: string } | null {
+  const m = /^\s*(pairs?|perfect\s*pairs?|pp|21\s*\+\s*3|213|trey|both|all)\s+(\S+)\s*$/i.exec(String(raw ?? ''));
+  if (!m) return null;
+  const k = m[1]!.toLowerCase().replace(/\s+/g, '');
+  const both = k === 'both' || k === 'all';
+  return { pairs: both || /^(pairs?|perfectpairs?|pp)$/.test(k), trey: both || /^(21\+3|213|trey)$/.test(k), amount: m[2]! };
+}
+function sideBets(ctx: Ctx, guildId: string, st: BJ, raw: unknown): string[] {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return [];
+  const sb = parseSide(raw);
+  if (!sb) throw new GameError('bj.side', 'Side bets: `pairs <amount>`, `21+3 <amount>` or `both <amount>` (each up to your main bet).');
+  const amt = parseAmount(sb.amount, { max: st.bet, min: CASINO.minBet });
+  const lines: string[] = [];
+  const w = wallet(guildId, ctx.user.id);
+  for (const [on, name, res] of [[sb.pairs, 'Perfect Pairs', perfectPairs(st.hand)], [sb.trey, '21+3', twentyOnePlus3(st.hand, st.dealer[0]!)]] as [boolean, string, [number, string]][]) {
+    if (!on) continue;
+    if (balance(ctx.db, w) < amt) throw new GameError('funds.short', `Your side bets need ${format(amt)} each.`);
+    transfer(ctx.db, { from: w, to: RESERVE, cents: amt, reason: 'casino.bet', guildId, actorId: ctx.user.id, now: ctx.now, note: { game: 'blackjack', side: name } });
+    const paid = res[0] ? amt * (res[0] + 1) : 0;
+    if (paid) transfer(ctx.db, { from: RESERVE, to: w, cents: paid, reason: 'casino.win', guildId, actorId: ctx.user.id, now: ctx.now, note: { game: 'blackjack', side: name } });
+    recordPlay(ctx, guildId, 'sidebet', amt, paid);
+    lines.push(paid ? `🎉 **${name}:** ${res[1]}! ${res[0]}:1, won ${format(paid)}.` : `${name}: no luck (${format(amt)}).`);
+  }
+  return lines;
 }
 
 export const blackjack: Command = {
-  name: 'blackjack', aliases: ['bj', '21'], description: 'Blackjack against TODD: hit, stand or double', system: 'casino', guildOnly: true,
-  options: [betOption('blackjack')],
+  name: 'blackjack', aliases: ['bj', '21'], description: 'Blackjack against TODD: hit, stand or double, with side bets', system: 'casino', guildOnly: true,
+  options: [betOption('blackjack'), { name: 'side', type: 'string', description: 'Side bets: pairs <amount>, 21+3 <amount> or both <amount>' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     return ctx.db.tx(() => {
       const bet = takeBet(ctx, guildId, 'blackjack', args.bet);
       const d = deck((l) => ctx.rng.shuffle(l));
       const s = startGame<BJ>(ctx, 'blackjack', { bet, deck: d, hand: [d.pop()!, d.pop()!], dealer: [d.pop()!, d.pop()!], doubled: false });
+      s.state.sideLines = sideBets(ctx, guildId, s.state, args.side);
       sessions.save(ctx.db, s.id, s.state);
       if (natural(s.state.hand)) { sessions.end(ctx.db, s.id); return bjFinish(ctx, s); }
       return { ...bjView(s), session: s.id };
@@ -279,6 +372,15 @@ function onBlackjack(ctx: Ctx, s: sessions.Session<BJ>, value: string): SessionR
   const no = notYours(ctx, s); if (no) return no;
   return ctx.db.tx(() => {
     const st = s.state;
+    if (value === 'insure') {
+      if (st.dealer[0]!.r !== 14 || st.hand.length !== 2 || st.insured !== undefined) return {};
+      const cost = Math.floor(st.bet / 2), w = wallet(s.guild_id!, ctx.user.id);
+      if (balance(ctx.db, w) < cost) return { notice: `Insurance costs ${format(cost)}.` };
+      transfer(ctx.db, { from: w, to: RESERVE, cents: cost, reason: 'casino.bet', guildId: s.guild_id, actorId: ctx.user.id, now: ctx.now, note: { game: 'blackjack', insurance: true } });
+      st.insured = cost;
+      sessions.save(ctx.db, s.id, st, CASINO.sessionMs, ctx.now);
+      return { update: bjView(s) };
+    }
     if (value === 'double') {
       if (st.hand.length !== 2 || st.doubled) return {};
       const w = wallet(s.guild_id!, ctx.user.id);
@@ -503,8 +605,8 @@ function onRocket(ctx: Ctx, s: sessions.Session<RK>, value: string): SessionRepl
 // ---------------------------------------------------------------- Make Gambling Fun Again: VIP
 
 export const vip: Command = {
-  name: 'vip', aliases: ['viplounge', 'freespin', 'jackpot'], description: 'Your VIP level, the progressive jackpot, and your daily free spin', system: 'casino', guildOnly: true,
-  options: [{ name: 'action', type: 'string', description: 'Blank to look, or: spin' }],
+  name: 'vip', aliases: ['viplounge', 'freespin', 'jackpot'], description: 'The VIP Lounge: your VIP level, the jackpot, your free spin, poker and the tournament', system: 'casino', guildOnly: true,
+  options: [{ name: 'action', type: 'string', description: 'Blank to look, or: spin, poker <buy-in>, tournament, odds' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     const P = ctx.config.prefix;

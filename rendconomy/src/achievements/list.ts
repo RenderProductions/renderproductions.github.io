@@ -192,6 +192,7 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['skyline', 'Skyline', 'Upgrade a building to the top level', 'property', 'rare'],
   ['mogul', 'Mogul', 'Own one of every building at once', 'property', 'legendary'],
   ['green_space', 'Green Space', 'Build a Park', 'property', 'common'],
+  ['the_house', 'The House Always Wins', 'Build your server\'s Casino', 'property', 'epic'],
   ['monopoly', 'Monopoly, Baby!', 'Own 16 tiles of the map', 'property', 'legendary'],
   ['all_aboard', 'All Aboard!', 'Build your first Station', 'property', 'common'],
   ['transcontinental', 'Transcontinental', 'Have 8 of your buildings within reach of your Stations', 'property', 'epic'],
@@ -211,6 +212,9 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['high_society', 'High Society', 'Reach Diamond VIP', 'casino', 'epic'],
   ['house_party', 'House Party', 'Win a hand at a blackjack table with 3 or more players', 'casino', 'rare'],
   ['fun_again', 'Fun Again', 'Play every Rend-Sino game in one day', 'casino', 'rare'],
+  ['poker_face', 'Poker Face', 'Make everyone fold to your bet on the river', 'casino', 'epic'],
+  ['royal_treatment', 'Royal Treatment', 'Win a poker hand with a straight flush or better', 'casino', 'legendary'],
+  ['champion', 'Champion', 'Win a weekend tournament', 'casino', 'epic'],
 
   ['password_please', 'Password, Please', 'Get into the Underground on a password night', 'underground', 'common'],
   ['busted', 'Busted!', 'Get raided by TODD', 'underground', 'rare'],

@@ -845,5 +845,12 @@ export const MIGRATIONS: readonly string[] = [
   CREATE TABLE crew_invites (crew_id INTEGER NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (crew_id, user_id));
   CREATE TABLE leases (guild_id TEXT NOT NULL, lot INTEGER NOT NULL, owner_id TEXT NOT NULL, price INTEGER NOT NULL, tenant_id TEXT, until INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, lot));
   CREATE TABLE item_gifts (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, user_id, day));
+  `,
+
+  /* v34: Casino Night: poker tables and their seats (the chips sit in escrow), and the weekend tournament. */ `
+  CREATE TABLE poker_tables (id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, channel_id TEXT, host_id TEXT NOT NULL, buy_in INTEGER NOT NULL, created_at INTEGER NOT NULL);
+  CREATE TABLE poker_seats (table_id TEXT NOT NULL, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, chips INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (table_id, user_id));
+  CREATE TABLE tourney (guild_id TEXT NOT NULL, week TEXT NOT NULL, user_id TEXT NOT NULL, joined_at INTEGER NOT NULL, wagered INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, week, user_id));
   `
 ];
