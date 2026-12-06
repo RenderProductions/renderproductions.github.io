@@ -254,7 +254,7 @@ export function onOddjobText(ctx: Ctx, s: sessions.Session<Job>, text: string): 
 }
 
 export const oddjob: Command = {
-  name: 'oddjob', aliases: ['odd', 'chore'], description: `A quick odd job for a little pay (up to ${ODDJOBS.perDay} a day)`, system: 'work', guildOnly: true,
+  name: 'oddjob', aliases: ['odd'], description: `A quick odd job for a little pay (up to ${ODDJOBS.perDay} a day)`, system: 'work', guildOnly: true,
   options: [{ name: 'answer', type: 'string', description: 'Your answer to the current job (or press one of its buttons)' }],
   run(ctx, args) {
     const { guildId } = me(ctx);

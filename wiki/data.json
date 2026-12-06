@@ -148,6 +148,7 @@
    "name": "errands",
    "aliases": [
     "todo",
+    "chore",
     "chores",
     "dailies"
    ],
@@ -852,8 +853,7 @@
   {
    "name": "oddjob",
    "aliases": [
-    "odd",
-    "chore"
+    "odd"
    ],
    "description": "A quick odd job for a little pay (up to 10 a day)",
    "section": "work",

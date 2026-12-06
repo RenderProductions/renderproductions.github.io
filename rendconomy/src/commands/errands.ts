@@ -9,7 +9,7 @@ import type { Command } from './types';
 const bar = (n: number, of: number) => '▰'.repeat(n) + '▱'.repeat(Math.max(0, of - n));
 
 export const errands: Command = {
-  name: 'errands', aliases: ['todo', 'chores', 'dailies'], description: 'Today\'s three errands: finish them all for a bonus and an errand streak', system: 'wallet', guildOnly: true,
+  name: 'errands', aliases: ['todo', 'chore', 'chores', 'dailies'], description: 'Today\'s three errands: finish them all for a bonus and an errand streak', system: 'wallet', guildOnly: true,
   run(ctx) {
     const { guildId } = me(ctx);
     const t = todays(ctx.db, guildId, ctx.user.id, ctx.now);
