@@ -39,10 +39,15 @@ const countOf = (cs: { components?: unknown[]; accessory?: unknown }[]): number 
 const divider = (): APIComponentInContainer => ({ type: ComponentType.Separator, divider: true, spacing: SeparatorSpacingSize.Small });
 
 /** A title as a link. Discord won't make a link out of text with a custom emoji in it (it shows the raw
- *  markdown instead), so any emoji at the front stay outside the link. */
+ *  markdown instead), and the bot's standard emojis become custom ones on the way out (pixText), so every emoji
+ *  at the front stays outside the link, and any others are left out of it. */
+const EMOJI = String.raw`(?:<a?:\w+:\d+>|(?:\p{Extended_Pictographic}|[\u2600-\u27BF\u2B00-\u2BFF])\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)`;
+const LEAD = new RegExp(`^((?:${EMOJI}\\s*)*)([\\s\\S]*)$`, 'u');
+const ANY = new RegExp(EMOJI, 'gu');
+const KEEP = '⬡⬢◆▲▼★☆';   // symbols that stay text (pixText leaves them alone)
 export function linked(title: string, url: string): string {
-  const [, emoji = '', rest = title] = /^((?:<a?:\w+:\d+>\s*)*)([\s\S]*)$/.exec(title) ?? [];
-  const text = rest.replace(/<a?:\w+:\d+>/g, '').replace(/[[\]]/g, '').trim();
+  const [, emoji = '', rest = title] = LEAD.exec(title) ?? [];
+  const text = rest.replace(ANY, (m) => KEEP.includes(m) ? m : '').replace(/[[\]]/g, '').replace(/\s{2,}/g, ' ').trim();
   return text ? `${emoji}[${text}](${url})` : title;
 }
 
