@@ -23,6 +23,7 @@ import { ActivityType } from 'discord.js';
 import { find } from '../commands';
 import type { BotConfig } from '../config';
 import type { Db } from '../core/db';
+import { ACHIEVEMENTS } from '../achievements/list';
 import type { Rng } from '../core/rng';
 import { MINUTE } from '../core/time';
 import { format } from '../core/money';
@@ -250,6 +251,13 @@ export function pollRelay(db: Db, key: string, now: number): { update?: Relay; d
 }
 
 /** The live feed: prices and the world event, pushed to the Worker every 30 seconds for the site and the Floor. */
+function heldSnapshot(db: Db): { players: number; counts: Record<string, number> } {
+  const secret = new Set(ACHIEVEMENTS.filter((a) => a.secret).map((a) => a.id));
+  const players = db.get<{ n: number }>('SELECT COUNT(DISTINCT user_id) AS n FROM players')?.n ?? 0;
+  const counts = Object.fromEntries(db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM achievements GROUP BY id').filter((r) => !secret.has(r.id)).map((r) => [r.id, r.n]));
+  return { players, counts };
+}
+
 export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> {
   const m = loadMarket(db);
   const e = activeEvent(db, now);
@@ -272,6 +280,8 @@ export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> 
     city: citySnapshot(db, mapGuilds(db), now),
     underground: undergroundSnapshot(db),
     wiki: wikiSnapshot(db, now),
+    // Loose Ends: how many players hold each achievement (the wiki's "% of players"); secret ones stay out
+    held: heldSnapshot(db),
     birthday: birthdaySnapshot(db, now),
     museum: museumSnapshot(db, now),
     players: Object.fromEntries(listCompanies(db, ['public', 'private']).map((c) => [c.ticker, { price: c.status === 'public' ? c.price : null, change: c.status === 'public' ? Math.round(change(c) * 100) / 100 : null, treasury: treasury(db, c) / 100, status: c.status }]))
