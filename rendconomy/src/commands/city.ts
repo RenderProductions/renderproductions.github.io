@@ -105,7 +105,7 @@ const who = (acct: string | null, ticker: string): string => {
   if (acct === `company:${ticker}`) return `${ticker}'s treasury`;
   const w = /^wallet:[^:]+:(\d+)$/.exec(acct);
   if (w) return `<@${w[1]}>`;
-  if (acct === 'reserve') return 'the Reserve';
+  if (acct === 'reserve') return 'the Bank of Render Vision';
   if (acct.startsWith('company:')) return `${acct.slice(8)}'s treasury`;
   if (acct.startsWith('city:')) return 'the city';
   if (acct.startsWith('escrow')) return 'escrow';

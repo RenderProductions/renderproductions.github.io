@@ -309,7 +309,7 @@ export function sellShares(db: Db, g: string, u: string, c: Company, n: number, 
   const price = Math.max(0.01, c.price * (1 - CO.impact * n / CO.float));
   const priceCents = Math.floor(((c.price + price) / 2) * 100);
   const proceeds = n * priceCents;
-  if (balance(db, RESERVE) < proceeds) throw new GameError('reserve.empty', 'The Reserve cannot buy these shares back right now.');
+  if (balance(db, RESERVE) < proceeds) throw new GameError('reserve.empty', 'The Bank cannot buy these shares back right now.');
   return db.tx(() => {
     transfer(db, { from: RESERVE, to: wallet(g, u), cents: proceeds, reason: 'company.shares.sell', guildId: g, actorId: u, now, note: { ticker: c.ticker } });
     setHolding(db, g, u, c.ticker, owned - n);

@@ -98,8 +98,7 @@
     <p class="crash-line"></p>
   </div>
   <div class="reserve" id="reserve" hidden>
-    <div class="reserve-head"><div class="reserve-title">POLYGON RESERVE</div><div class="reserve-amount"></div></div>
-    <div class="meter" role="meter" aria-label="Polygon Reserve" aria-valuemin="0" aria-valuemax="100"><div class="meter-fill"></div></div>
+    <div class="reserve-head"><div class="reserve-title"><img src="/bot/emojis/rc_reserve.png" alt="" style="width:24px;height:24px;image-rendering:pixelated;vertical-align:-4px"> BANK OF RENDER VISION</div><div class="reserve-amount"></div></div>
     <p class="reserve-line"></p>
   </div>
   <div class="boost-banner" id="boost" role="status" hidden>
@@ -402,7 +401,7 @@
       boostEl.querySelector('.boost-line').textContent = who + ' climbing. The boom is expected to cool off around ' + fmtTime(b.until) + '.';
     }
 
-    // Polygon Reserve meter: the bot publishes it with the player companies every 10 minutes.
+    // The Bank of Render Vision: the bot publishes it with the player companies every 10 minutes.
     var RESERVE_URL = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/player-companies.json';
     var reserveEl = document.getElementById('reserve');
     function loadReserve() {
@@ -411,17 +410,9 @@
         .then(function (d) {
           var r = d.reserve;
           if (!r) { reserveEl.hidden = true; return; }
-          var pct = Math.max(0, Math.round(r.level * 100));
           reserveEl.hidden = false;
-          reserveEl.className = 'reserve' + (r.level < 0.1 ? ' is-critical' : r.level < 0.25 ? ' is-low' : '');
-          reserveEl.querySelector('.meter-fill').style.width = Math.min(100, pct) + '%';
-          reserveEl.querySelector('.meter').setAttribute('aria-valuenow', pct);
-          reserveEl.querySelector('.reserve-amount').textContent = '⬡ ' + Math.max(0, r.polygons).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' · ' + pct + '%';
-          reserveEl.querySelector('.reserve-line').textContent = (r.polygons <= 0
-            ? 'EMPTY. The house is out of Polygons, and the market is going down with it.'
-            : r.payouts < 1 ? 'Running low: payouts are at ' + Math.round(r.payouts * 100) + '%. If it hits zero, the market crashes.'
-            : 'Every Polygon the bot pays out comes from here, and every Polygon you pay it goes back in. If it hits zero, the market crashes.') +
-            ' Check it in Discord with r!reserve.';
+          reserveEl.querySelector('.reserve-amount').textContent = '⬡ ' + Math.max(0, r.polygons).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' in the vault';
+          reserveEl.querySelector('.reserve-line').innerHTML = 'Every Polygon anyone earns passes through the Bank first, and it keeps ' + Math.round((r.slice || 0.1) * 100) + '%. The owner is never seen; notices on the vault door are signed <b>W.</b> <a href="/wiki/reserve/">How the Bank works</a> · <code>r!bank</code>';
         })
         .catch(function () { reserveEl.hidden = true; });
     }

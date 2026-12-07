@@ -3,8 +3,26 @@
   "startingCash": 500,
   "daily": 250,
   "reserve": 25000000,
-  "shrinkBelow": 0.25,
-  "minFactor": 0.1,
+  "bankSlice": 0.1,
+  "marquezShare": 0.6,
+  "siteSlice": [
+   {
+    "upTo": 10000,
+    "rate": 0.1
+   },
+   {
+    "upTo": 100000,
+    "rate": 0.2
+   },
+   {
+    "upTo": 1000000,
+    "rate": 0.35
+   },
+   {
+    "upTo": null,
+    "rate": 0.5
+   }
+  ],
   "startingPrices": {
    "RRM": 167,
    "NACH": 120,
@@ -40,7 +58,7 @@
    "count": 19
   },
   "reserve": {
-   "label": "The Reserve",
+   "label": "The Bank",
    "emoji": "🏦",
    "count": 1
   },
@@ -1072,7 +1090,6 @@
    "name": "savings",
    "aliases": [
     "save",
-    "bank",
     "piggybank"
    ],
    "description": "Lock Polygons away for 3, 7 or 14 days and get them back with interest",
@@ -1888,7 +1905,7 @@
     "heists",
     "rob"
    ],
-   "description": "Plan a heist: vault, stash, or the Reserve (crew of 3 to 5)",
+   "description": "Plan a heist: vault, stash, or the Bank (crew of 3 to 5)",
    "section": "casino",
    "slash": "/heist",
    "options": [
@@ -1915,17 +1932,20 @@
    "options": []
   },
   {
-   "name": "reserve",
+   "name": "bank",
    "aliases": [
-    "vault"
+    "reserve",
+    "vault",
+    "bankofrendervision",
+    "borv"
    ],
-   "description": "The Polygon Reserve: what the house has left to pay out. \"donate <amount>\" to give to it",
+   "description": "The Bank of Render Vision: every Polygon earned passes through it. \"donate <amount>\" to give to it",
    "section": "reserve",
-   "slash": "/reserve",
+   "slash": "/bank",
    "options": [
     {
      "name": "action",
-     "description": "\"donate <amount>\" to give Polygons to the Reserve",
+     "description": "\"donate <amount>\" to give Polygons to the Bank",
      "required": false
     }
    ]
@@ -1959,7 +1979,7 @@
   {
    "name": "give",
    "aliases": [],
-   "description": "Moderators: give a player Polygons from the Reserve",
+   "description": "Moderators: give a player Polygons from the Bank",
    "section": "admin",
    "slash": "/mod give",
    "options": [
@@ -1983,7 +2003,7 @@
   {
    "name": "take",
    "aliases": [],
-   "description": "Moderators: take Polygons from a player back to the Reserve",
+   "description": "Moderators: take Polygons from a player back to the Bank",
    "section": "admin",
    "slash": "/mod take",
    "options": [
@@ -3589,7 +3609,7 @@
   {
    "id": "inside_job",
    "name": "Inside Job",
-   "desc": "Rob the Polygon Reserve",
+   "desc": "Rob the Bank of Render Vision",
    "category": "Heists & Schemes",
    "rarity": "legendary",
    "secret": false
@@ -3629,7 +3649,7 @@
   {
    "id": "patron",
    "name": "Patron",
-   "desc": "Donate ⬡1,000 to the Polygon Reserve in total",
+   "desc": "Donate ⬡1,000 to the Bank of Render Vision in total",
    "category": "Social",
    "rarity": "common",
    "secret": false
@@ -3637,7 +3657,7 @@
   {
    "id": "pillar_of_the_economy",
    "name": "Pillar of the Economy",
-   "desc": "Donate ⬡25,000 to the Polygon Reserve in total",
+   "desc": "Donate ⬡25,000 to the Bank of Render Vision in total",
    "category": "Social",
    "rarity": "epic",
    "secret": false
@@ -5357,7 +5377,7 @@
    },
    {
     "id": "reserve",
-    "label": "the Polygon Reserve",
+    "label": "the Bank of Render Vision",
     "emoji": "🔶",
     "odds": 0.25,
     "stake": 750,
@@ -6407,7 +6427,7 @@
     "hours": 24,
     "maxLevel": 3,
     "perk": "The House",
-    "perkText": "you take 0.5% of every bet anyone else places at the Rend-Sino here (1% at level 2, 1.5% at level 3), paid by the Reserve, and the house cut of the weekend tournament. One per server"
+    "perkText": "you take 0.5% of every bet anyone else places at the Rend-Sino here (1% at level 2, 1.5% at level 3), paid by the Bank, and the house cut of the weekend tournament. One per server"
    }
   ],
   "landmarks": [

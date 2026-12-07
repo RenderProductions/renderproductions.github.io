@@ -1,3 +1,4 @@
+import { siteSlice } from '../src/core/economy';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshDb } from './helpers';
@@ -50,7 +51,7 @@ test('Iso-Chess: runs need a ticket, pay once, are checked against the map, and 
   const run = (o: object) => chessFinish(db, G, A, JSON.stringify(o), now);
   const want = kinds.reduce((s, k) => s + (k === 'battle' ? CHESS.pay.battle : k === 'elite' ? CHESS.pay.elite : CHESS.pay.boss), 0);
   assert.match(run({ id: t.ticket, v: 0, p, f: fights }), /paid you/);
-  assert.equal(balance(db, w) - before, want);
+  assert.equal(balance(db, w) - before, want - siteSlice(want), 'the Bank of Render Vision takes its slice of site cash-outs');
   assert.match(run({ id: t.ticket, v: 0, p, f: fights }), /already been paid/);
   assert.match(run({ id: 'nope', v: 0, p, f: fights }), /ticket/);
   const bad = (o: object) => { const tk = chessStart(db, G, A, now - 3_600_000, 777); return run({ id: tk.ticket, ...o }); };

@@ -45,8 +45,7 @@ export function happenings(db: Db, now: number, servers: number): string[] {
   const day = holidayDay(now);
   if (day >= 1 && day <= HOLIDAY.doors) out.push(`🎄 Advent door ${day} is open. /advent`);
   const reserve = balance(db, RESERVE);
-  if (reserve < economy.reserveStart * 0.25) out.push('🏦 The Reserve is running low. Payouts are shrinking');
-  else out.push(`🏦 The Reserve holds ${compact(reserve)}`);
+  out.push(`🏦 The Bank of Render Vision holds ${compact(reserve)}`);
   out.push(`👀 Watching ${servers} ${servers === 1 ? 'server' : 'servers'} · r!help`);
   return out;
 }

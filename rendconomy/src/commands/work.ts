@@ -54,10 +54,10 @@ export const work: Command = {
       throw new GameError('work.closed', 'Your company has closed. Apply somewhere else.');
     }
     const style = COMPANIES[p.job] ? p.job : styleFor(getCompany(ctx.db, p.job)!, (xs) => ctx.rng.pick(xs));   // a player company: the owner's pick
-    // Strikes: when the Polygon Reserve is low, the union may walk out. Join them, or cross the line.
+    // Strikes: when the Bank of Render Vision is low, the union may walk out. Join them, or cross the line.
     if (COMPANIES[p.job] && balance(ctx.db, RESERVE) < economy.reserveStart * 0.25 && ctx.rng.chance(0.3)) {
       const s = sessions.create(ctx.db, { kind: 'strike', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { job: p.job, tier: career.rank }, ttlMs: JOB_RULES.abandonMs, now: ctx.now });
-      return { embeds: [embed('work', `Strike at ${COMPANIES[p.job]!.name}`, ['The Polygon Reserve is running low and the union is walking out.', '', '**Join the strike** for strike pay (25%), or **cross the picket line** and work (-10%, and the stock takes a hit).'])],
+      return { embeds: [embed('work', `Strike at ${COMPANIES[p.job]!.name}`, ['The Bank of Render Vision is running low and the union is walking out.', '', '**Join the strike** for strike pay (25%), or **cross the picket line** and work (-10%, and the stock takes a hit).'])],
         buttons: [[{ label: 'Join the strike', id: sessions.buttonId(s.id, 'strike'), style: 'success' }, { label: 'Cross the line', id: sessions.buttonId(s.id, 'cross'), style: 'danger' }]], session: s.id };
     }
     return startTask(ctx, { mode: 'work', ticker: p.job, style, tier: career.rank });

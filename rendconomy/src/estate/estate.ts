@@ -45,7 +45,7 @@ export const KINDS: Record<Kind, KindInfo> = {
   warehouse: kind('warehouse', 'Warehouse', 'Warehouses', '📦', 18_000, 100, 60, 4, 3, 'Cold Storage & Wholesale', 'sell crops at the best price of the last 3 days (5 at level 2, 7 at level 3), and order seeds wholesale with your own daily allowance', { industrial: true }),
   park: kind('park', 'Park', 'Parks', '🌳', 5_000, 0, 10, 1, 1, 'Green Space', 'no rent, but +15% rent for every building next to it'),
   police: kind('police', 'Police Station', 'Police Stations', '🚓', 25_000, 100, 100, 6, 1, 'Neighborhood Watch', 'Mr. Glaz can\'t set up within 1 tile, and no squatters within 1 tile'),
-  casino: kind('casino', 'Casino', 'Casinos', '🎰', 250_000, 0, 1_500, 24, 3, 'The House', 'you take 0.5% of every bet anyone else places at the Rend-Sino here (1% at level 2, 1.5% at level 3), paid by the Reserve, and the house cut of the weekend tournament. One per server')
+  casino: kind('casino', 'Casino', 'Casinos', '🎰', 250_000, 0, 1_500, 24, 3, 'The House', 'you take 0.5% of every bet anyone else places at the Rend-Sino here (1% at level 2, 1.5% at level 3), paid by the Bank, and the house cut of the weekend tournament. One per server')
 };
 export const KIND_ORDER: Kind[] = ['shack', 'apartment', 'shop', 'mansion', 'lighthouse', 'station', 'factory', 'warehouse', 'barn', 'bank', 'park', 'police', 'casino'];
 

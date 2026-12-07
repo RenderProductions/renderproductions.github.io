@@ -149,8 +149,10 @@ export const REASONS: Record<string, string> = {
   'work.strike': 'Strike pay',
   'casino.bet': 'Rend-Sino bet',
   'casino.win': 'Rend-Sino winnings',
-  'reserve.fund': 'Reserve funded',
-  'reserve.donate': 'Donated to the Reserve',
+  'reserve.fund': 'Bank funded',
+  'reserve.donate': 'Donated to the Bank',
+  'bank.earn': 'Earned (the Bank of Render Vision)',
+  'shop.marquez': 'Marquez\'s share of a sale',
   'mod.give': 'Moderator grant',
   'mod.take': 'Moderator removal',
   // added in the December 2026 sweep (every reason the code uses has a label: test/reasons.test.ts)

@@ -4,7 +4,7 @@
 import { economy } from '../config';
 import { getProgress, setProgress } from '../achievements/achievements';
 import type { Db } from '../core/db';
-import { payFromReserve } from '../core/economy';
+import { payFromReserve, siteCut } from '../core/economy';
 import { wallet } from '../core/ledger';
 import { format, polygons } from '../core/money';
 import { dayKey } from '../core/time';
@@ -141,8 +141,9 @@ export function chessFinish(db: Db, guildId: string, userId: string, raw: string
   const before = paidToday(db, userId, now);
   const room = Math.max(0, CHESS.dailyCap - before);
   if (!room) return `Run recorded. You've already earned today's ${format(CHESS.dailyCap)} from Iso-Chess; come back tomorrow.`;
-  const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: Math.min(earned, room), reason: 'chess', guildId, actorId: userId, now });
+  const gross = Math.min(earned, room), cut = siteCut(db, userId, gross, now);
+  const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: gross, reason: 'chess', guildId, actorId: userId, now, note: { slice: cut } }, { slice: cut });
   setProgress(db, userId, 'chess_day', today(now));
-  setProgress(db, userId, 'chess_paid', before + paid);
-  return `RendConomy paid you ${format(paid)} for this run${paid < earned ? ` (today's cap is ${format(CHESS.dailyCap)})` : ''}.`;
+  setProgress(db, userId, 'chess_paid', before + gross);
+  return `RendConomy paid you ${format(paid)} for this run (${format(cut)} went to the Bank of Render Vision)${gross < earned ? `. Today's cap is ${format(CHESS.dailyCap)}` : ''}.`;
 }

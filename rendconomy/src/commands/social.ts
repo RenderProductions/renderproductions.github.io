@@ -8,7 +8,8 @@ import { economy } from '../config';
 import { player as ensurePlayer } from '../core/economy';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
-import { RESERVE, balance, transfer, wallet } from '../core/ledger';
+import { RESERVE, balance, storeAccount, transfer, wallet } from '../core/ledger';
+import { emojiOr } from '../discord/emoji';
 import { format, parseAmount, polygons } from '../core/money';
 import * as sessions from '../core/sessions';
 import { dayKey, discordTime, nextReset } from '../core/time';
@@ -52,7 +53,7 @@ export const gift: Command = {
     const to = String(args.player ?? '');
     if (!/^\d{5,22}$/.test(to)) throw new GameError('gift.target', `Name a player, for example \`${ctx.config.prefix}gift @someone 100\`.`);
     if (to === ctx.user.id) throw new GameError('gift.self', 'You cannot send a gift to yourself.');
-    if (ctx.botId && to === ctx.botId) { awardHere('tip_the_house'); throw new GameError('gift.house', `The house does not accept gifts. To give to the Polygon Reserve, use \`${ctx.config.prefix}reserve donate <amount>\`.`); }
+    if (ctx.botId && to === ctx.botId) { awardHere('tip_the_house'); throw new GameError('gift.house', `The house does not accept gifts. To give to the Bank of Render Vision, use \`${ctx.config.prefix}bank donate <amount>\`.`); }
     if (toddDebt(ctx.db, guildId, ctx.user.id) > 0) throw new GameError('gift.todd', `TODD: "Giving away MY Polygons? Pay me back first." (\`${ctx.config.prefix}repay\`)`);
     if (activeLoans(ctx.db, guildId, { borrower: ctx.user.id }, ctx.now).some((l) => overdue(l, ctx.now))) throw new GameError('gift.overdue', 'You have an overdue loan. Repay it before sending gifts.');
     // "r!gift @ana coffee 3": an item instead of Polygons (An Update Sized Update)
@@ -136,7 +137,9 @@ const ALIAS: Record<string, Board> = { networth: 'worth', net: 'worth', nw: 'wor
 
 function scores(ctx: Ctx, guildId: string, board: Board): { id: string; name: string; v: number }[] {
   const players = ctx.db.all<{ user_id: string; name: string | null }>('SELECT user_id, name FROM players WHERE guild_id = ?', guildId);
-  if (board === 'cash') return players.map((p) => ({ id: p.user_id, name: p.name ?? 'Unknown', v: balance(ctx.db, wallet(guildId, p.user_id)) }));
+  // Marquez is on the Polygons board too: his share of every sale (the Bank of Render Vision)
+  if (board === 'cash') return [...players.map((p) => ({ id: p.user_id, name: p.name ?? 'Unknown', v: balance(ctx.db, wallet(guildId, p.user_id)) })),
+    ...(balance(ctx.db, storeAccount(guildId)) > 0 ? [{ id: 'marquez', name: `${emojiOr('marquez', '🏪')} Marquez's General Store`, v: balance(ctx.db, storeAccount(guildId)) }] : [])];
   if (board === 'shifts') {
     const s = new Map(ctx.db.all<{ user_id: string; n: number }>('SELECT user_id, SUM(shifts) AS n FROM careers WHERE guild_id = ? GROUP BY user_id', guildId).map((r) => [r.user_id, r.n]));
     return players.map((p) => ({ id: p.user_id, name: p.name ?? 'Unknown', v: s.get(p.user_id) ?? 0 }));
@@ -158,7 +161,7 @@ function boardView(ctx: Ctx, guildId: string, board: Board, sessionId: string): 
     embeds: [embed('social', `Leaderboard: ${b.label}`, [
       lines.length ? null : 'No players yet.'
     ])],
-    list: [...top.map((r, i) => ({ text: lines[i]!, button: { label: 'Profile', id: sessions.buttonId(sessionId, `who:${r.id}`), style: 'secondary' as const } })),
+    list: [...top.map((r, i) => (/^\d+$/.test(r.id) ? { text: lines[i]!, button: { label: 'Profile', id: sessions.buttonId(sessionId, `who:${r.id}`), style: 'secondary' as const } } : { text: lines[i]! })),
       ...lines.slice(8).map((text) => ({ text })),
       ...(mine >= 10 ? [{ text: `-# Your position: #${mine + 1} of ${ranked.length} · ${b.show(ranked[mine]!.v)}` }] : [])],
     buttons, session: sessionId
@@ -195,7 +198,7 @@ export function onLeaderboardButton(ctx: Ctx, s: sessions.Session, value: string
 
 export const savings: Command = {
   name: 'savings',
-  aliases: ['save', 'bank', 'piggybank'],
+  aliases: ['save', 'piggybank'],
   description: 'Lock Polygons away for 3, 7 or 14 days and get them back with interest',
   system: 'social',
   guildOnly: true,

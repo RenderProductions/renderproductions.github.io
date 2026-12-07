@@ -19,8 +19,8 @@ test('File Tycoon: no cap, but every cash-out is checked against what the board 
   const req = (earned: number, board: object = starter, hw = [0, 0, 0, 0, 0]) => JSON.stringify({ earned, hw, board });
   assert.match(rftCashout(db, G, A, req(900), t0), /Nothing new/);
   // the first cash-out under the check: up to the old allowance
-  assert.match(rftCashout(db, G, A, req(12345), t0), /paid ⬡60\.00/);
-  assert.equal(balance(db, wallet(G, A)) - start, polygons(60));
+  assert.match(rftCashout(db, G, A, req(12345), t0), /paid ⬡54\.00 into your wallet \(⬡6\.00 went to the Bank of Render Vision\)/);
+  assert.equal(balance(db, wallet(G, A)) - start, polygons(54));
   assert.match(rftCashout(db, G, A, req(12345), t0), /Nothing new/, 'the same earnings never pay twice');
   // ten minutes later, a starter board can't have made a billion
   const r = rftCashout(db, G, A, req(1_000_012_345), t0 + 10 * MIN);
@@ -34,15 +34,15 @@ test('File Tycoon: no cap, but every cash-out is checked against what the board 
   const before = balance(db, wallet(G, A));
   const fresh = 50_000;
   const credited0 = Number(rftStatus(db, A, later).credited);
-  assert.match(rftCashout(db, G, A, req(credited0 + fresh), later), /paid ⬡250\.00/);
-  assert.equal(balance(db, wallet(G, A)) - before, polygons(250));
+  assert.match(rftCashout(db, G, A, req(credited0 + fresh), later), /paid ⬡200\.00 into your wallet \(⬡50\.00/, 'past ⬡10,000 today, the Bank takes 20%');
+  assert.equal(balance(db, wallet(G, A)) - before, polygons(200));
   // hardware nobody could have paid for, and garbage
   assert.match(rftCashout(db, G, A, req(credited0 + fresh + 5000, starter, [4, 0, 0, 0, 0]), later), /didn't believe/, 'The Gregulator on ⬡55,000');
   assert.match(rftCashout(db, G, A, req(-5), t0), /didn't believe/);
   // the compact form the site sends (it has to fit in 200 characters)
   const compact = JSON.stringify({ e: credited0 + fresh + 20_000, h: '00000', b: '0.1,6.1,5.1,20.1,21.1' });
   assert.ok(('__rft cashout ' + compact).length < 200);
-  assert.match(rftCashout(db, G, A, compact, later + 60 * MIN), /paid ⬡100\.00/);
+  assert.match(rftCashout(db, G, A, compact, later + 60 * MIN), /paid ⬡80\.00/);
   assert.match(rftCashout(db, G, A, 'nope', t0), /could not be read/);
   assert.ok(audit(db).ok);
 });

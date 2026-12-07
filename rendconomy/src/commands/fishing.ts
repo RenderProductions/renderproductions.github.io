@@ -447,9 +447,9 @@ function tourney(ctx: Ctx, g: string, word?: string): ReplyObject {
   const day = tourneyDay(ctx.now);
   if (word === 'join' || word === 'enter') {
     const r = enter(ctx.db, g, ctx.user.id, ctx.now);
-    return { embeds: [embed('wallet', '🏆 Entered!', [`You're in the fishing tournament. The pot is **${format(r.pot)}** so far, plus ${format(TOURNEY.seed)} from the Reserve at the end.`, 'Your heaviest single fish today counts. Top 3 split the pot 60 / 30 / 10.'])] };
+    return { embeds: [embed('wallet', '🏆 Entered!', [`You're in the fishing tournament. The pot is **${format(r.pot)}** so far, plus ${format(TOURNEY.seed)} from the Bank at the end.`, 'Your heaviest single fish today counts. Top 3 split the pot 60 / 30 / 10.'])] };
   }
-  if (!day) return { embeds: [embed('wallet', '🏆 Fishing tournament', ['Every **Saturday** (Eastern time). Enter for ' + format(TOURNEY.entry) + `, then your heaviest single fish that day counts. The Reserve adds ${format(TOURNEY.seed)}, and the top 3 split the pot 60 / 30 / 10.`, `-# \`${P}fish tournament join\` on Saturday.`])] };
+  if (!day) return { embeds: [embed('wallet', '🏆 Fishing tournament', ['Every **Saturday** (Eastern time). Enter for ' + format(TOURNEY.entry) + `, then your heaviest single fish that day counts. The Bank adds ${format(TOURNEY.seed)}, and the top 3 split the pot 60 / 30 / 10.`, `-# \`${P}fish tournament join\` on Saturday.`])] };
   const rows = standings(ctx.db, g, day);
   return { embeds: [embed('wallet', `🏆 Today's tournament · pot ${format(potOf(ctx.db, g, day) + TOURNEY.seed)}`, [
     ...(rows.length ? rows.slice(0, 10).map((r, i) => `${['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`} <@${r.user_id}>: ${r.lb ? `${fmtLb(r.lb)} ${SPECIES[r.species ?? '']?.name ?? ''}` : 'nothing yet'}`) : ['Nobody has entered yet.']),

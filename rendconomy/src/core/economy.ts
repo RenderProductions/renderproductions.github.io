@@ -2,6 +2,7 @@
 import type { Db } from './db';
 import { RESERVE, ensureAccount, ensureWallet, mint, transfer, balance } from './ledger';
 import type { Cents } from './money';
+import { dayKey } from './time';
 
 /** Funds the Reserve the first time the database is used. Safe to call on every start. */
 export function ensureReserve(db: Db, startCents: Cents, now = Date.now()): void {
@@ -50,27 +51,70 @@ export function player(db: Db, guildId: string, userId: string, startingCash: Ce
   });
 }
 
-// ---------------------------------------------------------------- paying out of the Reserve
+// ---------------------------------------------------------------- paying out (the Bank of Render Vision)
+// Payouts used to come out of the Reserve and shrank when it ran low. Since the Bank of Render Vision
+// (December 2026), what players earn is new money: it's minted into the Bank, and the player gets it
+// minus the Bank's slice. The Bank keeps the slice, so it fills as the economy works.
 
-/** Below this share of its full size, payouts shrink. At the floor they're a tenth. */
-export const RESERVE_RULES = { shrinkBelow: 0.25, minFactor: 0.1 } as const;
+/**
+ * The Bank's share. slice: of everything a player earns. marquez: Marquez keeps this share of his sales
+ * (the rest goes to the Bank). site: cash-outs from the site's games (File Tycoon, Iso-Chess) are taken
+ * in brackets, like a tax: each part of the cash-out above a line pays that line's rate.
+ */
+export const BANK = {
+  slice: 0.1,
+  marquez: 0.6,
+  site: [[1_000_000, 0.1], [10_000_000, 0.2], [100_000_000, 0.35], [Infinity, 0.5]] as [Cents, number][]
+};
 
-/** What share of a payout is actually paid right now (1 = all of it). */
-export function payoutFactor(db: Db, fullSize: Cents): number {
-  const level = balance(db, RESERVE) / fullSize;
-  return level >= RESERVE_RULES.shrinkBelow ? 1 : Math.max(RESERVE_RULES.minFactor, level / RESERVE_RULES.shrinkBelow);
+/**
+ * Payouts the Bank doesn't take a slice of: selling something back (a building, a collectible), loans and
+ * refunds, interest it pays itself, dividends (treasuries pay those untouched too), and anything from the
+ * Underground (Mr. Glaz doesn't use banks).
+ */
+export const UNSLICED = new Set(['estate.sell', 'estate.teardown', 'estate.condemned', 'todd.bailout', 'museum.donation', 'short.profit',
+  'dividends', 'dividends.boost', 'achievement.restart', 'savings.interest']);
+const sliced = (reason: string): boolean => !UNSLICED.has(reason) && !reason.startsWith('ug.');
+
+/** What the Bank takes from a site cash-out of this size (in brackets). */
+export function siteSlice(cents: Cents): Cents {
+  let taken = 0, from = 0;
+  for (const [upTo, rate] of BANK.site) {
+    if (cents <= from) break;
+    taken += (Math.min(cents, upTo) - from) * rate;
+    from = upTo;
+  }
+  return Math.round(taken);
 }
+
+/**
+ * The Bank's slice of a site cash-out, counting everything this player cashed out from the site's games
+ * today (Eastern): splitting a big cash-out into small ones doesn't dodge the higher brackets.
+ */
+export function siteCut(db: Db, userId: string, gross: Cents, now: number): Cents {
+  const key = `site.cashed:${userId}:${dayKey(now)}`;
+  const before = Number(db.meta(key) ?? 0);
+  db.setMeta(key, String(before + gross));
+  return siteSlice(before + gross) - siteSlice(before);
+}
+
+/** The share of a payout that reaches the player (the rest is the Bank's slice). Kept for previews. */
+export function payoutFactor(_db?: Db, _fullSize?: Cents): number { return 1 - BANK.slice; }
 
 export interface Payout { to: string; cents: Cents; reason: string; guildId?: string | null; actorId?: string | null; note?: Record<string, unknown>; now?: number }
 
 /**
- * Pays from the Reserve, shrunk when it's running low, and never more than it holds.
- * Returns what was actually paid (0 if the Reserve is empty).
+ * Pays a player (or a crew bank, a treasury, a pot): the amount is minted into the Bank of Render Vision,
+ * which keeps its slice of anything paid to a wallet and passes on the rest. `slice` overrides the
+ * Bank's share in cents (site cash-outs). Returns what was actually paid. (`_fullSize` is from when
+ * payouts shrank with the Reserve; it's ignored.)
  */
-export function payFromReserve(db: Db, fullSize: Cents, p: Payout): Cents {
+export function payFromReserve(db: Db, _fullSize: Cents, p: Payout, opts: { slice?: Cents } = {}): Cents {
   return db.tx(() => {
-    const want = Math.floor(p.cents * payoutFactor(db, fullSize));
-    const paid = Math.min(want, balance(db, RESERVE));
+    if (p.cents <= 0) return 0;
+    const cut = opts.slice !== undefined ? Math.min(p.cents, Math.max(0, opts.slice)) : p.to.startsWith('wallet:') && sliced(p.reason) ? Math.floor(p.cents * BANK.slice) : 0;
+    const paid = p.cents - cut;
+    mint(db, p.cents, 'bank.earn', { now: p.now, note: { for: p.reason, slice: cut } });
     if (paid > 0) {
       transfer(db, { from: RESERVE, ...p, cents: paid });
       for (const fn of payoutHooks) fn(db, p, paid);

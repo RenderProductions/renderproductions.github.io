@@ -5,7 +5,8 @@ import { perkOf } from '../work/career';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { award } from '../achievements/achievements';
-import { RESERVE, balance, transfer, wallet, ensureAccount } from '../core/ledger';
+import { RESERVE, balance, transfer, wallet, ensureAccount, storeAccount } from '../core/ledger';
+import { BANK } from '../core/economy';
 import { cityAccount, shopTax } from '../city/state';
 import { format, polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
@@ -146,9 +147,11 @@ export function sellBack(db: Db, guildId: string, userId: string, id: string, qt
     const receipt = charges(db, guildId, userId, 'receipt') > 0;
     const each = receipt ? Math.floor(priceOf(db, guildId, id) * RECEIPT.share) : sellBackPrice(db, guildId, id), paid = each * qty;
     if (receipt) useEffect(db, guildId, userId, 'receipt');
-    if (balance(db, RESERVE) < paid) throw new GameError('reserve.empty', 'The Reserve is too low for Marquez to buy anything back right now.');
+    // Marquez buys back out of his own pocket; when he's short, the Bank of Render Vision covers it
+    const till = balance(db, storeAccount(guildId)) >= paid ? storeAccount(guildId) : RESERVE;
+    if (balance(db, till) < paid) throw new GameError('reserve.empty', 'Marquez can\'t buy anything back right now. Try again later.');
     takeItem(db, guildId, userId, id, qty);
-    if (paid > 0) transfer(db, { from: RESERVE, to: wallet(guildId, userId), cents: paid, reason: 'shop.sellback', guildId, actorId: userId, now, note: { item: id, qty } });
+    if (paid > 0) transfer(db, { from: till, to: wallet(guildId, userId), cents: paid, reason: 'shop.sellback', guildId, actorId: userId, now, note: { item: id, qty } });
     db.run('UPDATE shop_stock SET stock = MIN(stock + ?, ?) WHERE guild_id = ? AND item = ?', qty, it.stock, guildId, id);
     return { item: it, qty, paid, cash: balance(db, wallet(guildId, userId)) };
   });
@@ -217,6 +220,9 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
     if (coupon) useEffect(db, guildId, userId, 'coupon');
     transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty, ...(coupon ? { coupon } : {}) } });
     if (q.relief) transfer(db, { from: cityAccount(guildId), to: RESERVE, cents: q.relief * qty, reason: 'city.relief', guildId, actorId: userId, now, note: { item: id, qty } });
+    // Marquez keeps his share of the sale; the rest stays with the Bank of Render Vision
+    const keep = Math.floor((cost + (q.relief ?? 0) * qty) * BANK.marquez);
+    if (keep > 0) { ensureAccount(db, storeAccount(guildId), 'store', guildId, null, now); transfer(db, { from: RESERVE, to: storeAccount(guildId), cents: keep, reason: 'shop.marquez', guildId, actorId: userId, now, note: { item: id, qty } }); }
     if (tax > 0) { ensureAccount(db, cityAccount(guildId), 'city', guildId, null, now); transfer(db, { from: w, to: cityAccount(guildId), cents: tax, reason: 'city.tax.shop', guildId, actorId: userId, now, note: { item: id } }); }
     const fromShelf = Math.min(left, qty), fromBack = qty - fromShelf;
     db.run('UPDATE shop_stock SET stock = stock - ?, back = back - ?, sold = sold + ? WHERE guild_id = ? AND item = ?', fromShelf, fromBack, qty, guildId, id);

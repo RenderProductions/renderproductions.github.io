@@ -8,7 +8,7 @@ import { rarityStats } from '../achievements/achievements';
 import type { BotConfig } from '../config';
 import { economy } from '../config';
 import type { Db } from '../core/db';
-import { payoutFactor } from '../core/economy';
+import { BANK } from '../core/economy';
 import { balance, RESERVE } from '../core/ledger';
 import { load as loadMarket } from '../market/market';
 import { COLLECTIBLES } from '../shop/items';
@@ -24,7 +24,7 @@ export interface Directory { wiki?: (id: string) => 'admin' | 'contributor' | nu
 
 export function reserveSnapshot(db: Db) {
   const cents = balance(db, RESERVE);
-  return { polygons: cents / 100, start: economy.reserveStart / 100, level: Math.round((cents / economy.reserveStart) * 1000) / 1000, payouts: Math.round(payoutFactor(db, economy.reserveStart) * 100) / 100 };
+  return { name: 'Bank of Render Vision', polygons: cents / 100, start: economy.reserveStart / 100, level: Math.round((cents / economy.reserveStart) * 1000) / 1000, payouts: 1, slice: BANK.slice };
 }
 
 /** When this process started (the bot page shows "up for ..."). */

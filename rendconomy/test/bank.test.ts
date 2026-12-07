@@ -1,0 +1,63 @@
+// The Bank of Render Vision (December 2026): payouts are minted, the Bank keeps a slice of what players earn,
+// site cash-outs pay a bigger slice the more is cashed out in a day, and Marquez keeps his share of sales.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BANK_REAL, eastern, freshDb } from './helpers';
+import { BANK, payFromReserve, player, siteCut, siteSlice } from '../src/core/economy';
+import { RESERVE, audit, balance, storeAccount, transfer, wallet } from '../src/core/ledger';
+import { polygons } from '../src/core/money';
+import { seededRng } from '../src/core/rng';
+import { buy, restock, sellBack } from '../src/shop/shop';
+
+const G = 'g1', A = '111111111111111111';
+const real = <T>(fn: () => T): T => {
+  const was = { slice: BANK.slice, marquez: BANK.marquez };
+  Object.assign(BANK, BANK_REAL);
+  try { return fn(); } finally { Object.assign(BANK, was); }
+};
+
+test('a payout is new money: the player gets 90%, the Bank keeps 10% and grows', () => real(() => {
+  const db = freshDb(), now = eastern('2026-12-07T12:00', -5);
+  player(db, G, A, 0, now);
+  const bank = balance(db, RESERVE);
+  const paid = payFromReserve(db, 0, { to: wallet(G, A), cents: polygons(100), reason: 'work.shift', guildId: G, actorId: A, now });
+  assert.equal(paid, polygons(90));
+  assert.equal(balance(db, wallet(G, A)), polygons(90));
+  assert.equal(balance(db, RESERVE) - bank, polygons(10), 'the Bank keeps its slice');
+  // a crew bank or a pot gets the whole amount; only wallets pay the slice
+  assert.ok(audit(db).ok, 'every Polygon is still accounted for');
+}));
+
+test('payouts no longer shrink or stop when the Bank is low', () => real(() => {
+  const db = freshDb(polygons(1)), now = eastern('2026-12-07T12:00', -5);
+  player(db, G, A, 0, now);
+  assert.equal(payFromReserve(db, polygons(25_000_000), { to: wallet(G, A), cents: polygons(500), reason: 'daily', guildId: G, now }), polygons(450));
+}));
+
+test('site cash-outs: brackets, counted over the whole day so splitting doesn\'t help', () => {
+  assert.equal(siteSlice(polygons(1_000)), polygons(100), '10% up to ⬡10,000');
+  assert.equal(siteSlice(polygons(50_000)), polygons(1_000 + 8_000), '20% from ⬡10,000 to ⬡100,000');
+  assert.equal(siteSlice(polygons(2_000_000)), polygons(1_000 + 18_000 + 315_000 + 500_000), '35% to ⬡1M, then half');
+  const db = freshDb(), now = eastern('2026-12-07T12:00', -5);
+  let split = 0;
+  for (let i = 0; i < 10; i++) split += siteCut(db, A, polygons(5_000), now);
+  assert.equal(split, siteSlice(polygons(50_000)), 'ten ⬡5,000 cash-outs pay the same as one ⬡50,000');
+  assert.equal(siteCut(db, A, polygons(1_000), now + 86_400_000), polygons(100), 'a new day starts at 10% again');
+});
+
+test('Marquez keeps 60% of a sale, buys back from his own pocket, and is on the Polygons board', () => real(() => {
+  const db = freshDb(), now = eastern('2026-12-07T12:00', -5), rng = seededRng(3);
+  player(db, G, A, 0, now);
+  transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(10_000), reason: 'mod.give' });
+  restock(db, rng, G, now);
+  const bank = balance(db, RESERVE);
+  const b = buy(db, rng, G, A, 'coffee', 2, now);
+  const spent = polygons(10_000) - balance(db, wallet(G, A));
+  assert.ok(b && spent > 0);
+  assert.equal(balance(db, storeAccount(G)), Math.floor(spent * 0.6));
+  assert.equal(balance(db, RESERVE) - bank, spent - Math.floor(spent * 0.6));
+  const till = balance(db, storeAccount(G));
+  const back = sellBack(db, G, A, 'coffee', 1, now);
+  assert.equal(balance(db, storeAccount(G)), till - back.paid, 'his own money');
+  assert.ok(audit(db).ok);
+}));

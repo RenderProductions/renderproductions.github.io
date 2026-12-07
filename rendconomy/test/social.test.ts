@@ -88,7 +88,7 @@ test('reserve donations: leave the wallet, fill the Reserve, rank patrons and un
   assert.ok(db.get("SELECT 1 FROM achievements WHERE user_id = ? AND id = 'patron'", A), 'Patron unlocked');
   assert.match(text(await run('reserve', { action: 'donate 50' }, B)), /You gave/);
   const view = text(await run('reserve'));
-  assert.match(view, /Patrons of the Reserve[\s\S]*🥇 <@111111111111111111> · ⬡1,200\.00[\s\S]*🥈 <@222222222222222222> · ⬡50\.00/);
+  assert.match(view, /Patrons of the Bank[\s\S]*🥇 <@111111111111111111> · ⬡1,200\.00[\s\S]*🥈 <@222222222222222222> · ⬡50\.00/);
   assert.match(text(await run('reserve', { action: 'donate 5' }, B)), /at least|minimum|⬡10/i);
   assert.match(text(await run('reserve', { action: 'donate 999999' }, B)), /You have/);
   assert.ok(audit(db).ok);

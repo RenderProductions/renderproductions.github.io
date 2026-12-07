@@ -491,7 +491,7 @@ export const property: Command = {
         if (balance(ctx.db, wallet) + salvage < cost) throw new GameError('funds.short', `A ${KINDS[k].name} costs ${format(cost)}. With ${format(salvage)} in salvage you'd still need ${format(cost - salvage - balance(ctx.db, wallet))} more.`);
         refundBid(ctx.db, x, ctx.now);
         const paid = salvage > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: salvage, reason: 'estate.teardown', guildId, actorId: ctx.user.id, now: ctx.now, note: { lot: t, kind: x.kind } }) : 0;
-        if (balance(ctx.db, wallet) < cost) throw new GameError('funds.short', `The Reserve is low, so the salvage came to ${format(paid)}: you need ${format(cost - balance(ctx.db, wallet))} more for a ${KINDS[k].name}.`);
+        if (balance(ctx.db, wallet) < cost) throw new GameError('funds.short', `The salvage came to ${format(paid)}: you need ${format(cost - balance(ctx.db, wallet))} more for a ${KINDS[k].name}.`);
         transfer(ctx.db, { from: wallet, to: RESERVE, cents: cost, reason: 'estate.rebuild', guildId, actorId: ctx.user.id, now: ctx.now, note: { lot: t, kind: k } });
         const nl = newLot(guildId, t, k, ctx.user.id, ctx.now, cost + ESTATE.land);
         saveLot(ctx.db, nl);
@@ -512,7 +512,7 @@ export const property: Command = {
         refundBid(ctx.db, x, ctx.now);
         const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: price, reason: 'estate.sell', guildId, actorId: ctx.user.id, now: ctx.now, note: { lot: t } });
         clearLot(ctx.db, guildId, t);
-        return done(`${emojiOr('sold', '🪧')} ${tileName(t)} sold`, [`The bank bought your **${KINDS[x.kind].name}** for **${format(paid)}**${paid < price ? ` (the Reserve is low, so it paid less than the ${format(price)} it's worth)` : ''} and tore it down. ${tileName(t)} is open land again.`]);
+        return done(`${emojiOr('sold', '🪧')} ${tileName(t)} sold`, [`The bank bought your **${KINDS[x.kind].name}** for **${format(paid)}** and tore it down. ${tileName(t)} is open land again.`]);
       }
 
       if (action === 'repair' || action === 'fix') {
@@ -617,7 +617,7 @@ export const property: Command = {
         const c = getCompany(ctx.db, tk);
         if (!alive(c)) throw new GameError('estate.company', `No player company called ${tk}. See them: \`${P}exchange\`.`);
         x.storefront = c.ticker; saveLot(ctx.db, x);
-        return done('Storefront', [`${kindE('shop')} **${c.name} (${c.ticker})** now runs the storefront on ${tileName(t)}. It earns ${ESTATE.storefrontCut * 100}% of the shop's rent (paid by the Reserve, not you).`]);
+        return done('Storefront', [`${kindE('shop')} **${c.name} (${c.ticker})** now runs the storefront on ${tileName(t)}. It earns ${ESTATE.storefrontCut * 100}% of the shop's rent (paid by the Bank, not you).`]);
       }
 
       if (action === 'party' || action === 'ballroom') {

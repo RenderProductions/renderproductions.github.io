@@ -73,7 +73,7 @@ const TRIVIA: Trivia[] = [
   ['Who runs the shop?', ['marquez'], 'Marquez', ['Chuck', 'TODD', 'The Mayor']],
   ['How many Polygons does a daily give?', [String(economy.dailyAmount / 100)], String(economy.dailyAmount / 100), [economy.dailyAmount / 200, economy.dailyAmount / 50, economy.dailyAmount / 100 + 50].map(String)],
   ['How many shares of one company can a broker manage at most?', ['25'], '25', ['10', '50', '100']],
-  ['What happens to the market when the Polygon Reserve hits zero?', ['crash', 'acrash'], 'A crash', ['A boom', 'Nothing', 'A holiday']],
+  ['What happens to the market when the Bank of Render Vision hits zero?', ['crash', 'acrash'], 'A crash', ['A boom', 'Nothing', 'A holiday']],
   ['What is the fee on a gift, in percent?', ['5'], '5', ['0', '2', '10']],
   ['Which Rend-Sino game has you guess red or black, then higher or lower, then inside or outside, then the suit?', ['ridethebus', 'bus'], 'Ride the Bus', ['Blackjack', 'Roulette', 'Higher or Lower']]
 ];

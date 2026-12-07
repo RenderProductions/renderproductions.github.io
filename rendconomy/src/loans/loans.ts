@@ -36,7 +36,7 @@ export function bailout(db: Db, guildId: string, userId: string, worth: Cents, n
   if (worth >= LOANS.todd.brokeBelow) throw new GameError('todd.notbroke', `TODD: "You're NOT broke! You're worth ${format(worth)}! TODD is NOT a CHARITY!!"`);
   return db.tx(() => {
     const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: LOANS.todd.lend, reason: 'todd.bailout', guildId, actorId: userId, now });
-    if (paid <= 0) throw new GameError('reserve.empty', 'TODD: "The Reserve is EMPTY. Even I can\'t print Polygons. ...Yet."');
+    if (paid <= 0) throw new GameError('reserve.empty', 'TODD: "The Bank is EMPTY. Even I can\'t print Polygons. ...Yet."');
     db.run('UPDATE players SET todd_debt = ? WHERE guild_id = ? AND user_id = ?', Math.round(paid * (LOANS.todd.owe / LOANS.todd.lend)), guildId, userId);
     return paid;
   });

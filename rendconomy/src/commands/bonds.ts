@@ -21,7 +21,7 @@ function view(ctx: Ctx, g: string, line?: string): ReplyObject {
       line ?? null, line ? '' : null,
       b ? `**On sale now:** ${b.units - b.sold} of ${b.units} units left at ${format(BOND.unit)} each${b.purpose ? `, to pay for *${b.purpose}*` : ''}.\nEach pays back **${format(payback(b))}** (${b.rate_bp / 100}%) ${discordTime(b.matures_at)}. The sale ends ${discordTime(b.sale_until)}.`
         : 'No bonds on sale right now. The mayor or the city treasurer can issue them.',
-      `-# The city treasury has ${format(cityBalance(ctx.db, g))}. Bonds are repaid from it: if it comes up short, holders share what's there. The Reserve doesn't cover them.`,
+      `-# The city treasury has ${format(cityBalance(ctx.db, g))}. Bonds are repaid from it: if it comes up short, holders share what's there. The Bank doesn't cover them.`,
       held.length ? `\n**Yours:** ${held.map((h) => `${h.units} units of issue #${h.bond_id} (${format(h.units * payback(h))} ${discordTime(h.matures_at)})`).join(' · ')}` : null,
       past.length ? `\n**The city's record:** ${past.map((x) => `#${x.id} ${x.status === 'repaid' ? 'repaid' : '**defaulted**'}`).join(' · ')}` : null,
       `-# The mayor: \`${P}bonds issue <units> <7|14> <what it's for>\` (${Object.entries(BOND.terms).map(([d, bp]) => `${d} days at ${bp / 100}%`).join(', ')})`

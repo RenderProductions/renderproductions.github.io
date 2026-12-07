@@ -221,7 +221,7 @@
         return table([['Target'], ['Odds', 1], ['Stake each', 1], ['Haul', 1], ['Needs']], D.heists.targets.map(function (t) { return row([name({ vault: ['company'], stash: ['todd'], reserve: ['reserve'], train: ['freight'] }[t.id], t.emoji, t.label.replace(/^a /, '').replace(/^./, function (c) { return c.toUpperCase(); })), td(pct(t.odds), 'n'), td(poly(t.stake), 'n'), td(poly(t.haul[0]) + '–' + poly(t.haul[1]).slice(1), 'n'), td(t.needs ? 'a ' + esc(t.needs.replace(/^./, function (c) { return c.toUpperCase(); })) : '—', 'dim')]); }));
       },
       roles: function () {
-        var what = { Hacker: 'needed for the Reserve', Driver: 'if it goes wrong, a chance to get away with no fine', Lookout: '', Muscle: 'a bigger haul' };
+        var what = { Hacker: 'needed for the Bank', Driver: 'if it goes wrong, a chance to get away with no fine', Lookout: '', Muscle: 'a bigger haul' };
         return table([['Role'], ['Odds', 1], ['Also']], D.heists.roles.map(function (r) { return row([name({ Hacker: 'password', Driver: 'fuel', Lookout: 'heat_off', Muscle: 'heist' }[r.label], r.emoji, r.label), td('+' + pct(r.odds), 'n'), td(esc((what[r.label] || '') + (r.haul ? ' (+' + pct(r.haul) + ')' : '')) || '—', 'dim')]); }));
       },
       contraband: function () {

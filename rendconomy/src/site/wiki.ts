@@ -10,7 +10,7 @@ import { commands } from '../commands';
 import { SECTIONS } from '../commands/general';
 import { CLOSE, CO, LEVELS, PAY_PRICE, PROFILE, TAKEOVER } from '../companies/companies';
 import { economy } from '../config';
-import { RESERVE_RULES } from '../core/economy';
+import { BANK } from '../core/economy';
 import { ESTATE, KINDS, KIND_ORDER, taxRate } from '../estate/estate';
 import { LANDMARKS } from '../estate/landmarks';
 import { EVENTS } from '../events/world';
@@ -46,7 +46,7 @@ const hours = (ms: number): number => ms / 3_600_000;
 export function wikiData(): Record<string, unknown> {
   const visible = commands.filter((c) => !c.hidden);
   return {
-    economy: { startingCash: p(economy.startingCash), daily: p(economy.dailyAmount), reserve: p(economy.reserveStart), shrinkBelow: RESERVE_RULES.shrinkBelow, minFactor: RESERVE_RULES.minFactor, startingPrices: Object.fromEntries(Object.entries(economy.startingPrices).map(([k, v]) => [k, p(v)])) },
+    economy: { startingCash: p(economy.startingCash), daily: p(economy.dailyAmount), reserve: p(economy.reserveStart), bankSlice: BANK.slice, marquezShare: BANK.marquez, siteSlice: BANK.site.map(([upTo, rate]) => ({ upTo: Number.isFinite(upTo) ? p(upTo) : null, rate })), startingPrices: Object.fromEntries(Object.entries(economy.startingPrices).map(([k, v]) => [k, p(v)])) },
     sections: Object.fromEntries(Object.entries(SECTIONS).map(([k, v]) => [k, { label: v.label, emoji: v.emoji, count: visible.filter((c) => c.system === k).length }])),
     commands: visible.map((c) => ({
       name: c.name, aliases: c.aliases ?? [], description: c.description, section: c.system,

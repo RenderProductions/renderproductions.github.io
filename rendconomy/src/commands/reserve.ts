@@ -1,6 +1,6 @@
-import { economy } from '../config';
 import { awardHere, bump } from '../achievements/achievements';
 import { GameError } from '../core/errors';
+import { BANK } from '../core/economy';
 import { RESERVE, balance, transfer } from '../core/ledger';
 import { format, parseAmount, polygons } from '../core/money';
 import { embed } from '../discord/style';
@@ -18,7 +18,7 @@ function patrons(ctx: Ctx, n = 5): { user: string; cents: number }[] {
 
 function thanks(ctx: Ctx, cents: number): string {
   const p = cents / 100;
-  if (p >= 10_000) return ctx.rng.pick(['TODD stares at the number for a long time. "...Okay. Okay. Respect."', 'Somewhere, TODD stands up and slow-claps. Alone. In the dark.']);
+  if (p >= 10_000) return ctx.rng.pick(['TODD stares at the number for a long time. "...Okay. Okay. Respect."', 'Somewhere, TODD stands up and slow-claps. Alone. In the dark.', 'A slip of paper comes back out of the deposit slot. It says **NOTED.** and nothing else. — W.']);
   if (p >= 1_000) return ctx.rng.pick(['TODD: "Huh. You\'re not as bad as I thought."', 'Marquez takes off his hat for a moment. "That\'s good of you, friend."']);
   return ctx.rng.pick(['Marquez nods. "Every little bit, friend."', 'Marquez drops it in the jar by the register. "Much obliged, friend."', '"Thank you kindly," Marquez says.']);
 }
@@ -38,38 +38,46 @@ function donate(ctx: Ctx, amount: string) {
   const left = balance(ctx.db, RESERVE);
   return {
     embeds: [embed('reserve', 'Donation received', [
-      `You gave **${format(cents)}** to the Polygon Reserve.`,
+      `You gave **${format(cents)}** to the Bank of Render Vision.`,
       `*${thanks(ctx, cents)}*`,
       '',
-      `The Reserve now holds **${format(left)}** (${((left / economy.reserveStart) * 100).toFixed(1)}%).`,
+      `The Bank now holds **${format(left)}**.`,
       `-# You've given ${format(polygons(total))} in all · Your balance: ${format(balance(ctx.db, wallet))}`
     ])]
   };
 }
 
+// The owner is never seen. Now and then a notice is pinned to the vault door.
+const NOTICES = ['EVERY POLYGON COUNTS. I COUNT THEM.', 'NO LOITERING IN THE VAULT.', 'THE HAT STAYS ON.', 'DEPOSITS WELCOME. WITHDRAWALS... WE\'LL SEE.',
+  'WHAT A WONDERFUL DAY TO BE SOLVENT.', 'THE BANK NEVER SLEEPS. NEITHER DO I.', 'IF YOU CAN READ THIS, YOU ARE STANDING TOO CLOSE.', 'TEN PERCENT. ALWAYS TEN PERCENT.'];
+
 export const reserve: Command = {
-  name: 'reserve', aliases: ['vault'],
-  description: 'The Polygon Reserve: what the house has left to pay out. "donate <amount>" to give to it',
+  name: 'bank', aliases: ['reserve', 'vault', 'bankofrendervision', 'borv'],
+  description: 'The Bank of Render Vision: every Polygon earned passes through it. "donate <amount>" to give to it',
   system: 'reserve',
-  options: [{ name: 'action', type: 'string', description: '"donate <amount>" to give Polygons to the Reserve' }],
+  options: [{ name: 'action', type: 'string', description: '"donate <amount>" to give Polygons to the Bank' }],
   run(ctx, args) {
     const action = String(args.action ?? '').trim();
     const m = /^(?:donate|give|fund|tip)\s+(.+)$/i.exec(action);
     if (m) return donate(ctx, m[1]!);
-    if (/^(donate|give|fund|tip)$/i.test(action)) throw new GameError('donate.amount', `How much? \`${ctx.config.prefix}reserve donate 500\``);
+    if (/^(donate|give|fund|tip)$/i.test(action)) throw new GameError('donate.amount', `How much? \`${ctx.config.prefix}bank donate 500\``);
     const left = balance(ctx.db, RESERVE);
-    const pct = (left / economy.reserveStart) * 100;
     const top = patrons(ctx);
+    const P = ctx.config.prefix;
+    const site = BANK.site.map(([upTo, rate]) => `${Math.round(rate * 100)}%${Number.isFinite(upTo) ? ` to ${format(upTo).replace(/\.00$/, '')}` : ' above that'}`).join(', ');
     return {
-      embeds: [embed('reserve', 'The Polygon Reserve', [
-        `**${format(left)}** of ${format(economy.reserveStart)}`,
-        `Level: ${pct.toFixed(pct < 10 ? 2 : 1)}%`,
-        'Every payout is drawn from the Reserve. Every purchase is returned to it.',
+      embeds: [embed('reserve', '🏦 The Bank of Render Vision', [
+        `**${format(left)}** in the vault`,
+        '',
+        `Every Polygon anyone earns passes through here first, and the Bank keeps **${Math.round(BANK.slice * 100)}%**. Marquez banks here too: the Bank gets ${Math.round((1 - BANK.marquez) * 100)}% of every sale at his shop.`,
+        `On cash-outs from the site's games (File Tycoon, Iso-Chess), the slice grows the more you cash out in a day: ${site}.`,
+        '-# Selling things back, loans, interest and dividends aren\'t touched. Neither is anything from the Underground.',
         top.length ? '' : null,
-        top.length ? '**Patrons of the Reserve**' : null,
+        top.length ? '**Patrons of the Bank**' : null,
         ...top.map((t, i) => `${['🥇', '🥈', '🥉'][i] ?? '▫️'} <@${t.user}> · ${format(t.cents)}`),
         '',
-        `-# Help keep payouts full: \`${ctx.config.prefix}reserve donate <amount>\``
+        `📝 *A notice on the vault door:* **${ctx.rng.pick(NOTICES)}** — W.`,
+        `-# Donate: \`${P}bank donate <amount>\` · Lock Polygons away for interest: \`${P}savings\``
       ])]
     };
   }

@@ -1,23 +1,44 @@
-<!--{"title": "The Polygon Reserve", "section": "Start here", "icon": "reserve", "summary": "The single pot every payout comes from and most spending goes back to, and why payouts shrink when it runs low.", "prev": "first-day", "next": "paths", "also": ["glossary", "heists"], "command": "r!reserve"}-->
+<!--{"title": "The Bank of Render Vision", "section": "Start here", "icon": "reserve", "summary": "Where every Polygon anyone earns passes through first, what slice it keeps, and who banks there.", "prev": "first-day", "next": "paths", "also": ["glossary", "heists"], "command": "r!bank"}-->
 <div class="lede">
-<p>The <strong>Polygon Reserve</strong> is the house's money. Shifts, gigs, rent, fish sales, casino wins and achievement payouts all come out of it (dividends come from each company's own <a href="/wiki/market/#treasuries">treasury</a>). Shop purchases, bets, upkeep, fees and fines go back in. It's shared by every server, so how everyone plays affects everyone.</p>
+<p>The <strong>Bank of Render Vision</strong> is where the economy's money lives. Everything players earn (shifts, gigs, rent, fish and crop sales, casino wins, achievements) is new money that passes through the Bank first, and the Bank keeps a slice. Shop purchases, bets, upkeep, fees and fines go into it too. It's shared by every server, so how everyone plays affects everyone. It used to be called the Polygon Reserve.</p>
 <div class="glance"><div class="lbl">At a glance</div>
-<div><span>Full size</span><span data-v="economy.reserve">⬡25,000,000</span></div>
-<div><span>Payouts shrink below</span><span data-v="economy.shrinkBelow" data-f="pct">25%</span></div>
-<div><span>Lowest payouts</span><span data-v="economy.minFactor" data-f="pct">10%</span></div>
+<div><span>The Bank's slice</span><span data-v="economy.bankSlice" data-f="pct">10%</span></div>
+<div><span>Marquez keeps</span><span data-v="economy.marquezShare" data-f="pct">60%</span></div>
+<div><span>Command</span><span><code>r!bank</code></span></div>
 </div>
 </div>
 
-<h2 id="shrink">When payouts shrink</h2>
-<p>While the Reserve holds more than a quarter of its full size, every payout is paid in full. Below that, payouts shrink in step with it: at an eighth full, you get half; they never drop below a tenth. Your <code>r!bal</code> and most payout messages say when this is happening, and <code>r!reserve</code> shows exactly how full it is.</p>
-<div class="note warn"><b>WHY</b><span>A shrinking payout is the economy's brake: it stops the house from paying out money it doesn't have.</span></div>
-
-<h2 id="helping">Helping it</h2>
+<h2 id="slice">The slice</h2>
+<p>When you earn ⬡100, you get ⬡90 and the Bank keeps ⬡10. Pay slips and the daily allowance show the Bank's part. Payouts never shrink or stop when the Bank is low: the money is new, so there's always enough.</p>
+<p>The Bank doesn't take a slice of:</p>
 <ul>
-<li><strong>Spending</strong> puts Polygons back: the shop, upkeep, bets, the farmhand's wage.</li>
-<li><strong>Donations:</strong> <code>r!reserve donate &lt;amount&gt;</code>. The top five patrons are listed in <code>r!reserve</code>, and there are achievements for it.</li>
-<li><strong>Landmarks:</strong> money donated to a <a href="/wiki/city/#landmarks">landmark</a> goes into the Reserve too.</li>
+<li>Selling things back: a building to the bank, a collectible to the museum.</li>
+<li>Loans, TODD's bailouts and refunds.</li>
+<li>Savings interest and dividends (company <a href="/wiki/market/#treasuries">treasuries</a> pay dividends whole).</li>
+<li>Anything from the <a href="/wiki/underground/">Underground</a>. Mr. Glaz doesn't use banks.</li>
 </ul>
 
-<h2 id="hurting">Hurting it</h2>
-<p>A heist on the Reserve takes straight from it, so robbing it really does cost everyone. Big casino wins and achievement payouts drain it too, which is why every game's odds are published and fair rather than generous.</p>
+<h2 id="site">Cash-outs from the site</h2>
+<p>Cashing out from the site's games (<a href="/wiki/file-tycoon/">File Tycoon</a> and <a href="/wiki/iso-chess/">Iso-Chess</a>) pays a bigger slice the more you cash out in a day, in brackets like a tax. Everything you cash out from the site in one Eastern day counts together, so splitting a big cash-out into small ones doesn't help.</p>
+<div class="tbl" data-table><table><thead><tr><th>Cashed out today</th><th>The Bank's slice</th></tr></thead><tbody>
+<tr><td>Up to ⬡10,000</td><td>10%</td></tr>
+<tr><td>⬡10,000 to ⬡100,000</td><td>20%</td></tr>
+<tr><td>⬡100,000 to ⬡1,000,000</td><td>35%</td></tr>
+<tr><td>Above ⬡1,000,000</td><td>50%</td></tr>
+</tbody></table></div>
+<p>Each rate only applies to the part inside its bracket. Cashing out ⬡50,000 in a day costs ⬡1,000 (10% of the first ⬡10,000) plus ⬡8,000 (20% of the next ⬡40,000).</p>
+
+<h2 id="marquez">Marquez</h2>
+<p><a href="/wiki/characters/#marquez">Marquez</a> keeps 60% of every sale at his shop, and the rest goes to the Bank. He buys things back out of his own pocket (the Bank covers him when he's short), and his General Store has a spot on the Polygons leaderboard (<code>r!lb polys</code>).</p>
+
+<h2 id="helping">Giving to it</h2>
+<ul>
+<li><strong>Donations:</strong> <code>r!bank donate &lt;amount&gt;</code>. The top five patrons are listed in <code>r!bank</code>, and there are achievements for it.</li>
+<li><strong>Landmarks:</strong> money donated to a <a href="/wiki/city/#landmarks">landmark</a> goes into the Bank too.</li>
+</ul>
+
+<h2 id="owner">The owner</h2>
+<p>Nobody has seen who owns the Bank. Now and then a notice turns up on the vault door, always in capitals, always signed <strong>W.</strong></p>
+
+<h2 id="hurting">Robbing it</h2>
+<p>A heist on the Bank (<code>r!heist reserve</code>) takes straight from the vault. Big casino wins come out of it too, which is why every game's odds are published and fair rather than generous.</p>

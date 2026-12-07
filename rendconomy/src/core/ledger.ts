@@ -18,7 +18,9 @@ export function ensureEscrow(db: Db, guildId: string, userId: string, now = Date
   return id;
 }
 
-export type AccountKind = 'reserve' | 'wallet' | 'savings' | 'escrow' | 'company' | 'city';
+export type AccountKind = 'reserve' | 'wallet' | 'savings' | 'escrow' | 'company' | 'city' | 'store';
+/** Marquez's own money in a server: his share of every sale (the Bank of Render Vision, December 2026). */
+export const storeAccount = (guildId: string): string => `store:marquez:${guildId}`;
 
 export interface Account {
   id: string;
@@ -85,7 +87,7 @@ function debit(db: Db, id: string, cents: Cents): void {
   if (r.changes === 1) return;
   const acct = account(db, id);
   if (!acct) throw new Error(`No such account: ${id}`);
-  if (id === RESERVE) throw new GameError('reserve.empty', 'The Polygon Reserve cannot cover this payout.', { needed: cents, have: acct.balance });
+  if (id === RESERVE) throw new GameError('reserve.empty', 'The Bank of Render Vision cannot cover this payout.', { needed: cents, have: acct.balance });
   throw new GameError('funds.short', `Insufficient Polygons. This requires ${format(cents)}; the balance is ${format(acct.balance)}.`, { needed: cents, have: acct.balance });
 }
 

@@ -23,7 +23,7 @@ const FORTUNES = [
   'Your next shift will be strangely quiet.', 'Someone in this server owes you Polygons. They know who they are.',
   'The White Whale remembers you.', 'Water your plants. They notice.', 'A crash is just a sale with bad lighting.',
   'Today is a good day to diversify.', 'TODD will offer you a loan. Think it over twice.', 'Beware the 7th spin.',
-  'The Reserve is not infinite, and neither is your luck.', 'You will find a boot. Treasure it anyway.',
+  'The Bank is not infinite, and neither is your luck.', 'You will find a boot. Treasure it anyway.',
   'An old friend will buy shares in your company.', 'What goes up must be shorted.', 'Patience is a dividend.',
   'Your fortune is in another cookie.', 'The frequency is clearer at night.', 'Sell high. Brag responsibly.',
   'A snow globe holds more than snow.'

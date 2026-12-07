@@ -65,7 +65,7 @@ export const daily: Command = {
           twice && 'DAILY_X2.BAT: this allowance is doubled.',
           petPaid > 0 && `🐾 Your pet: **+${format(petPaid)}**.`,
           bday > 0 && `🎉 Birthday Bash: **+${format(bday)}** birthday bonus.`,
-          paid < economy.dailyAmount * (twice ? 2 : 1) && 'The Polygon Reserve is low. Payouts are reduced.',
+          paid < economy.dailyAmount * (twice ? 2 : 1) && `-# ${format(economy.dailyAmount * (twice ? 2 : 1) - paid)} went to the Bank of Render Vision.`,
           `Balance: **${format(balance(ctx.db, wallet))}**`,
           `${check.streak >= 7 ? '🔥' : '📅'} Streak: **${check.streak} ${check.streak === 1 ? 'day' : 'days'}**${bonus ? ` · streak bonus **+${format(bonus)}** (+${Math.round(pct * 100)}%)` : ' · come back tomorrow for a bonus'}`,
           `-# ${'●'.repeat(Math.min(7, ((check.streak - 1) % 7) + 1))}${'○'.repeat(7 - Math.min(7, ((check.streak - 1) % 7) + 1))}`,

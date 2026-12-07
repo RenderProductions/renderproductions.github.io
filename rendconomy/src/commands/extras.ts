@@ -166,7 +166,7 @@ export const lottery: Command = {
     return { embeds: [embed('casino', '🎟️ The weekly lottery', [...head,
       `Pot: **${format(balance(ctx.db, potAccount(guildId)))}**`, `Draw: ${discordTime(d.at, 'f')} (${discordTime(d.at)})`,
       `Your tickets: ${m} of ${LOTTERY.maxTickets}${total ? ` · your chance: ${Math.round((m / total) * 1000) / 10}%` : ''}`,
-      `-# 90% of every ticket goes into the pot, 10% to the Reserve. One ticket, one chance.`])] };
+      `-# 90% of every ticket goes into the pot, 10% to the Bank. One ticket, one chance.`])] };
   }
 };
 

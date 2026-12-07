@@ -67,7 +67,7 @@ async function main(): Promise<void> {
 
   const books = audit(db);
   console.log(`[${config.name}] database v${db.version()} at ${config.dbFile}`);
-  console.log(`[${config.name}] Reserve: ${format(balance(db, RESERVE))}. Books ${books.ok ? 'balance' : 'DO NOT balance'}.`);
+  console.log(`[${config.name}] Bank of Render Vision: ${format(balance(db, RESERVE))}. Books ${books.ok ? 'balance' : 'DO NOT balance'}.`);
   if (!books.ok) console.error(`[${config.name}] WARNING: accounts hold ${books.inAccounts}, expected ${books.minted - books.burned}.`);
 
   const backup = dailyBackup(db);
