@@ -143,7 +143,7 @@
   /** Draws a reply into el, with its buttons (pressed through the bot) and live frames. */
   RV.show = function (el, line, r, after) {
     el._rv = { content: r.content, embeds: r.embeds, buttons: r.buttons };
-    el._live = null;
+    el._live = null; el._form = null; el._note = '';
     paint(el, after);
     if (r.live) follow(el, r.live, r.everyMs, after);
   };
@@ -156,6 +156,8 @@
       var press = function (id) {
         box.querySelectorAll('button,select').forEach(function (q) { q.disabled = true; });
         RV.run('__press ' + id).then(function (res) {
+          if (res.form) { el._form = res.form; el._note = ''; paint(el, after); return; }   // a button that opens a form
+          el._form = null;
           el._note = res.notice || '';
           if (res.update) { ['content', 'embeds', 'buttons'].forEach(function (k) { if (res.update[k] !== undefined) el._rv[k] = res.update[k]; }); }
           paint(el, after);
@@ -185,6 +187,36 @@
       });
       el.appendChild(box);
     }
+    if (el._form) el.appendChild(formFor(el, after));
+  }
+  // A form a button opened (a Discord modal), drawn on the page. What's typed goes back with "__form".
+  function formFor(el, after) {
+    var m = el._form, f = document.createElement('form'); f.className = 'rv-form';
+    f.innerHTML = '<div class="rv-etitle">' + esc(m.title || 'Fill this in') + '</div>' + (m.fields || []).map(function (x, i) {
+      var id = 'rvf-' + i + '-' + Math.random().toString(36).slice(2, 7), req = x.required === false ? '' : ' required';
+      var lim = (x.max ? ' maxlength="' + x.max + '"' : '') + (x.min ? ' minlength="' + x.min + '"' : '');
+      var input = x.style === 'select' || x.options
+        ? '<select id="' + id + '" name="' + esc(x.id) + '"' + req + '>' + (x.options || []).map(function (o) { return '<option value="' + esc(o.value) + '"' + (o.default ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>'
+        : x.style === 'paragraph'
+          ? '<textarea id="' + id + '" name="' + esc(x.id) + '" rows="3"' + lim + req + ' placeholder="' + esc(x.placeholder || '') + '">' + esc(x.value || '') + '</textarea>'
+          : '<input id="' + id + '" name="' + esc(x.id) + '"' + lim + req + ' autocomplete="off" placeholder="' + esc(x.placeholder || '') + '" value="' + esc(x.value || '') + '">';
+      return '<label for="' + id + '">' + esc(x.label || x.id) + '</label>' + (x.hint ? '<span class="rv-sub">' + esc(x.hint) + '</span>' : '') + input;
+    }).join('') + '<div class="rv-ebtns"><button type="submit" class="rv-b primary">Submit</button><button type="button" class="rv-b" data-x>Cancel</button></div>';
+    f.querySelector('[data-x]').onclick = function () { el._form = null; paint(el, after); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var vals = {}; [].forEach.call(f.elements, function (q) { if (q.name) vals[q.name] = q.value; });
+      f.querySelectorAll('button,input,select,textarea').forEach(function (q) { q.disabled = true; });
+      RV.run('__form ' + m.id + ' ' + JSON.stringify(vals)).then(function (res) {
+        el._form = null; el._note = res.notice || '';
+        if (res.update) { ['content', 'embeds', 'buttons'].forEach(function (k) { if (res.update[k] !== undefined) el._rv[k] = res.update[k]; }); }
+        if (res.followUp) el._rv = res.followUp;
+        paint(el, after);
+        if (after) after();
+      }).catch(function (err) { el._note = err.message === 'login' ? 'Your login ran out. Log in again.' : err.message; el._form = null; paint(el, after); });
+    };
+    setTimeout(function () { var q = f.querySelector('input,select,textarea'); if (q) q.focus(); }, 0);
+    return f;
   }
   function follow(el, key, every, after) {
     el._live = key;
@@ -240,6 +272,7 @@
     '.rv-code{margin:.3rem 0;padding:.45rem .6rem;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:4px;font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre;overflow-x:auto}.rv-add{color:#43d17a}.rv-del{color:#f0605d}' +
     '.rv-sub{display:block;color:var(--grey);font-size:.85em}.rv-dim{color:var(--grey)}.rv-ebig{font-size:1.25em;display:block}' +
     '.rv-ebtns{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}' +
+    '.rv-form{display:flex;flex-direction:column;gap:.3rem;margin-top:.8rem;padding:.8rem;border:1px dashed var(--line-strong,#555);max-width:440px}.rv-form label{font-size:13px;color:var(--grey,#aaa);margin-top:.3rem}.rv-form input,.rv-form select,.rv-form textarea{font:inherit;font-size:14px;color:var(--bright,#fff);background:var(--bg,#000);border:1px solid var(--line-strong,#555);padding:.45rem .55rem}' +
     '.rv-sel{flex-basis:100%;font:inherit;font-size:.9rem;padding:.4rem .6rem;color:var(--bright);background:var(--panel-2);border:1px solid var(--line-strong)}' +
     '.rv-b{font:inherit;font-size:.9rem;padding:.4rem .75rem;color:var(--bright);background:var(--panel-2);border:1px solid var(--line-strong);cursor:pointer}' +
     '.rv-b.success{border-color:#3ddc84;color:#b9ffd5}.rv-b.danger{border-color:#ff5c61;color:#ffc2c4}.rv-b.primary{background:rgba(var(--accent-rgb),.14)}.rv-b:disabled{opacity:.45;cursor:default}' +

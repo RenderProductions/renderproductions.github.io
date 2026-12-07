@@ -15,6 +15,7 @@ import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
 import { wikiSnapshot } from '../site/wikivote';
 import { wikiRoleOf } from '../site/wikirole';
 import { me } from '../commands/shared';
+import { homeStatus } from '../site/home';
 import { change, listCompanies, treasury } from '../companies/companies';
 import { profilesSnapshot, type Directory } from '../site/publish';
 import { emoji, emojiOr, pixText } from './emoji';
@@ -208,7 +209,8 @@ export function startFarmhands(db: Db, client: Client, prefix: string, rng: Rng)
 // ---------------------------------------------------------------- the Trading Floor (Discord Activity)
 
 const ALLOWED = new Set(['underground', 'property', 'landmark', 'vip', 'use', 'inbox', 'showcase', 'trade', 'oddjob', 'farmhand', 'shop', 'purchase', 'sellitem', 'inventory', 'gift', 'loans', 'portfolio', 'rocket', 'blackjack', 'bus', 'hilo', 'mines', 'derby', 'heist', 'advent', 'santa', 'farm', 'plant', 'water', 'harvest', 'sellcrops', 'fertilize', 'compost', 'buyplot', 'balance', 'buy', 'sell', 'short', 'cover', 'dividends', 'daily', 'savings', 'event', 'leaderboard', 'reserve', 'order', 'gambling',
-  'coinflip', 'dice', 'roulette', 'slots', 'fish', 'achievements', 'market', 'compare', 'profile', 'history']);
+  'coinflip', 'dice', 'roulette', 'slots', 'fish', 'achievements', 'market', 'compare', 'profile', 'history',
+  'pet', 'crew', 'sellfish', 'collection', 'help']);
 // ---------------------------------------------------------------- the Trading Floor's buttons and live updates
 // The Activity can't receive message edits, so it asks: "__press <button id>" presses a button (at the moment
 // the player clicked), and "__poll <key>" fetches the next frame of anything live (the Rocket's multiplier,
@@ -416,7 +418,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
     if (!member) return { content: 'You are not a member of this server.' };
     // when the player clicked, if the Worker says so (and it's recent): a Rocket cash-out counts from the click
     const now = Date.now(), at = a.created && now - a.created < 30_000 && a.created <= now ? a.created : now;
-    const ctx = { db, config, rng, now: at, guildId: a.guild_id, channelId: `activity:${a.guild_id}`, user: { id: member.user.id, name: member.user.globalName ?? member.user.username }, isOwner: false, isMod: false, notes: [] as string[] };
+    const ctx = { db, config, rng, now: at, guildId: a.guild_id, channelId: `activity:${a.guild_id}`, user: { id: member.user.id, name: member.user.globalName ?? member.user.username }, isOwner: false, isMod: false, notes: [] as string[], form: undefined as Record<string, string> | undefined };
     const line = String(a.line);
     // Iso-Chess on the site: unlocks, and paying for a finished run (needs an account in this server)
     if (line.startsWith('__chess ')) {
@@ -444,10 +446,21 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       try { const r = useCheat(db, a.guild_id, a.user_id, rest, now); return { content: '', cheat: { ok: true, title: r.title, text: r.text } }; }
       catch (e) { if (isGameError(e)) return { content: '', cheat: { ok: false, text: e.message } }; throw e; }
     }
+    // the Play hub's home screen: everything at a glance
+    if (line === '__home') { const m = me(ctx); return { content: '', home: homeStatus(db, m.guildId, a.user_id, m.player, m.wallet, now) }; }
+    // a form a button opened (a Discord modal), filled in on the site: "__form <id> {field: value}"
+    if (line.startsWith('__form ')) {
+      const [, id = '', json = '{}'] = /^__form (\S+) ?([\s\S]*)$/.exec(line) ?? [];
+      let form: Record<string, string> = {};
+      try { const o = JSON.parse(json || '{}') as Record<string, unknown>; for (const k of Object.keys(o).slice(0, 10)) form[k] = String(o[k] ?? '').slice(0, 400); } catch { form = {}; }
+      ctx.form = form;
+      const r = press(ctx, id);
+      return { update: r.update ? toRelay(r.update, now) : undefined, followUp: r.followUp ? toRelay(r.followUp, now) : undefined, notice: r.notice };
+    }
     if (line.startsWith('__poll ')) return pollRelay(db, line.slice(7).trim(), now);
     if (line.startsWith('__press ')) {
       const r = press(ctx, line.slice(8).trim());
-      if (r.modal) return { notice: 'This opens a form in Discord. Press it there.' };   // the site has no forms (yet)
+      if (r.modal) return { form: r.modal };   // the site draws the form and sends it back with __form
       return { update: r.update ? toRelay(r.update, now) : undefined, followUp: r.followUp ? toRelay(r.followUp, now) : undefined, notice: r.notice };
     }
     const parsed = parsePrefix(config.prefix + line.replace(/^\S*?!/, ''), config.prefix);

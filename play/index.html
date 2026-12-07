@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play | Render Productions</title>
-<meta name="description" content="Play Rend-Conomy from the site: your desk, Marquez's shop, your farm, odd jobs, trades and notifications. Log in with Discord.">
+<meta name="description" content="Play Rend-Conomy from the site: your desk, Marquez's shop, your farm, your pet, fishing, your crew, trades and a command line. Log in with Discord.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Render Productions">
 <meta property="og:title" content="Play Rend-Conomy | Render Productions">
-<meta property="og:description" content="Your desk, Marquez's shop, your farm, odd jobs, trades and notifications, right on the site.">
+<meta property="og:description" content="Your desk, Marquez's shop, your farm, your pet, fishing, your crew and a command line, right on the site.">
 <meta property="og:url" content="https://renderproductions.github.io/play/">
 <meta property="og:image" content="https://renderproductions.github.io/og/bot.png">
 <meta name="theme-color" content="#ffe600">
@@ -41,7 +41,64 @@
   .gate p { color: var(--lime); }
   .btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
   .wait { color: var(--grey); }
+  .px { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -5px; }
+  .tabs button { display: inline-flex; align-items: center; gap: .45rem; }
+  /* the command line */
+  .cmd { display: flex; align-items: center; gap: .5rem; padding: .5rem .6rem; margin-bottom: 1rem; background: #000; border: 1px solid var(--line-strong); }
+  .cmd:focus-within { border-color: var(--bright); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .12); }
+  .cmd label { color: var(--bright); font-weight: 600; }
+  .cmd input { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--bright); background: none; border: 0; outline: 0; caret-color: var(--bright); }
+  .cmd .rv-b { flex: none; }
+  .cmdout { margin: -.4rem 0 1rem; }
+  .cmdout:empty { display: none; }
+  .cmd-e { padding: .7rem .9rem; background: var(--panel); border: 1px solid var(--line); border-top: 0; }
+  .cmd-e:first-child { border-top: 1px solid var(--line); }
+  .cmd-e:not(:first-child) { opacity: .7; }
+  .cmd-line { font-size: 12px; color: var(--grey); margin-bottom: .35rem; display: flex; justify-content: space-between; }
+  .cmd-line b { color: var(--bright); font-weight: 500; }
+  .cmd-line button { background: none; border: 0; color: var(--grey); cursor: pointer; font: inherit; }
+  /* home */
+  .pane.home { display: block; }
+  .pane.home[hidden] { display: none; }
+  .home .last { padding: .8rem 1rem; background: var(--panel); border: 1px solid var(--line-strong); }
+  .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(150px, auto); gap: .8rem; }
+  .tile { position: relative; display: flex; flex-direction: column; gap: .35rem; padding: 1rem 1.05rem; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line-strong); cursor: pointer; overflow: hidden; transition: border-color .2s, transform .2s; }
+  .tile:hover { border-color: var(--bright); transform: translateY(-2px); }
+  .tile .k { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--grey); }
+  .tile .big { font-family: var(--display); font-size: 40px; line-height: 1; color: var(--bright); }
+  .tile .mid { font-size: 19px; color: var(--bright); }
+  .tile .d { font-size: 13px; color: var(--lime); }
+  .tile .ico { position: absolute; right: .8rem; top: .8rem; width: 44px; height: 44px; image-rendering: pixelated; opacity: .9; }
+  .tile .row { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: auto; padding-top: .4rem; }
+  .tile .row .rv-b { font-size: 13px; padding: .3rem .6rem; }
+  .t-wallet { grid-column: span 2; }
+  .t-pet { grid-row: span 2; }
+  .t-pet .petpic { width: 96px; height: 96px; image-rendering: pixelated; margin: .3rem 0; animation: bob 3s ease-in-out infinite; }
+  .t-pet.sleepy .petpic { filter: saturate(.5) brightness(.8); animation-duration: 6s; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .meter { display: grid; grid-template-columns: 52px 1fr 36px; align-items: center; gap: .4rem; font-size: 12px; color: var(--grey); }
+  .meter i { display: block; height: 8px; background: var(--bg); border: 1px solid var(--line-strong); }
+  .meter i b { display: block; height: 100%; background: var(--bright); transition: width .6s; }
+  .meter.low i b { background: #ff5c61; }
+  .t-crew, .t-inbox, .t-stuff { grid-column: span 2; }
+  .bento { grid-auto-flow: dense; }
+  /* the hub menu sits top right: the hub starts below it on wide screens */
+  @media (min-width: 1100px) { .hub-head { min-height: 215px; flex-direction: column; align-items: flex-start; justify-content: flex-start; } }
+  .cd { font-variant-numeric: tabular-nums; }
+  /* your stuff */
+  .stuff { display: flex; flex-direction: column; gap: .3rem; max-height: 380px; overflow-y: auto; margin-bottom: .6rem; }
+  .item { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: .45rem; padding: .3rem .4rem; border: 1px solid var(--line); font-size: 13px; }
+  .item .rv-emo, .item img { width: 22px; height: 22px; image-rendering: pixelated; }
+  .item .q { color: var(--grey); }
+  .item .rv-b { font-size: 12px; padding: .2rem .5rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: -.2rem 0 .6rem; }
+  .chips button { font: inherit; font-size: 12px; padding: .2rem .45rem; color: var(--grey); background: var(--bg); border: 1px dashed var(--line-strong); cursor: pointer; display: inline-flex; align-items: center; gap: .25rem; }
+  .chips button:hover { color: var(--bright); border-color: var(--bright); }
+  .chips .rv-emo { width: 16px; height: 16px; }
+  @media (max-width: 980px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } .t-pet { grid-row: auto; } .t-crew, .t-inbox, .t-stuff { grid-column: auto; } }
   @media (max-width: 820px) { .pane { grid-template-columns: 1fr; } .hub-head h1 { font-size: 42px; } }
+  @media (max-width: 520px) { .bento { grid-template-columns: 1fr; } .t-wallet, .t-crew, .t-inbox, .t-stuff { grid-column: auto; } }
+  @media (prefers-reduced-motion: reduce) { .t-pet .petpic { animation: none; } .tile:hover { transform: none; } }
 </style>
 </head>
 <body>
@@ -67,7 +124,7 @@
   </header>
 
   <section class="gate" id="gate" hidden>
-    <p>Log in with Discord to check your desk, shop at Marquez's, tend your farm, take odd jobs and trade with other players.</p>
+    <p>Log in with Discord to check your desk, shop at Marquez's, tend your farm, look after your pet, go fishing, run your crew and trade with other players, or type any command.</p>
     <button class="btn discord" type="button" id="login">Log in with Discord</button>
     <p class="note">This only tells the site your Discord name and picture. It never sees your password or messages.</p>
   </section>
@@ -75,21 +132,33 @@
   <div id="hub" hidden>
     <div class="strip" id="strip" aria-label="Live market"><span class="rv-dim">Market feed loading…</span></div>
     <div class="tabs" role="tablist" aria-label="Hub">
-      <button type="button" role="tab" data-tab="desk">💼 Desk</button>
-      <button type="button" role="tab" data-tab="shop">🏙️ Main Street</button>
-      <button type="button" role="tab" data-tab="farm">🌾 Farm</button>
-      <button type="button" role="tab" data-tab="property">🏙️ City</button>
-      <button type="button" role="tab" data-tab="jobs">🧰 Odd Jobs</button>
-      <button type="button" role="tab" data-tab="trades">🤝 Trades</button>
-      <button type="button" role="tab" data-tab="inbox">🔔 Inbox</button>
+      <button type="button" role="tab" data-tab="home"><img class="px" src="/bot/emojis/rc_houses.png" alt=""> Home</button>
+      <button type="button" role="tab" data-tab="desk"><img class="px" src="/bot/emojis/rc_purse.png" alt=""> Desk</button>
+      <button type="button" role="tab" data-tab="shop"><img class="px" src="/bot/emojis/rc_main_street.png" alt=""> Main Street</button>
+      <button type="button" role="tab" data-tab="farm"><img class="px" src="/bot/emojis/rc_farm.png" alt=""> Farm</button>
+      <button type="button" role="tab" data-tab="property"><img class="px" src="/bot/emojis/rc_city.png" alt=""> City</button>
+      <button type="button" role="tab" data-tab="pets"><img class="px" src="/bot/emojis/rc_paw.png" alt=""> Pets</button>
+      <button type="button" role="tab" data-tab="fishing"><img class="px" src="/bot/emojis/rc_fishing.png" alt=""> Fishing</button>
+      <button type="button" role="tab" data-tab="crew"><img class="px" src="/bot/emojis/rc_heist.png" alt=""> Crew</button>
+      <button type="button" role="tab" data-tab="jobs"><img class="px" src="/bot/emojis/rc_toolbox.png" alt=""> Odd Jobs</button>
+      <button type="button" role="tab" data-tab="trades"><img class="px" src="/bot/emojis/rc_handshake.png" alt=""> Trades</button>
+      <button type="button" role="tab" data-tab="inbox"><img class="px" src="/bot/emojis/rc_bell.png" alt=""> Inbox</button>
     </div>
+    <form class="cmd" id="cmd" autocomplete="off"><label for="cmd-in">r!</label><input id="cmd-in" spellcheck="false" placeholder="Type any command: fish, pet feed, slots 100, help" aria-label="Type a command"><button class="rv-b primary" type="submit">Run</button></form>
+    <div class="cmdout" id="cmd-out" aria-live="polite"></div>
+
+    <section class="pane home" data-pane="home" hidden>
+      <div class="last" id="home-last"></div>
+      <div class="bento" id="home-main"><div class="wait">Opening your day…</div></div>
+    </section>
+
 
     <section class="pane" data-pane="desk" hidden>
       <div class="stage"><div class="last" id="desk-last"></div><div id="desk-main" class="wait">Opening the books…</div></div>
       <aside class="side"><div class="box"><h2>Your desk</h2><div class="acts">
-        <button class="rv-b" data-act="daily">🎁 Daily</button><button class="rv-b" data-act="dividends">💸 Dividends</button>
-        <button class="rv-b" data-act="savings">🐖 Savings</button><button class="rv-b" data-act="loans">📜 Loans</button>
-        <button class="rv-b" data-act="history">🧾 History</button><button class="rv-b" data-act="showcase">🏆 Showcase</button>
+        <button class="rv-b" data-act="daily"><img class="px" src="/bot/emojis/rc_gift.png" alt=""> Daily</button><button class="rv-b" data-act="dividends"><img class="px" src="/bot/emojis/rc_lost_money.png" alt=""> Dividends</button>
+        <button class="rv-b" data-act="savings"><img class="px" src="/bot/emojis/rc_savings.png" alt=""> Savings</button><button class="rv-b" data-act="loans"><img class="px" src="/bot/emojis/rc_loan.png" alt=""> Loans</button>
+        <button class="rv-b" data-act="history"><img class="px" src="/bot/emojis/rc_receipt.png" alt=""> History</button><button class="rv-b" data-act="showcase"><img class="px" src="/bot/emojis/rc_achievement.png" alt=""> Showcase</button>
       </div></div>
       <div class="box"><h2>Savings</h2>
         <div class="field"><label for="save-amt">Deposit</label><input id="save-amt" inputmode="decimal" placeholder="500 or all"></div>
@@ -102,31 +171,30 @@
 
     <section class="pane" data-pane="shop" hidden>
       <div class="stage"><div class="last" id="shop-last"></div><div id="shop-main" class="wait">The street wakes up…</div></div>
-      <aside class="side"><div class="box"><h2>Your stuff</h2><div id="inv" class="wait">…</div></div>
-      <div class="box"><h2>Use an item</h2><div class="field"><input id="use-item" placeholder="coffee"></div><button class="rv-b" data-form="use {use-item}">Use</button></div></aside>
+      <aside class="side"><div class="box"><h2>Your stuff</h2><div id="inv" class="stuff wait">…</div><button class="rv-b" data-act="inventory"><img class="px" src="/bot/emojis/rc_shop.png" alt=""> Full inventory</button></div></aside>
     </section>
 
     <section class="pane" data-pane="farm" hidden>
       <div class="stage"><div class="last" id="farm-last"></div><div id="farm-main" class="wait">Walking out to the field…</div></div>
       <aside class="side"><div class="box"><h2>Work the field</h2><div class="acts">
-        <button class="rv-b" data-act="water">💧 Water</button><button class="rv-b" data-act="harvest">🧺 Harvest</button>
-        <button class="rv-b" data-act="farm sell">💰 Sell</button><button class="rv-b" data-act="fertilize">🧪 Fertilize</button>
-        <button class="rv-b" data-act="compost">♻️ Compost</button><button class="rv-b" data-act="buyplot">🪧 Buy plot</button>
+        <button class="rv-b" data-act="water"><img class="px" src="/bot/emojis/rc_wateringcan.png" alt=""> Water</button><button class="rv-b" data-act="harvest"><img class="px" src="/bot/emojis/rc_harvest.png" alt=""> Harvest</button>
+        <button class="rv-b" data-act="farm sell"><img class="px" src="/bot/emojis/rc_polygon.png" alt=""> Sell</button><button class="rv-b" data-act="fertilize"><img class="px" src="/bot/emojis/rc_fertilizer.png" alt=""> Fertilize</button>
+        <button class="rv-b" data-act="compost"><img class="px" src="/bot/emojis/rc_compost.png" alt=""> Compost</button><button class="rv-b" data-act="buyplot"><img class="px" src="/bot/emojis/rc_newplot.png" alt=""> Buy plot</button>
       </div></div>
       <div class="box"><h2>Plant</h2><div class="acts">
-        <button class="rv-b" data-act="plant carrot">🥕 Carrots</button><button class="rv-b" data-act="plant corn">🌽 Corn</button>
-        <button class="rv-b" data-act="plant tomato">🍅 Tomatoes</button><button class="rv-b" data-act="plant pumpkin">🎃 Pumpkins</button>
+        <button class="rv-b" data-act="plant carrot"><img class="px" src="/bot/emojis/rc_carrot.png" alt=""> Carrots</button><button class="rv-b" data-act="plant corn"><img class="px" src="/bot/emojis/rc_corn.png" alt=""> Corn</button>
+        <button class="rv-b" data-act="plant tomato"><img class="px" src="/bot/emojis/rc_tomato.png" alt=""> Tomatoes</button><button class="rv-b" data-act="plant pumpkin"><img class="px" src="/bot/emojis/rc_pumpkin.png" alt=""> Pumpkins</button>
         <button class="rv-b" data-act="plant polygon fruit"><img class="rv-px" src="/bot/emojis/rc_polyfruit.png" alt=""> Polygon Fruit</button>
       </div></div>
       <div class="box"><h2>Farmhand</h2><p class="rv-dim" style="margin:.2rem 0 .6rem;font-size:13px">⬡150 a day: waters everything, harvests what's ready, replants from his seed shed and works in Fertilizer you give him, even while you're away.</p><div class="acts">
-        <button class="rv-b" data-act="farmhand">🧑‍🌾 His shed</button><button class="rv-b" data-act="fertilize">🧪 Fertilize all</button><button class="rv-b" data-act="farm prices">📈 Prices</button><button class="rv-b" data-act="farmhand hire">Hire</button><button class="rv-b" data-act="farmhand fire">👋 Let go</button>
+        <button class="rv-b" data-act="farmhand"><img class="px" src="/bot/emojis/rc_farmhand.png" alt=""> His shed</button><button class="rv-b" data-act="fertilize"><img class="px" src="/bot/emojis/rc_fertilizer.png" alt=""> Fertilize all</button><button class="rv-b" data-act="farm prices"><img class="px" src="/bot/emojis/rc_stonks.png" alt=""> Prices</button><button class="rv-b" data-act="farmhand hire">Hire</button><button class="rv-b" data-act="farmhand fire"><img class="px" src="/bot/emojis/rc_wave.png" alt=""> Let go</button>
       </div>
         <div class="field"><label for="hseed">Give him seeds or Fertilizer</label><select id="hseed"><option value="carrot">🥕 Carrot</option><option value="corn">🌽 Corn</option><option value="tomato">🍅 Tomato</option><option value="pumpkin">🎃 Pumpkin</option><option value="polygon fruit">Polygon Fruit</option><option value="fertilizer">🧪 Fertilizer</option></select></div>
         <div class="field"><label for="hqty">How many (a number, or all)</label><input id="hqty" value="all"></div>
         <button class="rv-b" data-form="farmhand give {hseed} {hqty}">Hand them over</button>
         <div class="acts" style="margin-top:.5rem"><button class="rv-b" data-act="farmhand dms on">DMs on</button><button class="rv-b" data-act="farmhand dms off">DMs off</button></div>
       </div>
-      <div class="box"><h2>Farmers' market</h2><div class="field"><label for="mkt">A player company's ticker</label><input id="mkt" placeholder="REND" autocapitalize="characters"></div><button class="rv-b" data-form="farm sell {mkt}">Sell the basket there (+10%)</button></div>
+      <div class="box"><h2>Farmers' market</h2><div class="field"><label for="mkt">A player company's ticker</label><input id="mkt" placeholder="REND" autocapitalize="characters" list="tickers"></div><button class="rv-b" data-form="farm sell {mkt}">Sell the basket there (+10%)</button></div>
       </aside>
     </section>
 
@@ -134,10 +202,10 @@
       <div class="stage"><div class="last" id="property-last"></div><div id="property-main" class="wait">Walking the block…</div>
         <p class="rv-dim" style="font-size:13px;margin-top:1rem">See the whole city, live, on <a href="/rend-conomy/map/">the map</a>.</p></div>
       <aside class="side"><div class="box"><h2>Your city</h2><div class="acts">
-        <button class="rv-b" data-act="property">🏠 Mine</button><button class="rv-b" data-act="property map">🗺️ Map</button>
-        <button class="rv-b" data-act="property buildings">🏗️ Buildings</button><button class="rv-b" data-act="property repair all">🔨 Repair all</button>
-        <button class="rv-b" data-act="property party">🎉 Party</button><button class="rv-b" data-act="property freight">🚂 Ship freight</button>
-        <button class="rv-b" data-act="property goods">📦 Goods</button><button class="rv-b" data-act="property landmark">🏟️ Landmarks</button>
+        <button class="rv-b" data-act="property"><img class="px" src="/bot/emojis/rc_property.png" alt=""> Mine</button><button class="rv-b" data-act="property map"><img class="px" src="/bot/emojis/rc_map.png" alt=""> Map</button>
+        <button class="rv-b" data-act="property buildings"><img class="px" src="/bot/emojis/rc_construction.png" alt=""> Buildings</button><button class="rv-b" data-act="property repair all"><img class="px" src="/bot/emojis/rc_repair.png" alt=""> Repair all</button>
+        <button class="rv-b" data-act="property party"><img class="px" src="/bot/emojis/rc_promoted.png" alt=""> Party</button><button class="rv-b" data-act="property freight"><img class="px" src="/bot/emojis/rc_freight.png" alt=""> Ship freight</button>
+        <button class="rv-b" data-act="property goods"><img class="px" src="/bot/emojis/rc_goods.png" alt=""> Goods</button><button class="rv-b" data-act="property landmark"><img class="px" src="/bot/emojis/rc_landmark_stadium.png" alt=""> Landmarks</button>
       </div></div>
       <div class="box"><h2>A tile</h2>
         <div class="field"><label for="p-lot">Tile (A–H and 1–8, like C4)</label><input id="p-lot" placeholder="C4" autocapitalize="characters"></div>
@@ -147,16 +215,64 @@
           <option value="factory">🏭 Factory · ⬡35,000</option><option value="warehouse">📦 Warehouse · ⬡18,000</option><option value="barn">🐄 Barn · ⬡12,000</option>
           <option value="bank">🏦 Bank Branch · ⬡60,000</option><option value="park">🌳 Park · ⬡5,000</option><option value="police">🚓 Police Station · ⬡25,000</option>
         </select></div>
-        <div class="acts"><button class="rv-b primary" data-form="property build {p-lot} {p-kind}">🏗️ Build (+⬡1,000 land)</button><button class="rv-b" data-form="property info {p-lot}">🔎 Info</button>
-          <button class="rv-b" data-form="property upgrade {p-lot}">⬆️ Upgrade</button><button class="rv-b" data-form="property repair {p-lot}">🔨 Repair</button>
-          <button class="rv-b" data-form="property evict {p-lot}">🚪 Evict</button><button class="rv-b danger" data-form="property sell {p-lot}">🪧 Sell and tear down</button></div></div>
+        <div class="acts"><button class="rv-b primary" data-form="property build {p-lot} {p-kind}"><img class="px" src="/bot/emojis/rc_construction.png" alt=""> Build (+⬡1,000 land)</button><button class="rv-b" data-form="property info {p-lot}"><img class="px" src="/bot/emojis/rc_info.png" alt=""> Info</button>
+          <button class="rv-b" data-form="property upgrade {p-lot}">⬆️ Upgrade</button><button class="rv-b" data-form="property repair {p-lot}"><img class="px" src="/bot/emojis/rc_repair.png" alt=""> Repair</button>
+          <button class="rv-b" data-form="property evict {p-lot}"><img class="px" src="/bot/emojis/rc_evict.png" alt=""> Evict</button><button class="rv-b danger" data-form="property sell {p-lot}"><img class="px" src="/bot/emojis/rc_newplot.png" alt=""> Sell and tear down</button></div></div>
       <div class="box"><h2>Bids</h2>
         <div class="field"><label for="p-amt">Bid (on that tile)</label><input id="p-amt" inputmode="decimal" placeholder="12000"></div>
-        <button class="rv-b" data-form="property bid {p-lot} {p-amt}">✉️ Place a bid</button>
+        <button class="rv-b" data-form="property bid {p-lot} {p-amt}"><img class="px" src="/bot/emojis/rc_bid.png" alt=""> Place a bid</button>
         <p class="rv-dim" style="font-size:12px;margin:.5rem 0">On someone's building: at least 25% over its value; they have 24 hours. On a condemned one: an auction bid.</p>
         <div class="acts"><button class="rv-b success" data-form="property accept {p-lot}">Accept a bid</button><button class="rv-b danger" data-form="property refuse {p-lot}">Refuse (15%)</button></div></div>
-      <div class="box"><h2>Landmarks</h2><div class="field"><label for="p-give">Put Polygons toward the next landmark</label><input id="p-give" inputmode="decimal" placeholder="5000"></div><button class="rv-b" data-form="property landmark donate {p-give}">🧱 Donate</button></div>
-      <div class="box"><h2>Storefront</h2><div class="field"><label for="p-tick">A player company for your Corner Shop</label><input id="p-tick" placeholder="REND" autocapitalize="characters"></div><button class="rv-b" data-form="property storefront {p-lot} {p-tick}">Set it</button></div>
+      <div class="box"><h2>Landmarks</h2><div class="field"><label for="p-give">Put Polygons toward the next landmark</label><input id="p-give" inputmode="decimal" placeholder="5000"></div><button class="rv-b" data-form="property landmark donate {p-give}"><img class="px" src="/bot/emojis/rc_brick.png" alt=""> Donate</button></div>
+      <div class="box"><h2>Storefront</h2><div class="field"><label for="p-tick">A player company for your Corner Shop</label><input id="p-tick" placeholder="REND" autocapitalize="characters" list="tickers"><datalist id="tickers"></datalist></div><button class="rv-b" data-form="property storefront {p-lot} {p-tick}">Set it</button></div>
+      </aside>
+    </section>
+
+    <section class="pane" data-pane="pets" hidden>
+      <div class="stage"><div class="last" id="pets-last"></div><div id="pets-main" class="wait">Calling your pet…</div></div>
+      <aside class="side">
+        <div class="box"><h2>Look after it</h2><div class="acts">
+          <button class="rv-b" data-act="pet feed"><img class="px" src="/bot/emojis/rc_petfood.png" alt=""> Feed</button><button class="rv-b" data-act="pet pet"><img class="px" src="/bot/emojis/rc_love.png" alt=""> Pet</button>
+          <button class="rv-b" data-act="pet play"><img class="px" src="/bot/emojis/rc_ball.png" alt=""> Play</button><button class="rv-b" data-act="pet"><img class="px" src="/bot/emojis/rc_paw.png" alt=""> Check on it</button>
+        </div><p class="rv-dim" style="font-size:12px;margin:.5rem 0 0">Petting every hour, playing every 4 hours. Food costs a little.</p></div>
+        <div class="box"><h2>Adopt</h2>
+          <div class="field"><label for="pet-kind">Pet</label><select id="pet-kind"><option value="">…</option></select></div>
+          <div class="field"><label for="pet-name">Name it (optional)</label><input id="pet-name" maxlength="24" placeholder="Biscuit"></div>
+          <div class="acts"><button class="rv-b primary" id="pet-adopt">Adopt</button><button class="rv-b" data-act="pet shelter"><img class="px" src="/bot/emojis/rc_property.png" alt=""> The shelter</button></div>
+          <p class="rv-dim" style="font-size:12px;margin:.5rem 0 0">One pet at a time.</p></div>
+        <div class="box"><h2>Rename</h2><div class="field"><input id="pet-new" maxlength="24" placeholder="A new name" aria-label="New name"></div><button class="rv-b" data-form="pet name {pet-new}">Rename</button></div>
+        <div class="box"><h2>Rehome</h2><p class="rv-dim" style="font-size:12px;margin:0 0 .5rem">Gives your pet up for good. No refund.</p><button class="rv-b danger" id="pet-rehome">Rehome…</button></div>
+      </aside>
+    </section>
+
+    <section class="pane" data-pane="fishing" hidden>
+      <div class="stage"><div class="last" id="fishing-last"></div><div id="fishing-main" class="wait">Checking your bag…</div></div>
+      <aside class="side">
+        <div class="box"><h2>Cast a line</h2><div class="acts">
+          <button class="rv-b" data-act="fish"><img class="px" src="/bot/emojis/rc_lake.png" alt=""> The Lake</button><button class="rv-b" data-act="fish river"><img class="px" src="/bot/emojis/rc_river.png" alt=""> The River</button>
+          <button class="rv-b" data-act="fish pier"><img class="px" src="/bot/emojis/rc_pier.png" alt=""> The Pier</button><button class="rv-b" data-act="fish deep"><img class="px" src="/bot/emojis/rc_boat.png" alt=""> The Deep</button>
+          <button class="rv-b" data-act="fish sewer"><img class="px" src="/bot/emojis/rc_sewer.png" alt=""> The Sewer</button><button class="rv-b" data-act="fish ice"><img class="px" src="/bot/emojis/rc_ice.png" alt=""> Ice Fishing</button>
+        </div><p class="rv-dim" style="font-size:12px;margin:.5rem 0 0">The River needs a Fiberglass Rod, the Pier a Carbon Rod, the Deep a Boat. The Sewer adds Heat.</p></div>
+        <div class="box"><h2>Your catch</h2><div class="acts">
+          <button class="rv-b" data-act="fish bag"><img class="px" src="/bot/emojis/rc_net.png" alt=""> Bag</button><button class="rv-b success" data-act="fish sell"><img class="px" src="/bot/emojis/rc_sold.png" alt=""> Sell it all</button>
+          <button class="rv-b" data-act="fish dex"><img class="px" src="/bot/emojis/rc_book.png" alt=""> Fishdex</button><button class="rv-b" data-act="fish shop"><img class="px" src="/bot/emojis/rc_rod.png" alt=""> Tackle shop</button>
+          <button class="rv-b" data-act="fish records"><img class="px" src="/bot/emojis/rc_medal_gold.png" alt=""> Records</button>
+        </div></div>
+      </aside>
+    </section>
+
+    <section class="pane" data-pane="crew" hidden>
+      <div class="stage"><div class="last" id="crew-last"></div><div id="crew-main" class="wait">Finding your crew…</div></div>
+      <aside class="side">
+        <div class="box"><h2>Your crew</h2><div class="acts">
+          <button class="rv-b" data-act="crew"><img class="px" src="/bot/emojis/rc_heist.png" alt=""> Crew</button><button class="rv-b" data-act="crew turf"><img class="px" src="/bot/emojis/rc_map.png" alt=""> Turf</button>
+          <button class="rv-b" data-act="crew top"><img class="px" src="/bot/emojis/rc_leaderboard.png" alt=""> Top crews</button><button class="rv-b" data-act="heist"><img class="px" src="/bot/emojis/rc_raid.png" alt=""> Heists</button>
+        </div><p class="rv-dim" style="font-size:12px;margin:.5rem 0 0">Start a crew or use the crew bank with the buttons on your crew.</p></div>
+        <div class="box"><h2>Members</h2><div class="field"><label for="c-to">Player</label><select id="c-to"></select></div>
+          <div class="acts"><button class="rv-b success" data-form="crew invite <@{c-to}>">Invite</button><button class="rv-b danger" data-form="crew kick <@{c-to}>">Kick</button></div></div>
+        <div class="box"><h2>Turf</h2><div class="field"><label for="c-d">District</label><select id="c-d"><option value="oldtown">Old Town</option><option value="docks">The Docks</option><option value="midtown">Midtown</option><option value="yards">The Yards</option></select></div>
+          <div class="acts"><button class="rv-b primary" data-form="crew claim {c-d}">Claim (⬡5,000)</button><button class="rv-b danger" data-form="crew war {c-d}">Declare war (⬡5,000)</button></div>
+          <p class="rv-dim" style="font-size:12px;margin:.5rem 0 0">A war lasts 48 hours. Clean heists by the whole crew score.</p></div>
       </aside>
     </section>
 
@@ -164,7 +280,7 @@
       <div class="stage"><div class="last" id="jobs-last"></div><div id="jobs-main" class="wait">Checking the job board…</div>
         <form id="job-form" style="display:flex;gap:.5rem;margin-top:1rem"><input id="job-ans" style="flex:1;min-width:0;font:inherit;color:var(--bright);background:var(--bg);border:1px solid var(--line-strong);padding:.5rem .6rem" placeholder="Your answer" autocomplete="off"><button class="rv-b primary" type="submit">Answer</button></form>
       </div>
-      <aside class="side"><div class="box"><h2>Odd jobs</h2><p class="rv-dim" style="font-size:13px;margin-top:0">Quick tasks for a little pay: up to 10 a day. You have 90 seconds for each.</p><button class="rv-b" data-act="oddjob">🧰 New job</button></div></aside>
+      <aside class="side"><div class="box"><h2>Odd jobs</h2><p class="rv-dim" style="font-size:13px;margin-top:0">Quick tasks for a little pay: up to 10 a day. You have 90 seconds for each.</p><button class="rv-b" data-act="oddjob"><img class="px" src="/bot/emojis/rc_toolbox.png" alt=""> New job</button></div></aside>
     </section>
 
     <section class="pane" data-pane="trades" hidden>
@@ -175,6 +291,7 @@
         <div class="box"><h2>Make an offer</h2>
           <div class="field"><label for="t-to">Player</label><select id="t-to"></select></div>
           <div class="field"><label for="t-give">You give</label><input id="t-give" placeholder="500 and 2 coffee"></div>
+          <div class="chips" id="t-chips" aria-label="Add something you own"></div>
           <div class="field"><label for="t-want">For their</label><input id="t-want" placeholder="snow globe"></div>
           <button class="rv-b primary" id="t-send">Send the offer</button>
           <p class="rv-dim" style="font-size:12px;margin:.5rem 0 0">What you give is held until they answer (24 hours).</p></div>
@@ -195,34 +312,156 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   // what each tab shows, and the command that refreshes it
-  var TABS = { desk: 'balance', shop: 'shop', farm: 'farm', property: 'property', jobs: 'oddjob', trades: 'trade', inbox: 'inbox' };
+  var TABS = { home: '__home', desk: 'balance', shop: 'shop', farm: 'farm', property: 'property', pets: 'pet', fishing: 'fish bag', crew: 'crew', jobs: 'oddjob', trades: 'trade', inbox: 'inbox' };
   // farm actions answer with the farm itself; everything else goes in "last" and the tab refreshes
-  var SELF = { property: /^property( map| buildings| landmark| goods| info \S+)?$/, farm: /^(farm(?! sell)|water|harvest|plant|fertilize|buyplot|farmhand)/, shop: /^shop/, jobs: /^oddjob/, trades: /^trade$/, inbox: /^inbox/, desk: /^balance/ };
-  var tab = 'desk', players = [];
+  var SELF = { property: /^property( map| buildings| landmark| goods| info \S+)?$/, farm: /^(farm(?! sell)|water|harvest|plant|fertilize|buyplot|farmhand)/, shop: /^shop/, jobs: /^oddjob/, trades: /^trade$/, inbox: /^inbox/, desk: /^balance/,
+    pets: /^pet\b/, fishing: /^fish (bag|dex|shop|records)$/, crew: /^crew( (top|turf))?$/ };
+  var tab = 'home', players = [], HOME = null;
 
-  function err(e) { return e.message === 'login' ? 'Your login ran out. <a href="#" onclick="RV.login();return false">Log in again</a>.' : RV.esc(e.message); }
+  function err(e) { return e.message === 'not allowed from the site' ? 'That one only works in Discord.' : e.message === 'login' ? 'Your login ran out. <a href="#" onclick="RV.login();return false">Log in again</a>.' : RV.esc(e.message); }
   function refresh(t) {
+    if (t === 'home') return home();
     var main = $(t + '-main');
     return RV.run(TABS[t]).then(function (r) { main.classList.remove('wait'); RV.show(main, TABS[t], r, after(t)); }).catch(function (e) { main.innerHTML = err(e); });
   }
   function after(t) { return function () { if (t === 'shop') inventory(); }; }
-  function inventory() { RV.run('inventory').then(function (r) { RV.show($('inv'), 'inventory', r); }).catch(function () {}); }
+
+  // ---- the home screen: everything at a glance (one quiet call to the bot)
+  var px = function (n) { return '<img class="px" src="/bot/emojis/rc_' + n + '.png" alt="">'; };
+  var left = function (at) {
+    var s = Math.max(0, Math.round((at - Date.now()) / 1000));
+    if (s >= 3600) return Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm';
+    if (s >= 60) return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+    return s + 's';
+  };
+  var cd = function (at) { return '<span class="cd" data-at="' + at + '">' + left(at) + '</span>'; };
+  setInterval(function () { document.querySelectorAll('.cd[data-at]').forEach(function (e) { var at = Number(e.dataset.at); e.textContent = left(at); if (at <= Date.now() && !e.dataset.done) { e.dataset.done = 1; if (tab === 'home') home(); } }); }, 1000);
+  function homeData() { return RV.run('__home').then(function (r) { HOME = r.home || null; return HOME; }); }
+  function meter(label, n) { return '<div class="meter' + (n < 25 ? ' low' : '') + '"><span>' + label + '</span><i><b style="width:' + Math.max(0, Math.min(100, n)) + '%"></b></i><span>' + n + '%</span></div>'; }
+  function tile(cls, go, inner) { return '<div class="tile ' + cls + '"' + (go ? ' data-go="' + go + '" role="link" tabindex="0"' : '') + '>' + inner + '</div>'; }
+  function home() {
+    var box = $('home-main');
+    return homeData().then(function (h) {
+      if (!h) { box.innerHTML = '<span class="rv-dim">Nothing to show yet.</span>'; return; }
+      var now = Date.now(), t = [];
+      t.push(tile('t-wallet', 'desk', '<img class="ico" src="/bot/emojis/rc_purse.png" alt=""><span class="k">Your wallet</span><span class="big">' + RV.esc(h.wallet) + '</span>'
+        + '<span class="d">' + (h.daily.ready ? 'Your daily allowance is ready.' : 'Next daily in ' + cd(h.daily.at) + '.') + (h.daily.streak > 1 ? ' ' + h.daily.streak + '-day streak.' : '') + '</span>'
+        + '<div class="row">' + (h.daily.ready ? '<button class="rv-b primary" data-act="daily">' + px('daily') + ' Collect your daily</button>' : '') + '<button class="rv-b" data-act="dividends">' + px('stonks') + ' Dividends</button></div>'));
+      var p = h.pet;
+      if (p) {
+        var sleepy = !p.rock && Math.min(p.full, p.mood) < 25;
+        t.push(tile('t-pet' + (sleepy ? ' sleepy' : ''), 'pets', '<span class="k">Your pet</span><img class="petpic" src="/bot/emojis/rc_' + RV.esc(p.kind) + '.png" alt=""><span class="mid">' + RV.esc(p.name) + '</span><span class="d">Level ' + p.level + '</span>'
+          + (p.rock ? '<span class="rv-dim" style="font-size:12px">Doesn\'t need anything. Ever.</span>' : meter('Fed', p.full) + meter('Happy', p.mood))
+          + '<div class="row">' + (p.rock ? '' : '<button class="rv-b success" data-act="pet feed"><img class="px" src="/bot/emojis/rc_petfood.png" alt=""> Feed</button>')
+          + (p.petAt > now ? '<button class="rv-b" disabled><img class="px" src="/bot/emojis/rc_love.png" alt=""> ' + cd(p.petAt) + '</button>' : '<button class="rv-b" data-act="pet pet"><img class="px" src="/bot/emojis/rc_love.png" alt=""> Pet</button>')
+          + (p.playAt > now ? '<button class="rv-b" disabled><img class="px" src="/bot/emojis/rc_ball.png" alt=""> ' + cd(p.playAt) + '</button>' : '<button class="rv-b" data-act="pet play"><img class="px" src="/bot/emojis/rc_ball.png" alt=""> Play</button>') + '</div>'));
+      } else t.push(tile('t-pet', 'pets', '<span class="k">Your pet</span><img class="petpic" src="/bot/emojis/rc_paw.png" alt=""><span class="mid">No pet yet</span><span class="d">A looked-after pet gives a boost that grows as it levels.</span><div class="row"><button class="rv-b primary" data-go="pets">Visit the shelter</button></div>'));
+      var f = h.farm;
+      t.push(tile('t-farm', 'farm', '<img class="ico" src="/bot/emojis/rc_farm.png" alt=""><span class="k">Your farm</span>'
+        + (f.ready ? '<span class="big">' + f.ready + '</span><span class="d">ready to harvest</span>' : f.growing ? '<span class="mid">' + f.growing + ' growing</span><span class="d">' + (f.next ? 'Next one ready in ' + cd(f.next) : '') + '</span>' : '<span class="mid">Nothing planted</span><span class="d">' + f.plots + ' plots waiting.</span>')
+        + (f.wilted ? '<span class="rv-dim" style="font-size:12px">' + f.wilted + ' wilted.</span>' : '') + (f.hand ? '<span class="rv-dim" style="font-size:12px">Your Farmhand is on it.</span>' : '')
+        + '<div class="row">' + (f.ready ? '<button class="rv-b primary" data-act="harvest">' + px('harvest') + ' Harvest</button>' : f.growing && !f.hand ? '<button class="rv-b" data-act="water">' + px('wateringcan') + ' Water</button>' : '') + '</div>'));
+      var c = h.crew;
+      t.push(tile('t-crew', 'crew', '<img class="ico" src="/bot/emojis/rc_heist.png" alt=""><span class="k">Your crew</span>'
+        + (c ? '<span class="mid">' + RV.esc(c.name) + '</span><span class="d">' + c.members + (c.members === 1 ? ' member' : ' members') + ' · ' + RV.esc(c.bank) + ' in the bank' + (c.turf.length ? ' · holds ' + c.turf.map(RV.esc).join(', ') : '') + '</span>'
+          + (c.war ? '<span class="d" style="color:#ff8a8f">At war over ' + RV.esc(c.war.where) + ': ' + c.war.us + ' to ' + c.war.them + ', ends in ' + cd(c.war.ends) + '</span>' : '')
+          : '<span class="mid">No crew</span><span class="d">Crews pull heists together for better odds, and fight over turf.</span>')));
+      t.push(tile('t-fish', 'fishing', '<img class="ico" src="/bot/emojis/rc_fishing.png" alt=""><span class="k">Fishing</span><span class="big">' + h.fish + '</span><span class="d">' + (h.fish === 1 ? 'fish in your bag' : 'fish in your bag') + '</span><div class="row"><button class="rv-b" data-act="fish">' + px('lake') + ' Cast at the Lake</button></div>'));
+      t.push(tile('t-inbox', 'inbox', '<img class="ico" src="/bot/emojis/rc_bell.png" alt=""><span class="k">Inbox</span><span class="big">' + h.inbox + '</span><span class="d">' + (h.inbox === 1 ? 'new notification' : 'new notifications') + '</span>'));
+      var n = h.items.reduce(function (a, i) { return a + i.qty; }, 0);
+      t.push(tile('t-stuff', 'shop', '<img class="ico" src="/bot/emojis/rc_main_street.png" alt=""><span class="k">Your stuff</span><span class="big">' + n + '</span><span class="d">' + (n === 1 ? 'thing' : 'things') + ' in your inventory</span>'));
+      box.innerHTML = t.join('');
+      wire(box);
+      if (window.LF && LF.light) LF.light(box);
+    }).catch(function (e) { box.innerHTML = err(e); });
+  }
+  // buttons inside drawn content: data-act runs a command, data-go opens a tab
+  function wire(root) {
+    root.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); act(b.dataset.act); }; });
+    root.querySelectorAll('[data-go]').forEach(function (b) {
+      var open = function (e) { if (e.target.closest('[data-act]')) return; e.stopPropagation(); go(b.dataset.go); scrollTo({ top: $('hub').offsetTop - 10, behavior: 'smooth' }); };
+      b.onclick = open; b.onkeydown = function (e) { if (e.key === 'Enter') open(e); };
+    });
+  }
+
+  // ---- your stuff: cards with a Use button, and the same things as chips for trades
+  function inventory() {
+    homeData().then(function (h) {
+      var list = h ? h.items : [], box = $('inv');
+      box.classList.remove('wait');
+      box.innerHTML = list.length ? list.map(function (i) {
+        return '<div class="item"><span>' + RV.md(i.emoji) + '</span><span>' + RV.esc(i.name) + '</span><span class="q">×' + i.qty + '</span>'
+          + (i.use ? '<button class="rv-b" data-act="use ' + RV.esc(i.name.toLowerCase()) + '">Use</button>' : '<span></span>') + '</div>';
+      }).join('') : '<span class="rv-dim">Nothing yet. Marquez has plenty.</span>';
+      wire(box);
+      chips(list);
+    }).catch(function () {});
+  }
+  function chips(list) {
+    var box = $('t-chips'); if (!box) return;
+    box.innerHTML = list.slice(0, 30).map(function (i) { return '<button type="button" data-n="' + RV.esc(i.name.toLowerCase()) + '">' + RV.md(i.emoji) + RV.esc(i.name) + '</button>'; }).join('');
+    box.querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { var g = $('t-give'), v = g.value.trim(); g.value = (v ? v + ' and ' : '') + '1 ' + b.dataset.n; g.focus(); };
+    });
+  }
+
+  // ---- pets: the adopt list, and rehoming takes two clicks
+  function shelter() {
+    homeData().then(function (h) {
+      if (!h) return;
+      $('pet-kind').innerHTML = h.shelter.map(function (k) { return '<option value="' + RV.esc(k.id) + '">' + RV.esc(k.name) + ' · ' + RV.esc(k.cost) + '</option>'; }).join('');
+    }).catch(function () {});
+  }
+  $('pet-adopt').onclick = function () { var k = $('pet-kind').value, n = $('pet-name').value.trim(); if (k) act('pet adopt ' + k + (n ? ' ' + n : '')); };
+  var rehomeArmed = 0;
+  $('pet-rehome').onclick = function () {
+    var b = $('pet-rehome');
+    if (rehomeArmed > Date.now()) { rehomeArmed = 0; b.textContent = 'Rehome…'; act('pet rehome confirm'); return; }
+    rehomeArmed = Date.now() + 4000; b.textContent = 'Sure? Click again';
+    setTimeout(function () { if (rehomeArmed && rehomeArmed <= Date.now()) { rehomeArmed = 0; b.textContent = 'Rehome…'; } }, 4100);
+  };
+
+  // ---- the command line: type anything you'd type in Discord
+  var past = [], at = -1;
+  try { past = JSON.parse(localStorage.getItem('rv_cmds') || '[]'); } catch (e) {}
+  $('cmd').onsubmit = function (e) {
+    e.preventDefault();
+    var input = $('cmd-in'), line = input.value.trim().replace(/^r!\s*/i, '').replace(/^\//, '');
+    if (!line) return;
+    input.value = ''; at = -1;
+    past = [line].concat(past.filter(function (x) { return x !== line; })).slice(0, 30);
+    try { localStorage.setItem('rv_cmds', JSON.stringify(past)); } catch (er) {}
+    var out = $('cmd-out'), entry = document.createElement('div'); entry.className = 'cmd-e';
+    entry.innerHTML = '<div class="cmd-line"><span>r!<b></b></span><button type="button" aria-label="Clear">×</button></div><div class="cmd-r"><span class="rv-dim">…</span></div>';
+    entry.querySelector('b').textContent = line;
+    entry.querySelector('button').onclick = function () { entry.remove(); };
+    out.insertBefore(entry, out.firstChild);
+    while (out.children.length > 4) out.lastChild.remove();
+    var r = entry.querySelector('.cmd-r');
+    if (/^__/.test(line)) { r.innerHTML = '<span class="rv-dim">Unknown command.</span>'; return; }
+    RV.run(line).then(function (res) { RV.show(r, line, res, function () { if (TABS[tab]) refresh(tab); }); if (TABS[tab]) refresh(tab); }).catch(function (er) { r.innerHTML = err(er); });
+  };
+  $('cmd-in').onkeydown = function (e) {
+    if (e.key === 'ArrowUp' && past.length) { e.preventDefault(); at = Math.min(at + 1, past.length - 1); this.value = past[at]; }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.max(at - 1, -1); this.value = at < 0 ? '' : past[at]; }
+  };
   function act(line) {
     var t = tab, last = $(t + '-last');
     last.innerHTML = '<span class="rv-dim">…</span>';
     return RV.run(line).then(function (r) {
-      if (SELF[t] && SELF[t].test(line)) { last.textContent = ''; RV.show($(t + '-main'), line, r, after(t)); }
+      if (SELF[t] && SELF[t].test(line)) { last.textContent = ''; RV.show($(t + '-main'), line, r, after(t)); if (t === 'pets' && window.LF && LF.refreshPet) LF.refreshPet(); }
       else { RV.show(last, line, r, after(t)); if (t !== 'jobs') refresh(t); }
       if (t === 'shop') inventory();
     }).catch(function (e) { last.innerHTML = err(e); });
   }
   function go(t) {
-    tab = TABS[t] ? t : 'desk';
+    tab = TABS[t] ? t : 'home';
     document.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
     document.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== tab; });
     history.replaceState(null, '', '#' + tab);
     refresh(tab);
-    if (tab === 'shop') inventory();
+    if (tab === 'shop' || tab === 'trades') inventory();
+    if (tab === 'pets') shelter();
   }
   document.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { go(b.dataset.tab); }; });
   window.addEventListener('hashchange', function () { var t = location.hash.slice(1); if (t !== tab && !$('hub').hidden) go(t); });
@@ -248,9 +487,11 @@
       var me = RV.me(), sel = $('t-to'), want = new URLSearchParams(location.search).get('to');
       players = d ? Object.keys(d.users).filter(function (id) { return id !== me.id && d.users[id].servers.some(function (s) { return s.id === guild; }); })
         .map(function (id) { return { id: id, name: d.users[id].name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }) : [];
-      sel.textContent = '';
-      if (!players.length) { var o = document.createElement('option'); o.textContent = 'No other players here yet'; o.value = ''; sel.appendChild(o); return; }
-      players.forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; if (p.id === want) o.selected = true; sel.appendChild(o); });
+      [sel, $('c-to')].forEach(function (sel) {
+        sel.textContent = '';
+        if (!players.length) { var o = document.createElement('option'); o.textContent = 'No other players here yet'; o.value = ''; sel.appendChild(o); return; }
+        players.forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; if (p.id === want) o.selected = true; sel.appendChild(o); });
+      });
     });
   }
 
@@ -262,13 +503,14 @@
     });
     if (f.event) h.push('<span class="ev">' + RV.esc((f.event.emoji || '') + ' ' + (f.event.name || '') + ': ' + (f.event.text || '').replace(/\*\*/g, '')) + '</span>');
     $('strip').innerHTML = h.join('') || '<span class="rv-dim">The market is quiet.</span>';
+    $('tickers').innerHTML = Object.keys(f.players || {}).map(function (t) { return '<option value="' + RV.esc(t) + '">'; }).join('');
   });
 
   // ---- start ----
   var me = RV.me();
   if (!me || !RV.token()) { $('gate').hidden = false; $('login').onclick = RV.login; return; }
   $('who').innerHTML = (me.avatar ? '<img src="' + RV.esc(me.avatar) + '" alt="">' : '') + '<span>' + RV.esc(me.name) + '</span><span id="pick"></span>';
-  RV.picker($('pick'), function (g) { if (!g) return; $('hub').hidden = false; fillPlayers(g); go((location.hash || '#desk').slice(1)); }).then(function (g) {
+  RV.picker($('pick'), function (g) { if (!g) return; $('hub').hidden = false; fillPlayers(g); go((location.hash || '#home').slice(1)); }).then(function (g) {
     if (!g) { $('gate').hidden = false; $('gate').innerHTML = '<p>You\'re logged in as <b>' + RV.esc(me.name) + '</b>, but you haven\'t played in a server with Render\'s Vision yet. Try <code>r!daily</code> in Discord, then come back in a few minutes.</p>'; }
   });
 })();

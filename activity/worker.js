@@ -124,7 +124,7 @@ async function setup(env) {
   ready = true;
 }
 // What the site may ask the bot to do (the first word of the line). The bot checks again.
-const SITE_COMMANDS = /^(company\s+(?:describe|about|bio|color|colour|flavor)|__console|__chess|__rft|__cheat|__press|__poll|underground|ug|property|estate|landmark|vip|profile|balance|bal|daily|dividends|savings|buy|sell|short|cover|shop|purchase|inventory|inv|use|gift|trade|showcase|inbox|oddjob|farm|plant|water|harvest|sellcrops|fertilize|compost|buyplot|farmhand|achievements|market|history|loans|advent|santa)\b/i;
+const SITE_COMMANDS = /^(company\s+(?:describe|about|bio|color|colour|flavor)|__console|__chess|__rft|__cheat|__press|__poll|underground|ug|property|estate|landmark|vip|profile|balance|bal|daily|dividends|savings|buy|sell|short|cover|shop|purchase|inventory|inv|use|gift|trade|showcase|inbox|oddjob|farm|plant|water|harvest|sellcrops|fertilize|compost|buyplot|farmhand|achievements|market|history|loans|advent|santa|__home|__form|pets?|mypet|crews?|gang|fish|fishing|cast|sellfish|sellitem|collection|help|portfolio|compare|leaderboard|lb|reserve|order|event|gambling|coinflip|cf|dice|roulette|slots|rocket|blackjack|bj|bus|hilo|mines|derby|heist)\b/i;
 
 const SITE = 'https://renderproductions.github.io';
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
@@ -273,7 +273,7 @@ async function api(req, env, path, cors, ctx) {
     const u = await user(req);
     if (!u) return out({ error: 'not logged in' }, 401);
     const { guild_id: g, line } = await req.json().catch(() => ({}));
-    if (!/^\d{5,25}$/.test(String(g || '')) || !line || String(line).length > (/^(__(console|chess|rft) |company\s+(describe|about|bio)\b)/.test(String(line)) ? 1200 : 200)) return out({ error: 'bad request' }, 400);
+    if (!/^\d{5,25}$/.test(String(g || '')) || !line || String(line).length > (/^(__(console|chess|rft|form) |company\s+(describe|about|bio)\b)/.test(String(line)) ? 1200 : 200)) return out({ error: 'bad request' }, 400);
     // from the site, only the site's commands
     if (cors['Access-Control-Allow-Origin'] && !SITE_COMMANDS.test(String(line))) return out({ error: 'not allowed from the site' }, 403);
     const poll = String(line).startsWith('__poll ');
