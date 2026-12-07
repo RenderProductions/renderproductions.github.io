@@ -18,10 +18,13 @@ export const RFT = {
   perThousand: polygons(5),
   /** No honest game gets near this. */
   maxEarned: 1e15,
-  /** The first cash-out after the recode, before there's a checkpoint: at most this much (the old allowance). */
-  firstMax: polygons(2000),
+  /** The first checked cash-out counts the time since the last cash-out before the recode (or this long, for someone
+   *  who never cashed out), so earnings saved up before the check aren't lost. */
+  firstWindowMs: 14 * 86_400_000,
+  /** The longest stretch one cash-out counts (a month), however long since the last one. */
+  maxWindowMs: 30 * 86_400_000,
   /** Headroom on top of the most a board could earn, so an honest game is never short-changed. */
-  slack: 1.25,
+  slack: 1.5,
   achievements: ['rft_first_byte', 'rft_six_figures', 'rft_gregulator', 'rft_fresh_install', 'rft_contractor', 'rft_backdoor']
 };
 
@@ -50,7 +53,7 @@ export function maxRate(board: Record<string, number>, hw: number[]): number {
   const nicTier = D.hardware.nic!.tiers[Math.max(0, Math.min(D.hardware.nic!.tiers.length - 1, hw[3] ?? 0))]!;
   const net = Math.max(1, Math.sqrt((nicTier.maxBwMBs ?? 62) / 62));
   const mods = Object.entries(board).map(([id, n]) => ({ m: D.modules.find((x) => x.id === id), n: Math.max(0, Math.floor(n)) })).filter((x) => x.m && x.n > 0) as { m: Mod; n: number }[];
-  const topFile = Math.max(...Object.values(D.files).map((f) => f.baseVal));
+  const topFile = Math.max(...Object.values(D.files).map((f) => f.baseVal)) * 1.15;   // a file rolls 85% to 115% of its base worth
   // each kind of processing counts once per file
   const kinds = new Map<string, number>();
   for (const { m } of mods) if (m.procType && ['scanner', 'metadata', 'decoder', 'encryptor'].includes(m.procType)) kinds.set(m.procType, Math.max(kinds.get(m.procType) ?? 0, best(m, 'valBonus', false, m.valBonus ?? 0)));
@@ -104,8 +107,11 @@ export function rftCashout(db: Db, guildId: string, userId: string, raw: string,
   if (hw.length !== HW_KEYS.length || !hardwareFits(hw, earned)) return no;
   const fresh = earned - credited(db, userId);
   if (fresh < 1000) return `Nothing new to cash out yet: every ⬡1,000 you earn in the game is worth ${format(RFT.perThousand)}.`;
-  const at = getProgress(db, userId, 'rft_chk');   // the last cash-out under the check (0: never)
-  const plausible = at ? Math.floor(maxRate(board, hw) * Math.max(0, now - at) / 1000) : Math.floor(RFT.firstMax / RFT.perThousand) * 1000;
+  // the time this cash-out counts: since the last checked one; the first time, since the last cash-out before the
+  // recode (rft_at), or two weeks for someone who never cashed out; never more than a month
+  const at = getProgress(db, userId, 'rft_since') || getProgress(db, userId, 'rft_at') || now - RFT.firstWindowMs;
+  const window = Math.min(RFT.maxWindowMs, Math.max(0, now - at));
+  const plausible = Math.floor(maxRate(board, hw) * window / 1000);
   const counted = Math.min(fresh, plausible);
   const thousands = Math.floor(counted / 1000);
   if (thousands < 1) return `That's more than your setup could have earned since your last cash-out. Keep playing and try again.`;
@@ -113,7 +119,7 @@ export function rftCashout(db: Db, guildId: string, userId: string, raw: string,
   if (paid <= 0) return 'The Polygon Reserve is too low to pay out right now. Your earnings keep.';
   const used = Math.ceil(paid / RFT.perThousand) * 1000;
   setProgress(db, userId, 'rft_credited', credited(db, userId) + used);
-  setProgress(db, userId, 'rft_chk', now);
+  setProgress(db, userId, 'rft_since', now);
   const left = fresh - used;
   return `RendConomy paid ${format(paid)} into your wallet.${left >= 1000 ? ` ${fresh > plausible ? 'The rest is more than your setup could have earned in that time, so it waits: cash out again later.' : 'The Reserve couldn\'t cover all of it; the rest keeps.'}` : ''}`;
 }
