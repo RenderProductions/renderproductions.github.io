@@ -249,7 +249,7 @@
           if (!l.building && l.status === 'owned') inner += '<span class="hp ' + (l.condition < 40 ? 'low' : l.condition < 75 ? 'mid' : '') + '"><i style="width:' + Math.max(0, l.condition) + '%"></i></span>';
           if (l.status === 'owned') { own[l.owner_id] = own[l.owner_id] || { name: l.owner, n: 0 }; own[l.owner_id].n++; }
         }
-        if (city.glaz && city.glaz.lot === t) inner += '<img class="glaz" src="/bot/emojis/rc_glaz.png" alt="Mr. Glaz is here tonight" title="Mr. Glaz is here tonight">';
+        if (city.glaz && city.glaz.lot === t) inner += '<img class="glaz" src="/bot/emojis/rc_connector.png" alt="Mr. Glaz is here tonight" title="Mr. Glaz is here tonight">';
         html += '<div class="' + cls + (city.glaz && city.glaz.lot === t ? ' ug' : '') + '" data-t="' + t + '" tabindex="0" aria-label="' + name(t) + (city.glaz && city.glaz.lot === t ? ', where Mr. Glaz is tonight' : '') + '">' + inner + '</div>';
       }
     }
@@ -330,7 +330,7 @@
     if (note) {
       var g = city && city.glaz;
       note.hidden = !ug;
-      note.innerHTML = '<img src="/bot/emojis/rc_glaz.png" alt=""> ' + (!g ? 'The Underground is open until 4 AM.' : g.where === 'alley' ? 'The Underground is open: Mr. Glaz is in the alley tonight.' : 'The Underground is open: Mr. Glaz is at <b>' + name(g.lot) + '</b> tonight.') + ' <code>r!ug</code>';
+      note.innerHTML = '<img src="/bot/emojis/rc_connector.png" alt=""> ' + (!g ? 'The Underground is open until 4 AM.' : g.where === 'alley' ? 'The Underground is open: Mr. Glaz is in the alley tonight.' : 'The Underground is open: Mr. Glaz is at <b>' + name(g.lot) + '</b> tonight.') + ' <code>r!ug</code>';
     }
   }
   setInterval(function () { sky(feed && feed.estates && feed.estates[guild]); }, 60000);
