@@ -18,19 +18,59 @@
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
 <link rel="stylesheet" href="../style.css">
 <style>
-  table.board { width: 100%; border-collapse: collapse; font-size: 14px; margin: .6rem 0 0; }
-  table.board th, table.board td { text-align: left; padding: .5rem .5rem; border-bottom: 1px solid var(--line); }
-  table.board th { color: var(--grey); font-weight: 500; }
-  table.board td.n, table.board th.n { text-align: right; font-variant-numeric: tabular-nums; }
   .up { color: #3ddc84; } .down { color: #ff5c61; }
+  .lede { max-width: 70ch; color: var(--lime); font-size: 15px; line-height: 1.7; margin: -.4rem 0 1.6rem; }
+  .sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .4rem; margin: 2.2rem 0 1rem; }
+  .sechead h2 { margin: 0; } .sechead span { font-size: 12px; color: var(--grey); }
+  /* the collection: one display case per collectible, lit from above */
+  .cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .case { position: relative; display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; text-align: center; gap: 4px; padding: 0 12px 14px;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), .06), transparent 45%), var(--panel); border: 1px solid var(--line); transition: transform .18s, border-color .18s, box-shadow .18s; }
+  .case:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+  .case .lit { width: 100%; height: 120px; display: grid; place-items: center; position: relative;
+    background: radial-gradient(ellipse 55% 70% at 50% 0%, rgba(255,240,180,.20), transparent 70%); }
+  .case .lit::after { content: ''; position: absolute; bottom: 8px; width: 64%; height: 10px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.55), transparent 70%); }
+  .case img { width: 72px; height: 72px; image-rendering: pixelated; position: relative; z-index: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); transition: transform .3s; }
+  .case:hover img { transform: translateY(-4px) scale(1.06); }
+  .case .em { font-size: 52px; position: relative; z-index: 1; }
+  .case b { color: var(--bright); font-size: 14px; font-weight: 600; }
+  .case .val { font-family: var(--display); font-size: 30px; line-height: 1; color: #fff; }
+  .case .chg { font-size: 12px; }
+  .case .scar { width: 100%; align-self: end; display: grid; gap: 3px; margin-top: 6px; font-size: 11px; color: var(--grey); }
+  .case .bar { height: 4px; background: rgba(255,255,255,.08); }
+  .case .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--dim), var(--bright)); }
+  .case.top { border-color: #e0b56a; background: linear-gradient(180deg, rgba(224,181,106,.14), transparent 50%), var(--panel); }
+  .case.top::before { content: 'MOST PRIZED'; position: absolute; top: 8px; left: 8px; font-size: 10px; letter-spacing: .12em; color: #1a1205; background: #e0b56a; padding: 1px 6px; z-index: 2; }
+  .case.top .val { color: #ffe3a6; }
+  .skel { height: 230px; background: linear-gradient(90deg, var(--panel) 0, var(--panel-2) 50%, var(--panel) 100%); background-size: 200% 100%; animation: msk 1.4s linear infinite; border: 1px solid var(--line); }
+  @keyframes msk { to { background-position: -200% 0; } }
+  /* your servers' halls: brass plaques */
   .hall { border: 1px solid var(--line-strong); background: var(--panel); padding: 1.2rem 1.4rem; margin: 1rem 0; }
   .hall h3 { margin: 0 0 .5rem; }
-  .plaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: .6rem 0; }
-  .plaque { border: 1px solid var(--line); background: var(--panel-2); padding: .55rem .7rem; font-size: 13px; }
-  .plaque b { display: block; color: var(--bright); font-weight: 600; }
+  .plaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: .8rem 0; }
+  .plaque { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; padding: .6rem .75rem; font-size: 12px; color: #3a2a10;
+    background: linear-gradient(135deg, #d9b56b, #b48a3c 55%, #e3c47e); border: 1px solid #7a5a22; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 3px 8px rgba(0,0,0,.4); }
+  .plaque img { width: 40px; height: 40px; image-rendering: pixelated; }
+  .plaque b { display: block; color: #241703; font-weight: 700; font-size: 13px; }
   .wings { display: flex; flex-wrap: wrap; gap: 8px; margin-top: .4rem; font-size: 13px; }
-  .wing { border: 1px solid var(--line); padding: .3rem .6rem; color: var(--grey); }
-  .wing.done { border-color: var(--line-strong); color: var(--bright); }
+  .wing { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); padding: .3rem .6rem; color: var(--grey); }
+  .wing img { width: 20px; height: 20px; image-rendering: pixelated; opacity: .5; }
+  .wing.done { border-color: var(--line-strong); color: var(--bright); } .wing.done img { opacity: 1; }
+  /* how it works: four tiles */
+  .how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .how > div { background: var(--panel); border: 1px solid var(--line); padding: 1rem 1.1rem 1.1rem; display: grid; gap: .35rem; align-content: start; }
+  .how img { width: 44px; height: 44px; image-rendering: pixelated; }
+  .how .big { font-family: var(--display); font-size: 40px; line-height: .9; color: #fff; }
+  .how h3 { margin: 0; font-size: 15px; color: var(--bright); }
+  .how p { margin: 0; font-size: 13px; color: var(--lime); line-height: 1.55; }
+  .how .wide { grid-column: span 2; }
+  .wl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: .3rem; }
+  .wl div { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: 12px; color: var(--lime); }
+  .wl img { width: 26px; height: 26px; }
+  .wl b { color: var(--bright); display: block; }
+  .fine { font-size: 12px; color: var(--grey); margin-top: 1rem; }
+  @media (max-width: 900px) { .how { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .how { grid-template-columns: 1fr; } .how .wide { grid-column: auto; } .wl { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -51,25 +91,30 @@
 
   <h1 class="page-title">THE MUSEUM</h1>
 
-  <div class="prose">
-    <p>A collectible's <strong>collector value</strong> follows how many exist across every server: rarer than the average collectible, it's worth more (up to 5× Marquez's price); more common, less (down to half). It's worked out once a day and counts toward your net worth. <code>r!collection</code> shows yours.</p>
+  <p class="lede">A collectible's <strong>collector value</strong> follows how many exist across every server: rarer than average, it's worth up to 5× Marquez's price; more common, as little as half. It's worked out once a day and counts toward your net worth. <code>r!collection</code> shows yours.</p>
 
-    <h2>Collector values</h2>
-    <div id="board"><p class="meta">Loading today's prices…</p></div>
+  <div class="sechead"><h2>The collection</h2><span id="board-note">Today's collector values</span></div>
+  <div class="cases" id="board"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 
-    <h2>Your servers' museums</h2>
-    <div id="halls"><p class="meta">Log in on your <a href="/profile/">profile</a> to see the museums in your servers.</p></div>
+  <div class="sechead"><h2>Your servers' museums</h2></div>
+  <div id="halls"><p class="meta">Log in on your <a href="/profile/">profile</a> to see the museums in your servers.</p></div>
 
-    <h2>How the museum works</h2>
-    <ul>
-      <li><strong>Donate</strong> a collectible with <code>r!museum donate &lt;collectible&gt;</code>. It's gone for good, and the museum pays you <strong>75%</strong> of its collector value. The first of each kind puts <strong>your name on the plaque</strong>.</li>
-      <li><strong>Every kind on display</strong> gives everyone in that server <strong>+0.5%</strong> chat pay and shift pay.</li>
-      <li><strong>The wings:</strong> the Founders' Wing (every weekly special) gives +5% property rent; the Winter Wing (the holiday collectibles) doubles the Polygons behind advent doors; the Birthday Wing (the Party Hat and every Candle so far) makes the birthday cake 20% smaller; The Full Collection adds +2% to every achievement reward.</li>
-      <li><strong>Mr. Glaz</strong> buys collectibles at night for <strong>125%</strong> of their value (<code>r!ug sell &lt;collectible&gt;</code>): one a night, only ones you've had for a week, and it adds Heat. Whatever he buys is never seen again.</li>
-      <li>Collectibles are never loan collateral.</li>
-      <li><strong>Museum Donor</strong> (rare): surrender your most prized possession to the museum. <strong>The Curator</strong> (mythic): surrender all of your most valued items to the Museum.</li>
-    </ul>
+  <div class="sechead"><h2>How the museum works</h2></div>
+  <div class="how">
+    <div><img src="/bot/emojis/rc_museum.png" alt=""><span class="big">75%</span><h3>Donate</h3><p><code>r!museum donate &lt;collectible&gt;</code>: it's gone for good, and the museum pays you 75% of its value. The first of each kind puts your name on the plaque.</p></div>
+    <div><img src="/bot/emojis/rc_people.png" alt=""><span class="big">+0.5%</span><h3>On display</h3><p>Every kind on display gives everyone in that server +0.5% chat pay and shift pay.</p></div>
+    <div class="wide"><h3>The wings</h3>
+      <div class="wl">
+        <div><img src="/bot/emojis/rc_shelf_rare.png" alt=""><span><b>Founders' Wing</b>every weekly special: +5% property rent</span></div>
+        <div><img src="/bot/emojis/rc_snowflake.png" alt=""><span><b>Winter Wing</b>the holiday collectibles: double Polygons behind advent doors</span></div>
+        <div><img src="/bot/emojis/rc_cake.png" alt=""><span><b>Birthday Wing</b>the Party Hat and every Candle: a 20% smaller birthday cake</span></div>
+        <div><img src="/bot/emojis/rc_city_hall.png" alt=""><span><b>The Full Collection</b>+2% on every achievement reward</span></div>
+      </div>
+    </div>
+    <div class="wide"><img src="/bot/emojis/rc_moon.png" alt=""><span class="big">125%</span><h3>Mr. Glaz, at night</h3><p>He buys collectibles for 125% of their value (<code>r!ug sell &lt;collectible&gt;</code>): one a night, only ones you've had for a week, and it adds Heat. Whatever he buys is never seen again.</p></div>
+    <div class="wide"><img src="/bot/emojis/rc_shelf_rare.png" alt=""><h3>Achievements</h3><p><strong>Museum Donor</strong> (rare): surrender your most prized possession. <strong>The Curator</strong> (mythic): surrender all of your most valued items.</p></div>
   </div>
+  <p class="fine">Collectibles are never loan collateral.</p>
 
   <footer class="footer">
     <span>Render Productions</span>
@@ -85,22 +130,26 @@ addEventListener('DOMContentLoaded', function () {
     var m = feed && feed.museum;
     if (!m) return;
     var names = {}; (m.prices || []).forEach(function (p) { names[p.id] = p; });
-    document.getElementById('board').innerHTML = '<table class="board"><thead><tr><th>Collectible</th><th class="n">Value</th><th class="n">This week</th><th class="n">In existence</th></tr></thead><tbody>' +
-      (m.prices || []).map(function (p) {
-        var ch = Math.round((p.change || 0) * 100);
-        return '<tr><td>' + esc(p.emoji) + ' ' + esc(p.name) + '</td><td class="n">' + money(p.cents) + '</td><td class="n ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : '') + '">' + (ch ? (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch) + '%' : '—') + '</td><td class="n">' + p.copies + '</td></tr>';
-      }).join('') + '</tbody></table>';
+    var list = m.prices || [], most = Math.max.apply(null, list.map(function (p) { return p.copies || 0; }).concat([1]));
+    var art = function (id, em, cls) { return '<img src="/bot/emojis/rc_' + esc(id) + '.png" alt="" class="' + (cls || '') + '" onerror="this.outerHTML=\'<span class=em>' + esc(em) + '</span>\'">'; };
+    document.getElementById('board').innerHTML = list.map(function (p, i) {
+      var ch = Math.round((p.change || 0) * 100);
+      var rare = 1 - (p.copies || 0) / most;   // the fewer there are, the fuller the bar
+      return '<div class="case' + (i === 0 ? ' top' : '') + '"><div class="lit">' + art(p.id, p.emoji) + '</div><b>' + esc(p.name) + '</b><span class="val">' + money(p.cents) + '</span>' +
+        '<span class="chg ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : '') + '">' + (ch ? (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch) + '% this week' : 'steady this week') + '</span>' +
+        '<span class="scar"><span>' + (p.copies || 0) + ' in existence</span><span class="bar"><i style="width:' + Math.round(8 + rare * 92) + '%"></i></span></span></div>';
+    }).join('') || '<p class="meta">No collectibles yet.</p>';
     if (!window.RV || !RV.servers) return;
     RV.servers().then(function (list) {
       if (!list || !list.length) return;
-      var W = { founders: "🗃️ Founders' Wing", winter: '❄️ Winter Wing', birthday: '🎂 Birthday Wing', full: '🏛️ The Full Collection' };
+      var W = { founders: ["Founders' Wing", 'shelf_rare'], winter: ['Winter Wing', 'snowflake'], birthday: ['Birthday Wing', 'cake'], full: ['The Full Collection', 'city_hall'] };
       document.getElementById('halls').innerHTML = list.map(function (s) {
         var h = (m.museums || {})[s.id] || { exhibits: [], wings: [] };
         return '<div class="hall"><h3>🏛️ ' + esc(s.server || 'Your server') + '</h3>' +
           (h.exhibits.length ? '<p class="meta" style="margin:0">' + h.exhibits.length + ' on display: +' + (Math.round(h.exhibits.length * 5) / 10) + '% chat and shift pay.</p><div class="plaques">' +
-            h.exhibits.map(function (e) { var p = names[e.item] || {}; return '<div class="plaque"><b>' + esc(p.emoji || '🗃️') + ' ' + esc(p.name || e.item) + '</b>Donated by ' + esc(e.donor || 'a player') + '</div>'; }).join('') + '</div>'
+            h.exhibits.map(function (e) { var p = names[e.item] || {}; return '<div class="plaque">' + art(e.item, p.emoji || '🗃️') + '<span><b>' + esc(p.name || e.item) + '</b>Donated by ' + esc(e.donor || 'a player') + '</span></div>'; }).join('') + '</div>'
             : '<p class="meta" style="margin:0">The halls are empty. Be the first: your name goes on the plaque.</p>') +
-          '<div class="wings">' + Object.keys(W).map(function (k) { return '<span class="wing' + (h.wings.indexOf(k) >= 0 ? ' done' : '') + '">' + (h.wings.indexOf(k) >= 0 ? '✓ ' : '') + W[k] + '</span>'; }).join('') + '</div></div>';
+          '<div class="wings">' + Object.keys(W).map(function (k) { return '<span class="wing' + (h.wings.indexOf(k) >= 0 ? ' done' : '') + '"><img src="/bot/emojis/rc_' + W[k][1] + '.png" alt="">' + (h.wings.indexOf(k) >= 0 ? '✓ ' : '') + W[k][0] + '</span>'; }).join('') + '</div></div>';
       }).join('');
     }).catch(function () {});
   }
