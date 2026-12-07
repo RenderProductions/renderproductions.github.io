@@ -125,6 +125,7 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
     else { takeFromBag(ctx.db, baitRow!); spent = `${fishE(using)} You used a ${SPECIES[using]!.name} as bait.`; }
     const heat = place === 'sewer' ? (ugRow(ctx.db, g, ctx.user.id, ctx.now), addHeat(ctx.db, g, ctx.user.id, 3, ctx.now)) : [];
     const cond = { rodTier: rodTier(ctx.db, g, ctx.user.id), hour: easternHour(ctx.now), rain: isEvent(ctx.db, 'rain', undefined, ctx.now), storm: isEvent(ctx.db, 'storm', undefined, ctx.now), luck: workBonus(ctx.db, g, 'fishing', ctx.now) };
+    if (useEffect(ctx.db, g, ctx.user.id, 'flashlight')) cond.luck += 0.15;   // Promises Fulfilled!: the Flashlight
     let r = cast(place, (frenzy || beacon) && bait === 'bait' ? 'lure' : bait, cond, ctx.rng);
     errandProgress(ctx.db, g, ctx.user.id, 'fish', 1, ctx.now);
     // a birthday party: Chuck's Party Fish turns up anywhere, now and then

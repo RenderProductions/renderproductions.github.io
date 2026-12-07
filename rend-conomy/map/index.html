@@ -50,6 +50,14 @@
   .owners div b { color: var(--bright); }
   @media (max-width: 560px) { .city { gap: 2px; grid-template-columns: 14px repeat(8, minmax(0, 1fr)); } .tile .lv, .tile .hp { display: none; } }
 </style>
+<style>
+  .hall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+  .hall-box { border: 1px solid var(--line); background: var(--panel, rgba(255,255,255,.02)); padding: .9rem 1rem; }
+  .hall-box h3 { margin: 0 0 .5rem; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--bright); }
+  .hall-box .big { font-size: 26px; color: var(--bright); margin-bottom: .2rem; }
+  .hall-box ul, .hall-box ol { margin: 0; padding-left: 1.1rem; display: grid; gap: .35rem; }
+  .hall-log { list-style: none; padding-left: 0 !important; font-size: 13px; }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -84,6 +92,11 @@
   <div id="tip" class="tip">Point at a tile to see what's there.</div>
   <div id="maptip" hidden aria-hidden="true"></div>
 
+  <section style="margin-top: 2.5rem;" aria-labelledby="hall-title">
+    <div class="section-head"><h2 id="hall-title">City Hall</h2><span id="hall-mayor"></span></div>
+    <div id="hall" class="hall"></div>
+  </section>
+
   <section style="margin-top: 2.5rem;">
     <div class="section-head"><h2>Who owns the city</h2><span>Most buildings first</span></div>
     <div id="owners" class="owners"></div>
@@ -95,7 +108,7 @@
       <span><a href="/wiki/">The wiki</a></span>
     </div>
     <div class="panel prose">
-      <p>All twelve buildings, neighbors, tax, freight and landmarks are in the wiki.</p>
+      <p>All thirteen buildings, neighbors, tax, freight, City Hall and landmarks are in the wiki.</p>
       <p><a href="/wiki/city/">The City →</a></p>
     </div>
   </section>
@@ -122,7 +135,8 @@
     barn: ['Barn', '🐄', 12000, '—', 40, 4, 'More Land: 6 more farm plots (15, in 3 rows of 5)'],
     bank: ['Bank Branch', '🏦', 60000, '⬡600 rent', 200, 8, 'Branch Manager: +25% savings interest per level'],
     park: ['Park', '🌳', 5000, '—', 10, 1, 'Green Space: +15% rent for every building next to it'],
-    police: ['Police Station', '🚓', 25000, '⬡100 rent', 100, 6, 'Neighborhood Watch: no Mr. Glaz or squatters within 1 tile']
+    police: ['Police Station', '🚓', 25000, '⬡100 rent', 100, 6, 'Neighborhood Watch: no Mr. Glaz or squatters within 1 tile'],
+    casino: ['Casino', '🎰', 250000, '—', 1500, 24, 'The House: a slice of every bet at the Rend-Sino here. One per server']
   };
   var LANDMARKS = [['statue', 'The TODD Statue', '🗿', '+5% rent everywhere'], ['stadium', 'The Stadium', '🏟️', 'chat pay ×1.25'], ['rocket', 'The Rocket', '🚀', 'the Rocket game flies to 100x']];
   var art = function (name) { return '/bot/emojis/rc_' + name + '.png'; };
@@ -166,6 +180,7 @@
       bits.push(l.building ? 'under construction, done in ' + when(l.ready) : 'condition ' + l.condition + '%');
       if (l.squatters) bits.push('squatters!');
       if (l.bid) bits.push('a buyout bid of ' + money(l.bid) + ' is open');
+      if (l.kind === 'factory' && l.crew) bits.push(l.crew + ' on the floor');
     }
     return bits.join(' · ');
   }
@@ -215,6 +230,37 @@
       : '<div><span class="rv-dim">Open land, all of it. Be the first: <code>r!property build C4 shack</code></span></div>';
   }
 
+  // ---- City Hall: everything that's on the public record in Discord (r!mayor), for the picked server
+  var pct = function (x) { return Math.round(x * 1000) / 10 + '%'; };
+  var ago = function (t) { var m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
+  var box = function (title, body) { return '<div class="hall-box"><h3>' + title + '</h3>' + body + '</div>'; };
+  function hall() {
+    var h = feed && feed.city && feed.city[guild];
+    if (!h) { $('hall').innerHTML = '<div class="panel"><span class="rv-dim">City Hall shows up once the bot sends it.</span></div>'; $('hall-mayor').textContent = ''; return; }
+    $('hall-mayor').innerHTML = h.mayor ? 'Mayor <b>' + RV.esc(h.mayor.name) + '</b> · term ends in ' + when(h.mayor.until) : 'No mayor this week';
+    var parts = [];
+    var staff = [h.treasurer ? 'Treasurer <b>' + RV.esc(h.treasurer) + '</b>' : null, h.chief ? 'Police Chief <b>' + RV.esc(h.chief) + '</b>' : null].filter(Boolean);
+    parts.push(box('The treasury', '<div class="big">' + money(h.treasury) + '</div><div class="rv-dim">Taxes: shops ' + pct(h.taxes.shop) + ' · property ' + pct(h.taxes.property) + ' · casino ' + pct(h.taxes.casino) + '</div>' + (staff.length ? '<div>' + staff.join(' · ') + '</div>' : '')));
+    var now = [];
+    (h.works || []).forEach(function (w) { now.push('🏗️ <b>' + RV.esc(w.name) + '</b>: +' + (w.unit === 'h' ? w.size + 'h of ' : Math.round(w.size * 100) + '% ') + RV.esc(w.effect) + ' · ' + when(w.until) + ' left'); });
+    (h.decrees || []).forEach(function (d) { now.push('📜 ' + RV.esc(d.label) + (d.until > Date.now() ? ' · ' + when(d.until) + ' left' : '')); });
+    if (h.holiday) now.push('🎉 City Holiday: <b>' + RV.esc(h.holiday.name) + '</b> · ' + when(h.holiday.until) + ' left');
+    if (h.relief) now.push('🏷️ Price relief: ' + RV.esc(h.relief.item) + ' ' + Math.round(h.relief.off * 100) + '% off');
+    parts.push(box('In effect', now.length ? '<ul>' + now.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '<span class="rv-dim">No public works or decrees right now.</span>'));
+    var race = h.race || { candidates: [] };
+    parts.push(box(race.phase === 'voting' ? 'The race · voting' : 'The race · nominations', (race.candidates.length ? '<ol>' + race.candidates.map(function (c) {
+      return '<li><b>' + RV.esc(c.name) + '</b>' + (c.votes !== null ? ' · ' + c.votes + ' vote' + (c.votes === 1 ? '' : 's') : '') + (c.slogan ? '<br><i class="rv-dim">“' + RV.esc(c.slogan) + '”</i>' : '') + '</li>';
+    }).join('') + '</ol>' : '<span class="rv-dim">Nobody is running yet.</span>') + '<div class="rv-dim">Closes in ' + when(race.closes) + ' · <code>r!mayor race</code></div>'));
+    if ((h.bonds || []).length) parts.push(box('City bonds', '<ul>' + h.bonds.map(function (b) {
+      return '<li>' + b.units + ' at ' + b.rate + '% · ' + (b.status === 'selling' ? b.sold + ' sold, on sale ' + when(b.saleUntil) + ' more' : 'repays in ' + when(b.matures)) + (b.purpose ? '<br><span class="rv-dim">' + RV.esc(b.purpose) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>'));
+    if ((h.bounties || []).length) parts.push(box('Bounties', '<ul>' + h.bounties.map(function (b) { return '<li><b>' + money(b.cents) + '</b> to ' + RV.esc(b.text) + ' · ' + when(b.until) + ' left</li>'; }).join('') + '</ul>'));
+    parts.push(box('The public record', (h.log || []).length ? '<ul class="hall-log">' + h.log.map(function (r) {
+      return '<li><span class="rv-dim">' + ago(r.at) + '</span> ' + (r.who ? '<b>' + RV.esc(r.who) + '</b> ' : '') + RV.esc(r.action) + (r.detail ? ': ' + RV.esc(r.detail) : '') + (r.cents ? ' (' + money(r.cents) + ')' : '') + '</li>';
+    }).join('') + '</ul>' : '<span class="rv-dim">Nothing on the record yet.</span>'));
+    $('hall').innerHTML = parts.join('');
+  }
+
   function picker() {
     var ids = Object.keys((feed && feed.estates) || {});
     var known = ids.filter(function (id) { return servers[id]; });
@@ -226,7 +272,7 @@
       var lab = document.createElement('label'); lab.textContent = 'Server';
       var sel = document.createElement('select');
       list.forEach(function (id) { var o = document.createElement('option'); o.value = id; o.textContent = servers[id] || 'A server'; if (id === guild) o.selected = true; sel.appendChild(o); });
-      sel.onchange = function () { guild = sel.value; last = {}; draw(); };
+      sel.onchange = function () { guild = sel.value; last = {}; draw(); hall(); };
       lab.appendChild(sel); el.appendChild(lab);
     } else if (list.length === 1) el.innerHTML = 'Server: <b>' + RV.esc(servers[list[0]] || 'A server') + '</b>';
   }
@@ -240,6 +286,7 @@
     $('live').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     picker();
     draw();
+    hall();
   });
   setTimeout(function () { if (!feed) { $('live').textContent = 'The live feed is quiet. The map shows up once the bot sends it.'; draw(); } }, 8000);
 })();

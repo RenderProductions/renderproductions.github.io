@@ -17,7 +17,7 @@
   "wallet": {
    "label": "Wallet",
    "emoji": "👛",
-   "count": 13
+   "count": 15
   },
   "social": {
    "label": "Players",
@@ -1764,6 +1764,41 @@
    ]
   },
   {
+   "name": "haggle",
+   "aliases": [
+    "bargain",
+    "negotiate"
+   ],
+   "description": "Haggle with Marquez over one item: once a day each",
+   "section": "wallet",
+   "slash": "/shop haggle",
+   "options": [
+    {
+     "name": "item",
+     "description": "The item to haggle over",
+     "required": true
+    }
+   ]
+  },
+  {
+   "name": "shoplift",
+   "aliases": [
+    "lift",
+    "steal",
+    "pocket"
+   ],
+   "description": "Try to lift one item off Marquez's shelf. Once a day. Risky",
+   "section": "wallet",
+   "slash": "/shop shoplift",
+   "options": [
+    {
+     "name": "item",
+     "description": "The item to lift",
+     "required": true
+    }
+   ]
+  },
+  {
    "name": "bus",
    "aliases": [
     "ridethebus",
@@ -2414,6 +2449,39 @@
    "stock": 1,
    "shelf": "Odds & Ends",
    "desc": "An ad for your player company in the market news feed.",
+   "passive": false,
+   "unlock": false
+  },
+  {
+   "id": "coupon",
+   "emoji": "🎟️",
+   "name": "Coupon",
+   "price": 300,
+   "stock": 4,
+   "shelf": "Odds & Ends",
+   "desc": "Your next purchase from Marquez is 25% off (up to ⬡2,500 off).",
+   "passive": false,
+   "unlock": false
+  },
+  {
+   "id": "receipt",
+   "emoji": "🧾",
+   "name": "Receipt",
+   "price": 200,
+   "stock": 4,
+   "shelf": "Odds & Ends",
+   "desc": "Your next sale back to Marquez pays 60% instead of 40%.",
+   "passive": false,
+   "unlock": false
+  },
+  {
+   "id": "flashlight",
+   "emoji": "🔦",
+   "name": "Flashlight",
+   "price": 250,
+   "stock": 3,
+   "shelf": "Bait & Tackle",
+   "desc": "Your next 10 casts get +15% fishing luck.",
    "passive": false,
    "unlock": false
   },
@@ -4316,6 +4384,30 @@
    "secret": false
   },
   {
+   "id": "silver_tongue",
+   "name": "Silver Tongue",
+   "desc": "Haggle Marquez down by almost 20%",
+   "category": "Main Street",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
+   "id": "five_finger_discount",
+   "name": "Five-Finger Discount",
+   "desc": "Get away with shoplifting",
+   "category": "No Questions Asked",
+   "rarity": "common",
+   "secret": false
+  },
+  {
+   "id": "secret-165",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "No Questions Asked",
+   "rarity": "common",
+   "secret": true
+  },
+  {
    "id": "poker_face",
    "name": "Poker Face",
    "desc": "Make everyone fold to your bet on the river",
@@ -4388,35 +4480,11 @@
    "secret": false
   },
   {
-   "id": "secret-172",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-173",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-174",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
    "id": "secret-175",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4424,7 +4492,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4440,7 +4508,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4448,11 +4516,35 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
    "id": "secret-180",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-181",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-182",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-183",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4500,7 +4592,7 @@
    "secret": false
   },
   {
-   "id": "secret-186",
+   "id": "secret-189",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",
@@ -4704,7 +4796,7 @@
    "name": "Main Street: Complete",
    "desc": "Unlock every Main Street achievement",
    "category": "Mastery",
-   "rarity": "epic",
+   "rarity": "legendary",
    "secret": false
   },
   {

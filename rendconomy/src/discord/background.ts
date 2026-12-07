@@ -1,6 +1,7 @@
 // Things the bot does on its own while connected: shift reminder DMs, the Trading Floor relay, the
 // little web API for the site, and a status that reacts to the market.
 import { museumSnapshot } from '../museum/museum';
+import { citySnapshot } from '../site/city';
 import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
@@ -38,7 +39,7 @@ import { holidayTick, isHoliday, season } from '../holidays/holidays';
 import { anyItem } from '../shop/items';
 import { settleServer } from '../commands/property';
 import { roleStats } from '../site/roles';
-import { KINDS, SIZE, lotAt, lotsOf, tileName, trainsOf } from '../estate/estate';
+import { KINDS, SIZE, crewOf, lotAt, lotsOf, tileName, trainsOf } from '../estate/estate';
 import { current as currentLandmark, finished as finishedLandmarks } from '../estate/landmarks';
 import { nextOpen, nightCloses, tonight } from '../underground/underground';
 import { cryptoRng } from '../core/rng';
@@ -267,6 +268,7 @@ export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> 
     reserve: balance(db, RESERVE) / 100,
     // player companies: prices for public ones, treasuries for all (for /rend-conomy/exchange/co/)
     estates: estatesSnapshot(db),
+    city: citySnapshot(db, mapGuilds(db), now),
     underground: undergroundSnapshot(db),
     wiki: wikiSnapshot(db, now),
     birthday: birthdaySnapshot(db, now),
@@ -300,7 +302,7 @@ function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<s
         lot: l.lot, tile: tileName(l.lot), kind: l.kind, name: KINDS[l.kind].name, level: l.level, status: l.status, condition: Math.round(l.condition), squatters: !!l.squatters,
         building: l.build_until > now, ready: l.build_until,
         owner_id: l.owner_id, owner: l.owner_id ? db.get<{ name: string }>('SELECT name FROM players WHERE guild_id = ? AND user_id = ?', l.guild_id, l.owner_id)?.name ?? 'someone' : null,
-        bid: l.bid_cents / 100, until: l.status === 'auction' ? l.auction_until : l.bid_until
+        bid: l.bid_cents / 100, until: l.status === 'auction' ? l.auction_until : l.bid_until, crew: crewOf(db, l)
       })),
       landmarks: { built: finishedLandmarks(db, g).map((l) => l.id), current: c ? { id: c.l.id, name: c.l.name, funded: c.funded / 100, cost: c.l.cost / 100 } : null },
       trains: trainsOf(db, g, now).length

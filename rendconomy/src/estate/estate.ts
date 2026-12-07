@@ -97,6 +97,9 @@ export const ESTATE = {
   auctionHours: 24, auctionStart: 0.3, auctionStep: 1.05, auctionCondition: 50, condemnedPayout: 0.1,
   partyMs: HOUR,
   goodsPerDay: 24, goodsPrice: polygons(20), freightGoods: polygons(30),
+  /** Promises Fulfilled!: NPC workers on a Factory floor. Each makes this many more crates a day, for a daily wage;
+   *  up to `perLevel` workers per level. Unpaid, they walk out. */
+  factoryCrew: { perLevel: 2, crates: 12, wage: polygons(75), hireFee: polygons(100) },
   freightBonus: 0.15, freightMs: 30 * 60_000, freightGapMs: 6 * HOUR,
   warehouseDays: [3, 5, 7], bankBonus: 0.25
 };
@@ -147,7 +150,7 @@ export function saveLot(db: Db, l: Lot): void {
     l.guild_id, l.lot, l.kind, l.owner_id, l.status, l.level, l.condition, l.settled_at, l.built_at, l.build_until, l.spent, l.squatters, l.shield_until, l.storefront,
     l.auction_until, l.bidder_id, l.bid_cents, l.bid_until);
 }
-export const clearLot = (db: Db, guildId: string, t: number): void => { endLease(db, guildId, t, null); db.run('DELETE FROM estates WHERE guild_id = ? AND lot = ?', guildId, t); };
+export const clearLot = (db: Db, guildId: string, t: number): void => { endLease(db, guildId, t, null); setCrew(db, guildId, t, 0); db.run('DELETE FROM estates WHERE guild_id = ? AND lot = ?', guildId, t); };
 
 /** Buildings whose perk can be leased to someone else (see estate/leases.ts). */
 export const LEASABLE: Kind[] = ['shack', 'mansion', 'lighthouse', 'station', 'barn', 'bank', 'warehouse'];
@@ -221,7 +224,11 @@ export function dayRent(l: Lot, fx: Effects, landmark = 0): Cents {
   if (l.kind === 'apartment' && l.condition >= ESTATE.extraUnitAbove) r *= 1 + ESTATE.extraUnit;
   return Math.floor(r + 1e-6);   // (1 + 0.15 − 0.15 isn't exactly 1 in floating point)
 }
-export const goodsPerDay = (l: Lot): number => (l.kind === 'factory' && !l.squatters ? Math.floor(ESTATE.goodsPerDay * l.level * Math.max(0, l.condition) / 100) : 0);
+export const goodsPerDay = (l: Lot, crew = 0): number => (l.kind === 'factory' && !l.squatters ? Math.floor((ESTATE.goodsPerDay * l.level + ESTATE.factoryCrew.crates * crew) * Math.max(0, l.condition) / 100) : 0);
+/** How many workers a Factory has (at most two a level). */
+export const crewOf = (db: Db, l: Pick<Lot, 'guild_id' | 'lot' | 'kind' | 'level'>): number =>
+  l.kind !== 'factory' ? 0 : Math.min(Number(db.meta(`factory.crew:${l.guild_id}:${l.lot}`) ?? 0), ESTATE.factoryCrew.perLevel * l.level);
+export const setCrew = (db: Db, g: string, lot: number, n: number): void => db.setMeta(`factory.crew:${g}:${lot}`, String(Math.max(0, n)));
 
 // ---------------------------------------------------------------- settling
 export type EstateNews =
@@ -232,7 +239,8 @@ export type EstateNews =
   | { kind: 'auction_won'; userId: string; lot: number; cents: Cents }
   | { kind: 'auction_unsold'; lot: number }
   | { kind: 'bought_out'; userId: string; buyerId: string; lot: number; cents: Cents }
-  | { kind: 'freight'; userId: string; cents: Cents; robbed: Cents; crops: number; goods: number };
+  | { kind: 'freight'; userId: string; cents: Cents; robbed: Cents; crops: number; goods: number }
+  | { kind: 'walkout'; userId: string; lot: number; crew: number };
 
 /** Server-wide rent from finished landmarks (the TODD Statue's +5%). Set by landmarks.ts. */
 let landmarkRent: (db: Db, guildId: string) => number = () => 0;
@@ -298,8 +306,15 @@ function settleLot(db: Db, lots: Lot[], l: Lot, owners: Map<string, { n: number;
       }
     }
     // a Factory's day of work goes into the owner's inventory as crates of Goods
-    const made = goodsPerDay(l);
+    const crew = crewOf(db, l);
+    const made = goodsPerDay(l, crew);
     if (made > 0) { addItem(db, l.guild_id, owner, 'goods', made); goods += made; }
+    // the floor workers' wages; anyone who can't be paid walks out
+    if (crew > 0) {
+      const wages = crew * ESTATE.factoryCrew.wage;
+      if (balance(db, w) >= wages) { transfer(db, { from: w, to: RESERVE, cents: wages, reason: 'estate.wages', guildId: l.guild_id, actorId: owner, now: to, note: { lot: l.lot } }); charges += wages; }
+      else { setCrew(db, l.guild_id, l.lot, 0); news.push({ kind: 'walkout', userId: owner, lot: l.lot, crew }); }
+    }
     // upkeep and tax
     const due = upkeepAt(l.kind, l.level) + Math.floor(value(l) * taxRate(o.n));
     const can = Math.min(due, Math.max(0, balance(db, w)));

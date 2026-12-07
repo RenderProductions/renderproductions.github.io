@@ -154,6 +154,9 @@ export const REASONS: Record<string, string> = {
   'mod.give': 'Moderator grant',
   'mod.take': 'Moderator removal',
   // added in the December 2026 sweep (every reason the code uses has a label: test/reasons.test.ts)
+  'estate.wages': 'Factory wages',
+  'shoplift.fine': 'Shoplifting fine',
+  'estate.hire': 'Factory workers hired',
   'birthday.cake': 'Birthday cake reward',
   'birthday.daily': 'Birthday bonus',
   'birthday.slice': 'Cake Slice',

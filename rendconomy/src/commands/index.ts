@@ -6,6 +6,7 @@ import { errands } from './errands';
 import { installErrands } from '../social/errands';
 import { poker, sweepPoker } from './poker';
 import { tournament } from './tourney';
+import { haggleCmd, shopliftCmd } from './street2';
 import { settleTourneys } from '../casino/house';
 import { onTick } from '../market/market';
 // Every command. Add new ones here.
@@ -54,7 +55,7 @@ import { support } from './support';
 import type { Command } from './types';
 
 export const commands: Command[] = [];
-commands.push(wiki, support, remind, mydata, daily, errands, bonds, crew, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, poker, tournament, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
+commands.push(wiki, support, remind, mydata, daily, errands, bonds, crew, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, poker, tournament, haggleCmd, shopliftCmd, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
 
 // Helpers: commands folded under a parent, to keep under Discord's 100 slash commands and keep families together.
 // r!company close runs r!closecompany (which still works); /company action:close does the same.
@@ -67,7 +68,7 @@ const HELPERS: Record<string, Record<string, string>> = {
   loans: { pay: 'payback', payback: 'payback', forgive: 'forgive', collect: 'collect' },
   farm: { fertilize: 'fertilize', compost: 'compost' },
   fish: {},
-  shop: { buy: 'purchase', sell: 'sellitem' }
+  shop: { buy: 'purchase', sell: 'sellitem', haggle: 'haggle', shoplift: 'shoplift', lift: 'shoplift' }
 };
 /** Commands the parent already handles itself (r!farm plant…), so they don't need their own slash command either. */
 const HANDLED: Record<string, string[]> = { farm: ['plant', 'water', 'harvest', 'sellcrops', 'buyplot'], fish: ['sellfish'] };
