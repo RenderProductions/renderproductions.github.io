@@ -1717,6 +1717,8 @@ function gameTick(ts){
   // income per second = what was earned in the last 15 game-seconds / those seconds
   while(G.incomeLog.length&&G.incomeLog[0].t<G.clock-15)G.incomeLog.shift();
   G.incomePs=G.incomeLog.reduce((a,e)=>a+e.v,0)/Math.max(1,Math.min(15,G.clock));
+  // a steadier rate (about a minute's average) for what the setup earns while you're away
+  if(G.clock>20)G.steady=(G.steady||0)+(G.incomePs-(G.steady||0))*Math.min(1,dt/60);
   updateStats();
   requestAnimationFrame(gameTick);
 }
@@ -2070,6 +2072,7 @@ function saveGame(manual){
   try{
     const data={
       v:1,money:G.money,totalEarned:G.totalEarned,soldCount:G.soldCount,nextId:G.nextId,
+      rate:G.steady||0,at:awaySince||Date.now(),
       HW:Object.assign({},HW),claimed:CLAIMED,
       nodes:Object.values(G.nodes).map(n=>({id:n.id,defId:n.defId,x:n.x,y:n.y,upgLevels:n.upgLevels||{},seeds:n.seeds||undefined,trapped:n._trapped||undefined})),
       wires:G.wires.map(w=>({fromNode:w.fromNode,fromPort:w.fromPort,toNode:w.toNode,toPort:w.toPort})),
@@ -2085,6 +2088,7 @@ function loadGame(){
   if(!d||d.v!==1)return false;
   try{
     G.money=+d.money||0;G.totalEarned=+d.totalEarned||0;G.soldCount=+d.soldCount||0;G.nextId=+d.nextId||1;
+    G.steady=Math.max(0,+d.rate||0);savedAt=+d.at||0;
     CLAIMED=d.claimed||{};
     Object.keys(HW).forEach(k=>{
       const i=d.HW&&d.HW[k];
@@ -2111,7 +2115,24 @@ function resetSave(){
 }
 setInterval(saveGame,10000);
 window.addEventListener('beforeunload',()=>saveGame());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame();});
+/* ── AWAY: the setup keeps earning while the tab is in the background or closed (browsers pause the game, so
+   it's worked out when you come back: your steady income rate × the time away, up to 12 hours) ── */
+const AWAY={capMs:12*3600*1000,minMs:10*1000};
+var awaySince=0,savedAt=0;
+function fmtAway(ms){const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';}
+function comeBack(ms){
+  if(!(ms>=AWAY.minMs)||!(G.steady>0))return;
+  const t=Math.min(ms,AWAY.capMs),gain=G.steady*t/1000;
+  if(gain<1)return;
+  G.money+=gain;G.totalEarned+=gain;
+  log(`🌙 While you were away (${fmtAway(t)}${ms>AWAY.capMs?', the most it counts':''}), your setup kept running: +${fmtMoney(gain)}`,'ok');
+  updateStats();saveGame();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){awaySince=Date.now();saveGame();return;}
+  const ms=awaySince?Date.now()-awaySince:0;awaySince=0;lastTick=0;
+  comeBack(ms);
+});
 
 /* ── LAYOUT: the drawer's tabs, folding it, the More menu, tips and toasts ── */
 function showTab(name){
@@ -2192,6 +2213,7 @@ log('📏 Speeds are real: time = size ÷ MB/s, and a link, a downloader and an 
 log('⚠ Limits are hard: no CPU headroom, a full next node, no free RAM/disk, or overheating makes a node wait (amber) until it clears.');
 applyFlags();
 toast.quiet=false;
+if(savedAt)comeBack(Date.now()-savedAt);   // the page was closed: catch up
 requestAnimationFrame(gameTick);
 
 document.addEventListener('keydown',e=>{
