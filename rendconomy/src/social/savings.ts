@@ -10,6 +10,7 @@ import { emit } from '../core/events';
 import { balance, ensureAccount, transfer, wallet } from '../core/ledger';
 import { format, polygons, type Cents } from '../core/money';
 import { DAY } from '../core/time';
+import { moodNow } from '../core/bank';
 
 export const SAVINGS = {
   /** days -> interest at the end, in basis points (2%, 6%, 15%) */
@@ -22,6 +23,8 @@ export const SAVINGS = {
 /** Multipliers on interest (a Bank Branch you own adds 25% a level). They multiply. */
 const boosts: ((db: Db, guildId: string, userId: string, now: number) => number)[] = [];
 export const addInterestBoost = (fn: (db: Db, guildId: string, userId: string, now: number) => number): void => { boosts.push(fn); };
+// the Bank of Render Vision pays more interest when it wants deposits
+addInterestBoost((db, _g, _u, now) => moodNow(db, now).savings);
 export const interestBoost = (db: Db, guildId: string, userId: string, now = Date.now()): number => boosts.reduce((m, fn) => m * fn(db, guildId, userId, now), 1);
 
 export interface SavingsAccount { id: number; guild_id: string; user_id: string; amount: Cents; rate_bp: number; days: number; opened_at: number; ends_at: number }

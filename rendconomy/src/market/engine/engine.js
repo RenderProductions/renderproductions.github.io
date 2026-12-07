@@ -200,7 +200,7 @@ function treasuryCap(days) {
   if (days >= 0.75) return 0.25;
   return 0;
 }
-const STRAPPED = ['{n} has to borrow from the Reserve to pay its sellers.', '{n}\'s treasury can\'t cover a sell-off; the Reserve steps in.', 'Sellers drain {n}\'s treasury dry.'];
+const STRAPPED = ['{n} takes a loan from the Bank of Render Vision to pay its sellers.', '{n}\'s treasury can\'t cover a sell-off; the Bank of Render Vision lends it the rest.', 'Sellers drain {n}\'s treasury dry, and the Bank of Render Vision sends a bill.'];
 // How each (unnamed) CEO leans: `in` scales how much they put in, `out` how tempted they are to cash out.
 const CEO_STYLE = { RRM: { in: 1, out: 0.7 }, NACH: { in: 1, out: 1 }, BLU: { in: 1.3, out: 0.5 }, BNW: { in: 0.8, out: 0.9 }, BSTG: { in: 0.6, out: 1.6 } };
 const CEO_DIP = -0.08;           // down this much over the day: the CEO may buy in to show confidence
@@ -723,7 +723,7 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, tre
         }
       }
 
-      // ----- The treasury: sellers the Reserve had to cover, running dry, CEO moves -----
+      // ----- The treasury: sellers the Bank had to lend for, running dry, CEO moves -----
       if (T && T[c.id] != null) {
         if (strapped.indexOf(c.id) >= 0) {
           const mv = shove(x, -between(0.02, 0.05), { fair: 0.4, vol: 0.3, health: -0.05 });

@@ -24,7 +24,7 @@ test('status: the world event, the Bank and the server count; the console still 
   const list = happenings(db, now, 1);
   assert.match(list[0]!, /^🎣 Fish Frenzy: The fish are biting\./);
   assert.ok(!list[0]!.includes('**'), 'no markdown');
-  assert.ok(list.some((l) => /The Bank of Render Vision holds ⬡/.test(l)));
+  assert.ok(list.some((l) => /The Bank of Render Vision is \w+ · ⬡[\d.,]+[KMB]? in the vault/.test(l)));
   assert.ok(list.includes('👀 Watching 1 server · r!help'));
   assert.ok(list.every((l) => l.length <= 128));
   clearMoments();

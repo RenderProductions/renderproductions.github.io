@@ -1,4 +1,5 @@
 // RendConomy: starts the bot.
+import { bankState } from './core/bank';
 import { voteOnSuggestion } from './discord/suggestions';
 import { setSuggestionPoster } from './commands/suggestions';
 import { postHook, publish, setPublisher } from './discord/publish';
@@ -67,7 +68,7 @@ async function main(): Promise<void> {
 
   const books = audit(db);
   console.log(`[${config.name}] database v${db.version()} at ${config.dbFile}`);
-  console.log(`[${config.name}] Bank of Render Vision: ${format(balance(db, RESERVE))}. Books ${books.ok ? 'balance' : 'DO NOT balance'}.`);
+  { const st = bankState(db); console.log(`[${config.name}] Bank of Render Vision: ${format(balance(db, RESERVE))}, ${st.info.name} (the vault holds ${Math.round(st.share * 100)}% of all the money). Books ${books.ok ? 'balance' : 'DO NOT balance'}.`); }
   if (!books.ok) console.error(`[${config.name}] WARNING: accounts hold ${books.inAccounts}, expected ${books.minted - books.burned}.`);
 
   const backup = dailyBackup(db);

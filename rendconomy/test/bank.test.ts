@@ -61,3 +61,51 @@ test('Marquez keeps 60% of a sale, buys back from his own pocket, and is on the 
   assert.equal(balance(db, storeAccount(G)), till - back.paid, 'his own money');
   assert.ok(audit(db).ok);
 }));
+
+// ---------------------------------------------------------------- moods, the rate, company loans
+import { BANK_MOODS, MOODS, bankState, clearBankCache, debtOf, lendToCompany, repayFromRevenue } from '../src/core/bank';
+import { ensureAccount, mint } from '../src/core/ledger';
+import { quote } from '../src/shop/shop';
+
+const moods = <T>(fn: () => T): T => { BANK_MOODS.on = true; try { return fn(); } finally { BANK_MOODS.on = false; } };
+
+test('the mood follows how much of the money is in the vault', () => moods(() => {
+  const db = freshDb(polygons(1_000_000)), now = eastern('2026-12-07T12:00', -5);
+  player(db, G, A, 0, now);
+  assert.equal(bankState(db, now).mood, 'flush', 'all the money is in the vault');
+  transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(700_000), reason: 'mod.give' });
+  clearBankCache(db);
+  assert.equal(bankState(db, now).mood, 'steady', '30% in the vault');
+  transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(150_000), reason: 'mod.give' });
+  clearBankCache(db);
+  assert.equal(bankState(db, now).mood, 'tight', '15%');
+  transfer(db, { from: RESERVE, to: wallet(G, A), cents: polygons(100_000), reason: 'mod.give' });
+  clearBankCache(db);
+  const st = bankState(db, now);
+  assert.equal(st.mood, 'crisis', '5%');
+  // in a crisis: payouts down 5%, Marquez up 20%
+  const paid = payFromReserve(db, 0, { to: wallet(G, A), cents: polygons(100), reason: 'work.shift', guildId: G, now });
+  assert.equal(paid, polygons(95));
+  const was = BANK_MOODS.on; BANK_MOODS.on = false;
+  const calm = quote(db, G, 'coffee', A, now).each;
+  BANK_MOODS.on = was;
+  assert.equal(quote(db, G, 'coffee', A, now).each, Math.round(calm * MOODS.crisis.prices));
+  // site cash-outs and sales back aren't moved by the mood
+  assert.equal(payFromReserve(db, 0, { to: wallet(G, A), cents: polygons(100), reason: 'estate.sell', guildId: G, now }), polygons(100));
+}));
+
+test('company loans: the Bank covers a short treasury, the debt grows by the rate and is repaid from revenue', () => moods(() => {
+  const db = freshDb(polygons(1_000_000)), now = eastern('2026-12-07T12:00', -5);
+  assert.match(lendToCompany(db, 'NACH', polygons(10_000), now), /NACH borrows ⬡10,000\.00 from the Bank of Render Vision/);
+  const later = now + 86_400_000;
+  const rate = bankState(db, later).info.rate;
+  assert.equal(debtOf(db, 'NACH', later), Math.round(polygons(10_000) * (1 + rate)), 'a day of interest');
+  ensureAccount(db, 'company:NACH', 'company', null, null, now);
+  mint(db, polygons(4_000), 'test');
+  transfer(db, { from: RESERVE, to: 'company:NACH', cents: polygons(4_000), reason: 'treasury.revenue' });
+  const bank = balance(db, RESERVE);
+  const back = repayFromRevenue(db, 'NACH', 'company:NACH', polygons(4_000), later);
+  assert.equal(back, polygons(2_000), 'half the revenue');
+  assert.equal(balance(db, RESERVE) - bank, back);
+  assert.equal(debtOf(db, 'NACH', later), Math.round(polygons(10_000) * (1 + rate)) - polygons(2_000));
+}));

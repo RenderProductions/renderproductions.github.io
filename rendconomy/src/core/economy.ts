@@ -3,6 +3,7 @@ import type { Db } from './db';
 import { RESERVE, ensureAccount, ensureWallet, mint, transfer, balance } from './ledger';
 import type { Cents } from './money';
 import { dayKey } from './time';
+import { moodNow } from './bank';
 
 /** Funds the Reserve the first time the database is used. Safe to call on every start. */
 export function ensureReserve(db: Db, startCents: Cents, now = Date.now()): void {
@@ -112,6 +113,8 @@ export interface Payout { to: string; cents: Cents; reason: string; guildId?: st
 export function payFromReserve(db: Db, _fullSize: Cents, p: Payout, opts: { slice?: Cents } = {}): Cents {
   return db.tx(() => {
     if (p.cents <= 0) return 0;
+    // the Bank's mood moves what players earn (not site cash-outs, not sales or loans)
+    if (opts.slice === undefined && p.to.startsWith('wallet:') && sliced(p.reason)) { const m = moodNow(db, p.now); if (m.pay !== 1) p = { ...p, cents: Math.max(1, Math.round(p.cents * m.pay)) }; }
     const cut = opts.slice !== undefined ? Math.min(p.cents, Math.max(0, opts.slice)) : p.to.startsWith('wallet:') && sliced(p.reason) ? Math.floor(p.cents * BANK.slice) : 0;
     const paid = p.cents - cut;
     mint(db, p.cents, 'bank.earn', { now: p.now, note: { for: p.reason, slice: cut } });

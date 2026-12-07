@@ -2,6 +2,7 @@
 //   TODD: borrow ⬡500 when broke, owe ⬡600. No gambling or gifting until he's repaid.
 //   Players: a loan at up to 25% a day, compounding daily for 7 days. After that interest stops and half
 //   of the borrower's earnings (shifts, gigs, daily, dividends) go to the lender until it's paid.
+import { BANK_MOODS, moodNow } from '../core/bank';
 import { addGamblingGate } from '../casino/core';
 import { economy } from '../config';
 import type { Db } from '../core/db';
@@ -37,7 +38,9 @@ export function bailout(db: Db, guildId: string, userId: string, worth: Cents, n
   return db.tx(() => {
     const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: LOANS.todd.lend, reason: 'todd.bailout', guildId, actorId: userId, now });
     if (paid <= 0) throw new GameError('reserve.empty', 'TODD: "The Bank is EMPTY. Even I can\'t print Polygons. ...Yet."');
-    db.run('UPDATE players SET todd_debt = ? WHERE guild_id = ? AND user_id = ?', Math.round(paid * (LOANS.todd.owe / LOANS.todd.lend)), guildId, userId);
+    // TODD's markup follows the Bank of Render Vision's mood (20% normally: lend ⬡500, owe ⬡600)
+    const markup = BANK_MOODS.on ? moodNow(db, now).todd : LOANS.todd.owe / LOANS.todd.lend - 1;
+    db.run('UPDATE players SET todd_debt = ? WHERE guild_id = ? AND user_id = ?', Math.round(paid * (1 + markup)), guildId, userId);
     return paid;
   });
 }

@@ -8,6 +8,7 @@ import { ActivityType, type Client } from 'discord.js';
 import { economy } from '../config';
 import type { Db } from '../core/db';
 import { RESERVE, balance } from '../core/ledger';
+import { bankState } from '../core/bank';
 import { compact, onMoment, takeMoment } from '../core/moments';
 import { activeEvent, EVENTS } from '../events/world';
 import { holidayDay, HOLIDAY } from '../holidays/holidays';
@@ -45,7 +46,7 @@ export function happenings(db: Db, now: number, servers: number): string[] {
   const day = holidayDay(now);
   if (day >= 1 && day <= HOLIDAY.doors) out.push(`🎄 Advent door ${day} is open. /advent`);
   const reserve = balance(db, RESERVE);
-  out.push(`🏦 The Bank of Render Vision holds ${compact(reserve)}`);
+  { const st = bankState(db); out.push(`🏦 The Bank of Render Vision is ${st.info.name.toLowerCase()} · ${compact(reserve)} in the vault`); }
   out.push(`👀 Watching ${servers} ${servers === 1 ? 'server' : 'servers'} · r!help`);
   return out;
 }

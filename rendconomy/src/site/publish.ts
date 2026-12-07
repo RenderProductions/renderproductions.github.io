@@ -9,6 +9,7 @@ import type { BotConfig } from '../config';
 import { economy } from '../config';
 import type { Db } from '../core/db';
 import { BANK } from '../core/economy';
+import { bankState, debts } from '../core/bank';
 import { balance, RESERVE } from '../core/ledger';
 import { load as loadMarket } from '../market/market';
 import { COLLECTIBLES } from '../shop/items';
@@ -24,7 +25,9 @@ export interface Directory { wiki?: (id: string) => 'admin' | 'contributor' | nu
 
 export function reserveSnapshot(db: Db) {
   const cents = balance(db, RESERVE);
-  return { name: 'Bank of Render Vision', polygons: cents / 100, start: economy.reserveStart / 100, level: Math.round((cents / economy.reserveStart) * 1000) / 1000, payouts: 1, slice: BANK.slice };
+  const st = bankState(db);
+  return { name: 'Bank of Render Vision', polygons: cents / 100, start: economy.reserveStart / 100, level: Math.round((cents / economy.reserveStart) * 1000) / 1000, payouts: st.info.pay, slice: BANK.slice,
+    mood: st.mood, moodName: st.info.name, moodLine: st.info.line, share: Math.round(st.share * 1000) / 1000, rate: st.info.rate, debts: debts(db).map((d) => ({ ticker: d.ticker, owed: d.owed / 100 })) };
 }
 
 /** When this process started (the bot page shows "up for ..."). */

@@ -7,6 +7,7 @@ import { emit } from '../core/events';
 import { award } from '../achievements/achievements';
 import { RESERVE, balance, transfer, wallet, ensureAccount, storeAccount } from '../core/ledger';
 import { BANK } from '../core/economy';
+import { moodNow } from '../core/bank';
 import { cityAccount, shopTax } from '../city/state';
 import { format, polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
@@ -97,6 +98,8 @@ export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number;
   perk?: Cents;
   /** Loose Ends: today's haggle with Marquez (positive off, negative over). */
   haggle?: number;
+  /** The Bank of Render Vision's mood on his prices (1.1 = 10% up). */
+  bank?: number;
 }
 /** The mayor's price relief on this item today (December 2nd, 2026 Patch), as a share off; the city pays the rest. */
 function reliefOff(db: Db, g: string, id: string, now: number): number {
@@ -105,7 +108,10 @@ function reliefOff(db: Db, g: string, id: string, now: number): number {
 /** What one costs this player right now: the list price, moved by demand, then the best sale, then their
  *  loyalty discount. Collectibles, the Mystery box and the Title are never discounted. */
 export function quote(db: Db, g: string, id: string, userId: string | null, now = Date.now()): Quote {
-  const q = baseQuote(db, g, id, userId, now);
+  let q = baseQuote(db, g, id, userId, now);
+  // the Bank of Render Vision's mood: Marquez banks there, and raises his prices when money is tight
+  const m = regular(ITEMS[id]) ? moodNow(db, now).prices : 1;
+  if (m !== 1) q = { ...q, each: Math.max(1, Math.round(q.each * m)), bank: m };
   const h = userId ? haggled(db, g, userId, id, now) : 0;
   return h ? { ...q, each: Math.max(1, Math.round(q.each * (1 - h))), haggle: h } : q;
 }

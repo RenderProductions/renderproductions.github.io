@@ -1,6 +1,7 @@
 import { awardHere, bump } from '../achievements/achievements';
 import { GameError } from '../core/errors';
 import { BANK } from '../core/economy';
+import { MOODS, bankState, debts } from '../core/bank';
 import { RESERVE, balance, transfer } from '../core/ledger';
 import { format, parseAmount, polygons } from '../core/money';
 import { embed } from '../discord/style';
@@ -63,11 +64,17 @@ export const reserve: Command = {
     if (/^(donate|give|fund|tip)$/i.test(action)) throw new GameError('donate.amount', `How much? \`${ctx.config.prefix}bank donate 500\``);
     const left = balance(ctx.db, RESERVE);
     const top = patrons(ctx);
+    const st = bankState(ctx.db, ctx.now), owed = debts(ctx.db, ctx.now);
+    const order = ['flush', 'steady', 'tight', 'crisis'] as const, next = order[Math.min(3, order.indexOf(st.mood) + 1)]!;
     const P = ctx.config.prefix;
     const site = BANK.site.map(([upTo, rate]) => `${Math.round(rate * 100)}%${Number.isFinite(upTo) ? ` to ${format(upTo).replace(/\.00$/, '')}` : ' above that'}`).join(', ');
     return {
       embeds: [embed('reserve', '🏦 The Bank of Render Vision', [
         `**${format(left)}** in the vault`,
+        `${st.info.emoji} **${st.info.name}**: ${st.info.line}`,
+        `-# The vault holds ${Math.round(st.share * 100)}% of all the money (the rest is in wallets and savings).${st.mood === 'crisis' ? '' : ` Below ${Math.round(MOODS[st.mood].min * 100)}% it turns ${MOODS[next].name}.`}`,
+        `📈 **The Bank's rate:** ${(st.info.rate * 100).toFixed(1).replace(/\.0$/, '')}% a day on company loans · TODD charges ${Math.round(st.info.todd * 100)}%`,
+        ...(owed.length ? ['', '**Companies in debt to the Bank**', ...owed.slice(0, 5).map((d) => `▫️ **${d.ticker}** owes ${format(d.owed)}`), '-# Half of a company\'s revenue goes to its debt until it\'s paid.'] : []),
         '',
         `Every Polygon anyone earns passes through here first, and the Bank keeps **${Math.round(BANK.slice * 100)}%**. Marquez banks here too: the Bank gets ${Math.round((1 - BANK.marquez) * 100)}% of every sale at his shop.`,
         `On cash-outs from the site's games (File Tycoon, Iso-Chess), the slice grows the more you cash out in a day: ${site}.`,

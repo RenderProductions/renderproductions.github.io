@@ -1,5 +1,6 @@
 import { open } from '../src/core/db';
 import { BANK, ensureReserve } from '../src/core/economy';
+import { BANK_MOODS } from '../src/core/bank';
 import { polygons } from '../src/core/money';
 import { TUNING as STREET } from '../src/shop/street';
 
@@ -9,6 +10,7 @@ STREET.prices = false;
 // test/bank.test.ts turns them on and checks them.
 export const BANK_REAL = { slice: BANK.slice, marquez: BANK.marquez };
 BANK.slice = 0; BANK.marquez = 0;
+BANK_MOODS.on = false;
 
 /** A fresh in-memory database with a funded Reserve. */
 export function freshDb(reserve = polygons(25_000_000)) {

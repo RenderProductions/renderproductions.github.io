@@ -411,8 +411,9 @@
           var r = d.reserve;
           if (!r) { reserveEl.hidden = true; return; }
           reserveEl.hidden = false;
-          reserveEl.querySelector('.reserve-amount').textContent = '⬡ ' + Math.max(0, r.polygons).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' in the vault';
-          reserveEl.querySelector('.reserve-line').innerHTML = 'Every Polygon anyone earns passes through the Bank first, and it keeps ' + Math.round((r.slice || 0.1) * 100) + '%. The owner is never seen; notices on the vault door are signed <b>W.</b> <a href="/wiki/reserve/">How the Bank works</a> · <code>r!bank</code>';
+          var MOOD = { flush: '#57f287', steady: '#5aa9ff', tight: '#f0b232', crisis: '#ff6b6b' };
+          reserveEl.querySelector('.reserve-amount').innerHTML = '⬡ ' + Math.max(0, r.polygons).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' in the vault' + (r.moodName ? ' · <b style="color:' + (MOOD[r.mood] || '#fff') + '">' + r.moodName.toUpperCase() + '</b>' : '');
+          reserveEl.querySelector('.reserve-line').innerHTML = (r.moodLine ? r.moodLine + ' The Bank\'s rate: ' + (r.rate * 100).toFixed(1).replace(/\.0$/, '') + '% a day on company loans.' + (r.debts && r.debts.length ? ' In debt: ' + r.debts.slice(0, 3).map(function (d) { return d.ticker + ' ⬡' + Math.round(d.owed).toLocaleString(); }).join(', ') + '.' : '') + '<br>' : '') + 'Every Polygon anyone earns passes through the Bank first, and it keeps ' + Math.round((r.slice || 0.1) * 100) + '%. The owner is never seen; notices on the vault door are signed <b>W.</b> <a href="/wiki/reserve/">How the Bank works</a> · <code>r!bank</code>';
         })
         .catch(function () { reserveEl.hidden = true; });
     }

@@ -2,6 +2,7 @@
 // A house company's treasury fills from players buying its shares, its daily revenue and its goals, and from its
 // CEO investing; it drains through dividends, buying shares back when players sell, and its CEO cashing out.
 // The engine decides the revenue and CEO moves (it can't move Polygons); the bot makes them here after each tick.
+import { repayFromRevenue } from '../core/bank';
 import type { Db } from '../core/db';
 import { RESERVE, balance, ensureAccount, transfer, wallet } from '../core/ledger';
 import type { Cents } from '../core/money';
@@ -54,6 +55,8 @@ export function applyMoves(db: Db, moves: TreasuryMove[] | undefined, now = Date
     } else {
       const cents = Math.min(want, balance(db, RESERVE));
       if (cents > 0) transfer(db, { from: RESERVE, to: t, cents, reason: mv.kind === 'invest' ? 'treasury.invest' : 'treasury.revenue', now, note: { ticker: mv.id } });
+      // half of revenue pays down what the company owes the Bank of Render Vision
+      if (cents > 0 && mv.kind === 'revenue') repayFromRevenue(db, mv.id, t, cents, now);
     }
   }
 }

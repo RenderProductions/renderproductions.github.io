@@ -28,6 +28,19 @@
 </tbody></table></div>
 <p>Each rate only applies to the part inside its bracket. Cashing out ⬡50,000 in a day costs ⬡1,000 (10% of the first ⬡10,000) plus ⬡8,000 (20% of the next ⬡40,000).</p>
 
+<h2 id="moods">The Bank's mood</h2>
+<p>The Bank has a mood, and every server shares it. It depends on how much of all the money sits in the vault rather than in players' wallets and savings. When players hold most of it, the Bank tightens up.</p>
+<div class="tbl" data-table><table><thead><tr><th>Mood</th><th>The vault holds</th><th>Payouts</th><th>Marquez's prices</th><th>Savings interest</th><th>TODD charges</th><th>The Bank's rate</th></tr></thead><tbody>
+<tr><td>🟢 Flush</td><td>40% or more</td><td>+5%</td><td>normal</td><td>normal</td><td>10%</td><td>0.5% a day</td></tr>
+<tr><td>🔵 Steady</td><td>20% to 40%</td><td>normal</td><td>normal</td><td>normal</td><td>20%</td><td>1% a day</td></tr>
+<tr><td>🟡 Tight</td><td>10% to 20%</td><td>normal</td><td>+10%</td><td>+25%</td><td>30%</td><td>2% a day</td></tr>
+<tr><td>🔴 Crisis</td><td>under 10%</td><td>−5%</td><td>+20%</td><td>+50%</td><td>40%</td><td>3% a day</td></tr>
+</tbody></table></div>
+<p>The mood only moves what you earn, not sales back, loans or site cash-outs. Spending, fees and donations fill the vault and lift the mood. <code>r!bank</code> shows the mood and how close it is to changing.</p>
+
+<h2 id="loans">Company loans</h2>
+<p>When a company's <a href="/wiki/market/#treasuries">treasury</a> can't buy back the shares someone is selling, the Bank pays the seller and the company owes it the difference. The debt grows by the Bank's rate every day, and half of the company's revenue goes toward it until it's paid. The market's news reports every loan, and <code>r!bank</code> lists the companies in debt.</p>
+
 <h2 id="marquez">Marquez</h2>
 <p><a href="/wiki/characters/#marquez">Marquez</a> keeps 60% of every sale at his shop, and the rest goes to the Bank. He buys things back out of his own pocket (the Bank covers him when he's short), and his General Store has a spot on the Polygons leaderboard (<code>r!lb polys</code>).</p>
 
