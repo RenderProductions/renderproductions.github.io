@@ -32,7 +32,7 @@ function autoLayout(){
 function clearAll(){
   if(!confirm('Remove all nodes and wires?'))return;
   Object.keys(G.nodes).forEach(id=>document.getElementById('node_'+id)?.remove());
-  G.nodes={};G.wires=[];svgLayer.innerHTML='';
+  G.nodes={};G.wires=[];svgLayer.innerHTML='';wireEls.clear();
   log('Canvas cleared...','info');
   saveGame();
 }

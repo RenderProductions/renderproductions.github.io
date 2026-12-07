@@ -477,3 +477,17 @@ body.menu-open #tip,body.menu-open #toast{visibility:hidden}
 .node .port:not(.out){margin-left:-18px}
 .node .port.out{margin-right:-17px}
 .node .port-label{padding:0 6px}
+
+/* performance (the recode): nothing over the board blurs what's under it (a blur is redone every frame the board
+   moves), and the scanlines sit on a layer of their own so they're drawn once */
+.tbtn,#zoom-hud,#log-bar,#tip,#toast,#drawer-open{backdrop-filter:none!important}
+.tbtn{background:rgba(13,19,34,.96)}
+body::after{will-change:transform;transform:translateZ(0)}
+#svg-layer,#node-layer{contain:layout style}
+/* inputs on the left and outputs on the right, side by side under the title (the dots stay put while the numbers
+   below them change) */
+.node-ports{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:0 14px;padding:6px 10px 2px}
+.node-ports .port-section{margin-top:0}
+.node-ports .port-section:last-child .port-row{justify-content:flex-end}
+.node-body{padding-top:2px}
+.node-body:empty{display:none}

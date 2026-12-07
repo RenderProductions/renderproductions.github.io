@@ -69,41 +69,46 @@ function barClass(pct){
   return'ok';
 }
 
+// the top bar is redrawn 10 times a second; the numbers the simulation needs are worked out every frame
+const HUD_SINK={style:{},set textContent(v){},set className(v){},classList:{toggle(){},add(){},remove(){}}};
 function updateHUD(){
   const r=calcPCResources();
+  const now=performance.now(),drawHud=now-(updateHUD.at||0)>=100;
+  if(drawHud)updateHUD.at=now;
+  const $h=id=>drawHud?document.getElementById(id):HUD_SINK;
 
   // CPU
   const cpuPct=Math.min(100,Math.round(r.cpuUsed/r.cpuCap*100));
-  document.getElementById('hud-cpu-val').textContent=Math.round(r.cpuUsed)+'%';
-  document.getElementById('hud-cpu-pct').textContent=cpuPct+'%';
-  document.getElementById('hud-cpu-sub').textContent=hwGet('cpu').name;
-  const cpuBar=document.getElementById('hud-cpu-bar');
+  $h('hud-cpu-val').textContent=Math.round(r.cpuUsed)+'%';
+  $h('hud-cpu-pct').textContent=cpuPct+'%';
+  $h('hud-cpu-sub').textContent=hwGet('cpu').name;
+  const cpuBar=$h('hud-cpu-bar');
   cpuBar.style.width=cpuPct+'%';
   cpuBar.className='hud-bar-fill '+barClass(cpuPct);
 
   // RAM
   const ramPct=Math.min(100,Math.round(r.ramUsedGB/r.ramCapGB*100));
-  document.getElementById('hud-ram-val').textContent=r.ramUsedGB.toFixed(1)+' / '+r.ramCapGB+' GB';
-  document.getElementById('hud-ram-sub').textContent=hwGet('ram').sub;
-  const ramBar=document.getElementById('hud-ram-bar');
+  $h('hud-ram-val').textContent=r.ramUsedGB.toFixed(1)+' / '+r.ramCapGB+' GB';
+  $h('hud-ram-sub').textContent=hwGet('ram').sub;
+  const ramBar=$h('hud-ram-bar');
   ramBar.style.width=ramPct+'%';
   ramBar.className='hud-bar-fill '+barClass(ramPct);
 
   // Disk
   const diskPct=Math.min(100,Math.round(r.diskUsedGB/r.diskCapGB*100));
-  document.getElementById('hud-disk-val').textContent=r.diskUsedGB.toFixed(0)+' / '+r.diskCapGB+' GB';
-  document.getElementById('hud-disk-sub').textContent=hwGet('storage').name.split(' ').slice(-2).join(' ');
-  const diskBar=document.getElementById('hud-disk-bar');
+  $h('hud-disk-val').textContent=r.diskUsedGB.toFixed(0)+' / '+r.diskCapGB+' GB';
+  $h('hud-disk-sub').textContent=hwGet('storage').name.split(' ').slice(-2).join(' ');
+  const diskBar=$h('hud-disk-bar');
   diskBar.style.width=diskPct+'%';
   diskBar.className='hud-bar-fill '+barClass(diskPct);
 
   // Temperature
   const tempPct=Math.min(100,Math.round((r.tempC-35)/(r.maxTempC-35)*100));
-  document.getElementById('hud-temp-val').textContent=Math.round(r.tempC)+'°C';
+  $h('hud-temp-val').textContent=Math.round(r.tempC)+'°C';
   const cooler=hwGet('cooler');
   const isThrottling=r.tempC>=r.throttleC;
-  document.getElementById('hud-temp-sub').textContent=PC_LOCK.thermal?'⚠ Overheated · processors paused':cooler.name;
-  const tempBar=document.getElementById('hud-temp-bar');
+  $h('hud-temp-sub').textContent=PC_LOCK.thermal?'⚠ Overheated · processors paused':cooler.name;
+  const tempBar=$h('hud-temp-bar');
   tempBar.style.width=Math.max(0,tempPct)+'%';
   tempBar.className='hud-bar-fill '+(r.tempC>=r.throttleC?'crit':r.tempC>=(r.throttleC-10)?'warn':'ok');
 
@@ -544,15 +549,15 @@ function gameTick(ts){
     } else n.state=n.queue.length?'active':'idle';
   });
 
-  Object.keys(G.nodes).forEach(renderNode);
-  renderAllWires();
+  // drawing is the slow part, so the board is drawn at most 30 times a second; the simulation runs every frame
+  if(ts-(gameTick.drawn||0)>=33){gameTick.drawn=ts;renderNode.loop=true;Object.keys(G.nodes).forEach(renderNode);renderNode.loop=false;renderAllWires();gameTick.draw=true;}
 
   // income per second = what was earned in the last 15 game-seconds / those seconds
   while(G.incomeLog.length&&G.incomeLog[0].t<G.clock-15)G.incomeLog.shift();
   G.incomePs=G.incomeLog.reduce((a,e)=>a+e.v,0)/Math.max(1,Math.min(15,G.clock));
   // a steadier rate (about a minute's average) for what the setup earns while you're away
   if(G.clock>20)G.steady=(G.steady||0)+(G.incomePs-(G.steady||0))*Math.min(1,dt/60);
-  updateStats();
+  if(gameTick.draw){gameTick.draw=false;updateStats();}
   requestAnimationFrame(gameTick);
 }
 

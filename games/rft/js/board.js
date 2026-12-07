@@ -228,26 +228,36 @@ function getPortPos(nodeId,portType,portIdx){
   const n=G.nodes[nodeId];
   const el=document.getElementById('node_'+nodeId);
   if(!el||!n)return{x:0,y:0};
-  const dot=document.getElementById('port_'+nodeId+'_'+portType+'_'+portIdx);
-  if(dot){
-    const nr=el.getBoundingClientRect(),pr=dot.getBoundingClientRect();
-    return{x:n.x+(pr.left+pr.width/2-nr.left)/vp.zoom,y:n.y+(pr.top+pr.height/2-nr.top)/vp.zoom};
+  // offsets of each dot from the module's corner, measured once after the module last changed
+  if(!el._ports){
+    el._ports={};
+    const nr=el.getBoundingClientRect();
+    el.querySelectorAll('.port').forEach(d=>{const pr=d.getBoundingClientRect();el._ports[d.dataset.type+d.dataset.idx]={x:(pr.left+pr.width/2-nr.left)/vp.zoom,y:(pr.top+pr.height/2-nr.top)/vp.zoom};});
   }
-  const def=MODULE_DEFS.find(d=>d.id===n.defId);
-  const ports=portType==='in'?getEffectiveInputs(n,def):getEffectiveOutputs(n,def);
-  const spacing=el.offsetHeight/(ports.length+1);
-  return portType==='in'?{x:n.x,y:n.y+spacing*(portIdx+1)}:{x:n.x+el.offsetWidth,y:n.y+spacing*(portIdx+1)};
+  const o=el._ports[portType+portIdx];
+  if(o)return{x:n.x+o.x,y:n.y+o.y};
+  return portType==='in'?{x:n.x,y:n.y+el.offsetHeight/2}:{x:n.x+el.offsetWidth,y:n.y+el.offsetHeight/2};
 }
+/** Zooming changes how big a dot measures on screen: measure them all again. */
+function forgetPorts(){Object.keys(G.nodes).forEach(id=>{const el=document.getElementById('node_'+id);if(el)el._ports=null;});}
 
+const wireEls=new Map();
 function renderAllWires(){
-  svgLayer.innerHTML='';
+  const now=performance.now(),seen=new Set(),z=vp.zoom;
   G.wires.forEach(w=>{
-    const p1=getPortPos(w.fromNode,'out',w.fromPort);
-    const p2=getPortPos(w.toNode,'in',w.toPort);
+    if(w._active){w._activeAt=now;w._active=false;}
+    const active=now-(w._activeAt||-1e9)<400;
+    const key=w.fromNode+':'+w.fromPort+'>'+w.toNode+':'+w.toPort;seen.add(key);
+    const p1=getPortPos(w.fromNode,'out',w.fromPort),p2=getPortPos(w.toNode,'in',w.toPort);
+    const sig=Math.round(p1.x)+','+Math.round(p1.y)+','+Math.round(p2.x)+','+Math.round(p2.y)+','+active+','+z;
+    let g=wireEls.get(key);
+    if(g&&g._sig===sig)return;
+    if(!g){g=document.createElementNS('http://www.w3.org/2000/svg','g');svgLayer.appendChild(g);wireEls.set(key,g);}
+    g._sig=sig;g.innerHTML='';
     const fn=G.nodes[w.fromNode],fdef=fn&&MODULE_DEFS.find(d=>d.id===fn.defId);
-    drawWireSVG(svgLayer,p1,p2,w._active,fdef?getEffectiveOutputs(fn,fdef)[w.fromPort]:'file');
-    if(w._active)setTimeout(()=>w._active=false,400);
+    drawWireSVG(g,p1,p2,active,fdef?getEffectiveOutputs(fn,fdef)[w.fromPort]:'file');
   });
+  for(const [k,g] of wireEls)if(!seen.has(k)){g.remove();wireEls.delete(k);}
 }
 
 // The recode's wires: each kind of link has its own color (the same as its ports), a soft glow under it, and
@@ -267,7 +277,7 @@ function drawWireSVG(svg,p1,p2,active,type){
    (an empty track), so node height doesn't jump when work starts. */
 function progBar(frac,color){
   const p=Math.max(0,Math.min(1,frac||0));
-  return `<div class="node-progress"><div class="node-progress-bar" style="width:${Math.round(p*100)}%;background:${color}"></div></div>`;
+  return `<div class="node-progress"><div class="node-progress-bar" data-w="${Math.round(p*1000)/10}" style="background:${color}"></div></div>`;
 }
 function fillColor(frac,base){return frac>=0.9?'var(--red)':frac>=0.7?'var(--amber)':base;}
 
@@ -292,8 +302,10 @@ function renderNode(id){
     });
   }
   
-  el.className='node cat-'+def.cat.replace(/[^A-Za-z]/g,'').toLowerCase()+(n.state==='active'?' active':n.state==='error'?' error':n.state==='waiting'?' waiting':n.state==='uploading'?' uploading':'');
-  el.style.left=n.x+'px';el.style.top=n.y+'px';
+  const cls='node cat-'+def.cat.replace(/[^A-Za-z]/g,'').toLowerCase()+(n.state==='active'?' active':n.state==='error'?' error':n.state==='waiting'?' waiting':n.state==='uploading'?' uploading':'')+(hoveredNodeId===id?' hovered':'');
+  if(el.className!==cls)el.className=cls;
+  if(el._x!==n.x){el.style.left=n.x+'px';el._x=n.x;}
+  if(el._y!==n.y){el.style.top=n.y+'px';el._y=n.y;}
 
   // Re-apply hover highlight if this node is currently target tracker
   if(hoveredNodeId === id) el.classList.add('hovered');
@@ -403,23 +415,38 @@ function renderNode(id){
   }
 
   // ─── UPDATED: CLEAN INNERHTML HEAD TEMPLATE (NO BUTTONS AT ALL) ───
-  el.style.setProperty('--c',def.color);
-  el.innerHTML=`
+  if(el._c!==def.color){el.style.setProperty('--c',def.color);el._c=def.color;}
+  const html=`
     <div class="node-head">
       <i class="ti ${def.icon} node-icon"></i>
       <span class="node-title">${def.name}</span>
       <span class="node-led" title="${n.state==='active'?'Working':n.state==='waiting'?'Waiting':n.state==='error'?'Stuck':'Idle'}"></span>
     </div>
-    <div class="node-body">
-      <div class="port-section">${inPorts}</div>
-      ${body}
-      <div class="port-section">${outPorts}</div>
-    </div>`;
-
+    <div class="node-ports"><div class="port-section">${inPorts}</div><div class="port-section">${outPorts}</div></div>
+    <div class="node-body">${body}</div>`;
+  // the recode's speed-up: a module's HTML is only rebuilt when it changed (most frames it hasn't)
+  // progress bars move every frame: they're set on their own, so the rest of the module isn't rebuilt for them
+  const key=html.replace(/ data-w="[^"]*"/g,'');
+  if(el._html===key){setBars(el,html);return;}
+  // the numbers on a module (speeds, queues) are redrawn at most 4 times a second; its bars keep moving
+  const now=performance.now();
+  if(el._html&&renderNode.loop&&now-(el._at||0)<250){setBars(el,html);return;}
+  el._at=now;el._html=key;el.innerHTML=html;
+  // inputs and outputs sit side by side under the title, so the dots only move when the ports themselves change
+  const pk=getEffectiveInputs(n,def).length+'|'+getEffectiveOutputs(n,def).length;
+  if(el._pk!==pk){el._pk=pk;el._ports=null;}   // port positions are measured again when next needed
+  setBars(el,html);
   el.querySelectorAll('.port').forEach(p=>{
     p.addEventListener('mousedown',e=>{e.stopPropagation();startConnect(e,id,p.dataset.type,+p.dataset.idx);});
     p.addEventListener('mouseup',e=>{e.stopPropagation();endConnect(id,p.dataset.type,+p.dataset.idx);});
   });
+}
+
+function setBars(el,html){
+  const w=[...html.matchAll(/data-w="([^"]*)"/g)].map(m=>m[1]);
+  if(!w.length)return;
+  const bars=el._bars&&el._bars[0]&&el._bars[0].isConnected?el._bars:(el._bars=el.querySelectorAll('.node-progress-bar'));
+  bars.forEach((b,i)=>{const v=w[i]+'%';if(b._w!==v){b.style.width=v;b._w=v;}});
 }
 
 function createBinaryExplosion(startX, startY) {
