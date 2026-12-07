@@ -6,7 +6,7 @@ import { DISTRICTS, turfOf, warsOf, type District } from '../social/turf';
 import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
-import { chessFinish, chessStatus } from '../games/chess';
+import { chessFinish, chessStart, chessStatus } from '../games/chess';
 import { cheatStatus, useCheat } from '../cheats/cheats';
 import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
@@ -390,6 +390,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       me(ctx);
       const rest = line.slice(8).trim();
       if (rest === 'status') return { content: '', chess: chessStatus(db, a.guild_id, a.user_id, now) };
+      if (rest === 'start') return { content: '', chess: chessStart(db, a.guild_id, a.user_id, now) };
       if (rest.startsWith('finish ')) return { content: chessFinish(db, a.guild_id, a.user_id, rest.slice(7), now) };
       return { content: 'Unknown Iso-Chess request.' };
     }
