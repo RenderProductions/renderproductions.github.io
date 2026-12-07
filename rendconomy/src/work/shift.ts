@@ -9,7 +9,7 @@ import { line } from '../discord/flavor';
 import { hint } from '../core/hints';
 import type { Button, Ctx, ReplyObject, SessionReply } from '../commands/types';
 import { economy } from '../config';
-import { payFromReserve, payoutFactor } from '../core/economy';
+import { payFromReserve } from '../core/economy';
 import { emit } from '../core/events';
 import { balance, wallet } from '../core/ledger';
 import { format, type Cents } from '../core/money';
@@ -126,8 +126,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
   const verdict = result === 'pass' ? `${emoji('yes')} Correct, in ${elapsed.toFixed(1)} seconds. ${line(ctx.rng, quick ? 'workFast' : 'workOk')}`
     : result === 'slow' ? `${emoji('time')} Time expired. ${line(ctx.rng, 'workSlow')}`
     : `${emoji('no')} Incorrect. The answer was \`${st.task.shown}\`. ${line(ctx.rng, 'workWrong')}`;
-  const factor = payoutFactor(ctx.db, economy.reserveStart);
-  const shortfall = factor < 1 ? `\n-# The Polygon Reserve is low. Payouts are reduced to ${Math.round(factor * 100)}%.` : '';
+  const shortfall = '';
 
   // ---------------- gigs ----------------
   if (st.mode === 'gig') {
@@ -275,6 +274,8 @@ function setInterview(ctx: Ctx, g: string, ticker: string, v: number): void {
 /** The payslip: each part on its own line, then the total. */
 function slip(head: string, parts: [string, Cents][], total: Cents, cash: Cents): string {
   const rows: DiffRow[] = parts.filter(([, c]) => c > 0).map(([label, c]) => ['+', format(c), label]);
+  const gross = parts.reduce((a, [, c]) => a + Math.max(0, c), 0);
+  if (gross > total) rows.push(['-', format(gross - total), 'Bank of Render Vision']);   // its slice
   if (rows.length !== 1) rows.push(['+', format(total), 'Total']);
   return `${head}\n${diffBlock(rows)}\n-# Balance: ${format(cash)}`;   // -# only works at the start of a line
 }

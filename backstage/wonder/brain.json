@@ -223,6 +223,11 @@
         ["GAMES?!^2 I USED to be IN one!", { "text": "[gray]Not anymore. Thank goodness.[/]", "speed": 44 }, "NOW I just SPIN!!"]
       ] },
 
+    { "id": "bank", "match": ["bank", "the bank", "bank of render vision", "the vault", "vault", "ten percent", "10 percent", "the slice", "do you own the bank", "who owns the bank", "owner of the bank", "notices", "signed w", "w."],
+      "replies": [["A BANK?!^2 Who would put a BANK in a VOID?!^2 That's RIDICULOUS!!", "(He straightens his hat. A little too quickly.)"],
+        ["I don't know ANYTHING about a bank!!^2 Nothing!!^2 Never been!!", "(Somewhere very far away, a vault door clicks shut.)"],
+        ["W?^2 LOTS of things start with W!!^2 WATER!! WAFFLES!! WHO KNOWS!!", "[gray]Ten percent is a very reasonable number, though. I've heard.[/]"]],
+      "again": [["STILL not a banker!!^2 Bankers wear HATS!!^2 ...Oh.^2 Hm."], ["Let's talk about something ELSE!! Anything!! The weather!! There ISN'T any!!"]] },
     { "id": "market", "match": ["polygons", "money", "market", "stocks", "stock market", "rend conomy"],
       "replies": [{ "go": "co_market" }] },
 

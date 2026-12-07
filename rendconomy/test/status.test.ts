@@ -18,13 +18,13 @@ test('status: a fresh big moment comes first, once, then what\'s happening', () 
   assert.equal(takeMoment(now + 11 * 60_000), null, 'stale moments are skipped');
 });
 
-test('status: the world event, the Reserve and the server count; the console still overrides', () => {
+test('status: the world event, the Bank and the server count; the console still overrides', () => {
   const db = freshDb(); clearMoments();
   startEvent(db, 'fish_frenzy', undefined, now);
   const list = happenings(db, now, 1);
   assert.match(list[0]!, /^🎣 Fish Frenzy: The fish are biting\./);
   assert.ok(!list[0]!.includes('**'), 'no markdown');
-  assert.ok(list.some((l) => /The Reserve holds ⬡/.test(l)));
+  assert.ok(list.some((l) => /The Bank of Render Vision is \w+ · ⬡[\d.,]+[KMB]? in the vault/.test(l)));
   assert.ok(list.includes('👀 Watching 1 server · r!help'));
   assert.ok(list.every((l) => l.length <= 128));
   clearMoments();

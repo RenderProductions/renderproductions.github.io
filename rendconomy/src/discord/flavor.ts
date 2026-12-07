@@ -19,7 +19,7 @@ export const LINES = {
   workSlow: ['The manager taps their watch.', 'Someone else had to finish it.', 'The clock wins this round.'],
   workWrong: ['The manager sighs.', 'Close, but no.', 'That one goes back for corrections.'],
   gift: ['Wrapped with care.', 'Generosity looks good on you.', 'Somebody\'s day just got better.'],
-  dailyHello: ['Rise and shine.', 'Another day, another Polygon.', 'Payday from the Reserve.', 'The Reserve opens its doors.', 'Good to see you back.']
+  dailyHello: ['Rise and shine.', 'Another day, another Polygon.', 'Payday from the Bank.', 'The Bank opens its doors.', 'Good to see you back.']
 } satisfies Record<string, string[]>;
 
 export const line = (rng: Rng, key: keyof typeof LINES): string => rng.pick(LINES[key]);

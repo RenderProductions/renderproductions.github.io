@@ -39,7 +39,7 @@ const reasonOf = (r: unknown): string => {
 
 export const give: Command = {
   name: 'give',
-  description: 'Moderators: give a player Polygons from the Reserve',
+  description: 'Moderators: give a player Polygons from the Bank',
   system: 'admin',
   guildOnly: true,
   options: [
@@ -54,13 +54,13 @@ export const give: Command = {
     const reason = reasonOf(args.reason);
     transfer(ctx.db, { from: RESERVE, to: wallet(g, who), cents, reason: 'mod.give', guildId: g, actorId: ctx.user.id, now: ctx.now, note: { reason } });
     emit('mod.action', { guildId: g, modId: ctx.user.id, action: 'give', targetId: who, cents, reason });
-    return { embeds: [embed('admin', 'Polygons granted', [`<@${who}> received **${format(cents)}** from the Reserve.`, `Reason: ${reason}`, `Their balance: ${format(balance(ctx.db, wallet(g, who)))}`])] };
+    return { embeds: [embed('admin', 'Polygons granted', [`<@${who}> received **${format(cents)}** from the Bank.`, `Reason: ${reason}`, `Their balance: ${format(balance(ctx.db, wallet(g, who)))}`])] };
   }
 };
 
 export const take: Command = {
   name: 'take',
-  description: 'Moderators: take Polygons from a player back to the Reserve',
+  description: 'Moderators: take Polygons from a player back to the Bank',
   system: 'admin',
   guildOnly: true,
   options: [
@@ -75,7 +75,7 @@ export const take: Command = {
     const reason = reasonOf(args.reason);
     transfer(ctx.db, { from: wallet(g, who), to: RESERVE, cents, reason: 'mod.take', guildId: g, actorId: ctx.user.id, now: ctx.now, note: { reason } });
     emit('mod.action', { guildId: g, modId: ctx.user.id, action: 'take', targetId: who, cents, reason });
-    return { embeds: [embed('admin', 'Polygons removed', [`**${format(cents)}** was returned to the Reserve from <@${who}>.`, `Reason: ${reason}`, `Their balance: ${format(balance(ctx.db, wallet(g, who)))}`])] };
+    return { embeds: [embed('admin', 'Polygons removed', [`**${format(cents)}** was returned to the Bank from <@${who}>.`, `Reason: ${reason}`, `Their balance: ${format(balance(ctx.db, wallet(g, who)))}`])] };
   }
 };
 
@@ -122,8 +122,8 @@ export const wipe: Command = {
     const s = sessions.create<WipeState>(ctx.db, { kind: 'wipe', guildId: g, channelId: ctx.channelId, userId: ctx.user.id, state: { scope, targetId: who }, ttlMs: 2 * 60_000, now: ctx.now });
     return {
       embeds: [embed('admin', 'Confirm erasure', [
-        who ? `Every record of <@${who}> in this server will be erased: balance, shares, jobs and history. Their Polygons return to the Reserve.`
-          : `Every record of all **${count}** players in this server will be erased. Their Polygons return to the Reserve.`,
+        who ? `Every record of <@${who}> in this server will be erased: balance, shares, jobs and history. Their Polygons return to the Bank.`
+          : `Every record of all **${count}** players in this server will be erased. Their Polygons return to the Bank.`,
         'A backup of the database is taken first. This cannot be undone from Discord.'
       ])],
       buttons: [[{ label: 'Erase', id: sessions.buttonId(s.id, 'yes'), style: 'danger' }, { label: 'Cancel', id: sessions.buttonId(s.id, 'no') }]],

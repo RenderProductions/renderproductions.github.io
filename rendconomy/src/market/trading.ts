@@ -2,6 +2,7 @@
 // its treasury, selling is paid out of it (and the Reserve covers whatever the treasury can't, which makes the
 // news). Both fill at the current price, and a trade never moves the price, so buying and selling straight back
 // can never make money.
+import { lendToCompany } from '../core/bank';
 import type { Db } from '../core/db';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
@@ -148,7 +149,12 @@ export function sell(db: Db, m: MarketData, input: TradeInput): TradeResult {
     const t = houseTreasury(db, q.id), fromCompany = Math.min(total, balance(db, t)), fromReserve = total - fromCompany;
     const note = { ticker: q.id, qty: input.qty, price: q.priceCents };
     if (fromCompany > 0) transfer(db, { from: t, to: w, cents: fromCompany, reason: 'stock.sell', guildId: input.guildId, actorId: input.userId, now, note });
-    if (fromReserve > 0) { transfer(db, { from: RESERVE, to: w, cents: fromReserve, reason: 'stock.sell', guildId: input.guildId, actorId: input.userId, now, note: { ...note, covered: true } }); markStrapped(db, q.id); }
+    if (fromReserve > 0) {
+      // the Bank of Render Vision covers it as a loan to the company
+      transfer(db, { from: RESERVE, to: w, cents: fromReserve, reason: 'stock.sell', guildId: input.guildId, actorId: input.userId, now, note: { ...note, covered: true } });
+      markStrapped(db, q.id);
+      lendToCompany(db, q.id, fromReserve, now);   // the market's news says so on the next tick
+    }
     setShares(db, m, input.guildId, input.userId, q.id, owned - input.qty);
     const sold = takeLots(db, input.guildId, input.userId, q.id, input.qty);
     emit('stock.sold', { guildId: input.guildId, userId: input.userId, ticker: q.id, qty: input.qty, priceCents: q.priceCents, costCents: sold.reduce((s, l) => s + l.qty * l.price_cents, 0), lots: sold });

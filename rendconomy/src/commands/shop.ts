@@ -1,6 +1,7 @@
 // Main Street: Marquez's shop (shelves filled by the delivery truck, prices that move, the daily deal, Black
 // Friday every Friday, his loyalty card and back room), Chuck Alfrey's Bait & Tackle, and player stores in Corner
 // Shops. The hub, every view and the r!shop words live here; the engines are in src/shop/.
+import { moodNow } from '../core/bank';
 import { itemE } from '../discord/icons';
 import { earnedTitles } from '../achievements/rewards';
 import { netCast, netPlaces } from './fishing';
@@ -150,6 +151,7 @@ function hubView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject {
       line ?? `*${ctx.rng.pick(['Marquez sweeps his front step. Down by the water, Chuck Alfrey is untangling line.', 'A delivery truck rattles past. Shop bells jingle up and down the street.', 'The street smells like coffee and lake water. Somebody\'s haggling at a Corner Shop.', 'Hand-lettered signs in every window. Main Street is open for business.'])}*`, '',
       `${emojiOr('marquez', '🏪')} **Marquez's Shop** · next delivery ${discordTime(nextDelivery(ctx.now))}`,
       ...dealLines(ctx, g).map((l) => `-# ${l}`),
+      ...((m) => (m.prices > 1 ? [`-# 🏦 Money's ${m.name === 'Crisis' ? 'scarce' : 'tight'} at the Bank of Render Vision, so his prices are up ${Math.round((m.prices - 1) * 100)}%.`] : []))(moodNow(ctx.db, ctx.now)),
       `⚓ **${CHUCK.name}'s Bait & Tackle**\n-# Rods, lures, a cooler, a boat`,
       `${emojiOr('stall', '🛒')} **Player stores** · ${owners.length ? `${owners.length} open` : 'none yet'}`,
       `-# ${owners.length ? owners.slice(0, 4).map((o) => nameOf(ctx.db, o)).join(' · ') + (owners.length > 4 ? ' …' : '') : `Own a Corner Shop? Open one with \`${P}shop stock\`.`}`,

@@ -40,7 +40,7 @@ export function siteLink(title: string): string | undefined {
     [/^Trade (offers|offer #|#)/i, '/play/#trades'],
     [/^Inbox$/i, '/play/#inbox'],
     [/^(Leaderboard|Showcase)\b/i, '/profile/'],
-    [/^The Polygon Reserve$/i, '/bot/']
+    [/^The Bank of Render Vision$/i, '/bot/']
   ];
   for (const [re, path] of rules) if (re.test(t)) return SITE + path;
   return undefined;

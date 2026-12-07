@@ -20,7 +20,7 @@ export const economy = {
   startingCash: polygons(500),
   /** r!daily, once per Eastern day. */
   dailyAmount: polygons(250),
-  /** The Polygon Reserve's full size. */
+  /** The Bank of Render Vision's full size. */
   reserveStart: polygons(25_000_000),
   /** Market prices after the reset (decided Nov 13). */
   startingPrices: { RRM: polygons(167), NACH: polygons(120), BNW: polygons(80), BSTG: polygons(75), BLU: polygons(47) }

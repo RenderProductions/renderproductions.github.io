@@ -70,7 +70,7 @@ function raidLines(r: Raid): string[] {
   return [
     '**TODD kicks the door in.**',
     r.lost.length ? `Confiscated: ${r.lost.join(', ')}.` : 'He doesn\'t find much, which only makes him angrier.',
-    r.fine > 0 ? `Fined **${format(r.fine)}** (to the Reserve).` : 'You had nothing to fine.',
+    r.fine > 0 ? `Fined **${format(r.fine)}** (to the Bank).` : 'You had nothing to fine.',
     `Your Heat drops to ${heatBar(UG.raidHeat)}.`
   ];
 }

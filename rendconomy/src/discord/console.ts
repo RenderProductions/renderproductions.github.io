@@ -182,7 +182,7 @@ async function run(d: ConsoleDeps, text: string): Promise<string | null> {
       if (!total || total <= 0) return 'Usage: rain <channel> <amount> [people]';
       const ch = await channelFrom(c, where);
       await startRain(ch, ch.guildId, total, people);
-      return `Rain started: ${format(total)} for ${people} people (paid from the Reserve, so it shrinks when the Reserve is low).`;
+      return `Rain started: ${format(total)} for ${people} people (new Polygons: the Bank keeps its slice).`;
     }
 
     case 'haunt': {

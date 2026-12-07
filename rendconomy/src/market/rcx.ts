@@ -2,6 +2,7 @@
 // five house companies. Its price is their average; buying puts a fifth of the money in each company's treasury,
 // selling takes a fifth back from each (the Reserve covers a treasury that's short, as with any house stock).
 // No dividends: it's the calm way to own the market.
+import { lendToCompany } from '../core/bank';
 import type { Db } from '../core/db';
 import { GameError } from '../core/errors';
 import { RESERVE, balance, transfer, wallet } from '../core/ledger';
@@ -61,7 +62,7 @@ export function sellRcx(db: Db, m: MarketData, g: string, u: string, units: numb
       if (part <= 0) return;
       const tr = houseTreasury(db, t), from = Math.min(part, balance(db, tr));
       if (from > 0) transfer(db, { from: tr, to: wallet(g, u), cents: from, reason: 'rcx.sell', guildId: g, actorId: u, now });
-      if (part - from > 0) { transfer(db, { from: RESERVE, to: wallet(g, u), cents: part - from, reason: 'rcx.sell', guildId: g, actorId: u, now, note: { covered: true } }); markStrapped(db, t); }
+      if (part - from > 0) { transfer(db, { from: RESERVE, to: wallet(g, u), cents: part - from, reason: 'rcx.sell', guildId: g, actorId: u, now, note: { covered: true } }); markStrapped(db, t); lendToCompany(db, t, part - from, now); }
     });
     const costPart = Math.round((mine.cost * units) / mine.units);
     db.run('UPDATE rcx SET units = units - ?, cost = cost - ? WHERE guild_id = ? AND user_id = ?', units, costPart, g, u);

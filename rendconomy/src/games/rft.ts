@@ -7,7 +7,7 @@ import { economy } from '../config';
 import { award, getProgress, setProgress } from '../achievements/achievements';
 import { BY_ID } from '../achievements/list';
 import type { Db } from '../core/db';
-import { payFromReserve } from '../core/economy';
+import { payFromReserve, siteCut } from '../core/economy';
 import { wallet } from '../core/ledger';
 import { format, polygons } from '../core/money';
 import fs from 'node:fs';
@@ -115,13 +115,13 @@ export function rftCashout(db: Db, guildId: string, userId: string, raw: string,
   const counted = Math.min(fresh, plausible);
   const thousands = Math.floor(counted / 1000);
   if (thousands < 1) return `That's more than your setup could have earned since your last cash-out. Keep playing and try again.`;
-  const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: thousands * RFT.perThousand, reason: 'rft', guildId, actorId: userId, now });
-  if (paid <= 0) return 'The Polygon Reserve is too low to pay out right now. Your earnings keep.';
-  const used = Math.ceil(paid / RFT.perThousand) * 1000;
+  const gross = thousands * RFT.perThousand, cut = siteCut(db, userId, gross, now);
+  const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: gross, reason: 'rft', guildId, actorId: userId, now, note: { slice: cut } }, { slice: cut });
+  const used = thousands * 1000;
   setProgress(db, userId, 'rft_credited', credited(db, userId) + used);
   setProgress(db, userId, 'rft_since', now);
   const left = fresh - used;
-  return `RendConomy paid ${format(paid)} into your wallet.${left >= 1000 ? ` ${fresh > plausible ? 'The rest is more than your setup could have earned in that time, so it waits: cash out again later.' : 'The Reserve couldn\'t cover all of it; the rest keeps.'}` : ''}`;
+  return `RendConomy paid ${format(paid)} into your wallet (${format(cut)} went to the Bank of Render Vision).${left >= 1000 && fresh > plausible ? ' The rest is more than your setup could have earned in that time, so it waits: cash out again later.' : ''}`;
 }
 
 /** The game says you earned one of its achievements. */

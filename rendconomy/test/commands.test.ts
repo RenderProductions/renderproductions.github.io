@@ -60,10 +60,10 @@ test('history shows where the money came from, privately', async () => {
   assert.match(text(r), /\n\+ ⬡500\.00  Starting balance +just now/);
 });
 
-test('reserve shows what the house has left', async () => {
+test('r!reserve (now r!bank) shows the Bank of Render Vision', async () => {
   const left = balance(db, RESERVE);
   assert.ok(left < polygons(25_000_000));
-  assert.match(text(await run('r!reserve')), /The Polygon Reserve/);
+  assert.match(text(await run('r!reserve')), /The Bank of Render Vision[\s\S]*in the vault[\s\S]*— W\./);
 });
 
 test('server-only commands are refused in DMs', async () => {

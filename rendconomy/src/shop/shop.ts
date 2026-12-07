@@ -5,7 +5,9 @@ import { perkOf } from '../work/career';
 import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { award } from '../achievements/achievements';
-import { RESERVE, balance, transfer, wallet, ensureAccount } from '../core/ledger';
+import { RESERVE, balance, transfer, wallet, ensureAccount, storeAccount } from '../core/ledger';
+import { BANK } from '../core/economy';
+import { moodNow } from '../core/bank';
 import { cityAccount, shopTax } from '../city/state';
 import { format, polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
@@ -96,6 +98,8 @@ export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number;
   perk?: Cents;
   /** Loose Ends: today's haggle with Marquez (positive off, negative over). */
   haggle?: number;
+  /** The Bank of Render Vision's mood on his prices (1.1 = 10% up). */
+  bank?: number;
 }
 /** The mayor's price relief on this item today (December 2nd, 2026 Patch), as a share off; the city pays the rest. */
 function reliefOff(db: Db, g: string, id: string, now: number): number {
@@ -104,7 +108,10 @@ function reliefOff(db: Db, g: string, id: string, now: number): number {
 /** What one costs this player right now: the list price, moved by demand, then the best sale, then their
  *  loyalty discount. Collectibles, the Mystery box and the Title are never discounted. */
 export function quote(db: Db, g: string, id: string, userId: string | null, now = Date.now()): Quote {
-  const q = baseQuote(db, g, id, userId, now);
+  let q = baseQuote(db, g, id, userId, now);
+  // the Bank of Render Vision's mood: Marquez banks there, and raises his prices when money is tight
+  const m = regular(ITEMS[id]) ? moodNow(db, now).prices : 1;
+  if (m !== 1) q = { ...q, each: Math.max(1, Math.round(q.each * m)), bank: m };
   const h = userId ? haggled(db, g, userId, id, now) : 0;
   return h ? { ...q, each: Math.max(1, Math.round(q.each * (1 - h))), haggle: h } : q;
 }
@@ -146,9 +153,11 @@ export function sellBack(db: Db, guildId: string, userId: string, id: string, qt
     const receipt = charges(db, guildId, userId, 'receipt') > 0;
     const each = receipt ? Math.floor(priceOf(db, guildId, id) * RECEIPT.share) : sellBackPrice(db, guildId, id), paid = each * qty;
     if (receipt) useEffect(db, guildId, userId, 'receipt');
-    if (balance(db, RESERVE) < paid) throw new GameError('reserve.empty', 'The Reserve is too low for Marquez to buy anything back right now.');
+    // Marquez buys back out of his own pocket; when he's short, the Bank of Render Vision covers it
+    const till = balance(db, storeAccount(guildId)) >= paid ? storeAccount(guildId) : RESERVE;
+    if (balance(db, till) < paid) throw new GameError('reserve.empty', 'Marquez can\'t buy anything back right now. Try again later.');
     takeItem(db, guildId, userId, id, qty);
-    if (paid > 0) transfer(db, { from: RESERVE, to: wallet(guildId, userId), cents: paid, reason: 'shop.sellback', guildId, actorId: userId, now, note: { item: id, qty } });
+    if (paid > 0) transfer(db, { from: till, to: wallet(guildId, userId), cents: paid, reason: 'shop.sellback', guildId, actorId: userId, now, note: { item: id, qty } });
     db.run('UPDATE shop_stock SET stock = MIN(stock + ?, ?) WHERE guild_id = ? AND item = ?', qty, it.stock, guildId, id);
     return { item: it, qty, paid, cash: balance(db, wallet(guildId, userId)) };
   });
@@ -217,6 +226,9 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
     if (coupon) useEffect(db, guildId, userId, 'coupon');
     transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty, ...(coupon ? { coupon } : {}) } });
     if (q.relief) transfer(db, { from: cityAccount(guildId), to: RESERVE, cents: q.relief * qty, reason: 'city.relief', guildId, actorId: userId, now, note: { item: id, qty } });
+    // Marquez keeps his share of the sale; the rest stays with the Bank of Render Vision
+    const keep = Math.floor((cost + (q.relief ?? 0) * qty) * BANK.marquez);
+    if (keep > 0) { ensureAccount(db, storeAccount(guildId), 'store', guildId, null, now); transfer(db, { from: RESERVE, to: storeAccount(guildId), cents: keep, reason: 'shop.marquez', guildId, actorId: userId, now, note: { item: id, qty } }); }
     if (tax > 0) { ensureAccount(db, cityAccount(guildId), 'city', guildId, null, now); transfer(db, { from: w, to: cityAccount(guildId), cents: tax, reason: 'city.tax.shop', guildId, actorId: userId, now, note: { item: id } }); }
     const fromShelf = Math.min(left, qty), fromBack = qty - fromShelf;
     db.run('UPDATE shop_stock SET stock = stock - ?, back = back - ?, sold = sold + ? WHERE guild_id = ? AND item = ?', fromShelf, fromBack, qty, guildId, id);

@@ -34,7 +34,7 @@ function lobbyView(ctx: Ctx, s: sessions.Session<Lobby>, line = '', done = false
 }
 
 export const heist: Command = {
-  name: 'heist', aliases: ['heists', 'rob'], description: 'Plan a heist: vault, stash, or the Reserve (crew of 3 to 5)', system: 'casino', guildOnly: true,
+  name: 'heist', aliases: ['heists', 'rob'], description: 'Plan a heist: vault, stash, or the Bank (crew of 3 to 5)', system: 'casino', guildOnly: true,
   options: [{ name: 'target', type: 'string', description: 'vault, stash, reserve, or train (leave out for recent heists)' }, { name: 'role', type: 'string', description: 'Your role: hacker, driver, lookout, muscle (default hacker)' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
@@ -54,7 +54,7 @@ export const heist: Command = {
     if (wait) throw new GameError('heist.server', `The server is still hot from the last heist. Next one ${discordTime(wait)}.`);
     const cd = playerCooldown(ctx.db, guildId, ctx.user.id, ctx.now);
     if (cd) throw new GameError('heist.cooldown', `You are laying low until ${discordTime(cd)}.`);
-    if (t === 'reserve' && balance(ctx.db, RESERVE) < economy.reserveStart * TARGETS.reserve.minLevel) throw new GameError('heist.reserve', 'The Reserve is too low to be worth robbing.');
+    if (t === 'reserve' && balance(ctx.db, RESERVE) < economy.reserveStart * TARGETS.reserve.minLevel) throw new GameError('heist.reserve', 'The Bank is too low to be worth robbing.');
     if (ctx.db.get("SELECT 1 FROM sessions WHERE kind = 'heist' AND channel_id = ? AND expires_at > ?", ctx.channelId, ctx.now)) throw new GameError('heist.live', 'A heist is already being planned here.');
     const s = sessions.create<Lobby>(ctx.db, { kind: 'heist', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: { target: t, members: [{ id: ctx.user.id, name: ctx.user.name, role }] }, ttlMs: HEIST.lobbyMs, now: ctx.now });
     return { ...lobbyView(ctx, s), session: s.id };

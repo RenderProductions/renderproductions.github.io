@@ -1,4 +1,4 @@
-// Heists: a crew of 3 to 5 robs a company vault, TODD's stash, or the Polygon Reserve. Someone plans it in
+// Heists: a crew of 3 to 5 robs a company vault, TODD's stash, or the Bank of Render Vision. Someone plans it in
 // a channel; others join with a role (buttons). When the leader starts it, everyone pays a stake into the
 // Reserve, then it plays out. Roles change the odds:
 //   💻 Hacker  better odds, and the Reserve can't be cracked without one
@@ -6,7 +6,7 @@
 //   👀 Lookout better odds
 //   💪 Muscle  a bit better odds, and a bigger haul
 // Success: the haul is split evenly. Failure: stakes are lost, and if TODD catches the crew, a fine too.
-// Hauls come out of the Polygon Reserve, so robbing it really does hurt everyone.
+// Hauls come out of the Bank of Render Vision, so robbing it really does hurt everyone.
 import { petBuff } from '../social/pets';
 import { addMoment, compact } from '../core/moments';
 import { CREW, crewJob, sharedCrew } from '../social/crews';
@@ -33,7 +33,7 @@ export type Role = keyof typeof ROLES;
 export const TARGETS = {
   vault: { label: 'a company vault', emoji: '🏦', odds: 0.45, stake: polygons(250), haul: [polygons(3000), polygons(6000)], needs: null, minLevel: 0 },
   stash: { label: "TODD's stash", emoji: '🖥️', odds: 0.40, stake: polygons(400), haul: [polygons(4000), polygons(9000)], needs: null, minLevel: 0 },
-  reserve: { label: 'the Polygon Reserve', emoji: '🔶', odds: 0.25, stake: polygons(750), haul: [polygons(15_000), polygons(30_000)], needs: 'hacker', minLevel: 0.3 },
+  reserve: { label: 'the Bank of Render Vision', emoji: '🔶', odds: 0.25, stake: polygons(750), haul: [polygons(15_000), polygons(30_000)], needs: 'hacker', minLevel: 0.3 },
   // Oh My God, 2 in 1!: a freight train on the rails (takes up to half of what it carries)
   train: { label: 'a freight train', emoji: '🚂', odds: 0.5, stake: polygons(300), haul: [polygons(2000), polygons(8000)], needs: null, minLevel: 0 }
 } as const;

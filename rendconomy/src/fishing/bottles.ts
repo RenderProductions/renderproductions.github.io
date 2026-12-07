@@ -8,7 +8,7 @@ export const BOTTLES: string[] = [
   "I don't like the shopkeep's glare.",
   'The contraband man reeks of sewage.',
   // more in the same spirit (Claude's; keep, change or delete)
-  'The Reserve is not as full as they say.',
+  'The Bank is not as full as they say.',
   'Ask TODD where the Polygons go at night.',
   'I saw the White Whale once. It looked at me like it knew my name.',
   'The red robe was dry. He came up out of the water and the robe was dry.',
