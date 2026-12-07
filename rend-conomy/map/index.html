@@ -47,6 +47,8 @@
   .city.ug-open .tile:not(.ug) img { filter: brightness(.5) drop-shadow(0 0 4px rgba(255, 210, 120, .4)); }
   .tile.ug { border-color: #c4202880; box-shadow: inset 0 0 18px rgba(196, 32, 40, .35); }
   .tile .glaz { position: absolute; right: 2px; top: 2px; width: 34%; height: 34%; image-rendering: pixelated; filter: drop-shadow(0 0 6px rgba(196, 32, 40, .9)); animation: glaz 3s ease-in-out infinite; z-index: 2; }
+  /* he glows whatever the hour: the night tint and the Underground dimming never reach him */
+  .city .tile img.glaz { filter: brightness(1.25) drop-shadow(0 0 6px rgba(255, 60, 70, .95)) drop-shadow(0 0 2px #fff3) !important; }
   @keyframes glaz { 50% { opacity: .55; transform: translateY(-1px); } }
   .ugnote[hidden] { display: none; }
   .ugnote { display: flex; align-items: center; gap: .5rem; margin: 0 0 .8rem; color: #ff8a8f; font-size: 14px; }
