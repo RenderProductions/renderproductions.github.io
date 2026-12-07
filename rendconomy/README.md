@@ -59,7 +59,7 @@ Everything from the old bot is ported (run `/help` for the list, with aliases). 
 - **Market:** market, chart, compare, buy, sell, portfolio, dividends, order, broker, short, cover, event
 - **Player companies:** found, company, exchange, invest, upgrade, ipo, salary, takeover, merge
 - **Rend-Sino:** slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, bus, derby, lottery, heist, gambling, odds
-- **Moderators and owner:** give, take, freeze, unfreeze, wipe, importachievements, cleartitle, crash, boost, dropin, review, approve, reject
+- **Moderators and owner:** give, take, freeze, unfreeze, wipe, cleartitle, crash, boost, dropin, review, approve, reject
 
 Not ported on purpose: `backpay` (the reset's fresh-start payout replaces it).
 
