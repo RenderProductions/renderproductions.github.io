@@ -473,3 +473,7 @@ body.no-flow #svg-layer .wire-flow{display:none}
 .pt{display:inline-block;font-size:10px;padding:0 6px;border:1px solid;border-radius:3px}
 .pt.bandwidth{color:#4da3ff}.pt.upload{color:#c49bff}.pt.file{color:#ffd84d}.pt.upload_queue{color:#ff9e5e}.pt.sold{color:#3dd68c}
 body.menu-open #tip,body.menu-open #toast{visibility:hidden}
+/* the dots sit on the module's edges, so wires leave and land right on them (inputs left, outputs right) */
+.node .port:not(.out){margin-left:-18px}
+.node .port.out{margin-right:-17px}
+.node .port-label{padding:0 6px}

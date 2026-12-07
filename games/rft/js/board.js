@@ -222,17 +222,21 @@ function getEffectiveInputs(n,def){
 }
 function getEffectiveOutputs(n,def){return def.outputs||[];}
 
+// Where a wire meets a port: the middle of the port's own dot, measured on the page and turned back into board
+// coordinates (so wires leave and land exactly on the dots, whatever the module's layout).
 function getPortPos(nodeId,portType,portIdx){
   const n=G.nodes[nodeId];
   const el=document.getElementById('node_'+nodeId);
   if(!el||!n)return{x:0,y:0};
+  const dot=document.getElementById('port_'+nodeId+'_'+portType+'_'+portIdx);
+  if(dot){
+    const nr=el.getBoundingClientRect(),pr=dot.getBoundingClientRect();
+    return{x:n.x+(pr.left+pr.width/2-nr.left)/vp.zoom,y:n.y+(pr.top+pr.height/2-nr.top)/vp.zoom};
+  }
   const def=MODULE_DEFS.find(d=>d.id===n.defId);
-  const w=el.offsetWidth,h=el.offsetHeight;
   const ports=portType==='in'?getEffectiveInputs(n,def):getEffectiveOutputs(n,def);
-  const count=ports.length;
-  const spacing=h/(count+1);
-  if(portType==='in')return{x:n.x,y:n.y+spacing*(portIdx+1)};
-  else return{x:n.x+w,y:n.y+spacing*(portIdx+1)};
+  const spacing=el.offsetHeight/(ports.length+1);
+  return portType==='in'?{x:n.x,y:n.y+spacing*(portIdx+1)}:{x:n.x+el.offsetWidth,y:n.y+spacing*(portIdx+1)};
 }
 
 function renderAllWires(){
