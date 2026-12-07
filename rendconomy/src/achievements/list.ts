@@ -215,7 +215,7 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['house_party', 'House Party', 'Win a hand at a blackjack table with 3 or more players', 'casino', 'rare'],
   ['fun_again', 'Fun Again', 'Play every Rend-Sino game in one day', 'casino', 'rare'],
   ['silver_tongue', 'Silver Tongue', 'Haggle Marquez down by almost 20%', 'shop', 'rare'],
-  ['five_finger_discount', 'Five-Finger Discount', 'Get away with shoplifting', 'underground', 'common'],
+  ['five_finger_discount', '100% Off Coupon', 'Get away with shoplifting', 'underground', 'common'],
   ['sticky_fingers', 'Sticky Fingers', 'Get caught shoplifting', 'underground', 'common', true],
   ['on_the_map', 'On the Map', 'Be in a crew when it claims a district', 'heists', 'rare'],
   ['turf_war', 'Turf War', 'Win a turf war with your crew', 'heists', 'epic'],
