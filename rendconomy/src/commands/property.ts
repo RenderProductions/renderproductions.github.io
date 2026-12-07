@@ -711,6 +711,7 @@ export const property: Command = {
         if (balance(ctx.db, wallet) < cents) throw new GameError('funds.short', `You have ${format(balance(ctx.db, wallet))}.`);
         const d = donate(ctx.db, guildId, ctx.user.id, cents, ctx.now);
         const lines = [`${emojiOr('brick', '🧱')} You put **${format(d.cents)}** toward **${c.l.name}**.`];
+        if (d.milestone && !d.finished) lines.push('', `🎉 **${c.l.name} is ${d.milestone}% funded!** Everyone here already gets ${d.milestone}% of its perk while it's built.`);
         if (d.finished) lines.push('', `${emojiOr(`landmark_${d.finished.id}`, d.finished.emoji)} **${d.finished.name} is finished!** 🎉 Everyone here gets: ${d.finished.perk}.`);
         return landmarkView(ctx, guildId, [...news, ...lines]);
       }

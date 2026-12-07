@@ -43,6 +43,11 @@
   .skyline div { background: var(--panel); border: 1px solid var(--line); padding: .55rem .75rem; display: flex; gap: .6rem; align-items: center; font-size: 14px; }
   .skyline img { width: 40px; height: 40px; image-rendering: pixelated; }
   .skyline .off { opacity: .45; filter: grayscale(1); }
+  .plaque { border: 1px solid var(--line); background: var(--panel); padding: .6rem .8rem; margin: 0 0 1rem; font-size: 13px; display: grid; gap: .3rem; }
+  .plaque b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  .districts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 1rem 0 0; }
+  .districts div { border: 1px solid var(--line); background: var(--panel); padding: .55rem .75rem; font-size: 13px; }
+  .districts .war { border-color: var(--accent, #e5484d); }
   .fund { height: 8px; background: var(--bg); border: 1px solid var(--line); width: 160px; margin-top: .3rem; } .fund i { display: block; height: 100%; background: #ffd166; }
   .owners { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: .6rem; }
   .owners div { background: var(--panel); border: 1px solid var(--line); padding: .55rem .7rem; font-size: 14px; display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
@@ -90,6 +95,8 @@
   <div id="skyline" class="skyline"></div>
   <div id="city" class="city" aria-label="The city map"></div>
   <div id="tip" class="tip">Point at a tile to see what's there.</div>
+  <div id="plaque" class="plaque" hidden></div>
+  <div id="districts" class="districts"></div>
   <div id="maptip" hidden aria-hidden="true"></div>
 
   <section style="margin-top: 2.5rem;" aria-labelledby="hall-title">
@@ -193,6 +200,13 @@
       var done = built.indexOf(L[0]) >= 0, now = cur && cur.id === L[0];
       var sub = done ? 'Built · ' + L[3] : now ? money(cur.funded) + ' of ' + money(cur.cost) + '<div class="fund"><i style="width:' + Math.min(100, cur.funded / cur.cost * 100) + '%"></i></div>' : 'Locked';
       return '<div class="' + (done || now ? '' : 'off') + '">' + img('landmark_' + L[0], L[2]) + '<span><b>' + L[1] + '</b><br><span class="rv-dim" style="font-size:12px">' + sub + '</span></span></div>';
+    }).join('');
+    var pl = (city.plaque || []).filter(function (p) { return p.donors.length; });
+    $('plaque').hidden = !pl.length;
+    $('plaque').innerHTML = pl.map(function (p) { return '<span><b>' + RV.esc(p.emoji + ' ' + p.name) + (p.done ? '' : ' (funding)') + '</b> · ' + p.donors.map(function (d) { return RV.esc(d.name) + ' ' + money(d.cents); }).join(' · ') + '</span>'; }).join('');
+    $('districts').innerHTML = (city.turf || []).map(function (d) {
+      return '<div class="' + (d.war ? 'war' : '') + '"><b>' + RV.esc(d.name) + '</b><br><span class="rv-dim">' + (d.crew ? 'Turf of ' + RV.esc(d.crew) : 'Nobody\'s turf') + '</span>' +
+        (d.war ? '<br>🗡️ ' + RV.esc(d.war.attacker || '?') + ' ' + d.war.a + ' – ' + d.war.d + ' ' + RV.esc(d.war.defender || '?') : '') + '</div>';
     }).join('');
     $('trains').textContent = city.trains ? '🚂 ' + city.trains + ' freight ' + (city.trains === 1 ? 'train' : 'trains') + ' on the rails' : '';
     var html = '<span></span>';

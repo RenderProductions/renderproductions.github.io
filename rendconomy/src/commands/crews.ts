@@ -5,7 +5,24 @@ import * as sessions from '../core/sessions';
 import { embed } from '../discord/style';
 import { CREW, createCrew, crewBank, crewOf, deposit, invite, invitesOf, join, kick, leave, membersOf, topCrews, withdraw } from '../social/crews';
 import { me } from './shared';
+import { DISTRICTS, TURF, claim, declareWar, parseDistrict, turfOf, warsOf, type District } from '../social/turf';
+import { discordTime } from '../core/time';
 import type { Command, Ctx, ReplyObject, SessionReply } from './types';
+
+/** Promises Fulfilled!: the four districts, who holds them, and the wars. */
+function turfView(ctx: Ctx, g: string): ReplyObject {
+  const P = ctx.config.prefix, held = turfOf(ctx.db, g), wars = warsOf(ctx.db, g);
+  const crewName = (id: number) => ctx.db.get<{ name: string }>('SELECT name FROM crews WHERE id = ?', id)?.name ?? 'a crew';
+  return { embeds: [embed('social', '🗺️ Turf', [
+    ...(Object.keys(DISTRICTS) as District[]).map((d) => {
+      const t = held.find((x) => x.district === d), w = wars.find((x) => x.district === d);
+      return `**${DISTRICTS[d].name}** · ${t ? `held by **${crewName(t.crew_id)}**` : 'nobody\'s'}${w ? ` · 🗡️ war: ${crewName(w.attacker)} ${w.a_pts} – ${w.d_pts} ${crewName(w.defender)}, ends ${discordTime(w.ends_at, 'R')}` : ''}`;
+    }),
+    '',
+    `The map is four districts: Old Town (A–D, 1–4), The Docks (E–H, 1–4), Midtown (A–D, 5–8) and The Yards (E–H, 5–8). Holding one pays your crew bank ${format(TURF.perBuilding)} a day for every finished building in it (up to ${format(TURF.maxDay)}).`,
+    `-# Leaders: \`${P}crew claim <district>\` (${format(TURF.claim)} from the crew bank) or \`${P}crew war <district>\` (${format(TURF.war)}): 48 hours where every clean heist by your whole crew scores a point. Outscore the holders to take it.`
+  ])] };
+}
 
 const target = (raw: string): string | null => /^<@!?(\d{5,22})>$|^(\d{5,22})$/.exec(raw.trim())?.slice(1).find(Boolean) ?? null;
 
@@ -32,6 +49,7 @@ function view(ctx: Ctx, g: string, line?: string): ReplyObject {
       { label: 'Deposit…', id: sessions.buttonId(s.id, 'dep'), style: 'success' },
       ...(lead ? [{ label: 'Pay out…', id: sessions.buttonId(s.id, 'wd'), style: 'secondary' as const }] : []),
       { label: 'Top crews', id: sessions.buttonId(s.id, 'top'), style: 'secondary' },
+      { label: 'Turf', emoji: '🗺️', id: sessions.buttonId(s.id, 'turf'), style: 'secondary' },
       { label: members.length === 1 ? 'Close the crew' : 'Leave', id: sessions.buttonId(s.id, 'leave'), style: 'danger' }]] };
 }
 
@@ -42,6 +60,7 @@ export function onCrewButton(ctx: Ctx, s: sessions.Session<Record<string, never>
   if (k === 'new') return { modal: { id: sessions.buttonId(s.id, 'newsave'), title: 'Start a crew', fields: [{ id: 'name', label: `Crew name (costs ${format(CREW.cost)})`, placeholder: 'The Nacho Bandits', min: CREW.nameMin, max: CREW.nameMax }] } };
   if (k === 'dep') return { modal: { id: sessions.buttonId(s.id, 'depsave'), title: 'Deposit in the crew bank', fields: [{ id: 'amount', label: 'How much?', placeholder: '500', max: 12 }] } };
   if (k === 'wd') return { modal: { id: sessions.buttonId(s.id, 'wdsave'), title: 'Pay out from the crew bank', fields: [{ id: 'amount', label: 'How much?', placeholder: '500', max: 12 }, { id: 'to', label: 'To (a member\'s ID, or blank for you)', required: false, max: 25 }] } };
+  if (k === 'turf') return { followUp: { ...turfView(ctx, g), ephemeral: true } };
   if (k === 'top') {
     const top = topCrews(ctx.db, g);
     return { followUp: { ephemeral: true, embeds: [embed('social', '🦹 Top crews', top.length ? top.map((c, i) => `\`${i + 1}.\` **${c.name}** · ${c.won} clean jobs · ${format(c.bank)} in the bank · ${c.size} members`) : ['No crews yet.'])] } };
@@ -61,13 +80,21 @@ export function onCrewButton(ctx: Ctx, s: sessions.Session<Record<string, never>
 
 export const crew: Command = {
   name: 'crew', aliases: ['crews', 'gang'], description: 'Your heist crew: members, the crew bank, invites (crews pulling a heist together get better odds)', system: 'casino', guildOnly: true,
-  options: [{ name: 'action', type: 'string', description: 'Blank, or: invite @player, kick @player, top' }],
+  options: [{ name: 'action', type: 'string', description: 'Blank, or: invite @player, kick @player, top, turf, claim <district>, war <district>' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     const [verb, rest = ''] = String(args.action ?? '').trim().split(/\s+(.*)/s) as [string, string?];
     const who = target(rest);
     if (/^invite$/i.test(verb) && who) { const c = invite(ctx.db, guildId, ctx.user.id, who, ctx.now); return view(ctx, guildId, `✉️ <@${who}> is invited to ${c.name}.`); }
     if (/^kick$/i.test(verb) && who) { const c = kick(ctx.db, guildId, ctx.user.id, who); return view(ctx, guildId, `<@${who}> is out of ${c.name}.`); }
+    if (/^(turf|districts?)$/i.test(verb)) return turfView(ctx, guildId);
+    if (/^(claim|war|attack)$/i.test(verb)) {
+      const d = parseDistrict(rest);
+      if (!d) throw new GameError('turf.which', 'Which district? Old Town, The Docks, Midtown or The Yards.');
+      if (/^claim$/i.test(verb)) { const c = ctx.db.tx(() => claim(ctx.db, guildId, ctx.user.id, d, ctx.now)); return view(ctx, guildId, `🗺️ **${DISTRICTS[d].name}** is ${c.name}'s turf now.`); }
+      const w = ctx.db.tx(() => declareWar(ctx.db, guildId, ctx.user.id, d, ctx.now));
+      return view(ctx, guildId, `🗡️ **Turf war over ${DISTRICTS[d].name}!** It ends ${discordTime(w.ends_at, 'R')}. Every clean heist your whole crew pulls together scores a point.`);
+    }
     if ((verb === 'invite' || verb === 'kick') && !who) throw new GameError('crew.who', `Name a player: \`${ctx.config.prefix}crew ${verb} @player\`.`);
     return view(ctx, guildId);
   }

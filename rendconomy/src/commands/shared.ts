@@ -156,6 +156,9 @@ export const REASONS: Record<string, string> = {
   // added in the December 2026 sweep (every reason the code uses has a label: test/reasons.test.ts)
   'estate.wages': 'Factory wages',
   'shoplift.fine': 'Shoplifting fine',
+  'turf.claim': 'Turf claimed',
+  'turf.war': 'Turf war declared',
+  'turf.pay': 'Turf pay',
   'estate.hire': 'Factory workers hired',
   'birthday.cake': 'Birthday cake reward',
   'birthday.daily': 'Birthday bonus',

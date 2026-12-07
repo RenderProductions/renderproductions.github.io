@@ -5,7 +5,7 @@ import { bigNumber } from '../discord/icons';
 import type { APIEmbed } from 'discord.js';
 import { award, awardHere } from '../achievements/achievements';
 import { CASINO, NAMES, ODDS, VIP, cardBack, checkBet, recordPlay, cardText, deck, freeSpinsLeft, happyHour, jackpotOf, mult, settle, takeBet, useFreeSpin, vipOf, winJackpot, type Card, type Game } from '../casino/core';
-import { isBuilt } from '../estate/landmarks';
+import { rocketCap } from '../estate/landmarks';
 import { player } from '../core/economy';
 import { economy } from '../config';
 import { discordTime } from '../core/time';
@@ -562,7 +562,7 @@ export const rocket: Command = {
       const bet = takeBet(ctx, guildId, 'rocket', args.bet);
       const fuel = useEffect(ctx.db, guildId, ctx.user.id, 'fuel');
       // Build It and They Will Come: a server with the Rocket landmark flies to 100x
-      const s = startGame<RK>(ctx, 'rocket', { bet, t0: ctx.now + 1000, crashAt: crashPoint(ctx.rng.next(), fuel, isBuilt(ctx.db, guildId, 'rocket') ? 100 : ROCKET.cap) });
+      const s = startGame<RK>(ctx, 'rocket', { bet, t0: ctx.now + 1000, crashAt: crashPoint(ctx.rng.next(), fuel, rocketCap(ctx.db, guildId, ROCKET.cap)) });
       const db = ctx.db;
       return {
         ...rkView(s, ctx.now), session: s.id,

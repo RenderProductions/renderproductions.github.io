@@ -1,7 +1,8 @@
 // Things the bot does on its own while connected: shift reminder DMs, the Trading Floor relay, the
 // little web API for the site, and a status that reacts to the market.
 import { museumSnapshot } from '../museum/museum';
-import { citySnapshot } from '../site/city';
+import { citySnapshot, plaqueOf } from '../site/city';
+import { DISTRICTS, turfOf, warsOf, type District } from '../social/turf';
 import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
@@ -290,7 +291,7 @@ function undergroundSnapshot(db: Db): Record<string, { open: boolean; lot?: numb
   return out;
 }
 /** Each server's city for the site (/rend-conomy/map/): the 8×8 grid, who built what, landmarks and trains. */
-function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<string, unknown>[]; landmarks: { built: string[]; current: { id: string; name: string; funded: number; cost: number } | null }; trains: number }> {
+function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<string, unknown>[]; landmarks: { built: string[]; current: { id: string; name: string; funded: number; cost: number } | null }; trains: number; turf: unknown[]; plaque: unknown[] }> {
   const out: ReturnType<typeof estatesSnapshot> = {};
   const now = Date.now();
   for (const g of mapGuilds(db)) {
@@ -305,7 +306,14 @@ function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<s
         bid: l.bid_cents / 100, until: l.status === 'auction' ? l.auction_until : l.bid_until, crew: crewOf(db, l)
       })),
       landmarks: { built: finishedLandmarks(db, g).map((l) => l.id), current: c ? { id: c.l.id, name: c.l.name, funded: c.funded / 100, cost: c.l.cost / 100 } : null },
-      trains: trainsOf(db, g, now).length
+      trains: trainsOf(db, g, now).length,
+      // Promises Fulfilled!: crews' turf and the wars over it, and each landmark's top donors (the plaque)
+      turf: (Object.keys(DISTRICTS) as District[]).map((d) => {
+        const t = turfOf(db, g).find((x) => x.district === d), w = warsOf(db, g).find((x) => x.district === d);
+        const nm = (id: number) => db.get<{ name: string }>('SELECT name FROM crews WHERE id = ?', id)?.name ?? null;
+        return { id: d, name: DISTRICTS[d].name, crew: t ? nm(t.crew_id) : null, war: w ? { attacker: nm(w.attacker), defender: nm(w.defender), a: w.a_pts, d: w.d_pts, ends: w.ends_at } : null };
+      }),
+      plaque: plaqueOf(db, g)
     };
   }
   return out;

@@ -186,7 +186,7 @@
    "options": [
     {
      "name": "action",
-     "description": "Blank, or: invite @player, kick @player, top",
+     "description": "Blank, or: invite @player, kick @player, top, turf, claim <district>, war <district>",
      "required": false
     }
    ]
@@ -4408,6 +4408,22 @@
    "secret": true
   },
   {
+   "id": "on_the_map",
+   "name": "On the Map",
+   "desc": "Be in a crew when it claims a district",
+   "category": "Heists & Schemes",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
+   "id": "turf_war",
+   "name": "Turf War",
+   "desc": "Win a turf war with your crew",
+   "category": "Heists & Schemes",
+   "rarity": "epic",
+   "secret": false
+  },
+  {
    "id": "poker_face",
    "name": "Poker Face",
    "desc": "Make everyone fold to your bet on the river",
@@ -4480,22 +4496,6 @@
    "secret": false
   },
   {
-   "id": "secret-175",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-176",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
    "id": "secret-177",
    "name": "???",
    "desc": "A secret. Keep playing.",
@@ -4508,7 +4508,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4516,7 +4516,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4524,7 +4524,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4532,7 +4532,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4545,6 +4545,22 @@
   },
   {
    "id": "secret-183",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-184",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-185",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4592,7 +4608,7 @@
    "secret": false
   },
   {
-   "id": "secret-189",
+   "id": "secret-191",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",

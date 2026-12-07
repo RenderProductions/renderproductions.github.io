@@ -15,7 +15,10 @@ import { DAY, HOUR } from '../src/core/time';
 import { execute } from '../src/discord/router';
 import { crewOf, lotsOf, newLot, saveLot } from '../src/estate/estate';
 import { settleServer } from '../src/commands/property';
-import { citySnapshot } from '../src/site/city';
+import { citySnapshot, plaqueOf } from '../src/site/city';
+import { createCrew, crewJob } from '../src/social/crews';
+import { TURF, claim, declareWar, districtOf, parseDistrict, settleTurf, turfOf } from '../src/social/turf';
+import { STATUE_RENT, donate, rocketCap, stadiumChat, statueRent } from '../src/estate/landmarks';
 import { count, addItem } from '../src/shop/inventory';
 import { HAGGLE, haggled } from '../src/shop/haggle';
 import { quote, restock } from '../src/shop/shop';
@@ -103,4 +106,39 @@ test('Main Street: haggling once a day, shoplifting (caught or not), the Coupon,
     assert.equal(balance(s.db, wallet(G, B)) - w1, Math.floor(polygons(250) * 0.6));
     assert.ok(audit(s.db).ok);
   } finally { STREET_TUNING.prices = true; }
+});
+
+test('turf: claim a district, war over it, the attackers take it; daily pay', async () => {
+  const s = setup(); const db = s.db, now = s.now();
+  await s.fund(A); await s.fund(B);
+  const a = createCrew(db, G, A, 'Alphas', now), b = createCrew(db, G, B, 'Betas', now);
+  for (const c of [a, b]) transfer(db, { from: RESERVE, to: `crew:${c.id}`, cents: polygons(20_000), reason: 'mod.give' });
+  assert.equal(districtOf(1), 'oldtown'); assert.equal(districtOf(64), 'yards'); assert.equal(districtOf(5), 'docks'); assert.equal(districtOf(33), 'midtown');
+  assert.equal(parseDistrict('the docks'), 'docks'); assert.equal(parseDistrict('Old Town'), 'oldtown');
+  claim(db, G, A, 'docks', now);
+  assert.throws(() => claim(db, G, B, 'docks', now), /already/);
+  assert.throws(() => declareWar(db, G, A, 'docks', now), /already yours/);
+  const w = declareWar(db, G, B, 'docks', now);
+  crewJob(db, G, b, true, 0, now + 1000); crewJob(db, G, b, true, 0, now + 2000); crewJob(db, G, a, true, 0, now + 3000);
+  settleTurf(db, w.ends_at + 1);
+  assert.equal(turfOf(db, G).find((t) => t.district === 'docks')!.crew_id, b.id);
+  assert.throws(() => declareWar(db, G, A, 'docks', w.ends_at + 2), /just had a war/);
+  saveLot(db, newLot(G, 5, 'shack', B, now - 3 * DAY, polygons(1_000)));
+  const before = balance(db, `crew:${b.id}`);
+  settleTurf(db, w.ends_at + 2 * DAY);
+  assert.equal(balance(db, `crew:${b.id}`) - before, TURF.perBuilding);
+  const r = await s.run('crew', { action: 'turf' });
+  assert.match(JSON.stringify(r), /The Docks/);
+});
+
+test('landmarks: perks scale with funding a quarter at a time; the donor plaque', async () => {
+  const s = setup(); const db = s.db;
+  assert.equal(statueRent(db, G), 0);
+  await s.fund(A, 200_000);
+  const d = donate(db, G, A, polygons(130_000), s.now());
+  assert.equal(d.milestone, 50);
+  assert.equal(statueRent(db, G), STATUE_RENT * 0.5);
+  assert.equal(stadiumChat(db, G), 1);
+  assert.equal(rocketCap(db, G, 50), 50);
+  assert.equal(plaqueOf(db, G)[0]!.donors[0]!.cents, polygons(130_000));
 });

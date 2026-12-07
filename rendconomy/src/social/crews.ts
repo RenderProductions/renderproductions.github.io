@@ -1,6 +1,7 @@
 // Crews (An Update Sized Update, December 2026): heist crews that last. A crew has a name, a leader, up to
 // 8 members and a shared crew bank. Pull a heist with everyone from the same crew and the odds go up, and a
 // clean job puts a bonus in the crew bank. Crews are per server, like balances.
+import { dropTurf, warPoint } from './turf';
 import type { Db } from '../core/db';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
@@ -76,6 +77,7 @@ export function leave(db: Db, g: string, u: string, now: number): { crew: Crew; 
       const bank = crewBank(db, c);
       if (bank > 0) transfer(db, { from: bankId(c.id), to: wallet(g, u), cents: bank, reason: 'crew.close', guildId: g, actorId: u, now });
       db.run('DELETE FROM crew_invites WHERE crew_id = ?', c.id);
+      dropTurf(db, c.id);
       db.run('DELETE FROM crews WHERE id = ?', c.id);
       return { crew: c, closed: true, bank };
     }
@@ -117,6 +119,7 @@ export function sharedCrew(db: Db, g: string, ids: string[]): Crew | null {
 /** After a heist by one crew: count the job, and a clean one puts a bonus (10% of the haul) in the crew bank. */
 export function crewJob(db: Db, g: string, c: Crew, clean: boolean, haul: Cents, now: number): Cents {
   db.run('UPDATE crews SET jobs = jobs + 1, won = won + ? WHERE id = ?', clean ? 1 : 0, c.id);
+  if (clean) warPoint(db, g, c.id, now);   // Promises Fulfilled!: a point in any turf war
   if (!clean || haul <= 0) return 0;
   return payFromReserve(db, economy.reserveStart, { to: bankId(c.id), cents: Math.round(haul * CREW.bankBonus), reason: 'crew.bonus', guildId: g, now });
 }

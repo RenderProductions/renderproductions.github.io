@@ -6,6 +6,7 @@ import { bounties, bountyText, holidayNow, reliefOn } from '../city/powers';
 import { closesAt, decreeOn, mayorTerm, phaseOf, policyOf, worksNow, type Decree } from '../city/state';
 import type { Db } from '../core/db';
 import { ITEMS } from '../shop/items';
+import { LANDMARKS, donors, finished } from '../estate/landmarks';
 
 const nameOf = (db: Db, g: string, u: string | null): string | null => (u ? db.get<{ name: string }>('SELECT name FROM players WHERE guild_id = ? AND user_id = ?', g, u)?.name ?? 'someone' : null);
 /** Turns <@id> mentions in the public record into names. */
@@ -32,4 +33,11 @@ export function citySnapshot(db: Db, guilds: string[], now = Date.now()) {
     };
   }
   return out;
+}
+
+/** Promises Fulfilled!: the donor plaque under the skyline: each landmark's top five donors, by name. */
+export function plaqueOf(db: Db, g: string): { idx: number; name: string; emoji: string; done: boolean; donors: { name: string; cents: number }[] }[] {
+  const built = finished(db, g).length;
+  return LANDMARKS.map((l, idx) => ({ idx, name: l.name, emoji: l.emoji, done: idx < built,
+    donors: donors(db, g, idx).map((d) => ({ name: nameOf(db, g, d.user_id) ?? 'someone', cents: d.cents })) })).filter((p) => p.donors.length);
 }

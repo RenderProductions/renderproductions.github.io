@@ -8,6 +8,7 @@ import { poker, sweepPoker } from './poker';
 import { tournament } from './tourney';
 import { haggleCmd, shopliftCmd } from './street2';
 import { settleTourneys } from '../casino/house';
+import { settleTurf } from '../social/turf';
 import { onTick } from '../market/market';
 // Every command. Add new ones here.
 import { installMuseum } from '../museum/install';
@@ -91,7 +92,7 @@ installCity();
 installErrands();
 installRcx();
 // Casino Night: abandoned poker tables pay everyone out; the weekend tournament pays its winners
-onTick((db, _m, now) => { sweepPoker(db, now); settleTourneys(db, now); });
+onTick((db, _m, now) => { sweepPoker(db, now); settleTourneys(db, now); settleTurf(db, now); });
 
 /** Finds a command by name or alias (case-insensitive). */
 export function find(name: string): Command | undefined {
