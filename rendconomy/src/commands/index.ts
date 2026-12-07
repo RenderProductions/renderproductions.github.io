@@ -16,7 +16,7 @@ import { onTick } from '../market/market';
 import { installMuseum } from '../museum/install';
 import { installBirthdays } from '../birthday/install';
 import { botadmin, freeze, give, giveitem, take, takeitem, unfreeze, wipe } from './admin';
-import { achievements, importAchievements } from './achievements';
+import { achievements } from './achievements';
 import { blackjack, coinflip, dice, hilo, mines, odds, rocket, vip, table, roulette, slots } from './casino';
 import { daily } from './daily';
 import { makeHelp, ping } from './general';
@@ -58,7 +58,7 @@ import { support } from './support';
 import type { Command } from './types';
 
 export const commands: Command[] = [];
-commands.push(wiki, support, remind, mydata, daily, errands, bonds, crew, pet, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, poker, tournament, haggleCmd, shopliftCmd, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, importAchievements, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
+commands.push(wiki, support, remind, mydata, daily, errands, bonds, crew, pet, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, poker, tournament, haggleCmd, shopliftCmd, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
 
 // Helpers: commands folded under a parent, to keep under Discord's 100 slash commands and keep families together.
 // r!company close runs r!closecompany (which still works); /company action:close does the same.

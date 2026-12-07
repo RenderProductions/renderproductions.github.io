@@ -499,7 +499,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
 
 // ---------------------------------------------------------------- the web API
 
-/** GET /health and GET /api/leaderboard?guild=<id>, for the site. Only when PORT is set. */
+/** GET /health (is the bot up and connected?), for a host's health check. Only when PORT is set. */
 export function startApi(db: Db, client: Client): void {
   const port = Number(process.env.PORT ?? 0);
   if (!port) return;
@@ -510,13 +510,6 @@ export function startApi(db: Db, client: Client): void {
     res.setHeader('Content-Type', 'application/json');
     const send = (code: number, body: unknown) => { res.statusCode = code; res.end(JSON.stringify(body)); };
     if (u.pathname === '/health') return send(200, { ok: true, discord: client.isReady() ? 'connected' : 'not connected' });
-    if (u.pathname === '/api/leaderboard') {
-      const g = u.searchParams.get('guild') ?? '';
-      const m = loadMarket(db);
-      const rows = db.all<{ user_id: string; name: string | null }>('SELECT user_id, name FROM players WHERE guild_id = ?', g)
-        .map((p) => ({ name: p.name ?? 'Unknown', netWorth: netWorth(db, m, g, p.user_id) / 100 })).sort((a, b) => b.netWorth - a.netWorth).slice(0, 10);
-      return send(200, { guild: g, players: rows });
-    }
     send(404, { error: 'not found' });
   }).listen(port, () => console.log(`[api] listening on ${port}`));
 }

@@ -1,9 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { eastern, freshDb } from './helpers';
 import { find } from '../src/commands';
 import type { Ctx, ReplyObject } from '../src/commands/types';
@@ -15,7 +11,6 @@ import * as sessions from '../src/core/sessions';
 import { execute, press } from '../src/discord/router';
 import { has } from '../src/achievements/achievements';
 import { ACHIEVEMENTS } from '../src/achievements/list';
-import { importOnStartup } from '../src/achievements/import';
 import { tick } from '../src/market/market';
 
 const G = 'g1', A = '111111111111111111', OWNER = '999999999999999999';
@@ -59,77 +54,13 @@ test('the achievements view lists unlocks and switches category with buttons', a
   assert.match(text(jobs.update), /Jobs[\s\S]*🔒 Promoted/);
 });
 
-test('importing from the old bot, then the fresh-start payout when an account opens', async () => {
+test('the fresh-start payout: achievements already held in a server pay out when an account opens there', async () => {
   const { db, run } = setup();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oldbot-'));
-  const file = path.join(dir, 'old.db');
-  const old = new DatabaseSync(file);
-  old.exec('CREATE TABLE achievements (user_id TEXT, id TEXT, guild_id TEXT, unlocked_at INTEGER); CREATE TABLE progress (user_id TEXT, key TEXT, value INTEGER);');
-  old.exec(`INSERT INTO achievements VALUES ('${A}', 'promoted', '${G}', 1), ('${A}', 'moby_dick', '${G}', 2), ('${A}', 'generous', 'other', 3), ('${A}', 'not_real', '${G}', 4);`);
-  old.exec(`INSERT INTO progress VALUES ('${A}', 'gigs', 12);`);
-  old.close();
-
-  assert.match(text(await run('importachievements', { file }, A, false)), /restricted to the bot owner/);
-  assert.match(text(await run('importachievements', { file }, OWNER, true)), /3 achievements for 1 players[\s\S]*1 unknown/);
-  const first = await run('balance');
+  for (const [id, g] of [['promoted', G], ['moby_dick', G], ['generous', 'other']] as [string, string][]) db.run('INSERT INTO achievements (user_id, id, guild_id, unlocked_at) VALUES (?, ?, ?, 1)', A, id, g);
   // common 250 + epic 2,500 unlocked in this server; the one from another server pays there
-  assert.match(text(first), /Fresh start: your achievements from this server paid out again, ⬡2,750\.00/);
+  assert.match(text(await run('balance')), /Fresh start: your achievements from this server paid out again, ⬡2,750\.00/);
   assert.equal(balance(db, wallet(G, A)), economy.startingCash + polygons(2750));
   assert.ok(audit(db).ok);
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
-test('the old achievements carry over on startup, once, before anyone plays', async () => {
-  const { db, run } = setup();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oldbot-'));
-  const file = path.join(dir, 'old.db');
-  const old = new DatabaseSync(file);
-  old.exec('CREATE TABLE achievements (user_id TEXT, id TEXT, guild_id TEXT, unlocked_at INTEGER);');
-  old.exec(`INSERT INTO achievements VALUES ('${A}', 'promoted', '${G}', 1);`);
-  old.close();
-  const before = process.env.OLD_DB_FILE;
-  process.env.OLD_DB_FILE = file;
-  try {
-    assert.equal(importOnStartup(db)?.achievements, 1);
-    assert.equal(importOnStartup(db), null);
-    assert.match(text(await run('balance')), /paid out again, ⬡250\.00/);
-  } finally {
-    if (before === undefined) delete process.env.OLD_DB_FILE; else process.env.OLD_DB_FILE = before;
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('no old database on startup: nothing happens and it checks again next time', () => {
-  const { db } = setup();
-  const before = process.env.OLD_DB_FILE;
-  process.env.OLD_DB_FILE = path.join(os.tmpdir(), 'no-such-old-bot.db');
-  try {
-    assert.equal(importOnStartup(db), null);
-    assert.equal(db.meta('achievements.imported'), null);
-  } finally {
-    if (before === undefined) delete process.env.OLD_DB_FILE; else process.env.OLD_DB_FILE = before;
-  }
-});
-
-test('players who started before the import are paid what they missed, once', async () => {
-  const { db, run } = setup();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oldbot-'));
-  const file = path.join(dir, 'old.db');
-  const old = new DatabaseSync(file);
-  old.exec('CREATE TABLE achievements (user_id TEXT, id TEXT, guild_id TEXT, unlocked_at INTEGER);');
-  old.exec(`INSERT INTO achievements VALUES ('${A}', 'promoted', '${G}', 1), ('${A}', 'moby_dick', '${G}', 2);`);
-  old.close();
-  try {
-    await run('balance'); // starts before the import: only the ⬡500
-    assert.equal(balance(db, wallet(G, A)), economy.startingCash);
-    assert.match(text(await run('importachievements', { file }, OWNER, true)), /1 players who had already started were paid ⬡2,750\.00/);
-    assert.equal(balance(db, wallet(G, A)), economy.startingCash + polygons(2750));
-    await run('importachievements', { file }, OWNER, true); // a second run pays nothing more
-    assert.equal(balance(db, wallet(G, A)), economy.startingCash + polygons(2750));
-    assert.ok(audit(db).ok);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test('Millionaire unlocks after any command once net worth reaches ⬡1,000,000 (not just daily, work or selling)', async () => {

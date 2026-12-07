@@ -230,3 +230,6 @@
 .ot-panel { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .6rem; }
 .ot-out:not(:empty) { margin-top: .8rem; }
 .ot-ann { width: 100%; box-sizing: border-box; font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .6rem; resize: vertical; }
+
+/* a section still waiting for its text stays hidden until it's written (replace the placeholder and it shows) */
+section:has(> * > .placeholder:only-child), section:has(> .placeholder:only-child) { display: none; }

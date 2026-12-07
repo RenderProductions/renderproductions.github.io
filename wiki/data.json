@@ -67,7 +67,7 @@
   "admin": {
    "label": "Moderators",
    "emoji": "🛡️",
-   "count": 18
+   "count": 17
   }
  },
  "commands": [
@@ -2115,20 +2115,6 @@
     {
      "name": "action",
      "description": "\"add @player\", \"remove @player\", or blank for the list",
-     "required": false
-    }
-   ]
-  },
-  {
-   "name": "importachievements",
-   "aliases": [],
-   "description": "Bot owner: copy achievements from the old bot's database (for the reset)",
-   "section": "admin",
-   "slash": "/mod importachievements",
-   "options": [
-    {
-     "name": "file",
-     "description": "Path to the old database (default: OLD_DB_FILE or engine/data/rend-conomy.db)",
      "required": false
     }
    ]

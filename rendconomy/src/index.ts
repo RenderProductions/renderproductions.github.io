@@ -40,7 +40,6 @@ import { answerDrop, chatPay, dropinHome, dropinsOff, expireDrop, pressDrop, sho
 import { truckDue } from './shop/street';
 import { truckEmbed } from './commands/shop';
 import { runInRequest } from './core/request';
-import { importOnStartup, oldDbFile } from './achievements/import';
 import { runFixes } from './fixes';
 import { addInbox } from './social/inbox';
 import { catchUpCompletions } from './achievements/achievements';
@@ -56,9 +55,6 @@ async function main(): Promise<void> {
   ensureReserve(db, economy.reserveStart);
 
   try {
-    const imported = importOnStartup(db);
-    if (!imported && !db.meta('achievements.imported')) console.warn(`[${config.name}] old achievements not imported yet: no database at ${oldDbFile()}. Upload it there and restart, or run /importachievements.`);
-    if (imported) console.log(`[${config.name}] carried over ${imported.achievements} achievements for ${imported.players} players from ${oldDbFile()}${imported.caughtUp ? `, and paid ${imported.caughtUp} players who had already started` : ''}`);
   } catch (e) {
     console.error(`[${config.name}] WARNING: could not carry over achievements:`, (e as Error).message);
   }

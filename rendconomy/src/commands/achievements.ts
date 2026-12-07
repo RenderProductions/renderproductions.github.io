@@ -2,7 +2,6 @@ import { categoryE, lockedE, rarityE } from '../discord/icons';
 import { format } from '../core/money';
 import { RARITY, ACHIEVEMENTS, CATEGORIES, type Category } from '../achievements/list';
 import { rarityStats, unlocked } from '../achievements/achievements';
-import { importFromOldBot, oldDbFile } from '../achievements/import';
 import { GameError } from '../core/errors';
 import * as sessions from '../core/sessions';
 import { discordTime } from '../core/time';
@@ -69,24 +68,3 @@ export function onAchievementsButton(ctx: Ctx, s: sessions.Session<AchState>, va
   const { session: _s, ...v } = view(ctx, s.state, value as View, s.id);
   return { update: v };
 }
-
-export const importAchievements: Command = {
-  name: 'importachievements',
-  description: "Bot owner: copy achievements from the old bot's database (for the reset)",
-  system: 'admin',
-  options: [{ name: 'file', type: 'string', description: "Path to the old database (default: OLD_DB_FILE or engine/data/rend-conomy.db)" }],
-  run(ctx, args) {
-    guildOf(ctx);
-    if (!ctx.isOwner) throw new GameError('owner.only', 'This command is restricted to the bot owner.');
-    const file = String(args.file ?? '').trim() || oldDbFile();
-    let r;
-    try { r = importFromOldBot(ctx.db, file); ctx.db.setMeta('achievements.imported', Date.now()); } catch (e) { throw new GameError('import.failed', (e as Error).message); }
-    return { embeds: [embed('admin', 'Achievements imported', [
-      `${r.achievements} achievements for ${r.players} players were copied.`,
-      `${r.progress} progress counters were copied.`,
-      r.skipped ? `${r.skipped} unknown achievement ids were skipped.` : null,
-      r.caughtUp ? `${r.caughtUp} players who had already started were paid ${format(r.caughtUpCents)} in missed payouts.` : null,
-      'Everyone else receives their achievement payouts again when their account opens in each server.'
-    ])] };
-  }
-};
