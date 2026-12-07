@@ -11,7 +11,8 @@ import { format, polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
 import { DAY, discordTime } from '../core/time';
 import { STREET, TUNING, addSpent, lastDelivery, levelOf, nextDelivery, onWishlist, regular, saleOn, unwish, type Level, type Sale } from './street';
-import { addItem, count, takeItem } from './inventory';
+import { addItem, charges, count, takeItem, useEffect } from './inventory';
+import { barredUntil, haggled } from './haggle';
 import { COLLECTIBLES, HOLIDAY_COLLECTIBLES, ITEMS, PARTY_ITEMS, ROTATION, anyItem, isCollectible, type Item } from './items';
 import { nextParty, onPartyShelf, partyOf } from '../birthday/birthday';
 import { isHoliday, season } from '../holidays/holidays';
@@ -93,6 +94,8 @@ export function priceOf(db: Db, g: string, id: string): Cents {
 
 export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number; sale: Sale | null; loyalty: number; relief?: Cents   /** Saved by a job's rank perk. */
   perk?: Cents;
+  /** Loose Ends: today's haggle with Marquez (positive off, negative over). */
+  haggle?: number;
 }
 /** The mayor's price relief on this item today (December 2nd, 2026 Patch), as a share off; the city pays the rest. */
 function reliefOff(db: Db, g: string, id: string, now: number): number {
@@ -101,6 +104,11 @@ function reliefOff(db: Db, g: string, id: string, now: number): number {
 /** What one costs this player right now: the list price, moved by demand, then the best sale, then their
  *  loyalty discount. Collectibles, the Mystery box and the Title are never discounted. */
 export function quote(db: Db, g: string, id: string, userId: string | null, now = Date.now()): Quote {
+  const q = baseQuote(db, g, id, userId, now);
+  const h = userId ? haggled(db, g, userId, id, now) : 0;
+  return h ? { ...q, each: Math.max(1, Math.round(q.each * (1 - h))), haggle: h } : q;
+}
+function baseQuote(db: Db, g: string, id: string, userId: string | null, now: number): Quote {
   const base = priceOf(db, g, id);
   const it = ITEMS[id];
   // a rank perk: some jobs get money off one of Marquez's shelves after their first promotion
@@ -126,6 +134,8 @@ export function quote(db: Db, g: string, id: string, userId: string | null, now 
  *  back never pays) and puts them back on his shelf. Not collectibles (trade those), not fish or crops (they
  *  have their own buyers), not Goods. */
 export const SELL_BACK = 0.4;
+/** Loose Ends: the Coupon (25% off one purchase, up to ⬡2,500) and the Receipt (your next sale back pays 60%). */
+export const COUPON = { off: 0.25, max: polygons(2_500) }, RECEIPT = { share: 0.6 };
 export function sellBackPrice(db: Db, g: string, id: string): Cents { return Math.floor(priceOf(db, g, id) * SELL_BACK); }
 export function sellBack(db: Db, guildId: string, userId: string, id: string, qty: number, now = Date.now()): { item: Item; qty: number; paid: Cents; cash: Cents } {
   const it = ITEMS[id];
@@ -133,7 +143,9 @@ export function sellBack(db: Db, guildId: string, userId: string, id: string, qt
   return db.tx(() => {
     const have = count(db, guildId, userId, id);
     if (have < qty) throw new GameError('sell.short', have ? `You have ${have} × ${it.name}.` : `You don't have any ${it.name}.`);
-    const each = sellBackPrice(db, guildId, id), paid = each * qty;
+    const receipt = charges(db, guildId, userId, 'receipt') > 0;
+    const each = receipt ? Math.floor(priceOf(db, guildId, id) * RECEIPT.share) : sellBackPrice(db, guildId, id), paid = each * qty;
+    if (receipt) useEffect(db, guildId, userId, 'receipt');
     if (balance(db, RESERVE) < paid) throw new GameError('reserve.empty', 'The Reserve is too low for Marquez to buy anything back right now.');
     takeItem(db, guildId, userId, id, qty);
     if (paid > 0) transfer(db, { from: RESERVE, to: wallet(guildId, userId), cents: paid, reason: 'shop.sellback', guildId, actorId: userId, now, note: { item: id, qty } });
@@ -189,16 +201,21 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
       const when = `The truck brings more ${discordTime(nextDelivery(now))}.`;
       throw new ShopError('soldOut', left + back ? `Only ${left + back} ${it.name} left${back ? ', counting the back room' : ''}.` : `${it.name} is sold out. ${when}`);
     }
+    if (regular(it) && barredUntil(db, guildId, userId, now)) throw new ShopError('unavailable', 'Marquez won\'t serve you today. Not after what happened. Come back after midnight.');
     let q = quote(db, guildId, id, userId, now);
     // price relief: the city pays Marquez the difference, while its treasury lasts
     const subsidy = (q.relief ?? 0) * qty;
     if (subsidy && balance(db, cityAccount(guildId)) < subsidy) { db.setMeta(`city.relief:${guildId}`, ''); q = quote(db, guildId, id, userId, now); }
-    const cost = q.each * qty;
+    let cost = q.each * qty;
     const w = wallet(guildId, userId);
+    // Loose Ends: a Coupon takes 25% off one purchase (up to ⬡2,500)
+    const coupon = regular(it) && charges(db, guildId, userId, 'coupon') > 0 ? Math.min(Math.floor(cost * COUPON.off), COUPON.max) : 0;
+    cost -= coupon;
     // Under New Management: the mayor's sales tax, on top, into the city treasury
     const tax = Math.floor(cost * shopTax(db, guildId, now));
     if (balance(db, w) < cost + tax) throw new ShopError('broke', `${qty} × ${it.name} costs ${format(cost)}${tax ? ` plus ${format(tax)} sales tax` : ''}. The balance is ${format(balance(db, w))}.`);
-    transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty } });
+    if (coupon) useEffect(db, guildId, userId, 'coupon');
+    transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty, ...(coupon ? { coupon } : {}) } });
     if (q.relief) transfer(db, { from: cityAccount(guildId), to: RESERVE, cents: q.relief * qty, reason: 'city.relief', guildId, actorId: userId, now, note: { item: id, qty } });
     if (tax > 0) { ensureAccount(db, cityAccount(guildId), 'city', guildId, null, now); transfer(db, { from: w, to: cityAccount(guildId), cents: tax, reason: 'city.tax.shop', guildId, actorId: userId, now, note: { item: id } }); }
     const fromShelf = Math.min(left, qty), fromBack = qty - fromShelf;

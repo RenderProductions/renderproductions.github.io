@@ -2,6 +2,7 @@
 import type { Session } from '../core/sessions';
 import { onLeasesButton } from './property';
 import { onCrewButton } from './crews';
+import { onPetButton } from './pets';
 import { onBondsButton } from './bonds';
 import { onSuggestButton } from './suggestions';
 import { onContractsButton, onFoundFormButton, onPanelButton } from './companies';
@@ -55,6 +56,7 @@ export const handlers: Record<string, SessionHandler> = {
   contracts: { onButton: onContractsButton as SessionHandler['onButton'] },
   bonds: { onButton: onBondsButton as SessionHandler['onButton'] },
   crew: { onButton: onCrewButton as SessionHandler['onButton'] },
+  pet: { onButton: onPetButton as SessionHandler['onButton'] },
   leases: { onButton: onLeasesButton as SessionHandler['onButton'] },
   oddjob: { onButton: onOddjobButton as SessionHandler['onButton'], onText: onOddjobText },
   quit: { onButton: onQuitButton },

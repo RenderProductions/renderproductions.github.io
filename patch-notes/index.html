@@ -39,6 +39,34 @@
   @media (max-width: 640px) {
     .release li:has(> .tag, > img.emoji) { grid-template-columns: 1fr; gap: 0.3rem; }
   }
+  /* the changelog's reading tools (changelog.js) */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .logshell { display: grid; grid-template-columns: 230px 1fr; gap: 2rem; align-items: start; }
+  .timeline { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; font-size: 12px; border-left: 1px solid var(--line); padding-left: 0.9rem; }
+  .timeline .tl-h { letter-spacing: 2px; color: var(--grey); margin-bottom: 0.5rem; }
+  .timeline .tl-m { color: var(--bright); margin: 0.8rem 0 0.25rem; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  .timeline a { display: block; color: var(--grey); padding: 2px 0; line-height: 1.35; }
+  .timeline a.tl-update { color: var(--lime); font-weight: 600; }
+  .timeline a:hover { color: var(--bright); }
+  .timeline a.off { opacity: 0.3; }
+  .logbar { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; margin: 0 0 1.5rem; position: sticky; top: 0; z-index: 3; background: var(--bg, #05070d); padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .logbar .tabs { display: flex; }
+  .logbar .tabs button { font: inherit; font-size: 12px; letter-spacing: 1px; background: none; border: 1px solid var(--line); color: var(--grey); padding: 0.35rem 0.8rem; cursor: pointer; }
+  .logbar .tabs button + button { border-left: 0; }
+  .logbar .tabs button[aria-pressed="true"] { color: var(--on-accent); background: var(--bright); border-color: var(--bright); }
+  .logbar input { flex: 1 1 260px; font: inherit; font-size: 13px; background: transparent; border: 1px solid var(--line); color: var(--bright); padding: 0.45rem 0.7rem; }
+  .logbar .logn { font-size: 12px; color: var(--grey); }
+  .counts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: -0.4rem 0 0.8rem; }
+  .counts span { font-size: 11px; letter-spacing: 1px; border: 1px solid var(--line); padding: 0 0.45rem; color: var(--grey); }
+  .counts .kind.update { color: var(--on-accent); background: var(--lime); border-color: var(--lime); }
+  .counts .cnt.added { color: var(--bright); } .counts .cnt.fixed { color: #ff6b6b; } .counts .cnt.removed { color: #ff9b3d; }
+  .release.is-update { border: 1px solid var(--line); padding: 1.2rem 1.4rem; background: rgba(255,255,255,0.015); }
+  .release.is-update h2 { font-size: 26px; }
+  .release.folded { border-bottom: 1px dotted var(--line); padding-bottom: 0.8rem; }
+  .release.folded .logbody { display: none; }
+  .release .unfold { font: inherit; font-size: 12px; background: none; border: 1px solid var(--line); color: var(--bright); padding: 0.25rem 0.7rem; cursor: pointer; margin-top: 0.3rem; }
+  .release .unfold:hover { border-color: var(--bright); }
+  @media (max-width: 900px) { .logshell { grid-template-columns: 1fr; } .timeline { display: none; } }
 </style>
 </head>
 <body>
@@ -57,7 +85,6 @@
   </nav>
 
   <h1 class="page-title">PATCH NOTES</h1>
-  <p class="meta">What's new on the site and in the Rend-Conomy bot, newest first. Got an idea? Drop it in <a href="https://discord.gg/D2v4EsuZBU">The Render Room</a>.</p>
 
   <!--
     To add an update: copy one <article class="log release"> block, paste it at the top,
@@ -65,8 +92,57 @@
     <span class="tag changed">CHANGED</span>, <span class="tag fix">FIXED</span>.
   -->
 
+  <article class="log release" id="2026-12-07-loose-ends" aria-labelledby="r-2026-12-07-loose-ends">
+    <div class="label"><span class="tag live">LATEST</span><span>December 2026</span><a href="#2026-12-07-loose-ends">#</a></div>
+    <h2 id="r-2026-12-07-loose-ends">Loose Ends</h2>
+    <h3>Added</h3>
+    <ul>
+      <li>Added pets (<code>r!pet</code>): a Pet Rock, Hamster, Dog, Cat, Parrot, Raccoon, Polar Bear and Catgirl. One at a time.</li>
+      <li>Added feeding, petting and playing with your pet. Each earns it XP, and every level makes its boost bigger.</li>
+      <li>Added pet boosts to shift pay, chat pay, the daily allowance, fishing luck and heist odds.</li>
+      <li>Added pets running off after three days without food.</li>
+      <li>Added turf wars for crews: the city map is four districts, and a crew can claim one (<code>r!crew claim</code>).</li>
+      <li>Added daily pay into the crew bank for every finished building in a crew's district.</li>
+      <li>Added 48-hour turf wars over a district (<code>r!crew war</code>), scored by clean heists pulled by the whole crew.</li>
+      <li>Added a Turf button to <code>r!crew</code>, and the districts to the city map on the site.</li>
+      <li>Added haggling at Marquez's (<code>r!shop haggle</code>), once a day per item.</li>
+      <li>Added shoplifting (<code>r!shop lift</code>).</li>
+      <li>Added the Coupon, the Receipt and the Flashlight to Marquez's shelves.</li>
+      <li>Added workers for Factories (<code>r!property workers</code>): more Goods a day, for a daily wage.</li>
+      <li>Added City Hall to the city map on the site: the mayor, the treasury, taxes, public works, the race and the public record.</li>
+      <li>Added a donor plaque under the skyline on the city map.</li>
+      <li>Added the New Friend, Best Friend, On the Map, Turf War, Silver Tongue and Five-Finger Discount achievements.</li>
+      <li>Added a menu to Render's File Tycoon: Continue, New game, Save, Load, Settings and How to play.</li>
+      <li>Added three save slots to File Tycoon, and save files you can download and load again.</li>
+      <li>Added Settings to File Tycoon: tips, pop-up messages, moving wires and autosave.</li>
+      <li>Added the starter pipeline to File Tycoon's new games, already wired.</li>
+      <li>Added colored money lists to Rend-Sino results.</li>
+      <li>Added the Pets page to the wiki.</li>
+      <li>Added a Players column to the wiki's achievements, with how many players hold each one.</li>
+      <li>Added a filter, a search and a timeline to the patch notes.</li>
+    </ul>
+    <h3>Changed</h3>
+    <ul>
+      <li>Updated landmarks to give part of their perk while they're being funded: a quarter at 25%, half at 50%, three quarters at 75%.</li>
+      <li>Updated File Tycoon's modules, ports and wires. Each kind of link has its own color, and the ports a wire fits light up while you drag it.</li>
+      <li>Updated File Tycoon so each kind of processing adds its value bonus once per file.</li>
+      <li>Updated File Tycoon cash-outs to be checked against the most your setup could have earned since the last one.</li>
+      <li>Updated Iso-Chess runs to need a login before they start. RendConomy checks the path you took and every fight before it pays.</li>
+      <li>Updated the wiki's items, the Fishdex and pets to cards you can search, filter, sort and open.</li>
+      <li>Updated the wiki's home page with what you can do and where to start.</li>
+    </ul>
+    <h3>Fixed</h3>
+    <ul>
+      <li>Fixed an issue where wires in File Tycoon didn't line up with the port dots.</li>
+    </ul>
+    <h3>Removed</h3>
+    <ul>
+      <li>Removed the cash-out cap from File Tycoon.</li>
+      <li>Removed File Tycoon's 3D view.</li>
+    </ul>
+  </article>
   <article class="log release" id="2026-12-06-patch-2" aria-labelledby="r-2026-12-06-patch-2">
-    <div class="label"><span class="tag live">LATEST</span><span>December 2026</span><a href="#2026-12-06-patch-2">#</a></div>
+    <div class="label"><span>December 2026</span><a href="#2026-12-06-patch-2">#</a></div>
     <h2 id="r-2026-12-06-patch-2">December 6th, 2026 Patch #2</h2>
     <h3>Added</h3>
     <ul>
@@ -1943,6 +2019,7 @@
   </footer>
 
 </div>
+<script src="/patch-notes/changelog.js"></script>
 <script src="/face/popup.js" data-odds="10"></script>
 <script src="/holiday.js" defer></script>
 <script src="/birthday.js" defer></script>

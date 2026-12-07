@@ -39,6 +39,8 @@ export interface Achievement { id: string; name: string; desc: string; cat: Cate
 const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['first_paycheck', 'First Paycheck', 'Work your first shift', 'start', 'common'],
   ['spare_change', 'Spare Change?', 'Beg for the first time', 'start', 'common'],
+  ['new_friend', 'New Friend', 'Adopt a pet', 'social', 'common'],
+  ['best_friend', 'Best Friend', 'Raise a pet to level 10', 'social', 'epic'],
   ['rush_order', 'Rush Job', 'Get Marquez to restock something with a Rush Order', 'social', 'common'],
   ['day_one', 'Day One', 'Claim a daily', 'start', 'common'],
   ['shareholder', 'Shareholder', 'Buy your first share', 'start', 'common'],
@@ -212,6 +214,11 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['high_society', 'High Society', 'Reach Diamond VIP', 'casino', 'epic'],
   ['house_party', 'House Party', 'Win a hand at a blackjack table with 3 or more players', 'casino', 'rare'],
   ['fun_again', 'Fun Again', 'Play every Rend-Sino game in one day', 'casino', 'rare'],
+  ['silver_tongue', 'Silver Tongue', 'Haggle Marquez down by almost 20%', 'shop', 'rare'],
+  ['five_finger_discount', 'Five-Finger Discount', 'Get away with shoplifting', 'underground', 'common'],
+  ['sticky_fingers', 'Sticky Fingers', 'Get caught shoplifting', 'underground', 'common', true],
+  ['on_the_map', 'On the Map', 'Be in a crew when it claims a district', 'heists', 'rare'],
+  ['turf_war', 'Turf War', 'Win a turf war with your crew', 'heists', 'epic'],
   ['poker_face', 'Poker Face', 'Make everyone fold to your bet on the river', 'casino', 'epic'],
   ['royal_treatment', 'Royal Treatment', 'Win a poker hand with a straight flush or better', 'casino', 'legendary'],
   ['champion', 'Champion', 'Win a weekend tournament', 'casino', 'epic'],
@@ -223,6 +230,7 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['smugglers_run', "Smuggler's Run", 'Land 10 smuggling runs', 'underground', 'epic'],
   ['clean_hands', 'Clean Hands', 'Spend ⬡50,000 in the Underground without ever being raided', 'underground', 'legendary'],
 
+  ['it_has_eyes', 'It Has Eyes', 'Adopt a Pet Rock', 'secret', 'common', true],
   ['snitches_get_stitches', 'Snitches Get Stitches', 'Tip TODD off about someone who had it coming', 'secret', 'rare', true],
   ['condemned', 'Condemned', 'Let a property fall apart', 'secret', 'rare', true],
   ['shameless', 'Shameless', 'Get caught begging 5 times', 'secret', 'rare', true],

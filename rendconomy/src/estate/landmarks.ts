@@ -35,7 +35,18 @@ export function current(db: Db, g: string): { idx: number; l: Landmark; funded: 
 export const donors = (db: Db, g: string, idx: number, n = 5) =>
   db.all<{ user_id: string; cents: number }>('SELECT user_id, cents FROM landmark_donors WHERE guild_id = ? AND idx = ? ORDER BY cents DESC LIMIT ?', g, idx, n);
 
-export interface Donated { cents: Cents; finished: Landmark | null; idx: number; first: boolean }
+/** Loose Ends: a landmark gives part of its perk while it's being funded, a quarter at a time (25%, 50%,
+ *  75% funded), and all of it once it's built. 0 to 1. */
+export function progress(db: Db, g: string, id: Landmark['id']): number {
+  if (isBuilt(db, g, id)) return 1;
+  const c = current(db, g);
+  return c && c.l.id === id ? Math.min(0.75, Math.floor((c.funded / c.l.cost) * 4) / 4) : 0;
+}
+export const statueRent = (db: Db, g: string): number => STATUE_RENT * progress(db, g, 'statue');
+export const stadiumChat = (db: Db, g: string): number => 1 + (STADIUM_CHAT - 1) * progress(db, g, 'stadium');
+export const rocketCap = (db: Db, g: string, base: number): number => Math.round(base + (100 - base) * progress(db, g, 'rocket'));
+
+export interface Donated { cents: Cents; finished: Landmark | null; idx: number; first: boolean; milestone?: number }
 /** Puts Polygons toward the current landmark (never more than it still needs). */
 export function donate(db: Db, g: string, u: string, want: Cents, now: number): Donated {
   const c = current(db, g);
@@ -48,6 +59,9 @@ export function donate(db: Db, g: string, u: string, want: Cents, now: number): 
   db.run('INSERT INTO landmark_donors (guild_id, idx, user_id, cents) VALUES (?, ?, ?, ?) ON CONFLICT (guild_id, idx, user_id) DO UPDATE SET cents = cents + excluded.cents', g, c.idx, u, cents);
   award(db, g, u, 'brick_by_brick', now);
   let done: Landmark | null = null;
+  const before = Math.floor((c.funded / c.l.cost) * 4), after = Math.floor(((c.funded + cents) / c.l.cost) * 4);
+  const milestone = after > before && after < 4 ? after * 25 : undefined;
+  if (milestone) addMoment(`${c.l.emoji} A server's ${c.l.name} is ${milestone}% funded`, now);
   if (c.funded + cents >= c.l.cost) {
     db.run('UPDATE landmarks SET done_at = ? WHERE guild_id = ? AND idx = ?', now, g, c.idx);
     done = c.l;
@@ -57,12 +71,12 @@ export function donate(db: Db, g: string, u: string, want: Cents, now: number): 
     if (c.l.id === 'rocket') for (const d of all) award(db, g, d.user_id, 'we_have_liftoff', now);
     addMoment(`${c.l.emoji} A server just finished building ${c.l.name}`, now);
   }
-  return { cents, finished: done, idx: c.idx, first };
+  return { cents, finished: done, idx: c.idx, first, milestone };
 }
 
 let installed = false;
 export function installLandmarks(): void {
   if (installed) return;
   installed = true;
-  setLandmarkRent((db, g) => (isBuilt(db, g, 'statue') ? STATUE_RENT : 0));
+  setLandmarkRent((db, g) => statueRent(db, g));
 }

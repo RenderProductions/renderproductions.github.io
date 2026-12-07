@@ -1,5 +1,6 @@
 // The Fishy Deep: r!fish. Cast at one of six places, reel in the big ones, fill the Fishdex, chase records, mount
 // a trophy, enter the Saturday tournament, and shop at Chuck Alfrey's. See src/fishing/.
+import { petBuff } from '../social/pets';
 import { errandProgress } from '../social/errands';
 import { claimBounties } from '../city/powers';
 import { BIRTHDAY, cakeHere, isParty, partyDid } from '../birthday/birthday';
@@ -125,6 +126,8 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
     else { takeFromBag(ctx.db, baitRow!); spent = `${fishE(using)} You used a ${SPECIES[using]!.name} as bait.`; }
     const heat = place === 'sewer' ? (ugRow(ctx.db, g, ctx.user.id, ctx.now), addHeat(ctx.db, g, ctx.user.id, 3, ctx.now)) : [];
     const cond = { rodTier: rodTier(ctx.db, g, ctx.user.id), hour: easternHour(ctx.now), rain: isEvent(ctx.db, 'rain', undefined, ctx.now), storm: isEvent(ctx.db, 'storm', undefined, ctx.now), luck: workBonus(ctx.db, g, 'fishing', ctx.now) };
+    if (useEffect(ctx.db, g, ctx.user.id, 'flashlight')) cond.luck += 0.15;   // Loose Ends: the Flashlight
+    cond.luck += petBuff(ctx.db, g, ctx.user.id, 'fishing', ctx.now);   // Loose Ends: a pet
     let r = cast(place, (frenzy || beacon) && bait === 'bait' ? 'lure' : bait, cond, ctx.rng);
     errandProgress(ctx.db, g, ctx.user.id, 'fish', 1, ctx.now);
     // a birthday party: Chuck's Party Fish turns up anywhere, now and then

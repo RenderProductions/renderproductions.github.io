@@ -14,7 +14,7 @@ import { DAY, HOUR, dayKey, discordTime } from '../core/time';
 import { emojiOr } from '../discord/emoji';
 import { embed } from '../discord/style';
 import {
-  ESTATE, KINDS, KIND_ORDER, SIZE, TILES, around, buyout, clearLot, dayRent, distance, effects, goodsPerDay, isEdge, lastShipment, lotAt, lotsOf,
+  ESTATE, KINDS, KIND_ORDER, SIZE, TILES, crewOf, setCrew, around, buyout, clearLot, dayRent, distance, effects, goodsPerDay, isEdge, lastShipment, lotAt, lotsOf,
   minBid, newLot, ownedBy, parseTile, partyUntil, perkLevel, placeBid, refundBid, rentAt, repairCost, saveLot, salvagePrice, sellPrice, settle, ship, startParty, taxRate,
   tileName, trainsOf, upgradeCost, upgradeMs, upkeepAt, value, type EstateNews, type Kind, type Lot
 } from '../estate/estate';
@@ -85,6 +85,8 @@ export function tellAll(db: Ctx['db'], guildId: string, events: EstateNews[], P:
       const a = BUILT_AWARDS[e.what];
       if (a) award(db, guildId, e.userId, a, now);
       checkOwnership(db, guildId, e.userId, now);
+    } else if (e.kind === 'walkout') {
+      say(e.userId, 'Walkout!', `${kindE('factory')} **Your ${e.crew} Factory worker${e.crew === 1 ? '' : 's'} on ${tileName(e.lot)} walked out:** there wasn't enough in your wallet for their wages. Hire again with \`${P}property workers ${tileName(e.lot)} <number>\`.`);
     } else if (e.kind === 'squatters') {
       say(e.userId, 'Squatters!', `${emojiOr('squatter', '🛌')} **Squatters moved into ${tileName(e.lot)}.** No rent until they're gone: \`${P}property evict ${tileName(e.lot)}\`, or repair it to ${ESTATE.squatClearAt}%.`);
     } else if (e.kind === 'condemned') {
@@ -671,6 +673,25 @@ export const property: Command = {
         ]);
       }
 
+      if (action === 'workers' || action === 'crew' || action === 'staff' || action === 'hire') {
+        const t = tileArg(ctx, args.lot);
+        const x = lots.find((l) => l.lot === t);
+        if (!x || x.owner_id !== ctx.user.id || x.kind !== 'factory') throw new GameError('estate.nofactory', 'Name one of your Factories: `' + P + 'property workers C4 2`.');
+        const max = ESTATE.factoryCrew.perLevel * x.level, now = crewOf(ctx.db, x);
+        const want = String(args.details ?? '').trim();
+        const cf = ESTATE.factoryCrew;
+        if (!want) return done(`${kindE('factory')} The floor at ${tileName(t)}`, [`**${now}** of **${max}** workers (two a level). Each one makes **${cf.crates}** more crates of Goods a day for **${format(cf.wage)}** a day in wages, paid with your upkeep. Hiring costs ${format(cf.hireFee)} a head.`, `-# \`${P}property workers ${tileName(t)} <0-${max}>\`. If you can't cover the wages, they walk out.`]);
+        const n = Math.floor(Number(want));
+        if (!Number.isFinite(n) || n < 0 || n > max) throw new GameError('estate.crew', `A level ${x.level} Factory takes 0 to ${max} workers.`);
+        const fee = Math.max(0, n - now) * cf.hireFee;
+        if (fee > 0) {
+          if (balance(ctx.db, walletOf(guildId, ctx.user.id)) < fee) throw new GameError('funds.short', `Hiring ${n - now} costs ${format(fee)}.`);
+          transfer(ctx.db, { from: walletOf(guildId, ctx.user.id), to: RESERVE, cents: fee, reason: 'estate.hire', guildId, actorId: ctx.user.id, now: ctx.now, note: { lot: t } });
+        }
+        setCrew(ctx.db, guildId, t, n);
+        return done(`${kindE('factory')} ${n > now ? 'Hired' : n < now ? 'Let go' : 'No change'}`, [`**${n}** worker${n === 1 ? '' : 's'} on the floor at ${tileName(t)}: **${goodsPerDay({ ...x, condition: 100 }, n)}** crates a day at full condition, **${format(n * cf.wage)}** a day in wages.${fee ? ` Hiring cost ${format(fee)}.` : ''}`]);
+      }
+
       if (action === 'goods') {
         const have = count(ctx.db, guildId, ctx.user.id, 'goods');
         if (String(args.lot ?? '').toLowerCase() !== 'sell') return done(`${emojiOr('goods', '📦')} Goods`, [`You have **${have}** crates of Goods. Marquez pays ${format(ESTATE.goodsPrice)} a crate (\`${P}property goods sell\`); freight pays ${format(ESTATE.freightGoods)} (\`${P}property freight\`, needs a Station).`]);
@@ -690,6 +711,7 @@ export const property: Command = {
         if (balance(ctx.db, wallet) < cents) throw new GameError('funds.short', `You have ${format(balance(ctx.db, wallet))}.`);
         const d = donate(ctx.db, guildId, ctx.user.id, cents, ctx.now);
         const lines = [`${emojiOr('brick', '🧱')} You put **${format(d.cents)}** toward **${c.l.name}**.`];
+        if (d.milestone && !d.finished) lines.push('', `🎉 **${c.l.name} is ${d.milestone}% funded!** Everyone here already gets ${d.milestone}% of its perk while it's built.`);
         if (d.finished) lines.push('', `${emojiOr(`landmark_${d.finished.id}`, d.finished.emoji)} **${d.finished.name} is finished!** 🎉 Everyone here gets: ${d.finished.perk}.`);
         return landmarkView(ctx, guildId, [...news, ...lines]);
       }

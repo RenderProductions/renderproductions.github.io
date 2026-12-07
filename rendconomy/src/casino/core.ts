@@ -1,5 +1,6 @@
 // The Rend-Sino: rules every game shares. Bets go into the Reserve and winnings come out of it, paid
 // in full. Every game has a stated house edge (see /odds), so over time the casino refills the Reserve.
+import { diffBlock } from '../discord/diff';
 import { errandProgress } from '../social/errands';
 import { addMoment, compact } from '../core/moments';
 import { emojiOr } from '../discord/emoji';
@@ -243,7 +244,9 @@ export function settle(ctx: Ctx, guildId: string, game: Game, bet: Cents, payout
       }
     }
   }
-  lines.push(`Balance: ${format(balance(ctx.db, wallet(guildId, ctx.user.id)))}`);
+  // Loose Ends: the money as a colored list (green in, red out), like r!history and payslips
+  const net = paid - bet;
+  lines.push(diffBlock([['-', format(bet), 'Bet'], [paid > 0 ? '+' : ' ', format(paid), 'Paid out'], [net > 0 ? '+' : net < 0 ? '-' : ' ', format(Math.abs(net)), net > 0 ? 'Up' : net < 0 ? 'Down' : 'Even'], [' ', format(balance(ctx.db, wallet(guildId, ctx.user.id))), 'Balance']]));
   return { paid, lines };
 }
 

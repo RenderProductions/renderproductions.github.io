@@ -7,6 +7,7 @@
 //   💪 Muscle  a bit better odds, and a bigger haul
 // Success: the haul is split evenly. Failure: stakes are lost, and if TODD catches the crew, a fine too.
 // Hauls come out of the Polygon Reserve, so robbing it really does hurt everyone.
+import { petBuff } from '../social/pets';
 import { addMoment, compact } from '../core/moments';
 import { CREW, crewJob, sharedCrew } from '../social/crews';
 import { LOOT, UG, dropLoot, useCharge } from '../underground/underground';
@@ -63,7 +64,9 @@ export function runHeist(db: Db, g: string, target: Target, members: Member[], r
   if (crew.length < HEIST.minCrew) return { outcome: 'short', haul: 0, each: 0, crew, dropped, odds: 0 };
   // a lasting crew pulling a job together: better odds (An Update Sized Update)
   const together = sharedCrew(db, g, crew.map((m) => m.id));
-  let odds = Math.min(0.9, heistOdds(target, crew, heistBonus(db, now)) + (together ? CREW.odds : 0));
+  // Loose Ends: the best heist pet in the crew (a raccoon, a polar bear)
+  const petOdds = Math.max(0, ...crew.map((m) => petBuff(db, g, m.id, 'heist', now)));
+  let odds = Math.min(0.9, heistOdds(target, crew, heistBonus(db, now)) + (together ? CREW.odds : 0) + petOdds);
   return db.tx(() => {
     // No Questions Asked: a Lockpick Set in the crew (everyone who has one uses it up)
     let picked = false;

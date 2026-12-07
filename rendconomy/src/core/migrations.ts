@@ -852,5 +852,17 @@ export const MIGRATIONS: readonly string[] = [
   CREATE TABLE poker_seats (table_id TEXT NOT NULL, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, chips INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (table_id, user_id));
   CREATE TABLE tourney (guild_id TEXT NOT NULL, week TEXT NOT NULL, user_id TEXT NOT NULL, joined_at INTEGER NOT NULL, wagered INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (guild_id, week, user_id));
+  `,
+
+  /* v35: crews' turf: who holds each district of the city map, and turf wars. */ `
+  CREATE TABLE turf (guild_id TEXT NOT NULL, district TEXT NOT NULL, crew_id INTEGER NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (guild_id, district));
+  CREATE TABLE turf_wars (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, district TEXT NOT NULL, attacker INTEGER NOT NULL, defender INTEGER NOT NULL,
+    started_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, a_pts INTEGER NOT NULL DEFAULT 0, d_pts INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
+  `,
+
+  /* v36: pets (Loose Ends): one per player per server. full and mood are as of at; they fall over time. */ `
+  CREATE TABLE pets (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, level INTEGER NOT NULL DEFAULT 1,
+    full REAL NOT NULL DEFAULT 100, mood REAL NOT NULL DEFAULT 100, at INTEGER NOT NULL, petted_at INTEGER NOT NULL DEFAULT 0, played_at INTEGER NOT NULL DEFAULT 0,
+    adopted_at INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id));
   `
 ];

@@ -5,7 +5,7 @@ import { addChatBoost } from '../social/chatter';
 import { addWorthPart } from '../social/worth';
 import { addInterestBoost } from '../social/savings';
 import { ESTATE, partyUntil, perkLevel, propertyWorth, releasePlayer } from './estate';
-import { STADIUM_CHAT, installLandmarks, isBuilt } from './landmarks';
+import { installLandmarks, stadiumChat } from './landmarks';
 import { releasePlayer as releaseUnderground } from '../underground/underground';
 
 let installed = false;
@@ -17,6 +17,6 @@ export function installEstates(): void {
   onErase((db, g, u) => releasePlayer(db, g, u));
   onErase((db, g, u) => releaseUnderground(db, g, u));
   addChatBoost((db, guildId, now) => (partyUntil(db, guildId) > now ? 2 : 1));
-  addChatBoost((db, guildId) => (isBuilt(db, guildId, 'stadium') ? STADIUM_CHAT : 1));
+  addChatBoost((db, guildId) => stadiumChat(db, guildId));
   addInterestBoost((db, g, u, now) => 1 + ESTATE.bankBonus * perkLevel(db, g, u, 'bank', now));
 }

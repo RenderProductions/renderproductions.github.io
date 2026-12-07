@@ -60,12 +60,14 @@ HEAD_ICONS = {
     'fishing#places': 'fishing', 'fishing#gear': 'rod_carbon', 'fishing#bait': 'worm', 'fishing#reeling': 'rod', 'fishing#catches': 'fish_bass', 'fishing#weights': 'fish_tuna',
     'fishing#dex': 'fish_koi', 'fishing#tournament': 'fish_pike', 'fishing#selling': 'polygon', 'fishing#perks': 'lure',
     'glossary#terms': 'reference',
-    'heists#targets': 'heist', 'heists#roles': 'password', 'heists#trains': 'freight', 'heists#loot': 'hot_gem',
+    'heists#targets': 'heist', 'heists#roles': 'password', 'heists#trains': 'freight', 'heists#loot': 'hot_gem', 'heists#turf': 'tile',
     'main-street#shopping': 'shop', 'main-street#truck': 'truck', 'main-street#prices': 'up', 'main-street#sales': 'black_friday', 'main-street#loyalty': 'loyalty_card',
     'main-street#wishlist': 'wishlist', 'main-street#chuck': 'rod_carbon', 'main-street#stores': 'stall',
     'market#hours': 'time', 'market#trading': 'stonks', 'market#news': 'megaphone', 'market#dividends': 'polygon', 'market#orders': 'receipt',
     'market#brokers': 'broker', 'market#shorts': 'down',
     'odds#casino': 'slots', 'odds#vip': 'vip', 'odds#heists': 'heist', 'odds#fishing': 'fishing', 'odds#crops': 'farm',
+    'pets#all': 'paw', 'pets#care': 'petfood', 'pets#levels': 'up', 'pets#boosts': 'love', 'pets#leaving': 'ball',
+    'file-tycoon#menu': 'floppy',
     'paths#worker': 'work', 'paths#farmer': 'farm', 'paths#angler': 'fishing', 'paths#trader': 'stonks', 'paths#landlord': 'property',
     'paths#gambler': 'slots', 'paths#crook': 'underground',
     'rend-sino#games': 'slots', 'rend-sino#jackpot': 'jackpot', 'rend-sino#vip': 'vip', 'rend-sino#table': 'table', 'rend-sino#happy-hour': 'chip', 'rend-sino#rules': 'reference',
@@ -85,7 +87,7 @@ def head_icons(p):
         return f'{m.group(0)}<img class="hi" src="/bot/emojis/rc_{name}.png" alt="">'
     return re.sub(r'<h2 id="([^"]+)"[^>]*>', add, p['body'])
 
-FOOT = '''<footer class="foot"><span>Render Productions · the Wiki</span><span>The tables on these pages are built from the bot's own code on every release.</span></footer>'''
+FOOT = '''<footer class="foot"><span>Render Productions · the Wiki</span></footer>'''
 
 def head(p):
     title = 'The Wiki | Render Productions' if p['slug'] == 'index' else f"{p['title']} | Render Productions Wiki"

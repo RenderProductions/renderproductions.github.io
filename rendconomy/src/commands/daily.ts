@@ -1,4 +1,5 @@
 import { BIRTHDAY, isBash } from '../birthday/birthday';
+import { petBuff } from '../social/pets';
 import { line } from '../discord/flavor';
 import { economy } from '../config';
 import { GameError } from '../core/errors';
@@ -50,6 +51,8 @@ export const daily: Command = {
       // the streak: a bonus on top, and a gift on milestone days
       const pct = Math.min(STREAK.max, Math.max(0, check.streak - 1) * STREAK.perDay);
       const bonus = pct > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: Math.round(economy.dailyAmount * pct), reason: 'daily.streak', guildId, actorId: ctx.user.id, now: ctx.now }) : 0;
+      const petX = petBuff(ctx.db, guildId, ctx.user.id, 'daily', ctx.now);   // Loose Ends: a pet
+      const petPaid = petX > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: Math.round(economy.dailyAmount * petX), reason: 'pet.daily', guildId, actorId: ctx.user.id, now: ctx.now }) : 0;
       const gift = streakGift(check.streak);
       if (gift) addItem(ctx.db, guildId, ctx.user.id, gift[0], gift[1]);
       const [nextDay, nextG] = nextGift(check.streak);
@@ -60,6 +63,7 @@ export const daily: Command = {
         embeds: [embed('wallet', '🌅 Daily allowance', [
           `*${line(ctx.rng, 'dailyHello')}* **${format(paid)}** has been deposited.`,
           twice && 'DAILY_X2.BAT: this allowance is doubled.',
+          petPaid > 0 && `🐾 Your pet: **+${format(petPaid)}**.`,
           bday > 0 && `🎉 Birthday Bash: **+${format(bday)}** birthday bonus.`,
           paid < economy.dailyAmount * (twice ? 2 : 1) && 'The Polygon Reserve is low. Payouts are reduced.',
           `Balance: **${format(balance(ctx.db, wallet))}**`,

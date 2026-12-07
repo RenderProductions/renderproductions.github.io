@@ -1,10 +1,12 @@
 // Things the bot does on its own while connected: shift reminder DMs, the Trading Floor relay, the
 // little web API for the site, and a status that reacts to the market.
 import { museumSnapshot } from '../museum/museum';
+import { citySnapshot, plaqueOf } from '../site/city';
+import { DISTRICTS, turfOf, warsOf, type District } from '../social/turf';
 import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
-import { chessFinish, chessStatus } from '../games/chess';
+import { chessFinish, chessStart, chessStatus } from '../games/chess';
 import { cheatStatus, useCheat } from '../cheats/cheats';
 import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
@@ -21,6 +23,7 @@ import { ActivityType } from 'discord.js';
 import { find } from '../commands';
 import type { BotConfig } from '../config';
 import type { Db } from '../core/db';
+import { ACHIEVEMENTS } from '../achievements/list';
 import type { Rng } from '../core/rng';
 import { MINUTE } from '../core/time';
 import { format } from '../core/money';
@@ -38,7 +41,7 @@ import { holidayTick, isHoliday, season } from '../holidays/holidays';
 import { anyItem } from '../shop/items';
 import { settleServer } from '../commands/property';
 import { roleStats } from '../site/roles';
-import { KINDS, SIZE, lotAt, lotsOf, tileName, trainsOf } from '../estate/estate';
+import { KINDS, SIZE, crewOf, lotAt, lotsOf, tileName, trainsOf } from '../estate/estate';
 import { current as currentLandmark, finished as finishedLandmarks } from '../estate/landmarks';
 import { nextOpen, nightCloses, tonight } from '../underground/underground';
 import { cryptoRng } from '../core/rng';
@@ -248,6 +251,13 @@ export function pollRelay(db: Db, key: string, now: number): { update?: Relay; d
 }
 
 /** The live feed: prices and the world event, pushed to the Worker every 30 seconds for the site and the Floor. */
+function heldSnapshot(db: Db): { players: number; counts: Record<string, number> } {
+  const secret = new Set(ACHIEVEMENTS.filter((a) => a.secret).map((a) => a.id));
+  const players = db.get<{ n: number }>('SELECT COUNT(DISTINCT user_id) AS n FROM players')?.n ?? 0;
+  const counts = Object.fromEntries(db.all<{ id: string; n: number }>('SELECT id, COUNT(*) AS n FROM achievements GROUP BY id').filter((r) => !secret.has(r.id)).map((r) => [r.id, r.n]));
+  return { players, counts };
+}
+
 export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> {
   const m = loadMarket(db);
   const e = activeEvent(db, now);
@@ -267,8 +277,11 @@ export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> 
     reserve: balance(db, RESERVE) / 100,
     // player companies: prices for public ones, treasuries for all (for /rend-conomy/exchange/co/)
     estates: estatesSnapshot(db),
+    city: citySnapshot(db, mapGuilds(db), now),
     underground: undergroundSnapshot(db),
     wiki: wikiSnapshot(db, now),
+    // Loose Ends: how many players hold each achievement (the wiki's "% of players"); secret ones stay out
+    held: heldSnapshot(db),
     birthday: birthdaySnapshot(db, now),
     museum: museumSnapshot(db, now),
     players: Object.fromEntries(listCompanies(db, ['public', 'private']).map((c) => [c.ticker, { price: c.status === 'public' ? c.price : null, change: c.status === 'public' ? Math.round(change(c) * 100) / 100 : null, treasury: treasury(db, c) / 100, status: c.status }]))
@@ -288,7 +301,7 @@ function undergroundSnapshot(db: Db): Record<string, { open: boolean; lot?: numb
   return out;
 }
 /** Each server's city for the site (/rend-conomy/map/): the 8×8 grid, who built what, landmarks and trains. */
-function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<string, unknown>[]; landmarks: { built: string[]; current: { id: string; name: string; funded: number; cost: number } | null }; trains: number }> {
+function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<string, unknown>[]; landmarks: { built: string[]; current: { id: string; name: string; funded: number; cost: number } | null }; trains: number; turf: unknown[]; plaque: unknown[] }> {
   const out: ReturnType<typeof estatesSnapshot> = {};
   const now = Date.now();
   for (const g of mapGuilds(db)) {
@@ -300,10 +313,17 @@ function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<s
         lot: l.lot, tile: tileName(l.lot), kind: l.kind, name: KINDS[l.kind].name, level: l.level, status: l.status, condition: Math.round(l.condition), squatters: !!l.squatters,
         building: l.build_until > now, ready: l.build_until,
         owner_id: l.owner_id, owner: l.owner_id ? db.get<{ name: string }>('SELECT name FROM players WHERE guild_id = ? AND user_id = ?', l.guild_id, l.owner_id)?.name ?? 'someone' : null,
-        bid: l.bid_cents / 100, until: l.status === 'auction' ? l.auction_until : l.bid_until
+        bid: l.bid_cents / 100, until: l.status === 'auction' ? l.auction_until : l.bid_until, crew: crewOf(db, l)
       })),
       landmarks: { built: finishedLandmarks(db, g).map((l) => l.id), current: c ? { id: c.l.id, name: c.l.name, funded: c.funded / 100, cost: c.l.cost / 100 } : null },
-      trains: trainsOf(db, g, now).length
+      trains: trainsOf(db, g, now).length,
+      // Loose Ends: crews' turf and the wars over it, and each landmark's top donors (the plaque)
+      turf: (Object.keys(DISTRICTS) as District[]).map((d) => {
+        const t = turfOf(db, g).find((x) => x.district === d), w = warsOf(db, g).find((x) => x.district === d);
+        const nm = (id: number) => db.get<{ name: string }>('SELECT name FROM crews WHERE id = ?', id)?.name ?? null;
+        return { id: d, name: DISTRICTS[d].name, crew: t ? nm(t.crew_id) : null, war: w ? { attacker: nm(w.attacker), defender: nm(w.defender), a: w.a_pts, d: w.d_pts, ends: w.ends_at } : null };
+      }),
+      plaque: plaqueOf(db, g)
     };
   }
   return out;
@@ -380,6 +400,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       me(ctx);
       const rest = line.slice(8).trim();
       if (rest === 'status') return { content: '', chess: chessStatus(db, a.guild_id, a.user_id, now) };
+      if (rest === 'start') return { content: '', chess: chessStart(db, a.guild_id, a.user_id, now) };
       if (rest.startsWith('finish ')) return { content: chessFinish(db, a.guild_id, a.user_id, rest.slice(7), now) };
       return { content: 'Unknown Iso-Chess request.' };
     }

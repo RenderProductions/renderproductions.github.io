@@ -1,25 +1,33 @@
-<!--{"title": "Render's File Tycoon", "section": "On the site", "icon": "floppy", "summary": "The site's pipeline game: wire network gear, downloaders, processors and markets into a file pipeline, sell to the Rend-Conomy companies at live prices, upgrade your PC, and cash out into your RendConomy wallet.", "prev": "render-productions", "next": "iso-chess", "also": ["market", "achievements", "play-hub"], "meta": "Plays in your browser", "command": "/games/rft/"}-->
+<!--{"title": "Render's File Tycoon", "section": "On the site", "icon": "floppy", "summary": "The site's pipeline game: wire network gear, downloaders, processors and markets into a file pipeline, sell to the Rend-Conomy companies at live prices, upgrade your PC, and cash out into your RendConomy wallet.", "prev": "render-productions", "next": "iso-chess", "also": ["market", "achievements", "play-hub"], "command": "/games/rft/"}-->
 <div class="lede">
 <p><a href="/games/rft/">Render's File Tycoon</a> is a pipeline builder in your browser. Drag modules from the Build tab onto the board (or tap one to drop it in the middle), wire them together, and turn downloaded files into Polygons. Prices follow the real Rend-Conomy market, and once you're logged in, what you earn can go into your RendConomy wallet.</p>
 <div class="glance"><div class="lbl">At a glance</div>
 <div><span>Where</span><span>/games/rft/</span></div>
-<div><span>Saves</span><span>In your browser</span></div>
+<div><span>Saves</span><span>3 slots, or a .json file</span></div>
 <div><span>Cash out</span><span>⬡5 per ⬡1,000</span></div>
-<div><span>Daily cap</span><span>⬡500</span></div>
+<div><span>Cap</span><span>None</span></div>
 </div>
 </div>
+
+<h2 id="menu">The menu: saving and loading</h2>
+<p>The game opens at its menu (Esc, or the Menu button, brings it back, and the game waits while it's open). <strong>Continue</strong> picks up the game in this browser. <strong>New game</strong> starts over, with the starter pipeline already wired if you want it (WiFi Modem → Doc Downloader → Network Binder → Uploader → Basic Market).</p>
+<ul>
+<li><strong>Save</strong> to one of three slots in your browser, or download a <strong>save file</strong> (.json) to keep or move to another computer.</li>
+<li><strong>Load</strong> a slot, or a save file.</li>
+<li><strong>Settings</strong>: tips, pop-up messages, moving wires, and how often it autosaves. The game always saves when you leave the page.</li>
+</ul>
 
 <h2 id="pipeline">Building a pipeline</h2>
 <ul>
 <li><strong>Network</strong> modules (from WiFi up to fiber) give you bandwidth. Everything downstream shares it.</li>
 <li><strong>Downloaders</strong> pull one kind of file: Documents, Ebooks, Images, Audio, Archives, Video, Software or Databases. Bigger files are worth more and take longer.</li>
-<li><strong>Processors</strong> (scanner, antivirus, compressor, decoder, metadata tagger, encryptor) make files worth more, but use CPU and heat.</li>
+<li><strong>Processors</strong> (scanner, antivirus, compressor, decoder, metadata tagger, encryptor) make files worth more, but use CPU and heat. Each kind adds its bonus once per file.</li>
 <li><strong>Upload &amp; sell</strong>: an uploader and a market (basic, premium, auction, seeder, mirror) turn files into Polygons.</li>
 <li><strong>Storage and utilities</strong> (caches, buffers, splitters, sorters, schedulers) keep things flowing.</li>
 </ul>
 <p><strong>While you're away:</strong> browsers pause the game when its tab is in the background, so when you come back (or open it again later) it works out what your setup would have earned: your steady income rate for the time you were gone, up to 12 hours. The Log says how much.</p>
-<p><strong>The layout:</strong> the top bar shows your Polygons, income, your PC's CPU, RAM, storage and temperature, and which companies are paying more. The drawer on the left has four tabs: Build (the modules), Hardware (your rig), Wallet (cashing out and the achievements) and Log. Fold it away to see more of the board; on a phone it's a sheet you pull up from the bottom. Save, Clear and Reset are under the ⋯ button.</p>
-<p>Drag from a port to wire two modules. Hover a module and press <code>U</code> to upgrade it, <code>D</code> to delete it. Middle-drag or hold Space to pan, scroll to zoom. The <strong>3D view</strong> shows the same board in 3D.</p>
+<p><strong>The layout:</strong> the top bar shows your Polygons, income, your PC's CPU, RAM, storage and temperature, and which companies are paying more. The drawer on the left has four tabs: Build (the modules), Hardware (your rig), Wallet (cashing out and the achievements) and Log. Fold it away to see more of the board; on a phone it's a sheet you pull up from the bottom. Clear the board is under the ⋯ button.</p>
+<p>Drag from a port to wire two modules. Each kind of link has its own color: <strong>bandwidth</strong> blue, <strong>upload</strong> purple, <strong>files</strong> yellow, the <strong>upload queue</strong> orange and <strong>sales</strong> green. While you drag a wire, the ports it fits light up. Busy wires have dots flowing along them, and each module has a light: green working, amber waiting, red stuck. Hover a module and press <code>U</code> to upgrade it, <code>D</code> to delete it. Middle-drag or hold Space to pan, scroll to zoom.</p>
 
 <h2 id="hardware">Your PC</h2>
 <p>Everything runs on your PC, and its limits are real. <strong>Hardware Upgrades</strong> raise them: the CPU (how much processing you can run), RAM (buffers and parallel downloads), storage (disk space), the network card (bandwidth) and the cooler (heat; running hot throttles everything). The last tier of each is a joke price. Somebody will buy The Gregulator anyway.</p>
@@ -28,7 +36,7 @@
 <p>Each file type sells to one company, and pays more when that company's stock is up: BNW buys Documents and Databases, BLU Software and Archives, RRM Video and Audio, NACH Images and Ebooks. The Market chips in the top bar show the live multipliers (hover one for its file types).</p>
 
 <h2 id="wallet">The RendConomy wallet</h2>
-<p>Log in with Discord (in the Wallet tab) and you can <strong>cash out</strong>: ⬡5 into your RendConomy wallet for every ⬡1,000 you've earned in the game, paid from the Reserve. There's no daily cap: what you can cash out refills ⬡1,000 a day, a little every hour, and holds up to ⬡2,000, so a long session after a day off still pays in full. The bot remembers what it already paid, so the same earnings never pay twice, and anything over the allowance keeps for later.</p>
+<p>Log in with Discord (in the Wallet tab) and you can <strong>cash out</strong>: ⬡5 into your RendConomy wallet for every ⬡1,000 you've earned in the game, paid from the Reserve. There's no cap. Instead, RendConomy checks each cash-out against the most your board could have earned since the last one (from your hardware and the modules on it). An honest game earns far less than that, so it's paid in full; anything more waits for a later cash-out. The bot remembers what it already paid, so the same earnings never pay twice.</p>
 <p>Six achievements unlock in the bot too: First Byte, Six Figures, The Gregulator, Fresh Install, Contractor, and a secret one.</p>
 
 <h2 id="terminal">The Terminal</h2>

@@ -226,10 +226,19 @@
   }
   function applySkin() { const k = (R && R.skin) || prefs.skin; const sk = SKINS[unlocked(SKINS[k].item) ? k : 'gold']; Board3D.setSkin(sk.color, sk.edge); }
 
+  // A run the bot pays for starts with a ticket from it: the bot picks the seed, so it can build the same three maps
+  // and check the path you took and every fight you won before it pays (Loose Ends). Logged out, or with the bot
+  // out of reach, the run is played the same way and just isn't paid.
   function newRun() {
-    const seed = (Math.random() * 2 ** 31) >>> 0;
+    const me = window.RV && RV.me() && RV.token();
+    if (!me) return startRun(null);
+    show('<h1>SETTING THE BOARD…</h1><p class="sub">Asking RendConomy for a ticket, so this run can be paid.</p>', 'title');
+    withGuild().then(() => RV.run('__chess start')).then((r) => startRun(r && r.chess && r.chess.ticket ? r.chess : null)).catch(() => startRun(null));
+  }
+  function startRun(ticket) {
+    const seed = ticket ? ticket.seed >>> 0 : (Math.random() * 2 ** 31) >>> 0;
     const o = OPENINGS[unlocked(OPENINGS[prefs.opening].item) ? prefs.opening : 'classic'];
-    R = { v: 1, id: seed.toString(36) + Date.now().toString(36), seed, opening: prefs.opening, skin: prefs.skin, act: 0, row: -1, col: -1,
+    R = { v: 1, id: ticket ? ticket.ticket : seed.toString(36) + Date.now().toString(36), seed, ticket: !!ticket, path: [], fights: [], opening: prefs.opening, skin: prefs.skin, act: 0, row: -1, col: -1,
       army: [], deck: o.deck.slice(), heirlooms: o.heirlooms.slice(), maps: [], started: Date.now(),
       won: { battle: 0, elite: 0, boss: 0 }, clever: 0, over: false, victory: false, nextUid: 0 };
     const r = rng(seed);
@@ -267,6 +276,7 @@
 
   function enter(y, x) {
     R.row = y; R.col = x;
+    (R.path = R.path || []).push([R.act, y, x]);
     const n = R.maps[R.act].rows[y][x];
     R.pending = n.type; save();   // a refresh puts you back into this node, not past it
     resume();
@@ -304,6 +314,7 @@
 
   function afterBattle(kind, res) {
     R.pending = null;
+    (R.fights = R.fights || []).push([res.won ? 1 : 0, res.turns, Math.round((res.ms || 0) / 1000), (res.moves || []).length]);   // won, turns, seconds, moves
     // losses are for good
     R.army = R.army.filter((u) => res.lost.indexOf(u.uid) < 0);
     if (!res.won) return runOver(false);
@@ -428,7 +439,8 @@
   }
   function claim() {
     const box = $('claim');
-    const payload = { id: R.id, b: R.won.battle, e: R.won.elite, x: R.won.boss, v: R.victory ? 1 : 0, t: Math.round((Date.now() - R.started) / 1000) };
+    if (!R.ticket) { box.textContent = 'This run started without a ticket from RendConomy (log in before you start a run), so it can\'t be paid.'; return; }
+    const payload = { id: R.id, v: R.victory ? 1 : 0, p: (R.path || []).map((s) => s.join('.')).join('|'), f: R.fights || [] };   // compact: the site sends at most 1,200 characters
     withGuild().then(() => RV.run('__chess finish ' + JSON.stringify(payload))).then((r) => {
       box.innerHTML = esc(String(r.content || 'Run recorded.'));
     }).catch((e) => { box.textContent = e.message === 'login' ? 'Your login ran out, so this run wasn’t sent.' : 'Couldn’t reach the bot: ' + e.message; });

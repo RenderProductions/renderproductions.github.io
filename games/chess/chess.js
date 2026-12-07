@@ -170,7 +170,8 @@
       phase: 'player', movesLeft: 1, lockPiece: null, movedThisTurn: false,
       selected: null, targeting: null, busy: false, over: false, fallen: [], log: [],
       heirlooms: cfg.heirlooms || [], objective: cfg.objective || { kind: 'king' }, onEnd: cfg.onEnd || null,
-      lost: [], stats: { captures: 0, clever: 0 }, firstBlood: false, raiseEvery: 3
+      lost: [], stats: { captures: 0, clever: 0 }, firstBlood: false, raiseEvery: 3,
+      moveLog: [], startedAt: Date.now()   // the run log the bot checks before it pays (Loose Ends)
     };
     S.tiles = cfg.tiles.map((col) => col.map((t) => ({ kind: t.kind, h: t.h })));
     cfg.pieces.forEach((p) => {
@@ -364,7 +365,7 @@
     refresh();
     if (S.onEnd) {
       const survivors = S.pieces.filter((p) => own(p) && p.unit).map((p) => p.unit.uid);
-      const r = { won, turns: S.turn, lost: S.lost.slice(), survivors, clever: S.stats.clever, captures: S.stats.captures };
+      const r = { won, turns: S.turn, lost: S.lost.slice(), survivors, clever: S.stats.clever, captures: S.stats.captures, moves: S.moveLog.slice(), ms: Date.now() - S.startedAt };
       setTimeout(() => S.onEnd(r), 900);
       return;
     }
@@ -592,6 +593,7 @@
     refresh();
   }
   async function playerMove(p, m) {
+    S.moveLog.push(S.turn + ':' + p.x + ',' + p.y + '>' + m.x + ',' + m.y);
     S.selected = null;
     refresh();
     await doMove(p, m);

@@ -1,0 +1,1911 @@
+{
+ "pace": {
+  "startMoney": 150,
+  "proc": 2.5,
+  "sell": 3,
+  "threadCap": 4,
+  "queueCap": 10,
+  "thermalResume": 3
+ },
+ "hardware": {
+  "cpu": {
+   "label": "CPU",
+   "icon": "ti-cpu",
+   "desc": "Raises the total CPU % cap. Processors over the limit throttle all processing nodes.",
+   "tiers": [
+    {
+     "name": "Intel i3-12100",
+     "cores": 4,
+     "cpuCap": 100,
+     "cost": 0,
+     "sub": "4C · Starter"
+    },
+    {
+     "name": "Intel i5-13600K",
+     "cores": 10,
+     "cpuCap": 220,
+     "cost": 1200,
+     "sub": "10C · Mid-range"
+    },
+    {
+     "name": "Intel i7-14700K",
+     "cores": 20,
+     "cpuCap": 500,
+     "cost": 3500,
+     "sub": "20C · Workstation"
+    },
+    {
+     "name": "AMD Threadripper",
+     "cores": 64,
+     "cpuCap": 1500,
+     "cost": 12000,
+     "sub": "64C · Server-grade"
+    },
+    {
+     "name": "The Gregulator",
+     "cores": 128,
+     "cpuCap": 30000,
+     "cost": 999999999,
+     "sub": "Jesus Killer"
+    }
+   ]
+  },
+  "ram": {
+   "label": "RAM",
+   "icon": "ti-device-desktop",
+   "desc": "More RAM increases buffer capacity and allows more parallel downloads.",
+   "tiers": [
+    {
+     "name": "8 GB DDR4-3200",
+     "ramGB": 8,
+     "cost": 0,
+     "sub": "DDR4 · Starter"
+    },
+    {
+     "name": "16 GB DDR4-3600",
+     "ramGB": 16,
+     "cost": 400,
+     "sub": "DDR4 · Gaming"
+    },
+    {
+     "name": "32 GB DDR5-5600",
+     "ramGB": 32,
+     "cost": 1100,
+     "sub": "DDR5 · Creator"
+    },
+    {
+     "name": "128 GB DDR5-6400",
+     "ramGB": 128,
+     "cost": 6000,
+     "sub": "DDR5 · Workstation"
+    },
+    {
+     "name": "264 GB MOTHERLOAD",
+     "ramGB": 264,
+     "cost": 999999999,
+     "sub": "MOTHERLOAD"
+    }
+   ]
+  },
+  "storage": {
+   "label": "Storage",
+   "icon": "ti-database",
+   "desc": "Sets your disk capacity and read/write speed. Large video/database pipelines fill your disk fast.",
+   "tiers": [
+    {
+     "name": "240 GB SATA SSD",
+     "capGB": 240,
+     "rwMBs": 500,
+     "cost": 0,
+     "sub": "500 MB/s"
+    },
+    {
+     "name": "1 TB HDD",
+     "capGB": 1000,
+     "rwMBs": 120,
+     "cost": 300,
+     "sub": "120 MB/s · cheap capacity"
+    },
+    {
+     "name": "2 TB NVMe M.2",
+     "capGB": 2000,
+     "rwMBs": 3500,
+     "cost": 1800,
+     "sub": "3500 MB/s"
+    },
+    {
+     "name": "16 TB NAS RAID",
+     "capGB": 16000,
+     "rwMBs": 1000,
+     "cost": 9000,
+     "sub": "1 GB/s · massive"
+    },
+    {
+     "name": "400 TB KICKER",
+     "capGB": 40000,
+     "rwMBs": 30000,
+     "cost": 999999999,
+     "sub": "Lord have mercy"
+    }
+   ]
+  },
+  "nic": {
+   "label": "Network Card",
+   "icon": "ti-network",
+   "desc": "Sets the maximum bandwidth your network connections can deliver.",
+   "tiers": [
+    {
+     "name": "WiFi 5 (onboard)",
+     "maxBwMBs": 62,
+     "cost": 0,
+     "sub": "500 Mbps WiFi"
+    },
+    {
+     "name": "1 GbE Ethernet",
+     "maxBwMBs": 125,
+     "cost": 200,
+     "sub": "Gigabit wired"
+    },
+    {
+     "name": "2.5 GbE Ethernet",
+     "maxBwMBs": 312,
+     "cost": 600,
+     "sub": "2.5G wired"
+    },
+    {
+     "name": "10 GbE SFP+",
+     "maxBwMBs": 1250,
+     "cost": 2500,
+     "sub": "10G fiber/DAC"
+    },
+    {
+     "name": "GOD HELP US",
+     "maxBwMBs": 90000,
+     "cost": 999999999,
+     "sub": "Oh my god."
+    }
+   ]
+  },
+  "cooler": {
+   "label": "CPU Cooler",
+   "icon": "ti-wind",
+   "desc": "Controls thermal capacity. High temps throttle all processing nodes.",
+   "tiers": [
+    {
+     "name": "Stock Cooler",
+     "maxTempC": 85,
+     "throttleC": 75,
+     "cost": 0,
+     "sub": "Included · runs hot"
+    },
+    {
+     "name": "Tower Air Cooler",
+     "maxTempC": 80,
+     "throttleC": 70,
+     "cost": 350,
+     "sub": "be quiet! Pure Rock"
+    },
+    {
+     "name": "240mm AIO Liquid",
+     "maxTempC": 70,
+     "throttleC": 60,
+     "cost": 900,
+     "sub": "Corsair H100"
+    },
+    {
+     "name": "Custom Loop",
+     "maxTempC": 55,
+     "throttleC": 45,
+     "cost": 4000,
+     "sub": "Hardline · silent"
+    },
+    {
+     "name": "Icepack",
+     "maxTempC": 10,
+     "throttleC": 5,
+     "cost": 999999999,
+     "sub": "Ice cube cold."
+    }
+   ]
+  }
+ },
+ "files": {
+  "Document": {
+   "sizeMB": 0.05,
+   "sizeLabel": "~50 KB",
+   "baseVal": 8,
+   "icon": "ti-file-text",
+   "color": "#185FA5",
+   "ramMB": 32
+  },
+  "Image": {
+   "sizeMB": 3,
+   "sizeLabel": "~3 MB",
+   "baseVal": 18,
+   "icon": "ti-photo",
+   "color": "#0F6E56",
+   "ramMB": 64
+  },
+  "Audio": {
+   "sizeMB": 8,
+   "sizeLabel": "~8 MB",
+   "baseVal": 45,
+   "icon": "ti-music",
+   "color": "#854F0B",
+   "ramMB": 128
+  },
+  "Video": {
+   "sizeMB": 700,
+   "sizeLabel": "~700 MB",
+   "baseVal": 220,
+   "icon": "ti-video",
+   "color": "#993556",
+   "ramMB": 512
+  },
+  "Software": {
+   "sizeMB": 250,
+   "sizeLabel": "~250 MB",
+   "baseVal": 380,
+   "icon": "ti-cpu",
+   "color": "#533AB7",
+   "ramMB": 256
+  },
+  "Archive": {
+   "sizeMB": 150,
+   "sizeLabel": "~150 MB",
+   "baseVal": 200,
+   "icon": "ti-archive",
+   "color": "#3B6D11",
+   "ramMB": 192
+  },
+  "Database": {
+   "sizeMB": 500,
+   "sizeLabel": "~500 MB",
+   "baseVal": 550,
+   "icon": "ti-database",
+   "color": "#A32D2D",
+   "ramMB": 1024
+  },
+  "Ebook": {
+   "sizeMB": 2,
+   "sizeLabel": "~2 MB",
+   "baseVal": 14,
+   "icon": "ti-book",
+   "color": "#0C447C",
+   "ramMB": 48
+  }
+ },
+ "procCpu": {
+  "scanner": 5,
+  "antivirus": 8,
+  "compressor": 15,
+  "decoder": 25,
+  "metadata": 6,
+  "encryptor": 35
+ },
+ "procHeat": {
+  "scanner": 2,
+  "antivirus": 3,
+  "compressor": 5,
+  "decoder": 8,
+  "metadata": 2,
+  "encryptor": 10
+ },
+ "modules": [
+  {
+   "cat": "Network",
+   "id": "wifi_onboard",
+   "name": "WiFi Modem",
+   "icon": "ti-wifi",
+   "desc": "Basic WiFi — good starter, shared airtime",
+   "cost": 0,
+   "color": "#185FA5",
+   "isLink": true,
+   "inputs": [],
+   "outputs": [
+    "bandwidth",
+    "upload"
+   ],
+   "upgrades": [
+    {
+     "label": "Download speed",
+     "stat": "dlSpeed",
+     "unit": "MB/s",
+     "base": 10,
+     "levels": [
+      20,
+      40,
+      80
+     ],
+     "costs": [
+      200,
+      600,
+      1800
+     ]
+    },
+    {
+     "label": "Upload speed",
+     "stat": "ulSpeed",
+     "unit": "MB/s",
+     "base": 1.5,
+     "levels": [
+      4,
+      10,
+      25
+     ],
+     "costs": [
+      300,
+      800,
+      2400
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Network",
+   "id": "eth_1gbe",
+   "name": "1GbE Router",
+   "icon": "ti-router",
+   "desc": "Wired Gigabit — stable, fast",
+   "cost": 120,
+   "color": "#185FA5",
+   "isLink": true,
+   "inputs": [],
+   "outputs": [
+    "bandwidth",
+    "upload"
+   ],
+   "upgrades": [
+    {
+     "label": "Download speed",
+     "stat": "dlSpeed",
+     "unit": "MB/s",
+     "base": 50,
+     "levels": [
+      80,
+      110,
+      125
+     ],
+     "costs": [
+      300,
+      700,
+      2000
+     ]
+    },
+    {
+     "label": "Upload speed",
+     "stat": "ulSpeed",
+     "unit": "MB/s",
+     "base": 10,
+     "levels": [
+      20,
+      50,
+      100
+     ],
+     "costs": [
+      400,
+      1000,
+      3000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Network",
+   "id": "eth_25gbe",
+   "name": "2.5GbE Router",
+   "icon": "ti-router",
+   "desc": "2.5G wired — mid-range throughput",
+   "cost": 450,
+   "color": "#0F6E56",
+   "isLink": true,
+   "inputs": [],
+   "outputs": [
+    "bandwidth",
+    "upload"
+   ],
+   "upgrades": [
+    {
+     "label": "Download speed",
+     "stat": "dlSpeed",
+     "unit": "MB/s",
+     "base": 150,
+     "levels": [
+      220,
+      280,
+      312
+     ],
+     "costs": [
+      500,
+      1400,
+      4000
+     ]
+    },
+    {
+     "label": "Upload speed",
+     "stat": "ulSpeed",
+     "unit": "MB/s",
+     "base": 30,
+     "levels": [
+      60,
+      120,
+      250
+     ],
+     "costs": [
+      700,
+      1800,
+      5000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Network",
+   "id": "fiber_modem",
+   "name": "Fiber Modem",
+   "icon": "ti-line",
+   "desc": "ISP fiber — high DL/UL symmetry",
+   "cost": 900,
+   "color": "#854F0B",
+   "isLink": true,
+   "inputs": [],
+   "outputs": [
+    "bandwidth",
+    "upload"
+   ],
+   "upgrades": [
+    {
+     "label": "Download speed",
+     "stat": "dlSpeed",
+     "unit": "MB/s",
+     "base": 250,
+     "levels": [
+      500,
+      800,
+      1000
+     ],
+     "costs": [
+      1000,
+      3000,
+      8000
+     ]
+    },
+    {
+     "label": "Upload speed",
+     "stat": "ulSpeed",
+     "unit": "MB/s",
+     "base": 100,
+     "levels": [
+      250,
+      500,
+      800
+     ],
+     "costs": [
+      1200,
+      3500,
+      10000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Network",
+   "id": "link_aggregator",
+   "name": "Link Aggregator",
+   "icon": "ti-network",
+   "desc": "Bonds multiple connections for combined bandwidth",
+   "cost": 350,
+   "color": "#185FA5",
+   "isAggregator": true,
+   "inputs": [
+    "bandwidth",
+    "bandwidth",
+    "bandwidth",
+    "bandwidth"
+   ],
+   "outputs": [
+    "bandwidth",
+    "upload"
+   ],
+   "upgrades": [
+    {
+     "label": "Input ports",
+     "stat": "aggPorts",
+     "unit": "",
+     "base": 2,
+     "levels": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "costs": [
+      200,
+      500,
+      1200,
+      3000
+     ]
+    },
+    {
+     "label": "Efficiency",
+     "stat": "aggEff",
+     "unit": "%",
+     "base": 90,
+     "levels": [
+      95,
+      98,
+      100,
+      100
+     ],
+     "costs": [
+      300,
+      800,
+      2000,
+      6000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Network",
+   "id": "network_binder",
+   "name": "Network Binder",
+   "icon": "ti-plug-connected",
+   "desc": "Binds files to your upload pipeline · upgrade for more file inputs",
+   "cost": 0,
+   "color": "#185FA5",
+   "inputs": [
+    "file",
+    "upload"
+   ],
+   "outputs": [
+    "upload_queue"
+   ],
+   "upgrades": [
+    {
+     "label": "Queue size",
+     "stat": "queueSize",
+     "unit": "files",
+     "base": 5,
+     "levels": [
+      10,
+      20,
+      40,
+      80,
+      160
+     ],
+     "costs": [
+      100,
+      300,
+      700,
+      1800,
+      5000
+     ]
+    },
+    {
+     "label": "File inputs",
+     "stat": "fileInputs",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      4,
+      6,
+      8
+     ],
+     "costs": [
+      150,
+      400,
+      1000,
+      2500,
+      6000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_document",
+   "name": "Doc Downloader",
+   "icon": "ti-file-text",
+   "desc": "Documents (~50 KB) · 32 MB RAM",
+   "cost": 100,
+   "color": "#0F6E56",
+   "fileType": "Document",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "costs": [
+      150,
+      400,
+      900,
+      2500
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_image",
+   "name": "Image Downloader",
+   "icon": "ti-photo",
+   "desc": "Images (~3 MB) · 3 MB/s · 64 MB RAM",
+   "cost": 120,
+   "color": "#0F6E56",
+   "fileType": "Image",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "costs": [
+      150,
+      400,
+      900,
+      2500
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_audio",
+   "name": "Audio Downloader",
+   "icon": "ti-music",
+   "desc": "Audio (~8 MB) · 8 MB/s · 128 MB RAM",
+   "cost": 200,
+   "color": "#0F6E56",
+   "fileType": "Audio",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "costs": [
+      200,
+      500,
+      1100,
+      3000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_video",
+   "name": "Video Downloader",
+   "icon": "ti-video",
+   "desc": "Videos (~700 MB) · 50 MB/s · 512 MB RAM",
+   "cost": 650,
+   "color": "#0F6E56",
+   "fileType": "Video",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      4,
+      6
+     ],
+     "costs": [
+      600,
+      1500,
+      4000,
+      10000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_software",
+   "name": "Software Downloader",
+   "icon": "ti-cpu",
+   "desc": "Software (~250 MB) · 25 MB/s · 256 MB RAM",
+   "cost": 400,
+   "color": "#0F6E56",
+   "fileType": "Software",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "costs": [
+      400,
+      1000,
+      2500,
+      7000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_archive",
+   "name": "Archive Downloader",
+   "icon": "ti-archive",
+   "desc": "Archives (~150 MB) · 15 MB/s · 192 MB RAM",
+   "cost": 300,
+   "color": "#0F6E56",
+   "fileType": "Archive",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "costs": [
+      300,
+      800,
+      2000,
+      5500
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_database",
+   "name": "DB Downloader",
+   "icon": "ti-database",
+   "desc": "Databases (~500 MB) · 80 MB/s · 1 GB RAM",
+   "cost": 1500,
+   "color": "#A32D2D",
+   "fileType": "Database",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      4
+     ],
+     "costs": [
+      800,
+      2000,
+      6000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Downloads",
+   "id": "dl_ebook",
+   "name": "Ebook Downloader",
+   "icon": "ti-book",
+   "desc": "Ebooks (~2 MB) · 2 MB/s · 48 MB RAM",
+   "cost": 80,
+   "color": "#0C447C",
+   "fileType": "Ebook",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "upgrades": [
+    {
+     "label": "Parallel slots",
+     "stat": "slots",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      3,
+      5,
+      8
+     ],
+     "costs": [
+      100,
+      250,
+      600,
+      1600
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Processing",
+   "id": "scanner",
+   "name": "File Scanner",
+   "icon": "ti-scan",
+   "desc": "Inspects files · +15% value · 5% CPU · +2°C",
+   "cost": 250,
+   "color": "#854F0B",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "procType": "scanner",
+   "procTime": 0.8,
+   "upgrades": [
+    {
+     "label": "Speed",
+     "stat": "procTime",
+     "unit": "s",
+     "base": 0.8,
+     "levels": [
+      0.5,
+      0.3,
+      0.15,
+      0.08
+     ],
+     "costs": [
+      200,
+      500,
+      1200,
+      3500
+     ],
+     "invert": true
+    },
+    {
+     "label": "Value bonus",
+     "stat": "valBonus",
+     "unit": "%",
+     "base": 15,
+     "levels": [
+      20,
+      28,
+      38,
+      50
+     ],
+     "costs": [
+      300,
+      700,
+      1800,
+      5000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Processing",
+   "id": "antivirus",
+   "name": "Antivirus",
+   "icon": "ti-shield-check",
+   "desc": "Repairs corrupt files · 8% CPU · +3°C",
+   "cost": 300,
+   "color": "#854F0B",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "procType": "antivirus",
+   "procTime": 0.6,
+   "upgrades": [
+    {
+     "label": "Speed",
+     "stat": "procTime",
+     "unit": "s",
+     "base": 0.6,
+     "levels": [
+      0.4,
+      0.25,
+      0.12
+     ],
+     "costs": [
+      250,
+      600,
+      1500
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Processing",
+   "id": "compressor",
+   "name": "Compressor",
+   "icon": "ti-file-zip",
+   "desc": "Shrinks file size · faster uploads · 15% CPU · +5°C",
+   "cost": 350,
+   "color": "#854F0B",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "procType": "compressor",
+   "procTime": 0.5,
+   "upgrades": [
+    {
+     "label": "Speed",
+     "stat": "procTime",
+     "unit": "s",
+     "base": 0.5,
+     "levels": [
+      0.3,
+      0.15,
+      0.08
+     ],
+     "costs": [
+      200,
+      500,
+      1200
+     ],
+     "invert": true
+    },
+    {
+     "label": "Compress ratio",
+     "stat": "compRatio",
+     "unit": "%",
+     "base": 50,
+     "levels": [
+      60,
+      72,
+      80,
+      88
+     ],
+     "costs": [
+      250,
+      600,
+      1500,
+      4500
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Processing",
+   "id": "decoder",
+   "name": "File Decoder",
+   "icon": "ti-lock-open",
+   "desc": "Decodes encrypted files · +30% · 25% CPU · +8°C",
+   "cost": 600,
+   "color": "#854F0B",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "procType": "decoder",
+   "procTime": 2,
+   "upgrades": [
+    {
+     "label": "Speed",
+     "stat": "procTime",
+     "unit": "s",
+     "base": 2,
+     "levels": [
+      1.2,
+      0.7,
+      0.35,
+      0.15
+     ],
+     "costs": [
+      300,
+      800,
+      2000,
+      6000
+     ],
+     "invert": true
+    },
+    {
+     "label": "Value bonus",
+     "stat": "valBonus",
+     "unit": "%",
+     "base": 30,
+     "levels": [
+      40,
+      55,
+      75,
+      100
+     ],
+     "costs": [
+      400,
+      1000,
+      2500,
+      8000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Processing",
+   "id": "metadata",
+   "name": "Metadata Tagger",
+   "icon": "ti-tag",
+   "desc": "Adds tags · +20% value · 6% CPU · +2°C",
+   "cost": 220,
+   "color": "#854F0B",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "procType": "metadata",
+   "procTime": 0.4,
+   "upgrades": [
+    {
+     "label": "Speed",
+     "stat": "procTime",
+     "unit": "s",
+     "base": 0.4,
+     "levels": [
+      0.25,
+      0.12,
+      0.06
+     ],
+     "costs": [
+      150,
+      350,
+      900
+     ],
+     "invert": true
+    },
+    {
+     "label": "Value bonus",
+     "stat": "valBonus",
+     "unit": "%",
+     "base": 20,
+     "levels": [
+      28,
+      38,
+      52,
+      70
+     ],
+     "costs": [
+      250,
+      600,
+      1500,
+      4500
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Processing",
+   "id": "encryptor",
+   "name": "Encryptor",
+   "icon": "ti-lock",
+   "desc": "Premium re-encrypt · +50% · 35% CPU · +10°C",
+   "cost": 1200,
+   "color": "#A32D2D",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "procType": "encryptor",
+   "procTime": 3,
+   "upgrades": [
+    {
+     "label": "Speed",
+     "stat": "procTime",
+     "unit": "s",
+     "base": 3,
+     "levels": [
+      2,
+      1.2,
+      0.6,
+      0.25
+     ],
+     "costs": [
+      600,
+      1500,
+      4000,
+      12000
+     ],
+     "invert": true
+    },
+    {
+     "label": "Value bonus",
+     "stat": "valBonus",
+     "unit": "%",
+     "base": 50,
+     "levels": [
+      65,
+      85,
+      110,
+      150
+     ],
+     "costs": [
+      700,
+      1800,
+      5000,
+      15000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "uploader",
+   "name": "File Uploader",
+   "icon": "ti-upload",
+   "desc": "Uploads queued files to market. Speed = min(NIC, disk write)",
+   "cost": 0,
+   "color": "#533AB7",
+   "inputs": [
+    "upload_queue"
+   ],
+   "outputs": [
+    "sold"
+   ],
+   "upgrades": [
+    {
+     "label": "Upload threads",
+     "stat": "threads",
+     "unit": "",
+     "base": 1,
+     "levels": [
+      2,
+      4,
+      6,
+      10
+     ],
+     "costs": [
+      200,
+      500,
+      1200,
+      3500
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "market_basic",
+   "name": "Basic Market",
+   "icon": "ti-shopping-cart",
+   "desc": "Sells uploaded files at 1× value",
+   "cost": 0,
+   "color": "#3B6D11",
+   "inputs": [
+    "sold"
+   ],
+   "outputs": [],
+   "isSeller": true,
+   "sellMult": 1,
+   "upgrades": [
+    {
+     "label": "Sales speed",
+     "stat": "sellDelay",
+     "unit": "s",
+     "base": 0.5,
+     "levels": [
+      0.4,
+      0.3,
+      0.2,
+      0.12
+     ],
+     "costs": [
+      250,
+      700,
+      1800,
+      5000
+     ],
+     "invert": true
+    },
+    {
+     "label": "Commission cut",
+     "stat": "commission",
+     "unit": "%",
+     "base": 20,
+     "levels": [
+      15,
+      10,
+      5,
+      0
+     ],
+     "costs": [
+      300,
+      800,
+      2000,
+      6000
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "market_premium",
+   "name": "Premium Market",
+   "icon": "ti-building-store",
+   "desc": "Sells at 1.4× value",
+   "cost": 1000,
+   "color": "#3B6D11",
+   "inputs": [
+    "sold"
+   ],
+   "outputs": [],
+   "isSeller": true,
+   "sellMult": 1.4,
+   "upgrades": [
+    {
+     "label": "Sales speed",
+     "stat": "sellDelay",
+     "unit": "s",
+     "base": 0.5,
+     "levels": [
+      0.4,
+      0.3,
+      0.2,
+      0.12
+     ],
+     "costs": [
+      500,
+      1400,
+      3500,
+      9000
+     ],
+     "invert": true
+    },
+    {
+     "label": "Commission cut",
+     "stat": "commission",
+     "unit": "%",
+     "base": 15,
+     "levels": [
+      10,
+      5,
+      2,
+      0
+     ],
+     "costs": [
+      400,
+      1000,
+      2500,
+      7000
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "auction",
+   "name": "Auction House",
+   "icon": "ti-gavel",
+   "desc": "Highest bidder · 1.8× · slow but lucrative",
+   "cost": 2000,
+   "color": "#3B6D11",
+   "inputs": [
+    "sold"
+   ],
+   "outputs": [],
+   "isSeller": true,
+   "sellMult": 1.8,
+   "sellDelay": 5,
+   "upgrades": [
+    {
+     "label": "Auction speed",
+     "stat": "sellDelay",
+     "unit": "s",
+     "base": 5,
+     "levels": [
+      3.5,
+      2.5,
+      1.5,
+      0.8
+     ],
+     "costs": [
+      800,
+      2000,
+      5500,
+      16000
+     ],
+     "invert": true
+    },
+    {
+     "label": "Sell multiplier",
+     "stat": "sellMult",
+     "unit": "×",
+     "base": 1.8,
+     "levels": [
+      2,
+      2.3,
+      2.7,
+      3.2
+     ],
+     "costs": [
+      1000,
+      2500,
+      6500,
+      20000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "seeder",
+   "name": "Seeder",
+   "icon": "ti-seeding",
+   "desc": "Keeps sold files seeding · passive income per second · files pass on to a market",
+   "cost": 1200,
+   "color": "#3B6D11",
+   "inputs": [
+    "sold"
+   ],
+   "outputs": [
+    "sold"
+   ],
+   "isSeeder": true,
+   "upgrades": [
+    {
+     "label": "Seed slots",
+     "stat": "seedSlots",
+     "unit": "files",
+     "base": 10,
+     "levels": [
+      20,
+      40,
+      80,
+      160
+     ],
+     "costs": [
+      500,
+      1300,
+      3200,
+      8000
+     ]
+    },
+    {
+     "label": "Seed rate",
+     "stat": "seedRate",
+     "unit": "%/s",
+     "base": 1,
+     "levels": [
+      1.5,
+      2.2,
+      3.2,
+      4.5
+     ],
+     "costs": [
+      600,
+      1600,
+      4000,
+      10000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "mirror",
+   "name": "Mirror Server",
+   "icon": "ti-copy",
+   "desc": "Sells one file to two markets · each pays a share of its value",
+   "cost": 1500,
+   "color": "#3B6D11",
+   "inputs": [
+    "sold"
+   ],
+   "outputs": [
+    "sold",
+    "sold"
+   ],
+   "isMirror": true,
+   "upgrades": [
+    {
+     "label": "Value per copy",
+     "stat": "mirrorMult",
+     "unit": "×",
+     "base": 0.6,
+     "levels": [
+      0.7,
+      0.8,
+      0.9,
+      1
+     ],
+     "costs": [
+      800,
+      2200,
+      6000,
+      15000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Upload & Sell",
+   "id": "backstage_market",
+   "name": "Backstage Market",
+   "icon": "ti-antenna",
+   "locked": "rft_backstage_market",
+   "desc": "Off-the-books buyer · 2.2× · no questions asked",
+   "cost": 1500,
+   "color": "#ff6b6b",
+   "inputs": [
+    "sold"
+   ],
+   "outputs": [],
+   "isSeller": true,
+   "sellMult": 2.2,
+   "upgrades": [
+    {
+     "label": "Sales speed",
+     "stat": "sellDelay",
+     "unit": "s",
+     "base": 0.5,
+     "levels": [
+      0.4,
+      0.3,
+      0.2,
+      0.12
+     ],
+     "costs": [
+      600,
+      1600,
+      4000,
+      10000
+     ],
+     "invert": true
+    },
+    {
+     "label": "Commission cut",
+     "stat": "commission",
+     "unit": "%",
+     "base": 10,
+     "levels": [
+      7,
+      4,
+      2,
+      0
+     ],
+     "costs": [
+      500,
+      1200,
+      3000,
+      8000
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Storage",
+   "id": "ssd_cache",
+   "name": "SSD Cache",
+   "icon": "ti-bolt",
+   "desc": "Hot-file cache · +200% read speed on repeat files · uses 16 GB disk",
+   "cost": 600,
+   "color": "#533AB7",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isSSDCache": true,
+   "upgrades": [
+    {
+     "label": "Cache size",
+     "stat": "cacheSize",
+     "unit": "files",
+     "base": 20,
+     "levels": [
+      40,
+      80,
+      160
+     ],
+     "costs": [
+      400,
+      1000,
+      3000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Storage",
+   "id": "ram_disk",
+   "name": "RAM Disk",
+   "icon": "ti-stack-2",
+   "desc": "Ultra-fast temp storage · 8 GB RAM · 0 disk I/O",
+   "cost": 800,
+   "color": "#993556",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isRAMDisk": true,
+   "upgrades": [
+    {
+     "label": "Size",
+     "stat": "rdSize",
+     "unit": "GB",
+     "base": 8,
+     "levels": [
+      16,
+      32,
+      64
+     ],
+     "costs": [
+      500,
+      1400,
+      4000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Storage",
+   "id": "backup_drive",
+   "name": "Backup Drive",
+   "icon": "ti-device-floppy",
+   "desc": "Prevents corrupt file loss · re-queues crashed files",
+   "cost": 500,
+   "color": "#3B6D11",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isBackup": true,
+   "upgrades": [
+    {
+     "label": "Recovery speed",
+     "stat": "recoverTime",
+     "unit": "s",
+     "base": 2,
+     "levels": [
+      1.2,
+      0.6,
+      0.2
+     ],
+     "costs": [
+      300,
+      800,
+      2500
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Utilities",
+   "id": "splitter",
+   "name": "Splitter",
+   "icon": "ti-git-fork",
+   "desc": "Clones file to 2 outputs",
+   "cost": 250,
+   "color": "#993556",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file",
+    "file"
+   ],
+   "isSplit": true,
+   "upgrades": []
+  },
+  {
+   "cat": "Utilities",
+   "id": "file_sorter",
+   "name": "File Sorter",
+   "icon": "ti-arrows-split-2",
+   "desc": "Routes by size · small files out 1, large files out 2",
+   "cost": 350,
+   "color": "#993556",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file",
+    "file"
+   ],
+   "outLabels": [
+    "small",
+    "large"
+   ],
+   "isSorter": true,
+   "upgrades": [
+    {
+     "label": "Large-file cutoff",
+     "stat": "cutoffMB",
+     "unit": "MB",
+     "base": 5,
+     "levels": [
+      1,
+      20,
+      100,
+      400
+     ],
+     "costs": [
+      150,
+      400,
+      1000,
+      2500
+     ]
+    },
+    {
+     "label": "Sort speed",
+     "stat": "sortTime",
+     "unit": "s",
+     "base": 0.4,
+     "levels": [
+      0.25,
+      0.15,
+      0.08,
+      0.03
+     ],
+     "costs": [
+      200,
+      500,
+      1200,
+      3000
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Utilities",
+   "id": "honeypot",
+   "name": "Honeypot",
+   "icon": "ti-bug",
+   "locked": "rft_honeypot",
+   "desc": "Traps corrupt files for a bounty · clean files pass through",
+   "cost": 900,
+   "color": "#ff6b6b",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isHoneypot": true,
+   "upgrades": [
+    {
+     "label": "Bounty",
+     "stat": "bounty",
+     "unit": "×",
+     "base": 0.4,
+     "levels": [
+      0.6,
+      0.9,
+      1.3,
+      2
+     ],
+     "costs": [
+      500,
+      1400,
+      3500,
+      9000
+     ]
+    },
+    {
+     "label": "Trap speed",
+     "stat": "trapTime",
+     "unit": "s",
+     "base": 0.5,
+     "levels": [
+      0.35,
+      0.2,
+      0.1
+     ],
+     "costs": [
+      300,
+      900,
+      2500
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Utilities",
+   "id": "bandwidth_amp",
+   "name": "BW Amplifier",
+   "icon": "ti-bolt",
+   "desc": "Multiplies bandwidth signal",
+   "cost": 400,
+   "color": "#993556",
+   "inputs": [
+    "bandwidth"
+   ],
+   "outputs": [
+    "bandwidth"
+   ],
+   "upgrades": [
+    {
+     "label": "Multiply factor",
+     "stat": "bwMult",
+     "unit": "×",
+     "base": 1.5,
+     "levels": [
+      2,
+      2.5,
+      3,
+      4
+     ],
+     "costs": [
+      300,
+      700,
+      1800,
+      5000
+     ]
+    }
+   ]
+  },
+  {
+   "cat": "Utilities",
+   "id": "priority",
+   "name": "Priority Queue",
+   "icon": "ti-arrows-sort",
+   "desc": "Sends highest-value files first",
+   "cost": 320,
+   "color": "#993556",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isPriority": true,
+   "upgrades": []
+  },
+  {
+   "cat": "Utilities",
+   "id": "task_scheduler",
+   "name": "Task Scheduler",
+   "icon": "ti-list-check",
+   "desc": "Pauses low-value jobs when CPU > 90% · saves headroom",
+   "cost": 450,
+   "color": "#533AB7",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isScheduler": true,
+   "upgrades": [
+    {
+     "label": "CPU threshold",
+     "stat": "schedThresh",
+     "unit": "%",
+     "base": 90,
+     "levels": [
+      80,
+      70,
+      60
+     ],
+     "costs": [
+      300,
+      700,
+      1800
+     ],
+     "invert": true
+    }
+   ]
+  },
+  {
+   "cat": "Utilities",
+   "id": "buffer",
+   "name": "File Buffer",
+   "icon": "ti-layers-intersect",
+   "desc": "Decouples pipeline stages",
+   "cost": 150,
+   "color": "#533AB7",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "file"
+   ],
+   "isBuffer": true,
+   "upgrades": [
+    {
+     "label": "Buffer size",
+     "stat": "bufSize",
+     "unit": "files",
+     "base": 8,
+     "levels": [
+      16,
+      32,
+      64,
+      128
+     ],
+     "costs": [
+      150,
+      400,
+      1000,
+      3000
+     ]
+    }
+   ]
+  }
+ ]
+}
