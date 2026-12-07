@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Games | Render Productions</title>
-<meta name="description" content="Games from Render Productions, including Render's File Tycoon.">
+<meta name="description" content="Rend-Conomy, Render's File Tycoon, Iso-Chess, Story of Varandia and Render Face.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Render Productions">
 <meta property="og:title" content="Games | Render Productions">
-<meta property="og:description" content="Games from Render Productions, including Render's File Tycoon.">
+<meta property="og:description" content="Rend-Conomy, Render's File Tycoon, Iso-Chess, Story of Varandia and Render Face.">
 <meta property="og:url" content="https://renderproductions.github.io/games/">
 <meta property="og:image" content="https://renderproductions.github.io/og/games.png">
 <meta property="og:image:width" content="1200">
@@ -17,6 +17,7 @@
 <meta name="theme-color" content="#ff4fd8">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/games/bento.css">
 </head>
 <body>
 <div class="wrap">
@@ -37,50 +38,56 @@
     <h1>GAMES</h1>
   </header>
 
-  <section aria-labelledby="games-title">
-    <div class="section-head">
-      <h2 id="games-title">Library</h2>
-      <span>6 listed</span>
-    </div>
+  <section aria-labelledby="games-title" class="bento-wrap">
+    <h2 id="games-title" class="sr">Library</h2>
+    <div class="bento">
 
-    <ul class="projects">
-      <li>
-        <a class="project" href="/play/">
-          <h3>Rend-Conomy</h3>
-          <p>The Render Room's economy, in your browser: work odd jobs, farm, shop at Marquez's, trade with other players and play the market. Log in with Discord.</p>
-          <span class="tag live">PLAYABLE</span>
-        </a>
-      </li>
-      <li>
-        <a class="project" href="/games/rft/">
-          <h3>Render's File Tycoon</h3>
-          <p>Wire up a file pipeline and sell to the Rend-Conomy companies. Save to a slot or a file, and cash out with no cap.</p>
-          <span class="tag live">PLAYABLE</span>
-        </a>
-      </li>
-      <li>
-        <a class="project" href="/games/chess/">
-          <h3>Iso-Chess</h3>
-          <p>A roguelike chess march in 3D. The enemy shows its next moves. Three acts, and every piece you lose is gone for good.</p>
-          <span class="tag live">PLAYABLE</span>
-        </a>
-      </li>
-      <li>
-        <a class="project" href="/varandia/">
-          <h3>Story of Varandia</h3>
-          <p>A tabletop world of Chaotic and Controlled magic. Read the rules, make a character, and roll straight from your sheet. Still being written.</p>
-          <span class="tag live">BETA</span>
-        </a>
-      </li>
-      <li>
-        <a class="project" href="/face/">
-          <h3>Render Face</h3>
-          <p>A robot head that watches your pointer. Poke it, circle it, leave it alone. It has opinions about all three.</p>
-          <span class="tag live">TOY</span>
-        </a>
-      </li>
-      <!-- Add new games here by copying one of the <li> blocks above. -->
-    </ul>
+      <a class="tile t-rc" href="/play/" style="--c:#ffe600">
+        <img class="art" src="/og/rend-conomy.png" alt="" loading="lazy">
+        <div class="tx"><span class="kick"><i class="dot"></i><span id="rc-status">Live</span></span><h3>Rend-Conomy</h3><p>Work, farm, fish, trade and play the market, as you, in your server.</p><span class="go">Play in your browser →</span></div>
+      </a>
+
+      <a class="tile t-rft" href="/games/rft/" style="--c:#b5e853">
+        <img class="art" src="/games/art/rft.webp" alt="" loading="lazy">
+        <div class="tx"><span class="kick">Idle · pipelines</span><h3>Render's File Tycoon</h3><p>Wire a file pipeline, sell to the Rend-Conomy companies, and cash out with no cap.</p><span class="go">Open the factory →</span></div>
+      </a>
+
+      <a class="tile t-news" href="/patch-notes/" style="--c:#38e1ff">
+        <div class="tx"><span class="kick">Latest update</span><h3 id="news-title">Updates</h3><span class="go" id="news-date">Read the notes →</span></div>
+      </a>
+
+      <a class="tile t-face" href="/face/" style="--c:#ffe600" aria-label="Render Face">
+        <div class="face" aria-hidden="true"><i class="ant"></i><div class="eyes"><b></b><b></b></div><div class="mouth"></div></div>
+        <div class="tx"><h3>Render Face</h3><p>It watches. Poke it.</p></div>
+      </a>
+
+      <button type="button" class="tile t-dice" id="roll" style="--c:#ff4fd8" aria-label="Can't pick? Roll for a game">
+        <span class="die" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="tx"><b>Roll for one</b></span>
+      </button>
+
+      <a class="tile t-disc" href="https://discord.gg/D2v4EsuZBU" style="--c:#8c9bff">
+        <img class="disc-ico" src="/bot/emojis/rc_chat.png" alt="" loading="lazy">
+        <div class="tx"><span class="kick">Community</span><h3>The Render Room</h3><p>Where the bot lives, and everyone who plays it.</p><span class="go">Join →</span></div>
+      </a>
+
+      <a class="tile t-chess" href="/games/chess/" style="--c:#ffd84d">
+        <img class="art" src="/games/art/chess.webp" alt="" loading="lazy">
+        <div class="tx"><span class="kick">Roguelike · 3D</span><h3>Iso-Chess</h3><p>A chess march across a broken kingdom. The enemy shows its next move; what falls stays fallen.</p><span class="go">Begin the march →</span></div>
+      </a>
+
+      <a class="tile t-var" href="/varandia/" style="--c:#b8322a">
+        <img class="art" src="/og/varandia-contents.jpg" alt="" loading="lazy">
+        <div class="tx"><span class="kick">Tabletop · beta</span><h3>Story of Varandia</h3><p>A world of Chaotic and Controlled magic. Make a character and roll from your sheet.</p><span class="go">Open the book →</span></div>
+      </a>
+
+      <a class="tile t-tick" href="/rend-conomy/" style="--c:#3dd68c">
+        <div class="tx"><span class="kick">The market, live</span></div>
+        <ul class="tick" id="tick"><li class="dim">Waiting for the bot…</li></ul>
+        <span class="go">Market →</span>
+      </a>
+
+    </div>
   </section>
 
   <footer class="footer">
@@ -89,6 +96,7 @@
   </footer>
 
 </div>
+<script src="/games/bento.js" defer></script>
 <script src="/face/popup.js" data-odds="10"></script>
 <script src="/holiday.js" defer></script>
 <script src="/birthday.js" defer></script>
