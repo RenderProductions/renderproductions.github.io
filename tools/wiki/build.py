@@ -67,6 +67,7 @@ HEAD_ICONS = {
     'market#brokers': 'broker', 'market#shorts': 'down',
     'odds#casino': 'slots', 'odds#vip': 'vip', 'odds#heists': 'heist', 'odds#fishing': 'fishing', 'odds#crops': 'farm',
     'pets#all': 'paw', 'pets#care': 'petfood', 'pets#levels': 'up', 'pets#boosts': 'love', 'pets#leaving': 'ball',
+    'file-tycoon#menu': 'floppy',
     'paths#worker': 'work', 'paths#farmer': 'farm', 'paths#angler': 'fishing', 'paths#trader': 'stonks', 'paths#landlord': 'property',
     'paths#gambler': 'slots', 'paths#crook': 'underground',
     'rend-sino#games': 'slots', 'rend-sino#jackpot': 'jackpot', 'rend-sino#vip': 'vip', 'rend-sino#table': 'table', 'rend-sino#happy-hour': 'chip', 'rend-sino#rules': 'reference',

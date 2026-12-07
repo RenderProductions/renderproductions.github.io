@@ -6,30 +6,40 @@ import { freshDb } from './helpers';
 import { balance, wallet, audit } from '../src/core/ledger';
 import { polygons } from '../src/core/money';
 import { player } from '../src/core/economy';
-import { RFT, rftAchieve, rftCashout, rftStatus } from '../src/games/rft';
+import { RFT, maxRate, rftAchieve, rftCashout, rftStatus } from '../src/games/rft';
 
 const G = 'g1', A = '111111111111111111';
 
-test('File Tycoon: ⬡5 per ⬡1,000 earned, from an allowance that refills over time (no daily cap), never the same earnings twice', () => {
+test('File Tycoon: no cap, but every cash-out is checked against what the board could have earned', () => {
   const db = freshDb();
-  const t0 = Date.UTC(2026, 10, 25, 17), HOUR = 3_600_000;
+  const t0 = Date.UTC(2026, 11, 7, 17), MIN = 60_000;
   player(db, G, A, polygons(500), t0);
   const start = balance(db, wallet(G, A));
-  assert.equal(rftStatus(db, A, t0).room, 2000, 'a new player starts with two days\' worth');
-  assert.match(rftCashout(db, G, A, '{"earned":900}', t0), /Nothing new/);
-  assert.match(rftCashout(db, G, A, '{"earned":12345}', t0), /paid ⬡60\.00/);           // 12 thousands
+  const starter = { wifi_onboard: 1, dl_document: 1, network_binder: 1, uploader: 1, market_basic: 1 };
+  const req = (earned: number, board: object = starter, hw = [0, 0, 0, 0, 0]) => JSON.stringify({ earned, hw, board });
+  assert.match(rftCashout(db, G, A, req(900), t0), /Nothing new/);
+  // the first cash-out under the check: up to the old allowance
+  assert.match(rftCashout(db, G, A, req(12345), t0), /paid ⬡60\.00/);
   assert.equal(balance(db, wallet(G, A)) - start, polygons(60));
-  assert.match(rftCashout(db, G, A, '{"earned":12345}', t0), /Nothing new/, 'the same earnings never pay twice');
-  // a big session: everything that's left in the allowance
-  assert.match(rftCashout(db, G, A, '{"earned":1012345}', t0), /paid ⬡1,940\.00[\s\S]*rest keeps/);
-  assert.match(rftCashout(db, G, A, '{"earned":1012345}', t0), /all you can for now/);
-  // six hours later: a quarter of a day's ⬡1,000 has come back
-  assert.match(rftCashout(db, G, A, '{"earned":1012345}', t0 + 6 * HOUR), /paid ⬡250\.00/);
-  // three days off: it holds two days' worth, no more
-  assert.equal(rftStatus(db, A, t0 + 6 * HOUR + 3 * 24 * HOUR).room, 2000);
-  assert.match(rftCashout(db, G, A, '{"earned":-5}', t0), /didn't believe/);
+  assert.match(rftCashout(db, G, A, req(12345), t0), /Nothing new/, 'the same earnings never pay twice');
+  // ten minutes later, a starter board can't have made a billion
+  const r = rftCashout(db, G, A, req(1_000_012_345), t0 + 10 * MIN);
+  assert.match(r, /paid|more than your setup/);
+  const most = maxRate(starter, [0, 0, 0, 0, 0]) * 600;
+  assert.ok(balance(db, wallet(G, A)) - start <= polygons(60) + Math.ceil(most / 1000) * RFT.perThousand, 'no more than the board could earn');
+  // a bigger board earns more in the same time
+  assert.ok(maxRate({ ...starter, market_premium: 3, encryptor: 1, decoder: 1 }, [0, 0, 0, 3, 0]) > maxRate(starter, [0, 0, 0, 0, 0]) * 5);
+  // honest earnings over a real play time are paid in full
+  const later = t0 + 120 * MIN;
+  const before = balance(db, wallet(G, A));
+  const fresh = 50_000;
+  const credited0 = Number(rftStatus(db, A, later).credited);
+  assert.match(rftCashout(db, G, A, req(credited0 + fresh), later), /paid ⬡250\.00/);
+  assert.equal(balance(db, wallet(G, A)) - before, polygons(250));
+  // hardware nobody could have paid for, and garbage
+  assert.match(rftCashout(db, G, A, req(credited0 + fresh + 5000, starter, [4, 0, 0, 0, 0]), later), /didn't believe/, 'The Gregulator on ⬡55,000');
+  assert.match(rftCashout(db, G, A, req(-5), t0), /didn't believe/);
   assert.match(rftCashout(db, G, A, 'nope', t0), /could not be read/);
-  assert.equal(RFT.perDay, polygons(1000));
   assert.ok(audit(db).ok);
 });
 
