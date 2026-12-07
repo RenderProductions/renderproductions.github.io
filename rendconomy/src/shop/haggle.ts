@@ -1,4 +1,4 @@
-// Promises Fulfilled!: the rest of Main Street. Haggling with Marquez, and shoplifting from him.
+// Loose Ends: the rest of Main Street. Haggling with Marquez, and shoplifting from him.
 //
 // Haggling: once a day per item. He's more willing the longer you've been a customer (loyalty). A good haggle takes
 // 10-20% off that item for you until midnight; a bad one and he holds firm, 10% over, for the day.

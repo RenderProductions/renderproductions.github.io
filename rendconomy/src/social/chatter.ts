@@ -3,6 +3,7 @@
 //   minute, up to ⬡300 a day per server, only for players who have used the bot. Paid from the Reserve.
 //   Drop-ins: every so often, while a channel is busy, TODD barges in with a question; the first right
 //   answer wins the pot. Mods can switch them off or pin them to one channel (/dropin).
+import { petBuff } from './pets';
 import { partyDid, partyOf } from '../birthday/birthday';
 import { awardHere, bump } from '../achievements/achievements';
 import type { Ctx } from '../commands/types';
@@ -52,7 +53,7 @@ export function chatPay(ctx: Ctx, text: string | null): Cents {
   if (print && row && row.last_text === print) return 0;
   const room = R.perDay * x - paidToday;
   if (room <= 0) return 0;
-  const want = Math.min(room, ctx.rng.int(R.min, R.max) * x);
+  const want = Math.min(room, Math.round(ctx.rng.int(R.min, R.max) * x * (1 + petBuff(ctx.db, g, ctx.user.id, 'chat', ctx.now))));   // Loose Ends: a pet pays more per message (not a higher cap)
   const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet(g, ctx.user.id), cents: want, reason: 'chat', guildId: g, actorId: ctx.user.id, now: ctx.now });
   ctx.db.run(`INSERT INTO chat_pay (guild_id, user_id, day, paid, last_at, last_text) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(guild_id, user_id) DO UPDATE SET day = excluded.day, paid = excluded.paid, last_at = excluded.last_at, last_text = excluded.last_text`,

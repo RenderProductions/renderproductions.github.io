@@ -22,7 +22,7 @@ const NAMES: Record<string, [group: string, label: string]> = {
   farms: ['Farm and fishing', 'Your farm'], farm_plots: ['Farm and fishing', 'Farm plots'], fish_bag: ['Farm and fishing', 'Fish in your bag'],
   fish_records: ['Farm and fishing', 'Fishing records'], fish_trophies: ['Farm and fishing', 'Trophies'], fishdex: ['Farm and fishing', 'Fishdex entries'], fish_tourney: ['Farm and fishing', 'Tournament entries'],
   estates: ['City', 'Buildings on the map'], estates_old: ['City', 'Old lots (before the city)'], lots: ['Market', 'Share purchases (for your average price)'], freight: ['City', 'Freight trains'],
-  landmark_donors: ['City', 'Landmark donations'], votes: ['City', 'Mayor votes you cast'], impeach_votes: ['City', 'Impeachment votes'], candidates: ['City', 'Times you ran for mayor'], mayors: ['City', 'Terms as mayor'],
+  landmark_donors: ['City', 'Landmark donations'], pets: ['Social', 'Your pet'], votes: ['City', 'Mayor votes you cast'], impeach_votes: ['City', 'Impeachment votes'], candidates: ['City', 'Times you ran for mayor'], mayors: ['City', 'Terms as mayor'],
   underground: ['Underground', 'Heat and runs'],
   holiday_doors: ['Events', 'Advent doors opened'], santa: ['Events', 'Secret Santa'], birthday_cake: ['Events', 'Birthday cake slices'], birthday_capsule: ['Events', 'Time capsule line'],
   achievements: ['You', 'Achievements'], inbox: ['You', 'Inbox messages'], activity: ['You', 'Days you played (decides who can run for mayor)'], sessions: ['You', 'Open buttons and menus (they expire)'],

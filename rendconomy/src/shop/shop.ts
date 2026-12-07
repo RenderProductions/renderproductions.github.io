@@ -94,7 +94,7 @@ export function priceOf(db: Db, g: string, id: string): Cents {
 
 export interface Quote { base: Cents; shelf: Cents; each: Cents; factor: number; sale: Sale | null; loyalty: number; relief?: Cents   /** Saved by a job's rank perk. */
   perk?: Cents;
-  /** Promises Fulfilled!: today's haggle with Marquez (positive off, negative over). */
+  /** Loose Ends: today's haggle with Marquez (positive off, negative over). */
   haggle?: number;
 }
 /** The mayor's price relief on this item today (December 2nd, 2026 Patch), as a share off; the city pays the rest. */
@@ -134,7 +134,7 @@ function baseQuote(db: Db, g: string, id: string, userId: string | null, now: nu
  *  back never pays) and puts them back on his shelf. Not collectibles (trade those), not fish or crops (they
  *  have their own buyers), not Goods. */
 export const SELL_BACK = 0.4;
-/** Promises Fulfilled!: the Coupon (25% off one purchase, up to ⬡2,500) and the Receipt (your next sale back pays 60%). */
+/** Loose Ends: the Coupon (25% off one purchase, up to ⬡2,500) and the Receipt (your next sale back pays 60%). */
 export const COUPON = { off: 0.25, max: polygons(2_500) }, RECEIPT = { share: 0.6 };
 export function sellBackPrice(db: Db, g: string, id: string): Cents { return Math.floor(priceOf(db, g, id) * SELL_BACK); }
 export function sellBack(db: Db, guildId: string, userId: string, id: string, qty: number, now = Date.now()): { item: Item; qty: number; paid: Cents; cash: Cents } {
@@ -208,7 +208,7 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
     if (subsidy && balance(db, cityAccount(guildId)) < subsidy) { db.setMeta(`city.relief:${guildId}`, ''); q = quote(db, guildId, id, userId, now); }
     let cost = q.each * qty;
     const w = wallet(guildId, userId);
-    // Promises Fulfilled!: a Coupon takes 25% off one purchase (up to ⬡2,500)
+    // Loose Ends: a Coupon takes 25% off one purchase (up to ⬡2,500)
     const coupon = regular(it) && charges(db, guildId, userId, 'coupon') > 0 ? Math.min(Math.floor(cost * COUPON.off), COUPON.max) : 0;
     cost -= coupon;
     // Under New Management: the mayor's sales tax, on top, into the city treasury

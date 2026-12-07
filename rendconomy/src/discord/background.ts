@@ -307,7 +307,7 @@ function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<s
       })),
       landmarks: { built: finishedLandmarks(db, g).map((l) => l.id), current: c ? { id: c.l.id, name: c.l.name, funded: c.funded / 100, cost: c.l.cost / 100 } : null },
       trains: trainsOf(db, g, now).length,
-      // Promises Fulfilled!: crews' turf and the wars over it, and each landmark's top donors (the plaque)
+      // Loose Ends: crews' turf and the wars over it, and each landmark's top donors (the plaque)
       turf: (Object.keys(DISTRICTS) as District[]).map((d) => {
         const t = turfOf(db, g).find((x) => x.district === d), w = warsOf(db, g).find((x) => x.district === d);
         const nm = (id: number) => db.get<{ name: string }>('SELECT name FROM crews WHERE id = ?', id)?.name ?? null;

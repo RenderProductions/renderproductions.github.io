@@ -35,7 +35,7 @@ export function current(db: Db, g: string): { idx: number; l: Landmark; funded: 
 export const donors = (db: Db, g: string, idx: number, n = 5) =>
   db.all<{ user_id: string; cents: number }>('SELECT user_id, cents FROM landmark_donors WHERE guild_id = ? AND idx = ? ORDER BY cents DESC LIMIT ?', g, idx, n);
 
-/** Promises Fulfilled!: a landmark gives part of its perk while it's being funded, a quarter at a time (25%, 50%,
+/** Loose Ends: a landmark gives part of its perk while it's being funded, a quarter at a time (25%, 50%,
  *  75% funded), and all of it once it's built. 0 to 1. */
 export function progress(db: Db, g: string, id: Landmark['id']): number {
   if (isBuilt(db, g, id)) return 1;

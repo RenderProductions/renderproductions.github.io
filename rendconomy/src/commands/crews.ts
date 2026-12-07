@@ -9,7 +9,7 @@ import { DISTRICTS, TURF, claim, declareWar, parseDistrict, turfOf, warsOf, type
 import { discordTime } from '../core/time';
 import type { Command, Ctx, ReplyObject, SessionReply } from './types';
 
-/** Promises Fulfilled!: the four districts, who holds them, and the wars. */
+/** Loose Ends: the four districts, who holds them, and the wars. */
 function turfView(ctx: Ctx, g: string): ReplyObject {
   const P = ctx.config.prefix, held = turfOf(ctx.db, g), wars = warsOf(ctx.db, g);
   const crewName = (id: number) => ctx.db.get<{ name: string }>('SELECT name FROM crews WHERE id = ?', id)?.name ?? 'a crew';

@@ -17,7 +17,7 @@
   "wallet": {
    "label": "Wallet",
    "emoji": "👛",
-   "count": 15
+   "count": 16
   },
   "social": {
    "label": "Players",
@@ -187,6 +187,23 @@
     {
      "name": "action",
      "description": "Blank, or: invite @player, kick @player, top, turf, claim <district>, war <district>",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "pet",
+   "aliases": [
+    "pets",
+    "mypet"
+   ],
+   "description": "Your pet: adopt one, feed it, pet it and play with it (a looked-after pet gives a boost that grows as it levels)",
+   "section": "wallet",
+   "slash": "/pet",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank, or: feed, pet, play, adopt <pet> [name], name <name>, shelter, rehome",
      "required": false
     }
    ]
@@ -3096,6 +3113,22 @@
    "secret": false
   },
   {
+   "id": "new_friend",
+   "name": "New Friend",
+   "desc": "Adopt a pet",
+   "category": "Social",
+   "rarity": "common",
+   "secret": false
+  },
+  {
+   "id": "best_friend",
+   "name": "Best Friend",
+   "desc": "Raise a pet to level 10",
+   "category": "Social",
+   "rarity": "epic",
+   "secret": false
+  },
+  {
    "id": "rush_order",
    "name": "Rush Job",
    "desc": "Get Marquez to restock something with a Rush Order",
@@ -3520,7 +3553,7 @@
    "secret": false
   },
   {
-   "id": "secret-55",
+   "id": "secret-57",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Fishing",
@@ -3720,7 +3753,7 @@
    "secret": false
   },
   {
-   "id": "secret-80",
+   "id": "secret-82",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "City Hall",
@@ -3784,7 +3817,7 @@
    "secret": false
   },
   {
-   "id": "secret-88",
+   "id": "secret-90",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Main Street",
@@ -4400,7 +4433,7 @@
    "secret": false
   },
   {
-   "id": "secret-165",
+   "id": "secret-167",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "No Questions Asked",
@@ -4496,27 +4529,11 @@
    "secret": false
   },
   {
-   "id": "secret-177",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
-   "id": "secret-178",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "rare",
-   "secret": true
-  },
-  {
    "id": "secret-179",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4524,7 +4541,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4532,7 +4549,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4548,7 +4565,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4556,11 +4573,35 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
    "id": "secret-185",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-186",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-187",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-188",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4608,7 +4649,7 @@
    "secret": false
   },
   {
-   "id": "secret-191",
+   "id": "secret-194",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",
@@ -4748,7 +4789,7 @@
    "name": "Social: Complete",
    "desc": "Unlock every Social achievement",
    "category": "Mastery",
-   "rarity": "epic",
+   "rarity": "legendary",
    "secret": false
   },
   {
@@ -6579,6 +6620,7 @@
   "auction",
   "back",
   "back_room",
+  "ball",
   "balloon",
   "ballot",
   "bar_chart",
@@ -6646,6 +6688,8 @@
   "cardback",
   "carrot",
   "cas",
+  "cat",
+  "catgirl",
   "chair",
   "changed",
   "chat",
@@ -6707,6 +6751,7 @@
   "deal",
   "diamond",
   "dice",
+  "dog",
   "dot_black",
   "dot_blue",
   "dot_green",
@@ -6791,6 +6836,7 @@
   "goods",
   "greenhouse",
   "guac",
+  "hamster",
   "handshake",
   "hardhat",
   "harvest",
@@ -6831,6 +6877,7 @@
   "lot_condemned",
   "lot_forsale",
   "lottery",
+  "love",
   "loyalty_card",
   "lure",
   "main_street",
@@ -6877,8 +6924,12 @@
   "paint_sunset",
   "paint_terminal",
   "paint_void",
+  "parrot",
   "password",
+  "paw",
   "people",
+  "petfood",
+  "petrock",
   "phone",
   "phone_off",
   "pier",
@@ -6897,6 +6948,7 @@
   "plot_tomato",
   "plot_wilted",
   "pointer",
+  "polarbear",
   "polyfruit",
   "polygon",
   "pray",
@@ -6955,6 +7007,7 @@
   "r7",
   "r8",
   "r9",
+  "raccoon",
   "racehorse",
   "raid",
   "rain",

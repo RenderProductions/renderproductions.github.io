@@ -1,4 +1,4 @@
-// Promises Fulfilled!: crews' turf. The city map is four districts; a crew can claim one nobody holds, and it pays
+// Loose Ends: crews' turf. The city map is four districts; a crew can claim one nobody holds, and it pays
 // the crew bank every day (a little for every finished building in it, from the Reserve). Another crew can start a
 // turf war over it: for 48 hours, every clean heist pulled by a whole crew together scores a point. The attackers
 // take the district only if they outscore the holders. A district can't be attacked again for 3 days after a war.

@@ -1,4 +1,4 @@
-// Promises Fulfilled!: each server's City Hall for the site (/rend-conomy/map/): who's mayor, the treasury, taxes,
+// Loose Ends: each server's City Hall for the site (/rend-conomy/map/): who's mayor, the treasury, taxes,
 // public works and decrees in effect, the race, city bonds, bounties, the public record and the landmarks' donors.
 // Everything here is already public in Discord (r!mayor, r!mayor log); names, never ids, except owners already shown.
 import { CITY, candidatesOf, cityBalance, recentLog } from '../city/city';
@@ -35,7 +35,7 @@ export function citySnapshot(db: Db, guilds: string[], now = Date.now()) {
   return out;
 }
 
-/** Promises Fulfilled!: the donor plaque under the skyline: each landmark's top five donors, by name. */
+/** Loose Ends: the donor plaque under the skyline: each landmark's top five donors, by name. */
 export function plaqueOf(db: Db, g: string): { idx: number; name: string; emoji: string; done: boolean; donors: { name: string; cents: number }[] }[] {
   const built = finished(db, g).length;
   return LANDMARKS.map((l, idx) => ({ idx, name: l.name, emoji: l.emoji, done: idx < built,

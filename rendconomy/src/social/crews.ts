@@ -119,7 +119,7 @@ export function sharedCrew(db: Db, g: string, ids: string[]): Crew | null {
 /** After a heist by one crew: count the job, and a clean one puts a bonus (10% of the haul) in the crew bank. */
 export function crewJob(db: Db, g: string, c: Crew, clean: boolean, haul: Cents, now: number): Cents {
   db.run('UPDATE crews SET jobs = jobs + 1, won = won + ? WHERE id = ?', clean ? 1 : 0, c.id);
-  if (clean) warPoint(db, g, c.id, now);   // Promises Fulfilled!: a point in any turf war
+  if (clean) warPoint(db, g, c.id, now);   // Loose Ends: a point in any turf war
   if (!clean || haul <= 0) return 0;
   return payFromReserve(db, economy.reserveStart, { to: bankId(c.id), cents: Math.round(haul * CREW.bankBonus), reason: 'crew.bonus', guildId: g, now });
 }

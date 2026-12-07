@@ -1,4 +1,4 @@
-// Promises Fulfilled!: r!haggle and r!shoplift (also r!shop haggle / r!shop shoplift).
+// Loose Ends: r!haggle and r!shoplift (also r!shop haggle / r!shop shoplift).
 import { format } from '../core/money';
 import { GameError } from '../core/errors';
 import { emojiOr } from '../discord/emoji';

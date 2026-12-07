@@ -1,6 +1,7 @@
 // A shift (or a gig): hand out a task, wait for the answer (buttons or typing), grade it, pay.
 // The task waits in a stored session, so a restart mid-task doesn't break its buttons, and exactly
 // one answer is ever graded (sessions.end only succeeds once).
+import { petBuff } from '../social/pets';
 import { museumPay } from '../museum/museum';
 import { CAREER, bumpShiftStreak, countWeekShift, settleWeeks, streakBonus } from './career';
 import { emoji } from '../discord/emoji';
@@ -162,6 +163,8 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     if (civic > 0) { pay = Math.round(pay * (1 + civic)); extras.push(`City public works: +${Math.round(civic * 100)}%`); }
     const museum = museumPay(ctx.db, guildId);   // the museum: +0.5% per kind of collectible on display
     if (museum > 1 && pay > 0) { pay = Math.round(pay * museum); extras.push(`The museum: +${(Math.round((museum - 1) * 1000) / 10)}%`); }
+    const petted = petBuff(ctx.db, guildId, ctx.user.id, 'shift', ctx.now);   // Loose Ends: a pet
+    if (petted > 0 && pay > 0) { pay = Math.round(pay * (1 + petted)); extras.push(`Your pet: +${Math.round(petted * 1000) / 10}%`); }
     const boost = m?.boost as { tickers?: string[] } | null | undefined;
     if (boost && (!boost.tickers?.length || boost.tickers.includes(ticker))) { pay *= 2; extras.push('Market boom: pay doubled'); }
     tip = Math.round(pay * speed);

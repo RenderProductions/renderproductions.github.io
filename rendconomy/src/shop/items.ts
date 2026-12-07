@@ -45,7 +45,7 @@ export const ITEMS: Record<string, Item> = Object.fromEntries([
   item('floppy', '💾', "TODD's Floppy Disk", 150, 3, 'fun', "Does... something. TODD won't say what."),
   item('wrap', '🎀', 'Gift Wrap', 75, 5, 'fun', 'Your next gift has no fee.'),
   item('megaphone', '📣', 'Megaphone', 1000, 1, 'fun', 'An ad for your player company in the market news feed.'),
-  // Promises Fulfilled!: new on Marquez's shelves
+  // Loose Ends: new on Marquez's shelves
   item('coupon', '🎟️', 'Coupon', 300, 4, 'fun', 'Your next purchase from Marquez is 25% off (up to ⬡2,500 off).'),
   item('receipt', '🧾', 'Receipt', 200, 4, 'fun', 'Your next sale back to Marquez pays 60% instead of 40%.'),
   item('flashlight', '🔦', 'Flashlight', 250, 3, 'tackle', 'Your next 10 casts get +15% fishing luck.'),

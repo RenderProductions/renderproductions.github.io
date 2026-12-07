@@ -1,4 +1,4 @@
-// Promises Fulfilled!: City Hall, Main Street, crews' turf, landmarks, Iso-Chess checks, the wiki's player share,
+// Loose Ends: City Hall, Main Street, crews' turf, landmarks, Iso-Chess checks, the wiki's player share,
 // money lists, and File Tycoon's checked cash-outs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +18,7 @@ import { settleServer } from '../src/commands/property';
 import { citySnapshot, plaqueOf } from '../src/site/city';
 import { createCrew, crewJob } from '../src/social/crews';
 import { TURF, claim, declareWar, districtOf, parseDistrict, settleTurf, turfOf } from '../src/social/turf';
+import { PETS, adopt, feed, petBuff, petIt, petOf, play, runAways } from '../src/social/pets';
 import { STATUE_RENT, donate, rocketCap, stadiumChat, statueRent } from '../src/estate/landmarks';
 import { count, addItem } from '../src/shop/inventory';
 import { HAGGLE, haggled } from '../src/shop/haggle';
@@ -141,4 +142,36 @@ test('landmarks: perks scale with funding a quarter at a time; the donor plaque'
   assert.equal(stadiumChat(db, G), 1);
   assert.equal(rocketCap(db, G, 50), 50);
   assert.equal(plaqueOf(db, G)[0]!.donors[0]!.cents, polygons(130_000));
+});
+
+test('pets: adopt, care, level up; a neglected pet gives less and runs off; buffs reach shifts, daily and heists', async () => {
+  const s = setup(); const db = s.db;
+  await s.fund(A, 100_000);
+  assert.throws(() => feed(db, G, A, s.now()), /don't have a pet/);
+  const p = adopt(db, G, A, 'dog', 'Biscuit', s.now());
+  assert.equal(p.name, 'Biscuit');
+  assert.throws(() => adopt(db, G, A, 'cat', null, s.now()), /One at a time/);
+  assert.equal(petBuff(db, G, A, 'shift', s.now()), PETS.dog!.buffs.shift);
+  assert.equal(petBuff(db, G, A, 'heist', s.now()), 0);
+  // a day and a half without food: hungry, so less of a boost
+  const later = s.now() + 36 * HOUR;
+  assert.ok(petBuff(db, G, A, 'shift', later) < PETS.dog!.buffs.shift!);
+  feed(db, G, A, later); petIt(db, G, A, later); play(db, G, A, later);
+  assert.throws(() => petIt(db, G, A, later + 1000), /just petted/);
+  // level up through care
+  let t = later;
+  for (let i = 0; i < 12; i++) { t += 4 * HOUR; play(db, G, A, t); petIt(db, G, A, t); if (petOf(db, G, A, t)!.full < 60) feed(db, G, A, t); }
+  const grown = petOf(db, G, A, t)!;
+  assert.ok(grown.level >= 3, `level ${grown.level}`);
+  assert.ok(petBuff(db, G, A, 'shift', t) > PETS.dog!.buffs.shift!);
+  // leave it hungry for days and it runs off
+  const gone = runAways(db, t + 5 * DAY);
+  assert.equal(gone.length, 1);
+  assert.equal(petOf(db, G, A, t + 5 * DAY), null);
+  // the Pet Rock never needs anything and stops at level 3
+  adopt(db, G, A, 'petrock', null, t + 5 * DAY);
+  assert.ok(petBuff(db, G, A, 'shift', t + 50 * DAY) > 0);
+  assert.equal(runAways(db, t + 50 * DAY).length, 0);
+  const r = await s.run('pet');
+  assert.match(JSON.stringify(r), /Pet Rock/);
 });

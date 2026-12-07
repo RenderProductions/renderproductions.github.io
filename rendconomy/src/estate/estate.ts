@@ -97,7 +97,7 @@ export const ESTATE = {
   auctionHours: 24, auctionStart: 0.3, auctionStep: 1.05, auctionCondition: 50, condemnedPayout: 0.1,
   partyMs: HOUR,
   goodsPerDay: 24, goodsPrice: polygons(20), freightGoods: polygons(30),
-  /** Promises Fulfilled!: NPC workers on a Factory floor. Each makes this many more crates a day, for a daily wage;
+  /** Loose Ends: NPC workers on a Factory floor. Each makes this many more crates a day, for a daily wage;
    *  up to `perLevel` workers per level. Unpaid, they walk out. */
   factoryCrew: { perLevel: 2, crates: 12, wage: polygons(75), hireFee: polygons(100) },
   freightBonus: 0.15, freightMs: 30 * 60_000, freightGapMs: 6 * HOUR,
