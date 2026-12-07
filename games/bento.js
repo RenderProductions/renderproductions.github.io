@@ -29,15 +29,19 @@
     var st = f.market && f.market.status;
     if ($('rc-status')) { $('rc-status').textContent = f.market && f.market.open === false ? 'Market closed' : 'Market open'; }
     var dot = document.querySelector('.t-rc .dot'); if (dot) dot.classList.toggle('off', !!(f.market && f.market.open === false));
+    var moved = {};
     $('tick').innerHTML = ids.map(function (k) {
       var p = Number(f.prices[k]), c = Number((f.changes || {})[k]) || 0;
+      var prev = hist[k] && hist[k][hist[k].length - 1];
+      if (prev != null && prev !== p) moved[k] = p > prev;
       (hist[k] = hist[k] || []).push(p); if (hist[k].length > 30) hist[k].shift();
       var cls = c > 0.0005 ? 'up' : c < -0.0005 ? 'down' : 'flat';
-      return '<li><span class="sym">' + k + '</span><span class="' + cls + '">' + spark(hist[k]) + '</span><span class="chg ' + cls + '">' + (c > 0 ? '▲' : c < 0 ? '▼' : '') + (Math.abs(c * 100)).toFixed(1) + '%</span></li>';
+      return '<li data-k="' + k + '"><span class="sym">' + k + '</span><span class="' + cls + '">' + spark(hist[k]) + '</span><span class="chg ' + cls + '">' + (c > 0 ? '▲' : c < 0 ? '▼' : '') + (Math.abs(c * 100)).toFixed(1) + '%</span></li>';
     }).join('');
+    if (window.LF) Object.keys(moved).forEach(function (k) { LF.flash(document.querySelector('#tick li[data-k="' + k + '"]'), moved[k]); });
     void st;
   }
-  setTimeout(function () { if (!Object.keys(hist).length) $('tick').innerHTML = '<li class="dim">The bot isn\'t answering right now. The market page has the last prices.</li>'; }, 12000);
+  setTimeout(function () { if (!Object.keys(hist).length) { if (window.LF) LF.state($('tick'), 'offline', 'The bot\'s asleep. The market page has the last prices.'); else $('tick').innerHTML = '<li class="dim">The bot isn\'t answering right now.</li>'; } }, 12000);
   function start() { if (window.RV && RV.live) RV.live(show); else setTimeout(start, 300); }
   start();
 

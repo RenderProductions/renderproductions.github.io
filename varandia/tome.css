@@ -296,3 +296,11 @@ body.closed .cover { display: flex; position: relative; min-height: 900px; curso
 .tome-ghost { position: fixed; z-index: 50; pointer-events: none; display: flex; will-change: transform; }
 body.folding .book { background: none; box-shadow: none; }
 body.folding .page.left, body.folding .spine { opacity: 0; }
+
+/* Pages glide into each other (same-site links): the old page fades and lifts away as the new one settles in. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: rp-vt-out .22s ease-in both; }
+::view-transition-new(root) { animation: rp-vt-in .32s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes rp-vt-out { to { opacity: 0; transform: translateY(-8px) scale(.995); filter: blur(2px); } }
+@keyframes rp-vt-in { from { opacity: 0; transform: translateY(10px) scale(1.005); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

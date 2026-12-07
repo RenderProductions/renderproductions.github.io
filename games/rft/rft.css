@@ -491,3 +491,11 @@ body::after{will-change:transform;transform:translateZ(0)}
 .node-ports .port-section:last-child .port-row{justify-content:flex-end}
 .node-body{padding-top:2px}
 .node-body:empty{display:none}
+
+/* Pages glide into each other (same-site links): the old page fades and lifts away as the new one settles in. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: rp-vt-out .22s ease-in both; }
+::view-transition-new(root) { animation: rp-vt-in .32s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes rp-vt-out { to { opacity: 0; transform: translateY(-8px) scale(.995); filter: blur(2px); } }
+@keyframes rp-vt-in { from { opacity: 0; transform: translateY(10px) scale(1.005); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

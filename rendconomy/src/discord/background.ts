@@ -1,5 +1,7 @@
 // Things the bot does on its own while connected: shift reminder DMs, the Trading Floor relay, the
 // little web API for the site, and a status that reacts to the market.
+import { BY_ID } from '../achievements/list';
+import { petOf } from '../social/pets';
 import { museumSnapshot } from '../museum/museum';
 import { citySnapshot, plaqueOf } from '../site/city';
 import { DISTRICTS, turfOf, warsOf, type District } from '../social/turf';
@@ -251,6 +253,21 @@ export function pollRelay(db: Db, key: string, now: number): { update?: Relay; d
 }
 
 /** The live feed: prices and the world event, pushed to the Worker every 30 seconds for the site and the Floor. */
+function unlocksSnapshot(db: Db, now: number): { u: string; id: string; name: string; rarity: string; secret: boolean; at: number }[] {
+  return db.all<{ user_id: string; id: string; unlocked_at: number }>('SELECT user_id, id, unlocked_at FROM achievements WHERE unlocked_at > ? ORDER BY unlocked_at DESC LIMIT 50', now - 5 * 60_000)
+    .map((r) => { const a = BY_ID[r.id]; return a ? { u: r.user_id, id: r.id, name: a.name, rarity: a.rarity, secret: !!a.secret, at: r.unlocked_at } : null; })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+}
+function petsSnapshot(db: Db, now: number): Record<string, { g: string; kind: string; name: string; level: number; full: number; mood: number }[]> {
+  const out: Record<string, { g: string; kind: string; name: string; level: number; full: number; mood: number }[]> = {};
+  for (const r of db.all<{ guild_id: string; user_id: string }>('SELECT guild_id, user_id FROM pets')) {
+    const p = petOf(db, r.guild_id, r.user_id, now);
+    if (!p || p.ranOff) continue;
+    (out[r.user_id] ??= []).push({ g: r.guild_id, kind: p.kind, name: p.name, level: p.level, full: Math.round(p.full), mood: Math.round(p.mood) });
+  }
+  return out;
+}
+
 function heldSnapshot(db: Db): { players: number; counts: Record<string, number> } {
   const secret = new Set(ACHIEVEMENTS.filter((a) => a.secret).map((a) => a.id));
   const players = db.get<{ n: number }>('SELECT COUNT(DISTINCT user_id) AS n FROM players')?.n ?? 0;
@@ -282,6 +299,10 @@ export function liveSnapshot(db: Db, now = Date.now()): Record<string, unknown> 
     wiki: wikiSnapshot(db, now),
     // Loose Ends: how many players hold each achievement (the wiki's "% of players"); secret ones stay out
     held: heldSnapshot(db),
+    // the site comes alive: achievements unlocked in the last few minutes (a toast for whoever's logged in), and
+    // every pet (it walks along the bottom of its owner's pages)
+    unlocks: unlocksSnapshot(db, now),
+    pets: petsSnapshot(db, now),
     birthday: birthdaySnapshot(db, now),
     museum: museumSnapshot(db, now),
     players: Object.fromEntries(listCompanies(db, ['public', 'private']).map((c) => [c.ticker, { price: c.status === 'public' ? c.price : null, change: c.status === 'public' ? Math.round(change(c) * 100) / 100 : null, treasury: treasury(db, c) / 100, status: c.status }]))
@@ -301,7 +322,7 @@ function undergroundSnapshot(db: Db): Record<string, { open: boolean; lot?: numb
   return out;
 }
 /** Each server's city for the site (/rend-conomy/map/): the 8×8 grid, who built what, landmarks and trains. */
-function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<string, unknown>[]; landmarks: { built: string[]; current: { id: string; name: string; funded: number; cost: number } | null }; trains: number; turf: unknown[]; plaque: unknown[] }> {
+function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<string, unknown>[]; landmarks: { built: string[]; current: { id: string; name: string; funded: number; cost: number } | null }; trains: number; turf: unknown[]; plaque: unknown[]; glaz: { lot: number; where: string } | null }> {
   const out: ReturnType<typeof estatesSnapshot> = {};
   const now = Date.now();
   for (const g of mapGuilds(db)) {
@@ -317,6 +338,8 @@ function estatesSnapshot(db: Db): Record<string, { size: number; tiles: Record<s
       })),
       landmarks: { built: finishedLandmarks(db, g).map((l) => l.id), current: c ? { id: c.l.id, name: c.l.name, funded: c.funded / 100, cost: c.l.cost / 100 } : null },
       trains: trainsOf(db, g, now).length,
+      // Mr. Glaz's spot tonight (anyone can ask r!ug where he is), only while the Underground's open
+      glaz: (() => { const n = tonight(db, g, now); return n ? { lot: n.lot, where: n.where } : null; })(),
       // Loose Ends: crews' turf and the wars over it, and each landmark's top donors (the plaque)
       turf: (Object.keys(DISTRICTS) as District[]).map((d) => {
         const t = turfOf(db, g).find((x) => x.district === d), w = warsOf(db, g).find((x) => x.district === d);

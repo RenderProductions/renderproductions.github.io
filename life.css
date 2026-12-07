@@ -1,0 +1,89 @@
+/* The site comes alive (life.js). Everything here moves only without "reduce motion". */
+
+/* values that just changed */
+.lf-up, .lf-down { animation: lf-flash 1.4s ease-out; border-radius: 2px; }
+.lf-up { --f: 61, 214, 140; } .lf-down { --f: 255, 107, 107; }
+@keyframes lf-flash { 0% { background: rgba(var(--f), .38); box-shadow: 0 0 0 3px rgba(var(--f), .25); color: rgb(var(--f)); } 100% { background: transparent; box-shadow: none; } }
+.lf-in { animation: lf-in .6s cubic-bezier(.2, .8, .3, 1); }
+@keyframes lf-in { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
+
+/* Render Vision, waiting or asleep */
+.lf-rv { display: flex; align-items: center; gap: 14px; padding: 10px 4px; color: var(--grey, #8a93ab); font-size: 13px; }
+.lf-rv p { margin: 0; }
+.lf-face { position: relative; flex: none; width: 46px; height: 46px; border: 2px solid #ffe600; border-radius: 9px; background: #0b0f1a; box-shadow: 0 0 10px rgba(255,230,0,.3); }
+.lf-face .ant { position: absolute; left: 50%; top: -10px; width: 2px; height: 8px; background: #ffe600; transform: translateX(-50%); }
+.lf-face .eyes { position: absolute; inset: 12px 10px auto; display: flex; justify-content: space-between; }
+.lf-face .eyes b { width: 6px; height: 12px; background: #ffe600; border-radius: 1px; }
+.lf-face .mouth { position: absolute; left: 14px; right: 14px; bottom: 9px; border-bottom: 2px dotted #ffe600; }
+.lf-rv.asleep .eyes b { height: 2px; margin-top: 6px; }
+.lf-rv.asleep .lf-face { box-shadow: none; opacity: .8; }
+.lf-rv .zz { position: absolute; right: -14px; top: -14px; font: 12px var(--mono, monospace); color: #ffe600; animation: lf-zz 2.4s ease-in-out infinite; }
+.lf-rv .zz span { font-size: 10px; margin-left: 1px; }
+@keyframes lf-zz { 0% { opacity: 0; transform: translate(0, 6px); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -6px); } }
+.lf-rv.peek .lf-face { animation: lf-peek 2.2s ease-in-out infinite; }
+@keyframes lf-peek { 0%, 100% { transform: translateX(-6px) rotate(-8deg); } 50% { transform: translateX(4px) rotate(6deg); } }
+.lf-rv.peek .eyes { animation: lf-look 2.2s ease-in-out infinite; }
+@keyframes lf-look { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(3px); } }
+
+/* achievement pop-ups */
+#lf-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 9000; display: grid; gap: 8px; justify-items: end; pointer-events: none; }
+.lf-toast { --c: #ffe600; pointer-events: auto; cursor: pointer; display: flex; gap: 12px; align-items: center; min-width: 240px; max-width: 340px; padding: 10px 14px 10px 10px;
+  background: #0b0f1a; color: #fff; border: 1px solid var(--c); box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 22px color-mix(in srgb, var(--c) 35%, transparent);
+  font: 13px var(--mono, monospace); animation: lf-toast-in .55s cubic-bezier(.2, 1.2, .3, 1); }
+.lf-toast img { width: 40px; height: 40px; image-rendering: pixelated; }
+.lf-toast small { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
+.lf-toast b { font-size: 15px; }
+.lf-toast.out { animation: lf-toast-out .45s ease-in forwards; }
+@keyframes lf-toast-in { from { opacity: 0; transform: translateX(40px) scale(.9); } }
+@keyframes lf-toast-out { to { opacity: 0; transform: translateX(40px); } }
+
+/* your pet */
+#lf-pet { all: unset; position: fixed; left: 0; bottom: 6px; z-index: 8000; width: 48px; height: 48px; cursor: pointer; will-change: transform; }
+#lf-pet img { width: 48px; height: 48px; image-rendering: pixelated; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); animation: lf-walk .42s steps(2) infinite; transform-origin: 50% 100%; }
+#lf-pet.sit img, #lf-pet.sleepy.sit img { animation: lf-breathe 2.4s ease-in-out infinite; }
+#lf-pet.hop img { animation: lf-hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+#lf-pet .zz { display: none; position: absolute; right: -6px; top: -12px; font: 12px var(--mono, monospace); color: #ffe600; animation: lf-zz 2.4s ease-in-out infinite; }
+#lf-pet.sleepy .zz { display: block; }
+#lf-pet:focus-visible { outline: 2px solid #ffe600; outline-offset: 2px; }
+@keyframes lf-walk { 50% { translate: 0 -2px; } }
+@keyframes lf-breathe { 50% { scale: 1.04 .96; } }
+@keyframes lf-hop { 40% { translate: 0 -18px; } }
+.lf-pet-card { position: fixed; bottom: 62px; z-index: 8001; width: 240px; padding: 12px 14px; background: #0b0f1a; color: #e7ecf5; border: 1px solid #ffe600; box-shadow: 0 12px 30px rgba(0,0,0,.6); font: 12px var(--mono, monospace); display: grid; gap: 4px; animation: lf-in .3s ease-out; }
+.lf-pet-card b { font-size: 15px; color: #ffe600; }
+.lf-pet-card small { color: #8a93ab; }
+.lf-pet-card p { margin: 0; display: flex; justify-content: space-between; gap: 8px; }
+.lf-pet-card code { color: #ffe600; letter-spacing: -1px; }
+.lf-pet-card a { color: #ffe600; margin-top: 4px; }
+.lf-pet-card .lf-hide { all: unset; cursor: pointer; color: #8a93ab; font-size: 11px; text-decoration: underline; justify-self: start; }
+
+/* light under the pointer */
+.lf-glow { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .25s; mix-blend-mode: screen;
+  background: radial-gradient(420px circle at var(--lx, 50%) var(--ly, 50%), rgba(255, 255, 255, .09), transparent 45%); }
+.lf-lit > .lf-glow { opacity: 1; }
+.tile .art { translate: calc(var(--tx, 0) * -10px) calc(var(--ty, 0) * -10px); transition: transform .5s ease, filter .3s, translate .2s ease-out; }
+.case img, .dcard .dicon img { rotate: y calc(var(--tx, 0) * 50deg); transition: transform .3s, rotate .2s ease-out; }
+.play3 a img { rotate: y calc(var(--tx, 0) * 40deg); transition: rotate .2s ease-out; }
+
+/* hover previews */
+.lf-ref { border-bottom: 1px dotted currentColor; cursor: help; }
+.lf-ref:hover, .lf-ref:focus { color: var(--bright, #ffe600); outline: none; }
+#lf-card { position: fixed; z-index: 9100; width: 260px; padding: 12px 14px; background: #0b0f1a; color: #e7ecf5; border: 1px solid var(--line-strong, rgba(255,230,0,.45));
+  box-shadow: 0 12px 30px rgba(0,0,0,.6); font: 12px var(--mono, monospace); pointer-events: none; display: grid; gap: 4px; }
+#lf-card[hidden] { display: none; }
+#lf-card .h { display: flex; gap: 10px; align-items: center; margin-bottom: 2px; }
+#lf-card img { width: 44px; height: 44px; image-rendering: pixelated; }
+#lf-card b { display: block; font-size: 14px; color: var(--bright, #ffe600); }
+#lf-card small { color: #8a93ab; text-transform: capitalize; }
+#lf-card p { margin: 0; display: flex; justify-content: space-between; gap: 8px; }
+#lf-card p span:first-child { color: #8a93ab; }
+#lf-card p.d { display: block; color: #c9d1e0; line-height: 1.5; margin-top: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-up, .lf-down, .lf-in, .lf-toast, .lf-toast.out, #lf-pet img, .lf-rv *, .lf-pet-card { animation: none !important; }
+  .tile .art, .case img, .dcard .dicon img, .play3 a img { translate: none; rotate: none; }
+}
+
+/* during a page change, the Community Hub and the holiday lights stay put while the page under them changes */
+#rpHub { view-transition-name: rp-hub; }
+.rp-lights { view-transition-name: rp-lights; }
+::view-transition-group(rp-hub), ::view-transition-group(rp-lights) { animation-duration: 0s; }

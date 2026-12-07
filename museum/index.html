@@ -25,6 +25,7 @@
   /* the collection: one display case per collectible, lit from above */
   /* laid like bricks: rows of three, then two set halfway between them */
   .cases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+  .cases > .lf-rv { grid-column: 1 / -1; }
   .cases > * { grid-column: span 2; }
   .cases > :nth-child(5n+1) { grid-column: 1 / span 2; } .cases > :nth-child(5n+2) { grid-column: 3 / span 2; } .cases > :nth-child(5n+3) { grid-column: 5 / span 2; }
   .cases > :nth-child(5n+4) { grid-column: 2 / span 2; } .cases > :nth-child(5n+5) { grid-column: 4 / span 2; }
@@ -164,6 +165,8 @@ addEventListener('DOMContentLoaded', function () {
     }).catch(function () {});
   }
   if (window.RV && RV.live) RV.live(show);
+  // no feed after a while: Render Vision is asleep, and says so
+  setTimeout(function () { if (document.querySelector('#board .skel') && window.LF) LF.state(document.getElementById('board'), 'offline', 'The bot\'s asleep, so today\'s values aren\'t here yet. Try again in a bit.'); }, 12000);
 });
 </script>
 <script src="/rv.js" defer></script>
