@@ -106,14 +106,61 @@
     // The site's own pixel emojis wherever one exists for the thing (the same art the bot uses in Discord), and
     // the plain emoji otherwise. `icon` can be a name or a list of names to try in order.
     var have = {}; (D.emojis || []).forEach(function (n) { have[n] = true; });
+    var pixOf = function (e) { return e && D.pix ? D.pix[String(e).replace(/\uFE0F/g, '')] : null; };
     var ico = function (icon, fb) {
-      var list = [].concat(icon || []).filter(function (n) { return have[n]; });
+      var list = [].concat(icon || [], pixOf(fb) || []).filter(function (n) { return have[n]; });
       return list.length ? img(list[0], fb) : fb ? '<span class="uni" aria-hidden="true">' + esc(fb) + '</span>' : '';
     };
     var slug = function (s) { return String(s).toLowerCase().replace(/ set$/, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); };
     var name = function (icon, fb, label, extra) { return td('<span class="ic">' + ico(icon, fb) + esc(label) + (extra || '') + '</span>', 'nm'); };
 
     var T = {
+      // ---- Loose Ends: directories. A grid of cards you can search, filter and sort; each opens its own page.
+      itemdir: function (el) {
+        var all = D.items.map(function (i) { return Object.assign({ kind: 'Item' }, i); }).concat(D.collectibles.map(function (c) { return Object.assign({ kind: 'Collectible', collectible: true }, c); }));
+        directory(el, {
+          items: all, cat: function (i) { return i.shelf; },
+          text: function (i) { return i.name + ' ' + i.desc + ' ' + i.id + ' ' + i.shelf; },
+          sorts: { 'Shelf': null, 'Name': function (a, b) { return a.name.localeCompare(b.name); }, 'Price: low to high': function (a, b) { return (a.price || 0) - (b.price || 0); }, 'Price: high to low': function (a, b) { return (b.price || 0) - (a.price || 0); } },
+          card: function (i) { return { icon: ico([i.id, slug(i.name)], i.emoji), title: i.name, sub: i.shelf, price: i.price == null ? 'varies' : poly(i.price), badges: [i.collectible ? ['Collectible', 'gold'] : null, i.passive ? ['Passive', 'blue'] : null, i.unlock ? ['Unlock', 'teal'] : null] }; },
+          detail: function (i) {
+            return facts([['Price', i.price == null ? 'rolled each delivery' : poly(i.price)], ['Stock per delivery', i.collectible ? 'limited (one per customer)' : i.stock], ['Shelf', esc(i.shelf)], ['Works', i.passive ? 'on its own, just by being in your inventory' : i.collectible ? 'it\'s a collectible: keep it, trade it, or donate it to the museum' : '<code>r!use ' + esc(i.name.toLowerCase()) + '</code>']])
+              + '<p>' + esc(i.desc) + '</p><p class="dim">Buy with <code>r!shop buy ' + esc(i.name.toLowerCase()) + '</code>' + (i.collectible ? '. Collectibles only go on sale for a week at a time.' : '') + '</p>';
+          }
+        });
+      },
+      fishdex: function (el) {
+        var where = {}; D.fishing.places.forEach(function (p) { where[p.id] = p.name; });
+        var when = { any: 'any time', morning: 'mornings', night: 'at night', day: 'by day', evening: 'evenings', rain: 'in the rain' };
+        var order = ['Junk', 'Small', 'Medium', 'Large', 'Huge', 'Legendary'];
+        directory(el, {
+          items: D.fishing.catch, cat: function (c) { return c.place === 'any' ? 'Junk' : where[c.place] || c.place; },
+          text: function (c) { return c.name + ' ' + c.size + ' ' + (where[c.place] || ''); },
+          sorts: { 'Place': null, 'Size': function (a, b) { return order.indexOf(a.size) - order.indexOf(b.size); }, 'Worth: high to low': function (a, b) { return b.value - a.value; }, 'Name': function (a, b) { return a.name.localeCompare(b.name); } },
+          card: function (c) { return { icon: ico(['fish_' + c.id, c.id], c.emoji), title: c.name, sub: c.place === 'any' ? 'Junk, anywhere' : (where[c.place] || c.place), price: poly(c.value), badges: [[c.size, { Large: 'blue', Huge: 'purple', Legendary: 'gold', Junk: 'grey' }[c.size] || '']] }; },
+          detail: function (c) {
+            var lb = c.lb[1] ? c.lb[0] + '–' + c.lb[1] + ' lb' : 'no weight';
+            return facts([['Where', c.place === 'any' ? 'anywhere (it\'s junk)' : esc(where[c.place] || c.place)], ['Size', esc(c.size)], ['Weight', lb], ['Bites best', when[c.when] || esc(c.when)], ['Worth', poly(c.value) + (c.lb[1] ? ' at the middle weight; heavier is worth more' : '')]])
+              + (c.size === 'Medium' || c.size === 'Large' || c.size === 'Huge' || c.size === 'Legendary' ? '<p class="dim">It fights back: reel it in with the buttons, and don\'t let the line snap.</p>' : '');
+          }
+        });
+      },
+      pets: function (el) {
+        var R = D.pets.rules, B = { shift: 'shift pay', chat: 'chat pay', daily: 'daily allowance', fishing: 'fishing luck', heist: 'heist odds' };
+        var boost = function (k, mult) { return Object.keys(k.buffs).map(function (b) { return '+' + pct(k.buffs[b] * (mult || 1)) + ' ' + B[b]; }).join(', '); };
+        directory(el, {
+          items: D.pets.kinds, cat: function (k) { return k.cost >= 25000 ? 'Not so normal' : 'Normal'; },
+          text: function (k) { return k.name + ' ' + k.blurb + ' ' + boost(k); },
+          sorts: { 'Price: low to high': null, 'Name': function (a, b) { return a.name.localeCompare(b.name); } },
+          card: function (k) { return { icon: ico([k.id], k.emoji), title: k.name, sub: boost(k), price: poly(k.cost), badges: [k.noNeeds ? ['No needs', 'grey'] : null, k.hunger > 1 ? ['Big eater', 'gold'] : null, k.needy > 1 ? ['Needy', 'pink'] : null] }; },
+          detail: function (k) {
+            var lv = []; for (var l = 1; l <= k.maxLevel; l += (k.maxLevel > 5 ? 3 : 1)) lv.push([l, boost(k, 1 + R.perLevel * (l - 1))]);
+            if (lv[lv.length - 1][0] !== k.maxLevel) lv.push([k.maxLevel, boost(k, 1 + R.perLevel * (k.maxLevel - 1))]);
+            return '<p>' + esc(k.blurb) + '</p>' + facts([['Adopt', poly(k.cost) + ' · <code>r!pet adopt ' + esc(k.name.toLowerCase()) + ' [name]</code>'], ['Food', k.noNeeds ? 'never eats' : poly(k.food) + ' a meal'], ['Gets hungry', k.noNeeds ? 'never' : (k.hunger > 1 ? k.hunger + '× as fast as most pets' : 'at the usual pace')], ['Wants attention', k.noNeeds ? 'never' : (k.needy > 1 ? k.needy + '× as much as most pets' : 'the usual amount')], ['Top level', k.maxLevel]])
+              + '<h4>Its boost as it levels</h4>' + table([['Level'], ['Boost']], lv.map(function (x) { return row([td(x[0], 'n'), td(x[1])]); }));
+          }
+        });
+      },
       buildings: function () {
         return table([['Building'], ['Price', 1], ['Makes / day', 1], ['Upkeep', 1], ['Build', 1], ['Levels', 1], ['Perk']], D.city.buildings.map(function (b) {
           return row([name('prop_' + b.id, b.emoji, b.name), td(poly(b.price), 'n'), td(b.id === 'factory' ? '24 Goods' : b.rent ? poly(b.rent) : '—', 'n'), td(poly(b.upkeep), 'n'), td(dur(b.hours), 'n'), td(b.maxLevel, 'n'), td('<strong>' + esc(b.perk) + ':</strong> ' + esc(b.perkText), 'dim')]);
@@ -225,6 +272,42 @@
         });
       }
     };
+
+    // The directory: search, category pills and a sort, then a grid of cards; a card opens a page of its own.
+    var facts = function (pairs) { return '<dl class="facts">' + pairs.map(function (p) { return '<dt>' + p[0] + '</dt><dd>' + p[1] + '</dd>'; }).join('') + '</dl>'; };
+    function directory(el, o) {
+      var cats = []; o.items.forEach(function (i) { var c = o.cat(i); if (cats.indexOf(c) < 0) cats.push(c); });
+      var sorts = Object.keys(o.sorts || {}), id = 'd' + Math.random().toString(36).slice(2, 7), cur = 'All', q = '', sort = sorts[0];
+      el.classList.add('dir');
+      el.innerHTML = '<div class="tbltools"><label class="sr" for="' + id + '">Search</label><input id="' + id + '" type="search" class="field" placeholder="Search ' + o.items.length + '…">'
+        + ['All'].concat(cats).map(function (c) { return '<button type="button" class="pill" aria-pressed="' + (c === 'All') + '">' + esc(c) + '</button>'; }).join('')
+        + (sorts.length > 1 ? '<label class="sortby"><span>Sort</span><select class="field">' + sorts.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</select></label>' : '')
+        + '</div><div class="count"></div><div class="dgrid" role="list"></div>'
+        + '<dialog class="dpage"><form method="dialog"><button class="dclose" aria-label="Close">✕</button></form><div class="dbody"></div></dialog>';
+      var dlg = $('dialog', el), list = [];
+      var draw = function () {
+        var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+        list = o.items.filter(function (i) { var t = o.text(i).toLowerCase(); return (cur === 'All' || o.cat(i) === cur) && words.every(function (w) { return t.indexOf(w) >= 0; }); });
+        if (sort && o.sorts[sort]) list = list.slice().sort(o.sorts[sort]);
+        $('.count', el).textContent = list.length + ' of ' + o.items.length;
+        $('.dgrid', el).innerHTML = list.length ? list.map(function (i, n) {
+          var c = o.card(i);
+          return '<button type="button" class="dcard" role="listitem" data-n="' + n + '"><span class="dicon">' + c.icon + '</span><b>' + esc(c.title) + '</b><small>' + esc(c.sub || '') + '</small>'
+            + '<span class="dfoot"><span class="dprice">' + esc(c.price || '') + '</span>' + (c.badges || []).filter(Boolean).map(function (b) { return '<span class="badge ' + (b[1] || '') + '">' + esc(b[0]) + '</span>'; }).join('') + '</span></button>';
+        }).join('') : '<p class="dim" style="color:var(--grey)">Nothing matches.</p>';
+      };
+      $('input', el).addEventListener('input', function (e) { q = e.target.value; draw(); });
+      $$('.pill', el).forEach(function (b) { b.addEventListener('click', function () { cur = b.textContent; $$('.pill', el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); draw(); }); });
+      var sel = $('select', el); if (sel) sel.addEventListener('change', function () { sort = sel.value; draw(); });
+      $('.dgrid', el).addEventListener('click', function (e) {
+        var b = e.target.closest('.dcard'); if (!b) return;
+        var i = list[+b.getAttribute('data-n')], c = o.card(i);
+        $('.dbody', el).innerHTML = '<header class="dhead"><span class="dicon big">' + c.icon + '</span><div><h3>' + esc(c.title) + '</h3><small>' + esc(c.sub || '') + '</small></div></header>' + o.detail(i);
+        if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+      });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+      draw();
+    }
 
     // a table with a filter box and category buttons
     function filtered(el, items, catOf, _u, cells, heads, textOf, custom) {

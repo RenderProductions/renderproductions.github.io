@@ -25,7 +25,7 @@
 <div class="crumbs"><a href="/wiki/">Wiki</a> / Reference / Items</div>
 <header class="ahead"><img src="/bot/emojis/rc_shop.png" alt=""><div><h1>Items</h1><div class="meta"><code>r!shop</code></div></div></header>
 <div class="layout">
-<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#all">Every item</a><a href="#collector">Collectibles: collector value and the museum</a><hr><div class="lbl">See also</div><a href="/wiki/characters/">Who&#x27;s who</a><a href="/wiki/first-day/">Your first day</a></nav>
+<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#all">The item directory</a><a href="#collector">Collectibles: collector value and the museum</a><hr><div class="lbl">See also</div><a href="/wiki/characters/">Who&#x27;s who</a><a href="/wiki/first-day/">Your first day</a></nav>
 <article>
 <p>Each server has its own stock, filled by Marquez's delivery truck three times a day, and prices move with demand (see <a href="/wiki/main-street/">Main Street</a>). The prices below are list prices. One collectible is on sale each week, one per customer. Buy with <code>r!shop buy &lt;item&gt; [amount]</code> and use with <code>r!use &lt;item&gt; [amount]</code>; items marked "works on its own" do their thing just by being in your inventory.</p>
 <ul>
@@ -35,8 +35,9 @@
 <li><strong>Selling back:</strong> <code>r!shop sell &lt;item&gt; [amount|all]</code>. Marquez pays <span data-v="refined.sellBack" data-f="pct">?</span> of his list price and puts it back on his shelf. He doesn't buy collectibles (trade those with <code>r!trade</code>, donate them to the museum, or sell them to Mr. Glaz), and fish and crops have their own buyers.</li>
 <li><strong>Throwing away:</strong> <code>r!discard &lt;item&gt; [amount|all]</code>, for nothing.</li>
 </ul>
-<h2 id="all">Every item <span class="auto">FROM THE BOT</span></h2>
-<div data-table="items"></div>
+<h2 id="all">The item directory <span class="auto">FROM THE BOT</span></h2>
+<p>Search, filter by shelf, sort by price, and open any item for the details.</p>
+<div data-table="itemdir"></div>
 
 <h2 id="collector">Collectibles: collector value and the museum</h2>
 <p>Every collectible has a <strong>collector value</strong>, worked out once a day from how many exist across every server: rarer than the average collectible, it's worth more (up to 5× Marquez's price); more common, less (down to half). It counts toward your net worth. <code>r!collection</code> shows yours, and <a href="/museum/">the museum page</a> has today's prices.</p>

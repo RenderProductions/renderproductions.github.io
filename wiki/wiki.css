@@ -268,3 +268,50 @@ img.wk-emo { width: 22px; height: 22px; vertical-align: -5px; margin: 0 1px; }
 .wk-quote em { font-style: normal; }
 .wk-code { margin: 0 0 1.2em; padding: 10px 14px; overflow-x: auto; background: var(--code-bg); border: 1px solid var(--line); }
 .wk-code code { display: block; padding: 0; border: 0; background: none; white-space: pre; color: var(--code); font-size: 13px; line-height: 1.6; }
+
+/* ---- Loose Ends: directories (items, the Fishdex, pets): a grid of cards, each opening a page of its own ---- */
+.dir .sortby { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--grey); }
+.dir .sortby select { height: 34px; padding: 0 8px; }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin-top: 8px; }
+.dcard { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 16px 10px 10px;
+  background: var(--card); border: 1px solid var(--line); position: relative; transition: transform .12s, border-color .12s, background .12s; }
+.dcard:hover, .dcard:focus-visible { border-color: var(--line-2); background: var(--card-2); transform: translateY(-2px); }
+.dcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dcard b { color: var(--head); font-weight: 600; font-size: 14px; line-height: 1.3; }
+.dcard small { color: var(--grey); font-size: 12px; line-height: 1.4; }
+.dicon { display: grid; place-items: center; width: 64px; height: 64px; }
+.dicon img { width: 64px; height: 64px; image-rendering: pixelated; }
+.dicon .uni { font-size: 40px; width: auto; }
+.dicon.big, .dicon.big img { width: 96px; height: 96px; }
+.dfoot { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: auto; padding-top: 6px; }
+.dprice { color: var(--accent); font-size: 13px; font-weight: 600; margin-right: 2px; }
+.badge { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--line-2); padding: 0 6px; color: var(--grey); }
+.badge.gold { color: #ffd84d; border-color: rgba(255,216,77,.5); } .badge.blue { color: #6fb6ff; border-color: rgba(111,182,255,.5); }
+.badge.teal { color: #2ee6c5; border-color: rgba(46,230,197,.5); } .badge.purple { color: #c49bff; border-color: rgba(196,155,255,.5); }
+.badge.pink { color: #ff9ecb; border-color: rgba(255,158,203,.5); } .badge.grey { color: var(--grey); }
+dialog.dpage { width: min(560px, 92vw); max-height: 86vh; background: var(--card-2); color: var(--text); border: 1px solid var(--line-2); padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+dialog.dpage::backdrop { background: rgba(3,6,12,.72); }
+.dclose { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--grey); font-size: 18px; cursor: pointer; }
+.dclose:hover { color: var(--head); }
+.dhead { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+.dhead h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 34px; letter-spacing: 1px; color: var(--accent); }
+.dhead small { color: var(--grey); }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 14px; font-size: 14px; }
+dl.facts dt { color: var(--grey); } dl.facts dd { margin: 0; color: var(--head); }
+dialog.dpage h4 { margin: 14px 0 6px; color: var(--head); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+
+/* ---- the hub's "what you can play" cards and how-it-works strip ---- */
+.play3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 0 0 28px; }
+.play3 a { display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; padding: 22px; background: var(--card); border: 1px solid var(--line); color: var(--text); position: relative; overflow: hidden; }
+.play3 a:hover { border-color: var(--c, var(--accent)); background: var(--card-2); }
+.play3 a::after { content: ''; position: absolute; inset: auto 0 0 0; height: 3px; background: var(--c, var(--accent)); opacity: .7; }
+.play3 img { width: 72px; height: 72px; image-rendering: pixelated; }
+.play3 b { font-family: var(--display); font-weight: 400; font-size: 30px; color: var(--head); letter-spacing: 1px; }
+.play3 code { justify-self: start; }
+.play3 .go { color: var(--c, var(--accent)); font-size: 13px; }
+.steps4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; border: 1px solid var(--line); margin: 0 0 28px; counter-reset: s; }
+.steps4 div { padding: 18px 20px; background: var(--card); border-right: 1px solid var(--line); }
+.steps4 div:last-child { border-right: 0; }
+.steps4 span { display: block; font-family: var(--display); font-size: 40px; color: var(--accent); line-height: 1; }
+.steps4 b { color: var(--head); display: block; margin: 4px 0; }
+.steps4 small { color: var(--grey); font-size: 13px; line-height: 1.5; display: block; }

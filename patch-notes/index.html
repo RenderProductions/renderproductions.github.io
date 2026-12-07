@@ -39,6 +39,34 @@
   @media (max-width: 640px) {
     .release li:has(> .tag, > img.emoji) { grid-template-columns: 1fr; gap: 0.3rem; }
   }
+  /* the changelog's reading tools (changelog.js) */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .logshell { display: grid; grid-template-columns: 230px 1fr; gap: 2rem; align-items: start; }
+  .timeline { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; font-size: 12px; border-left: 1px solid var(--line); padding-left: 0.9rem; }
+  .timeline .tl-h { letter-spacing: 2px; color: var(--grey); margin-bottom: 0.5rem; }
+  .timeline .tl-m { color: var(--bright); margin: 0.8rem 0 0.25rem; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  .timeline a { display: block; color: var(--grey); padding: 2px 0; line-height: 1.35; }
+  .timeline a.tl-update { color: var(--lime); font-weight: 600; }
+  .timeline a:hover { color: var(--bright); }
+  .timeline a.off { opacity: 0.3; }
+  .logbar { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; margin: 0 0 1.5rem; position: sticky; top: 0; z-index: 3; background: var(--bg, #05070d); padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .logbar .tabs { display: flex; }
+  .logbar .tabs button { font: inherit; font-size: 12px; letter-spacing: 1px; background: none; border: 1px solid var(--line); color: var(--grey); padding: 0.35rem 0.8rem; cursor: pointer; }
+  .logbar .tabs button + button { border-left: 0; }
+  .logbar .tabs button[aria-pressed="true"] { color: var(--on-accent); background: var(--bright); border-color: var(--bright); }
+  .logbar input { flex: 1 1 260px; font: inherit; font-size: 13px; background: transparent; border: 1px solid var(--line); color: var(--bright); padding: 0.45rem 0.7rem; }
+  .logbar .logn { font-size: 12px; color: var(--grey); }
+  .counts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: -0.4rem 0 0.8rem; }
+  .counts span { font-size: 11px; letter-spacing: 1px; border: 1px solid var(--line); padding: 0 0.45rem; color: var(--grey); }
+  .counts .kind.update { color: var(--on-accent); background: var(--lime); border-color: var(--lime); }
+  .counts .cnt.added { color: var(--bright); } .counts .cnt.fixed { color: #ff6b6b; } .counts .cnt.removed { color: #ff9b3d; }
+  .release.is-update { border: 1px solid var(--line); padding: 1.2rem 1.4rem; background: rgba(255,255,255,0.015); }
+  .release.is-update h2 { font-size: 26px; }
+  .release.folded { border-bottom: 1px dotted var(--line); padding-bottom: 0.8rem; }
+  .release.folded .logbody { display: none; }
+  .release .unfold { font: inherit; font-size: 12px; background: none; border: 1px solid var(--line); color: var(--bright); padding: 0.25rem 0.7rem; cursor: pointer; margin-top: 0.3rem; }
+  .release .unfold:hover { border-color: var(--bright); }
+  @media (max-width: 900px) { .logshell { grid-template-columns: 1fr; } .timeline { display: none; } }
 </style>
 </head>
 <body>
@@ -1943,6 +1971,7 @@
   </footer>
 
 </div>
+<script src="/patch-notes/changelog.js"></script>
 <script src="/face/popup.js" data-odds="10"></script>
 <script src="/holiday.js" defer></script>
 <script src="/birthday.js" defer></script>

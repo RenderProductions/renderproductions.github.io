@@ -1,5 +1,7 @@
 // The wiki's numbers (/wiki/data.json), built straight from the bot's own tables so they can never go stale.
 // Regenerate with `npm run wiki` (a test fails if the committed file doesn't match the code).
+import { PET, PETS } from '../social/pets';
+import { PIX } from '../discord/emoji';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ACHIEVEMENTS, CATEGORIES, RARITY } from '../achievements/list';
@@ -107,6 +109,10 @@ export function wikiData(): Record<string, unknown> {
       freight: { bonus: ESTATE.freightBonus, goods: p(ESTATE.freightGoods), marquezGoods: p(ESTATE.goodsPrice), gapHours: hours(ESTATE.freightGapMs), minutes: ESTATE.freightMs / 60_000 } },
     underground: { contraband: Object.values(CONTRABAND).map((c) => ({ name: c.name, price: p(c.price), heat: c.heat, desc: c.desc })), loot: Object.values(LOOT).map((l) => ({ name: l.name, emoji: l.emoji, value: l.value.map(p) })), smuggle: [p(UG.smuggleMin), p(UG.smuggleMax)], snitchCost: p(UG.snitchCost) },
     events: Object.entries(EVENTS).map(([id, e]) => ({ id, emoji: e.emoji, name: e.name, desc: e.desc('a company') })),
+    // Loose Ends: pets, and which pixel art each standard emoji uses (the item directory and the Fishdex draw it)
+    pets: { kinds: Object.entries(PETS).map(([id, k]) => ({ id, name: k.name, emoji: k.emoji, cost: p(k.cost), food: p(k.food), buffs: k.buffs, blurb: k.blurb, hunger: k.hunger ?? 1, needy: k.needy ?? 1, maxLevel: k.maxLevel ?? PET.maxLevel, noNeeds: !!k.noNeeds })),
+      rules: { hungerPerHour: PET.hungerPerHour, moodPerHour: PET.moodPerHour, feed: PET.feed, pet: PET.pet, play: PET.play, playHunger: PET.playHunger, petCooldownMinutes: PET.petCooldown / 60_000, playCooldownHours: PET.playCooldown / 3_600_000, runAwayDays: PET.runAway / 86_400_000, xp: PET.xp, maxLevel: PET.maxLevel, perLevel: PET.perLevel, xpPerLevel: 50 } },
+    pix: PIX,
     emojis: fs.existsSync(EMOJI_DIR) ? fs.readdirSync(EMOJI_DIR).filter((f) => /^rc_.*\.png$/.test(f)).map((f) => f.slice(3, -4)).sort() : []
   };
 }

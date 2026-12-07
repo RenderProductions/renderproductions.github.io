@@ -1,0 +1,39 @@
+<!--{"title": "Pets", "section": "Systems", "icon": "paw", "summary": "One pet at a time: eight of them, from a Pet Rock to a Polar Bear (and a Catgirl). Feed it, pet it and play with it, and its boost grows every level. Leave it hungry and it runs off.", "prev": "everyday", "next": "commands", "also": ["work", "fishing", "heists", "everyday"], "meta": "New in Loose Ends", "command": "r!pet"}-->
+<div class="lede">
+<p>Adopt a pet with <code>r!pet</code>, which opens the shelter. A pet gives you a boost all the time, as long as it's looked after: it gets hungry and it wants attention. Everything you do for it earns XP, and every level makes its boost bigger.</p>
+<div class="glance"><div class="lbl">At a glance</div>
+<div><span>Pets at a time</span><span>1</span></div>
+<div><span>Pets to pick from</span><span>8</span></div>
+<div><span>Top level</span><span data-v="pets.rules.maxLevel" data-f="raw">10</span></div>
+<div><span>Each level</span><span>+<span data-v="pets.rules.perLevel" data-f="pct">20%</span> boost</span></div>
+<div><span>Runs off after</span><span><span data-v="pets.rules.runAwayDays" data-f="raw">3</span> days hungry</span></div>
+</div>
+</div>
+
+<h2 id="all">Every pet <span class="auto">FROM THE BOT</span></h2>
+<p>Open any pet to see what it costs to feed and how its boost grows.</p>
+<div data-table="pets"></div>
+
+<h2 id="care">Looking after it</h2>
+<ul>
+<li><strong>Feed</strong> (<code>r!pet feed</code>, or the Feed button): fills it up by <span data-v="pets.rules.feed" data-f="raw">40</span> points, for the price of its food. It won't eat when it's already full.</li>
+<li><strong>Pet</strong> (<code>r!pet pet</code>): <span data-v="pets.rules.pet" data-f="raw">15</span> points of happiness, once every <span data-v="pets.rules.petCooldownMinutes" data-f="raw">60</span> minutes. Free.</li>
+<li><strong>Play</strong> (<code>r!pet play</code>): <span data-v="pets.rules.play" data-f="raw">30</span> points of happiness, once every <span data-v="pets.rules.playCooldownHours" data-f="raw">4</span> hours. Free, but it works up an appetite.</li>
+<li>A pet gets <span data-v="pets.rules.hungerPerHour" data-f="raw">2</span> points hungrier and <span data-v="pets.rules.moodPerHour" data-f="raw">1.5</span> points lonelier every hour. Some eat more, and some need more attention (see each pet).</li>
+</ul>
+<div class="note"><b>HALF AND HALF</b><span>A pet gives all of its boost while it's at least half fed and half happy. Below that, it gives less: at a quarter, half its boost; at nothing, none.</span></div>
+
+<h2 id="levels">Levels</h2>
+<p>Feeding is worth <span data-v="pets.rules.xp.feed" data-f="raw">10</span> XP, petting <span data-v="pets.rules.xp.pet" data-f="raw">5</span> and playing <span data-v="pets.rules.xp.play" data-f="raw">15</span>. Level 1 to 2 takes 50 XP, 2 to 3 takes 100, and so on (50 more each level). A level 10 pet gives 2.8× its level 1 boost. Raise one to level 10 for <strong>Best Friend</strong>.</p>
+
+<h2 id="boosts">Where the boosts go</h2>
+<ul>
+<li><strong>Shift pay</strong>: every shift you work, on top of everything else.</li>
+<li><strong>Chat pay</strong>: more per message (the daily cap stays the same).</li>
+<li><strong>Daily allowance</strong>: a bonus on top of <code>r!daily</code>.</li>
+<li><strong>Fishing luck</strong>: better odds of something worth catching.</li>
+<li><strong>Heist odds</strong>: the best heist pet in the crew counts, for the whole crew.</li>
+</ul>
+
+<h2 id="leaving">Running off and rehoming</h2>
+<p>Leave a pet with nothing to eat for <span data-v="pets.rules.runAwayDays" data-f="raw">3</span> days and it goes looking for someone who'll feed it. You'll get a note in your inbox. To give a pet up yourself (no refund), use the Rehome button or <code>r!pet rehome confirm</code>. Rename it any time with <code>r!pet name &lt;name&gt;</code>.</p>
