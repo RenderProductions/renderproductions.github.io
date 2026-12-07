@@ -39,6 +39,10 @@ test('File Tycoon: no cap, but every cash-out is checked against what the board 
   // hardware nobody could have paid for, and garbage
   assert.match(rftCashout(db, G, A, req(credited0 + fresh + 5000, starter, [4, 0, 0, 0, 0]), later), /didn't believe/, 'The Gregulator on ⬡55,000');
   assert.match(rftCashout(db, G, A, req(-5), t0), /didn't believe/);
+  // the compact form the site sends (it has to fit in 200 characters)
+  const compact = JSON.stringify({ e: credited0 + fresh + 20_000, h: '00000', b: '0.1,6.1,5.1,20.1,21.1' });
+  assert.ok(('__rft cashout ' + compact).length < 200);
+  assert.match(rftCashout(db, G, A, compact, later + 60 * MIN), /paid ⬡100\.00/);
   assert.match(rftCashout(db, G, A, 'nope', t0), /could not be read/);
   assert.ok(audit(db).ok);
 });

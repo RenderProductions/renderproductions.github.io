@@ -87,8 +87,14 @@ export function rftStatus(db: Db, userId: string, _now = Date.now()) {
 
 /** Pays for game ⬡ earned since the last cash-out, as far as the board could have earned it. */
 export function rftCashout(db: Db, guildId: string, userId: string, raw: string, now = Date.now()): string {
-  let r: { earned?: unknown; hw?: unknown; board?: unknown };
+  let r: { earned?: unknown; hw?: unknown; board?: unknown; e?: unknown; h?: unknown; b?: unknown };
   try { r = JSON.parse(raw) as typeof r; } catch { return 'That cash-out could not be read.'; }
+  // the site sends it compact: e = earned, h = the five hardware tiers as digits, b = "module index.count,..."
+  if (r.e !== undefined) {
+    const mods = rftData().modules;
+    r = { earned: r.e, hw: String(r.h ?? '').split('').map(Number),
+      board: Object.fromEntries(String(r.b ?? '').split(',').filter(Boolean).map((x) => x.split('.').map(Number)).filter(([i, n]) => mods[i!] && Number.isInteger(n)).map(([i, n]) => [mods[i!]!.id, n!])) };
+  }
   let earned = Number(r.earned);
   const no = 'RendConomy looked at those numbers and didn\'t believe them. Nothing paid.';
   if (!Number.isFinite(earned) || earned < 0 || earned > RFT.maxEarned) return no;

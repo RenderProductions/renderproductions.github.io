@@ -301,8 +301,9 @@ const RFTBOT=(function(){
   // what the bot needs to check the claim: the total earned, the hardware, and how many of each module are on the
   // board (it works out the most that board could have earned since the last cash-out)
   function cashoutReport(){
-    const board={};Object.values(G.nodes).forEach(n=>{board[n.defId]=(board[n.defId]||0)+1;});
-    return {earned:Math.floor(G.totalEarned),hw:['cpu','ram','storage','nic','cooler'].map(k=>HW[k]),board};
+    // compact, so it fits the site's request limit: hardware as five digits, the board as "module index.count"
+    const count={};Object.values(G.nodes).forEach(n=>{const i=MODULE_DEFS.findIndex(d=>d.id===n.defId);if(i>=0)count[i]=(count[i]||0)+1;});
+    return {e:Math.floor(G.totalEarned),h:['cpu','ram','storage','nic','cooler'].map(k=>HW[k]).join(''),b:Object.keys(count).map(i=>i+'.'+count[i]).join(',')};
   }
   function cashOut(){
     if(!loggedIn()){RV.login();return;}
