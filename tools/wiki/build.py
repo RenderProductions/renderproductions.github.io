@@ -87,7 +87,7 @@ def head_icons(p):
         return f'{m.group(0)}<img class="hi" src="/bot/emojis/rc_{name}.png" alt="">'
     return re.sub(r'<h2 id="([^"]+)"[^>]*>', add, p['body'])
 
-FOOT = '''<footer class="foot"><span>Render Productions · the Wiki</span><span>The tables on these pages are built from the bot's own code on every release.</span></footer>'''
+FOOT = '''<footer class="foot"><span>Render Productions · the Wiki</span></footer>'''
 
 def head(p):
     title = 'The Wiki | Render Productions' if p['slug'] == 'index' else f"{p['title']} | Render Productions Wiki"
