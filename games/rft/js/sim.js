@@ -427,9 +427,15 @@ function gameTick(ts){
       if(n.queue.length&&n._rTimer>=0.1&&outRoom(id,0)){
         n._rTimer=0;
         const f=n.queue.shift();
-        if(!f.corrupt){n.seeds.push({type:f.type,val:f.value});while(n.seeds.length>slots)n.seeds.shift();}
+        // a file seeds in one Seeder only: the first it reaches keeps it, later ones just pass it on (and so do
+        // copies a Mirror makes of it)
+        let out=f;
+        if(!f.corrupt&&!(f.tags||[]).includes('seeded')){
+          n.seeds.push({type:f.type,val:f.value});while(n.seeds.length>slots)n.seeds.shift();
+          out={...f,tags:[...(f.tags||[]),'seeded']};
+        }
         const o=G.wires.find(w=>w.fromNode===id&&w.fromPort===0);
-        if(o){pushToNode(o.toNode,f,id);o._active=true;}
+        if(o){pushToNode(o.toNode,out,id);o._active=true;}
       }
       // each seed earns a % of its value every second; a faster NIC seeds better
       const rate=(nodeStat(n,'seedRate')||1)/100*sellNetFactor();

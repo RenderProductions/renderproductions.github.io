@@ -45,6 +45,9 @@ function applySave(d){
       G.nodes[s.id]={id:s.id,defId:s.defId,x:s.x,y:s.y,progress:0,queue:[],state:'idle',
         upgLevels:s.upgLevels||{},_sellTimer:0,_slots:[],_bwOut:0,seeds:Array.isArray(s.seeds)?s.seeds.slice(0,500):undefined,_trapped:s.trapped};
     });
+    // seeds copied into several Seeders before a file could seed in only one: each file keeps its first copy
+    const seen=new Set();
+    Object.values(G.nodes).forEach(n=>{if(!n.seeds)return;n.seeds=n.seeds.filter(sd=>{const k=sd.type+':'+sd.val;if(seen.has(k))return false;seen.add(k);return true;});});
     G.wires=(d.wires||[]).filter(w=>G.nodes[w.fromNode]&&G.nodes[w.toNode]).map(w=>({
       fromNode:w.fromNode,fromPort:w.fromPort,toNode:w.toNode,toPort:w.toPort,_active:false}));
     Object.keys(G.nodes).forEach(renderNode);
