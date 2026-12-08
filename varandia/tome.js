@@ -356,7 +356,7 @@
     return t;
   };
   var itemsP = null;
-  /** Items: { weapons, armor, gear, relics, masks, all, byKey, byName }. */
+  /** Items: { weapons, armor, gear, relics, gems, masks, all, byKey, byName }. */
   Tome.items = function () {
     if (!itemsP) itemsP = fetch('/varandia/items.json').then(function (r) {
       if (!r.ok) throw new Error('items.json: ' + r.status);
@@ -364,8 +364,9 @@
     }).then(function (x) {
       x.relics.forEach(function (r) { r.group = 'relic'; if (r.weapon) { r.dice = r.weapon.dice; r.type = r.weapon.type; } });
       x.masks.forEach(function (m) { m.group = 'mask'; });
+      x.gems = x.gems || []; x.gems.forEach(function (g) { g.group = 'gem'; });
       x.healing.forEach(function (h) { h.group = 'healing'; });
-      x.all = [].concat(x.weapons, x.armor, x.healing, x.magic, x.gear, x.relics, x.masks);
+      x.all = [].concat(x.weapons, x.armor, x.healing, x.magic, x.gear, x.relics, x.gems, x.masks);
       x.byKey = {}; x.byName = {};
       x.all.forEach(function (i) { x.byKey[i.key] = i; if (!x.byName[i.name.toLowerCase()]) x.byName[i.name.toLowerCase()] = i; });
       /** Finds an item by what's written in a Satchel: "Longsword", or "+1 Longsword" for a magic version. */

@@ -73,11 +73,11 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261202g"></script>
+<script src="/varandia/tome.js?v=20261208a"></script>
 <script>
 (function () {
   var T = Tome, D, X, params = new URLSearchParams(location.search);
-  var GROUPS = [['weapon', 'Weapons'], ['armor', 'Armor'], ['healing', 'Healing'], ['magic', 'Magic items'], ['gear', 'Gear'], ['relic', 'Relics of Ward'], ['mask', 'Elemental Masks']];
+  var GROUPS = [['weapon', 'Weapons'], ['armor', 'Armor'], ['healing', 'Healing'], ['magic', 'Magic items'], ['gear', 'Gear'], ['relic', 'Relics of Ward'], ['gem', 'Elemental Gems'], ['mask', 'Elemental Masks']];
   var state = { g: params.get('g') || 'weapon', q: '', pick: params.get('i') || '' };
   if (state.pick && !params.get('g')) { /* set below once items load */ }
 
@@ -129,6 +129,9 @@
     } else if (i.group === 'relic') {
       h += '<p style="font-style:italic;font-size:18px;margin:0">' + T.esc(i.text) + '</p><ul class="rules">' + i.rules.map(function (r) { return '<li>' + T.esc(r) + '</li>'; }).join('') + '</ul>' +
         '<p class="pencil" style="margin:0">a Relic of Ward: only the GM hands these out</p>';
+    } else if (i.group === 'gem') {
+      h += '<p style="font-style:italic;font-size:18px;margin:0">' + T.esc(i.text) + '</p><ul class="rules">' + i.rules.map(function (r) { return '<li>' + T.esc(r) + '</li>'; }).join('') + '</ul>' +
+        '<p class="pencil" style="margin:0">an Elemental Gem · Varandia\u2019s own</p>';
     } else if (i.group === 'mask') {
       h += '<p style="font-size:18px;margin:0">' + T.esc(i.text) + '</p><p class="pencil" style="margin:0">an Elemental Mask, made when Varandia was. Each is bound to a Wielder. They belong to the story, and only the GM decides where they turn up.</p>';
     }
@@ -145,6 +148,7 @@
       magic: ['Magic items', 'Ordinary magic: enchanted blades, cloaks, rings and wands, common to rare. Rarer and stranger things are the Relics of Ward. Anything in your Satchel can also carry a rune: tap ✧ next to it to enchant it with an element.'],
       gear: ['Gear', 'Tools, packs and odds and ends for the road.'],
       relic: ['Relics of Ward', 'Items of extraordinary power, each one a story of its own. Only the GM hands these out.'],
+      gem: ['Elemental Gems', 'Passive gems that hold the raw power of magic, one for each element and one for Chaos. Each has its element\u2019s rune engraved upon its surface.'],
       mask: ['Elemental Masks', 'The lifeblood of Varandia, made when the world was. Each mask is bound to a Wielder.']
     }[state.g];
     return '<h2 style="font-style:normal;font-size:42px">' + t[0] + '</h2><p style="font-size:18px">' + t[1] + '</p><p class="pencil">pick something from the list</p>';
