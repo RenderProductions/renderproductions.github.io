@@ -1869,7 +1869,7 @@
     {
      "name": "Roar",
      "dice": "",
-     "text": "Perception save against 11: one creature within 15 feet. On a failure: The target has Frightened until the start of the lion’s next turn."
+     "text": "Wisdom save against 11: one creature within 15 feet. On a failure: The target has Frightened until the start of the lion’s next turn."
     }
    ]
   },
@@ -2203,7 +2203,7 @@
    "traits": [
     {
      "name": "Mimicry",
-     "text": "The raven can mimic simple sounds it has heard, such as a whisper or chitter. A hearer can discern the sounds are imitations with a successful against 10 Perception (Insight) check."
+     "text": "The raven can mimic simple sounds it has heard, such as a whisper or chitter. A hearer can discern the sounds are imitations with a successful against 10 Wisdom (Insight) check."
     }
    ],
    "attacks": [

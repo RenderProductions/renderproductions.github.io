@@ -122,7 +122,7 @@
         '<p class="pencil" style="margin:0">in your Satchel it gets a button that rolls it for you' + (i.srd ? '' : ' · Varandia\u2019s own') + '</p>';
     } else if (i.group === 'magic') {
       h += '<dl class="facts2"><div><dt>Rarity</dt><dd>' + T.esc(i.rarity) + '</dd></div><div><dt>Attunement</dt><dd>' + (i.attune ? 'Needed' : 'No') + '</dd></div></dl>' + '<div>' + para(i.text) + '</div>' +
-        '<div class="inked thin" style="padding:12px 16px"><p style="margin:0;font-size:15px"><b class="sc">Reading D&amp;D items.</b> Armor Class is your <b>Defense</b>; Hit Points are <b>Health</b>; spell slots are <b>Stamina</b>. A saving throw is d20 + half the matching stat (Dexterity is Speed, Constitution is Durability, Wisdom is Perception). Advantage: roll two d20s and keep the higher; Disadvantage, the lower. You can be attuned to three items at once.' +
+        '<div class="inked thin" style="padding:12px 16px"><p style="margin:0;font-size:15px"><b class="sc">Reading D&amp;D items.</b> Armor Class is your <b>Defense</b>; Hit Points are <b>Health</b>; spell slots are <b>Stamina</b>. A saving throw is d20 + half the matching stat (Dexterity is Speed, Constitution is Durability). Advantage: roll two d20s and keep the higher; Disadvantage, the lower. You can be attuned to three items at once.' +
         (i.plusOf ? ' Write it in your Satchel as, say, <b>+' + i.plus + ' Longsword</b> and the sheet adds the bonus for you.' : '') + '</p></div>' +
         '<p class="credit">' + T.esc(X.credit) + '</p>';
       T.$('#card').innerHTML = h; return;

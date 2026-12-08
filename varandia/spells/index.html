@@ -163,7 +163,7 @@
         (sp.damage ? '<div><dt>Damage</dt><dd>' + T.esc(sp.damage) + '</dd></div>' : '') +
         '</dl><div class="spelltext">' + para(sp.text) +
         (sp.higher ? '<p class="faded" style="font-size:16px"><b class="sc">Stronger casting.</b> ' + T.esc(sp.higher) + ' <span class="pencil">(in Varandia: pay ' + (D.spells.upcastStamina || 2) + ' more Stamina for each level up, as high as your own level)</span></p>' : '') + '</div>' +
-        '<p class="pencil" style="font-size:19px">D&amp;D words: a <b>saving throw</b> is the target rolling d20 + half the matching stat against your Need. Strength stays Strength, Dexterity is Speed, Constitution is Durability, Wisdom is Perception.</p>' +
+        '<p class="pencil" style="font-size:19px">D&amp;D words: a <b>saving throw</b> is the target rolling d20 + half the matching stat against your Need. Strength and Wisdom stay the same, Dexterity is Speed, Constitution is Durability.</p>' +
         (sp.varandia ? '' : '<p class="credit">' + T.esc(S.credit) + '</p>');
     }
     T.$('#card').innerHTML = html;
