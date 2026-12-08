@@ -90,6 +90,7 @@
   .checks .chip small.extra { color: var(--red); }
   /* Azrael's pull: the panel at 0 Health */
   .azrael { margin: 12px 0 4px; padding: 14px 16px; border: 2px solid var(--red); border-radius: 4px; background: rgba(110, 31, 23, .07); }
+  .azrael.gone { border: 0; background: none; padding: 0; }
   .azrael h3 { margin: 0 0 6px; color: var(--red); font-size: 22px; }
   .azrael p { margin: 0 0 8px; font-size: 16px; }
   .azrael .tally { display: flex; gap: 18px; flex-wrap: wrap; margin: 6px 0 10px; font: 15px/1 var(--sc); }
@@ -137,6 +138,10 @@
   .portrait .pHint { position: absolute; bottom: 6px; font: 13px/1 var(--hand); color: var(--faded); opacity: 0; transition: opacity 0.15s; }
   .portrait:hover .pHint, .portrait:focus-within .pHint { opacity: 1; }
   .portrait:focus-within { outline: 2px dashed var(--red); outline-offset: 3px; }
+  /* reaped by Azrael: the portrait goes grey */
+  .portrait.reaped img { filter: grayscale(1) contrast(.9) brightness(1.05); opacity: .6; }
+  .portrait.reaped #initial { opacity: .4; }
+  .reaped-line { max-width: 150px; text-align: center; font: italic 16px/1.3 var(--fell, inherit); color: var(--red); }
   .sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
     .dice { display: inline-flex; gap: 6px; }
     .dice .btn { padding: 0 11px; min-width: 46px; }
@@ -181,6 +186,7 @@
               <input type="file" id="pFile" accept="image/*" class="sr-only">
               <span class="pHint">portrait</span>
             </label>
+            <span class="reaped-line" id="reaped" hidden>Azrael has reaped this soul.</span>
             <span style="display: flex; gap: 12px; font-size: 14px">
               <button type="button" class="linkish" id="pAdd" style="min-height: 0">add a portrait</button>
               <button type="button" class="linkish" id="pDel" hidden style="min-height: 0; color: var(--faded)">remove</button>
@@ -597,17 +603,15 @@
   function drawAzrael() {
     var box = T.$('#azrael'), R = deathRules();
     if (!c.death || typeof c.death !== 'object') c.death = { s: 0, f: 0, dead: false };
-    if (c.hp > 0) { c.death = { s: 0, f: 0, dead: false }; box.hidden = true; return; }
+    if (c.hp > 0) c.death = { s: 0, f: 0, dead: false };
+    var reaped = !!c.death.dead;   // greyed portrait and the line beside it
+    T.$('.portrait').classList.toggle('reaped', reaped); T.$('#reaped').hidden = !reaped;
+    if (c.hp > 0) { box.hidden = true; return; }
     box.hidden = false;
-    if (c.death.dead) {
-      box.innerHTML = '<h3>Collected</h3><p>Azrael has collected ' + T.esc(c.name || 'their') + '\u2019s soul. Only the GM can say whether it ever comes back.</p>' +
-        '<div class="row"><button type="button" class="linkish" id="azBack">bring them back (the GM\u2019s call)</button></div>';
-      return;
-    }
-    var first = !c.metAzrael, b = T.sign(saveBonus('per'));
+    box.classList.toggle('gone', reaped);
+    if (reaped) { box.innerHTML = '<button type="button" class="linkish" id="azBack">bring them back (the GM\u2019s call)</button>'; return; }
+    var b = T.sign(saveBonus('per'));
     box.innerHTML = '<h3>Azrael\u2019s pull</h3>' +
-      (first ? '<p>Your soul is torn loose and carried down into Azrael\u2019s domain. The God of Death towers over you, gazes down, and begins his collection. But he is not all-powerful. Resist him.</p>'
-             : '<p>Azrael\u2019s pull drags at you again. Resist him.</p>') +
       '<div class="tally"><span>Resisted' + dots(c.death.s, R.resists) + '</span><span class="pull">Pulled' + dots(c.death.f, R.pulls) + '</span></div>' +
       '<div class="row"><button type="button" class="btn ink" id="azResist">Resist (Wisdom save ' + b + ' against ' + R.need + ')</button>' +
       '<button type="button" class="linkish" id="azHit">hurt while down (a pull)</button></div>';
@@ -619,7 +623,7 @@
       logLine(n + ' beat Azrael and came back with ' + R.comeBackWith + ' Health', info('note', n + ' beat Azrael', null, { text: 'Back with ' + R.comeBackWith + ' Health' }));
     } else if (c.death.f >= R.pulls) {
       c.death.dead = true;
-      logLine(n + ' was collected by Azrael', info('note', n + ' was collected by Azrael', null, { text: how || '' }));
+      logLine('Azrael has reaped ' + n + '\u2019s soul', info('note', 'Azrael has reaped ' + n + '\u2019s soul', null, { text: how || '' }));
     }
   }
   function drawVitals() {
