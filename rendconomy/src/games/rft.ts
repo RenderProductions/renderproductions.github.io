@@ -15,7 +15,7 @@ import path from 'node:path';
 
 export const RFT = {
   /** ⬡5 to your wallet for every ⬡1,000 earned in the game (the user, Nov 24). */
-  perThousand: polygons(5),
+  perThousand: polygons(0.5),   // December 8th, 2026: was ⬡5
   /** No honest game gets near this. */
   maxEarned: 1e15,
   /** The first checked cash-out counts the time since the last cash-out before the recode (or this long, for someone
