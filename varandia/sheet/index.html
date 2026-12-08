@@ -86,6 +86,12 @@
   .unarmed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
   .unarmed .sc { font-size: 14px; color: var(--faded); margin-right: 2px; }
   .checks .chip small { font: 12px/1 var(--sc); color: var(--faded); margin-left: 4px; }
+  /* an extra bonus on a check (a background, a blessing, a trinket) */
+  .checks .chip small.extra { color: var(--red); }
+  .ckedit { display: inline-flex; align-items: center; gap: 2px; }
+  .ckedit .step { width: 26px; height: 26px; font-size: 17px; }
+  .ckedit .bn { min-width: 26px; text-align: center; font: 15px/1 var(--fell); color: var(--red); }
+  .ckedit .bn.zero { color: var(--faded); }
   #checkEdit[aria-pressed="true"] { color: var(--red); }
   .satchel li.ench::before { content: "◈"; color: var(--el); }
   .satchel li .rune { font: 13px/1 var(--sc); font-style: normal; color: var(--el); border: 1.5px solid var(--el); border-radius: 999px; padding: 4px 9px; white-space: nowrap; }
@@ -208,7 +214,7 @@
           </div>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px">
             <span class="sc faded" style="font-size: 14px">Checks</span>
-            <button type="button" class="linkish" id="checkEdit" aria-pressed="false" style="font-size: 14px; min-height: 0">mark proficient</button>
+            <button type="button" class="linkish" id="checkEdit" aria-pressed="false" style="font-size: 14px; min-height: 0">edit checks</button>
             <div class="conds checks" id="checks" role="group" aria-label="Checks: tap one to roll it"></div>
           </div>
         </div>
@@ -621,15 +627,24 @@
   }
   // checks (skills): d20 + half the stat, + proficiency where marked
   var checkEditing = false;
-  function checkBonus(ch) { return T.half(T.stat(c, ch.stat, D)) + (c.checks && c.checks[ch.key] ? T.prof(D, c.level || 1) : 0); }
+  // the extra a background or the GM gives a check (e.g. Deception +3): set while editing checks
+  function checkExtra(k) { var n = c.checkMods && Number(c.checkMods[k]); return n ? n : 0; }
+  function checkBonus(ch) { return T.half(T.stat(c, ch.stat, D)) + (c.checks && c.checks[ch.key] ? T.prof(D, c.level || 1) : 0) + checkExtra(ch.key); }
   function drawChecks() {
     if (!c.checks || typeof c.checks !== 'object') c.checks = {};
+    if (!c.checkMods || typeof c.checkMods !== 'object') c.checkMods = {};
     var list = (D.checks && D.checks.list) || [];
     T.$('#checks').innerHTML = list.map(function (ch) {
-      var p = !!c.checks[ch.key], b = T.sign(checkBonus(ch));
-      return '<button type="button" class="chip' + (p ? ' pro' : '') + '" data-check="' + ch.key + '"' + (checkEditing ? ' aria-pressed="' + p + '"' : '') +
-        ' aria-label="' + (checkEditing ? (p ? 'Proficient in ' : 'Not proficient in ') + ch.name : 'Roll ' + ch.name + ', ' + b + (p ? ', proficient' : '')) + '">' +
-        (p ? '◆ ' : '') + T.esc(ch.name) + ' <small>' + (checkEditing ? statShort(ch.stat) : b) + '</small></button>';
+      var p = !!c.checks[ch.key], b = T.sign(checkBonus(ch)), x = checkExtra(ch.key);
+      var chip = '<button type="button" class="chip' + (p ? ' pro' : '') + '" data-check="' + ch.key + '"' + (checkEditing ? ' aria-pressed="' + p + '"' : '') +
+        ' aria-label="' + (checkEditing ? (p ? 'Proficient in ' : 'Not proficient in ') + ch.name : 'Roll ' + ch.name + ', ' + b + (p ? ', proficient' : '') + (x ? ', ' + T.sign(x) + ' extra' : '')) + '"' +
+        (!checkEditing && x ? ' title="' + T.sign(x) + ' extra on top of ' + statShort(ch.stat) + (p ? ' and proficiency' : '') + '"' : '') + '>' +
+        (p ? '◆ ' : '') + T.esc(ch.name) + ' <small' + (!checkEditing && x ? ' class="extra"' : '') + '>' + (checkEditing ? statShort(ch.stat) : b) + '</small></button>';
+      if (!checkEditing) return chip;
+      return '<span class="ckedit">' + chip +
+        '<button type="button" class="step" data-cmod="' + ch.key + '" data-d="-1" aria-label="Less extra on ' + ch.name + '">−</button>' +
+        '<span class="bn' + (x ? '' : ' zero') + '" aria-label="Extra on ' + ch.name + '">' + T.sign(x) + '</span>' +
+        '<button type="button" class="step" data-cmod="' + ch.key + '" data-d="1" aria-label="More extra on ' + ch.name + '">+</button></span>';
     }).join('');
   }
   function actionsPerTurn() {   // the faster you are, the more you get done in a turn
@@ -986,8 +1001,14 @@
       if (w.r.die === 20 && !c.marks[s.key]) { c.marks[s.key] = true; drawSeven(); }
       logLine(lineFor(w.label, w.r) + (w.r.die === 20 ? ' — marked for training' : ''), info('stat', s.name + ' check', w, { stat: s.name }));
     });
-    T.$('#checkEdit').onclick = function () { checkEditing = !checkEditing; this.setAttribute('aria-pressed', String(checkEditing)); this.textContent = checkEditing ? 'done marking' : 'mark proficient'; drawChecks(); };
+    T.$('#checkEdit').onclick = function () { checkEditing = !checkEditing; this.setAttribute('aria-pressed', String(checkEditing)); this.textContent = checkEditing ? 'done' : 'edit checks'; drawChecks(); };
     T.$('#checks').addEventListener('click', function (e) {
+      var m = e.target.closest('[data-cmod]');
+      if (m) {   // tap ◆ to mark proficient; − and + set an extra bonus (a background, a blessing, the GM's call)
+        var n = Math.max(-20, Math.min(20, checkExtra(m.dataset.cmod) + Number(m.dataset.d)));
+        if (n) c.checkMods[m.dataset.cmod] = n; else delete c.checkMods[m.dataset.cmod];
+        drawChecks(); save(); return;
+      }
       var b = e.target.closest('[data-check]'); if (!b) return;
       var ch = D.checks.list.filter(function (x) { return x.key === b.dataset.check; })[0];
       if (checkEditing) { if (c.checks[ch.key]) delete c.checks[ch.key]; else c.checks[ch.key] = true; drawChecks(); save(); return; }
@@ -1116,7 +1137,7 @@
           info('weapon', 'bare hands', w, { what: 'to hit', dmg: dmg, dmgType: U.type.toLowerCase(), dice: (crit ? '2×' : '') + U.dice, crit: crit }));
         return;
       }
-      var ath = !!(c.checks && c.checks.athletics), bonus = T.half(T.stat(c, 'str', D)) + (ath ? T.prof(D, c.level || 1) : 0);
+      var ath = !!(c.checks && c.checks.athletics), bonus = T.half(T.stat(c, 'str', D)) + (ath ? T.prof(D, c.level || 1) : 0) + checkExtra('athletics');
       var w2 = rollWith('Unarmed strike: ' + mv.name, bonus, !ath);
       if (ath) { w2.notes.unshift('Athletics'); w2.label = 'Unarmed strike: ' + mv.name + ' (' + w2.notes.join(', ') + ')'; }
       logLine(lineFor(w2.label, w2.r) + ' — they resist with Athletics or Acrobatics; ' + mv.note,
