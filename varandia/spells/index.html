@@ -135,6 +135,7 @@
     if (!sp) {
       if (state.el === 'evil') return drawEvilIntro();
       if (state.el.indexOf('own') === 0) return drawOwnIntro();
+      if (state.el) return drawElementIntro();
       T.$('#card').innerHTML = '<p class="pencil">pick a spell from the list</p>';
       return;
     }
@@ -171,6 +172,18 @@
   function evilRulesHtml() {
     return '<div class="inked thin" style="padding:16px 18px"><h3 style="margin-bottom:6px">Every Evil spell</h3>' +
       S.evilRules.map(function (r) { return '<p style="margin:0 0 6px;font-size:16px"><b class="sc">' + T.esc(r.name) + '.</b> ' + T.esc(r.text) + '</p>'; }).join('') + '</div>';
+  }
+  // every element gets its own opening page, like Evil and Varandia's own
+  function drawElementIntro() {
+    var e = D.elements.filter(function (x) { return x.key === state.el; })[0];
+    if (!e) { T.$('#card').innerHTML = '<p class="pencil">pick a spell from the list</p>'; return; }
+    var n = S.all.filter(function (sp) { return sp.element === e.key; }).length, own = S.all.filter(function (sp) { return sp.element === e.key && isOwn(sp); }).length;
+    var kind = D.magicKinds && D.magicKinds.filter(function (k) { return k.key === e.kind; })[0];
+    T.$('#card').innerHTML = '<div style="display:flex;align-items:center;gap:12px;font:14px/1 var(--sc);color:var(--faded);letter-spacing:.12em"><span style="width:12px;height:12px;border-radius:50%;background:' + e.color + '"></span>' + (kind ? T.esc(kind.name) : '') + '</div>' +
+      '<h2 style="font-style:normal;font-size:44px">' + T.esc(e.name) + '</h2>' +
+      (e.text ? '<p style="font-size:19px">' + T.esc(e.text) + '</p>' : '') +
+      (e.kind === 'chaotic' ? '<div class="inked dashed note" style="padding:14px 16px"><b class="sc">Chaotic.</b> These start harder to cast and get easier as you level. Roll a natural ' + D.spells.chaotic.surgeOn + ' or lower and it <b>surges</b>: <a href="/varandia/magic/#surge">the Chaos Surge table</a>.</div>' : '') +
+      '<p class="pencil">' + n + ' spell' + (n === 1 ? '' : 's') + (own ? ', ' + own + ' of them Varandia\u2019s own (◆)' : '') + '. Pick one from the list.</p>';
   }
   function drawOwnIntro() {
     T.$('#card').innerHTML = '<h2 style="font-style:normal;font-size:44px">Varandia\u2019s own</h2><p style="font-size:19px">Spells you won\u2019t find in any D&amp;D book: made for Varandia, its races and its history. Each still belongs to an element and follows that element\u2019s rules. Evil ones cost blood as well.</p><p class="pencil">pick one from the list. Across the rest of the Spellbook they\u2019re marked with a ◆</p>';
