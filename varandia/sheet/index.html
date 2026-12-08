@@ -88,6 +88,15 @@
   .checks .chip small { font: 12px/1 var(--sc); color: var(--faded); margin-left: 4px; }
   /* an extra bonus on a check (a background, a blessing, a trinket) */
   .checks .chip small.extra { color: var(--red); }
+  /* Azrael's pull: the panel at 0 Health */
+  .azrael { margin: 12px 0 4px; padding: 14px 16px; border: 2px solid var(--red); border-radius: 4px; background: rgba(110, 31, 23, .07); }
+  .azrael h3 { margin: 0 0 6px; color: var(--red); font-size: 22px; }
+  .azrael p { margin: 0 0 8px; font-size: 16px; }
+  .azrael .tally { display: flex; gap: 18px; flex-wrap: wrap; margin: 6px 0 10px; font: 15px/1 var(--sc); }
+  .azrael .tally i { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--ink); border-radius: 50%; margin-left: 4px; vertical-align: -2px; }
+  .azrael .tally i.on { background: var(--ink); }
+  .azrael .tally .pull i.on { background: var(--red); border-color: var(--red); }
+  .azrael .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .ckedit { display: inline-flex; align-items: center; gap: 2px; }
   .ckedit .step { width: 26px; height: 26px; font-size: 17px; }
   .ckedit .bn { min-width: 26px; text-align: center; font: 15px/1 var(--fell); color: var(--red); }
@@ -244,11 +253,14 @@
           </div>
         </div>
 
+        <div class="azrael" id="azrael" hidden role="region" aria-label="Azrael's pull" aria-live="polite"></div>
+
         <div class="quick">
           <button type="button" class="linkish" id="init"><span class="sc">Initiative</span> <span id="iniVal"></span></button>
           <span style="align-self: center"><span class="sc">Movement</span> <span id="move"></span></span>
           <span style="align-self: center"><span class="sc">Proficiency</span> <span id="profVal"></span></span>
           <span style="align-self: center"><span class="sc">Actions per turn</span> <span id="actVal"></span></span>
+          <button type="button" class="linkish" id="shortRest">Short rest</button>
           <button type="button" class="linkish" id="rest">Long rest</button>
         </div>
 
@@ -579,6 +591,37 @@
       var again = el.querySelector('[data-i="' + i + '"]'); if (again) again.focus();
     };
   }
+  // ---------------------------------------------------------------- Azrael's pull (0 Health)
+  function deathRules() { return D.death || { need: 10, resists: 3, pulls: 3, comeBackWith: 1 }; }
+  function dots(n, max) { var h = ''; for (var i = 0; i < max; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h; }
+  function drawAzrael() {
+    var box = T.$('#azrael'), R = deathRules();
+    if (!c.death || typeof c.death !== 'object') c.death = { s: 0, f: 0, dead: false };
+    if (c.hp > 0) { c.death = { s: 0, f: 0, dead: false }; box.hidden = true; return; }
+    box.hidden = false;
+    if (c.death.dead) {
+      box.innerHTML = '<h3>Collected</h3><p>Azrael has collected ' + T.esc(c.name || 'their') + '\u2019s soul. Only the GM can say whether it ever comes back.</p>' +
+        '<div class="row"><button type="button" class="linkish" id="azBack">bring them back (the GM\u2019s call)</button></div>';
+      return;
+    }
+    var first = !c.metAzrael, b = T.sign(saveBonus('per'));
+    box.innerHTML = '<h3>Azrael\u2019s pull</h3>' +
+      (first ? '<p>Your soul is torn loose and carried down into Azrael\u2019s domain. The God of Death towers over you, gazes down, and begins his collection. But he is not all-powerful. Resist him.</p>'
+             : '<p>Azrael\u2019s pull drags at you again. Resist him.</p>') +
+      '<div class="tally"><span>Resisted' + dots(c.death.s, R.resists) + '</span><span class="pull">Pulled' + dots(c.death.f, R.pulls) + '</span></div>' +
+      '<div class="row"><button type="button" class="btn ink" id="azResist">Resist (Wisdom save ' + b + ' against ' + R.need + ')</button>' +
+      '<button type="button" class="linkish" id="azHit">hurt while down (a pull)</button></div>';
+  }
+  function azraelCheck(how) {
+    var R = deathRules(), n = c.name || 'They';
+    if (c.death.s >= R.resists) {
+      c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false };
+      logLine(n + ' beat Azrael and came back with ' + R.comeBackWith + ' Health', info('note', n + ' beat Azrael', null, { text: 'Back with ' + R.comeBackWith + ' Health' }));
+    } else if (c.death.f >= R.pulls) {
+      c.death.dead = true;
+      logLine(n + ' was collected by Azrael', info('note', n + ' was collected by Azrael', null, { text: how || '' }));
+    }
+  }
   function drawVitals() {
     dv = T.derive(c, D);
     c.hp = Math.max(0, Math.min(c.hp == null ? dv.hp : c.hp, dv.hp));
@@ -596,6 +639,10 @@
     T.$$('[data-prof]').forEach(function (e) { e.textContent = T.sign(T.prof(D, c.level || 1)); });
     drawUnarmed(dv);
     T.$('#actVal').textContent = actionsPerTurn();
+    drawAzrael();
+    var SR = (D.rest && D.rest.short) || { perLong: 2 };
+    T.$('#shortRest').disabled = c.hp === 0 || (c.shortRests || 0) >= SR.perLong;
+    T.$('#shortRest').title = c.hp === 0 ? 'Not while Azrael is pulling at you' : (c.shortRests || 0) >= SR.perLong ? 'No more short rests until a long rest' : (SR.perLong - (c.shortRests || 0)) + ' left before a long rest';
     T.$('#level').textContent = c.level || 1;
     T.$('#lvDown').disabled = (c.level || 1) <= 1;
     T.$('#lvUp').disabled = (c.level || 1) >= D.leveling.maxLevel;
@@ -1112,7 +1159,38 @@
 
     // vitals
     var after = function () { drawVitals(); drawKnown(); drawSpellCard(); save(); };
-    T.$('#hurt').onclick = function () { c.hp = Math.max(0, c.hp - amount('#hpAmt')); after(); };
+    T.$('#hurt').onclick = function () {
+      if (c.hp === 0 && c.death && !c.death.dead) { c.death.f += 1; c.metAzrael = true; azraelCheck('hurt while down'); after(); return; }   // hurt while down: Azrael pulls
+      c.hp = Math.max(0, c.hp - amount('#hpAmt')); after();
+    };
+    T.$('#azrael').addEventListener('click', function (e) {
+      var R = deathRules(), n = c.name || 'They';
+      if (e.target.closest('#azBack')) { c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false }; after(); logLine(n + ' was brought back from Azrael\u2019s domain', info('note', n + ' came back', null, {})); return; }
+      if (e.target.closest('#azHit')) { c.death.f += 1; c.metAzrael = true; azraelCheck('hurt while down'); after(); return; }
+      if (!e.target.closest('#azResist')) return;
+      var w = rollWith('Wisdom save against Azrael', saveBonus('per'), !saveProf('per'));
+      c.metAzrael = true;
+      var d = w.r.die, line = lineFor(w.label, w.r);
+      if (d === 20) {
+        c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false };
+        logLine(line + ' — a natural 20: ' + n + ' tears free of Azrael with ' + R.comeBackWith + ' Health', info('stat', 'Resisting Azrael', w, { stat: 'Wisdom', text: 'Tore free with ' + R.comeBackWith + ' Health' }));
+        after(); return;
+      }
+      if (d === 1) c.death.f += 2; else if (w.r.total >= R.need) c.death.s += 1; else c.death.f += 1;
+      logLine(line + (d === 1 ? ' — a natural 1: two pulls' : w.r.total >= R.need ? ' — resisted' : ' — pulled'), info('stat', 'Resisting Azrael', w, { stat: 'Wisdom', text: 'Resisted ' + c.death.s + ' of ' + R.resists + ' · pulled ' + Math.min(c.death.f, R.pulls) + ' of ' + R.pulls }));
+      azraelCheck('the pull was too strong');
+      after();
+    });
+    T.$('#shortRest').onclick = function () {
+      var SR = (D.rest && D.rest.short) || { health: '1d6', plusLevel: true, staminaShare: 0.5, perLong: 2 };
+      if (c.hp === 0 || (c.shortRests || 0) >= SR.perLong) return;
+      var hp = T.dice(SR.health) + (SR.plusLevel ? (c.level || 1) : 0), st = Math.floor(dv.stamina * SR.staminaShare);
+      var gotHp = Math.min(dv.hp - c.hp, hp), gotSt = Math.min(dv.stamina - c.sta, st);
+      c.hp += gotHp; c.sta += gotSt; c.shortRests = (c.shortRests || 0) + 1;
+      after();
+      var t = '+' + gotHp + ' Health, +' + gotSt + ' Stamina (' + (SR.perLong - c.shortRests) + ' short rest' + (SR.perLong - c.shortRests === 1 ? '' : 's') + ' left)';
+      logLine('Short rest: ' + t, info('rest', 'Short rest', null, { text: t }));
+    };
     T.$('#heal').onclick = function () { c.hp = Math.min(dv.hp, c.hp + amount('#hpAmt')); after(); };
     T.$('#spend').onclick = function () { c.sta = Math.max(0, c.sta - amount('#staAmt')); after(); };
     T.$('#restore').onclick = function () { c.sta = Math.min(dv.stamina, c.sta + amount('#staAmt')); after(); };
@@ -1124,7 +1202,8 @@
     };
     T.$('#goldAdd').onclick = function () { c.gold = gold() + amount('#goldAmt'); drawGold(); save(); };
     T.$('#rest').onclick = function () {
-      ['items', 'cardinal'].forEach(function (k) { var a = runeList(k); a.forEach(function (r, j) { if (r && r.temp) a[j] = null; }); drawList(k); }); c.hp = dv.hp; c.sta = dv.stamina; c.exhaustion = 0; drawConds(); after(); logLine('Long rest: Health and Stamina full, Exhaustion cleared', info('rest', 'Long rest', null, { text: 'Health and Stamina full, Exhaustion cleared' })); };
+      if (c.hp === 0) { T.$('#status').textContent = 'not while Azrael is pulling at you'; return; }
+      ['items', 'cardinal'].forEach(function (k) { var a = runeList(k); a.forEach(function (r, j) { if (r && r.temp) a[j] = null; }); drawList(k); }); c.hp = dv.hp; c.sta = dv.stamina; c.exhaustion = 0; c.shortRests = 0; drawConds(); after(); logLine('Long rest: Health and Stamina full, Exhaustion cleared', info('rest', 'Long rest', null, { text: 'Health and Stamina full, Exhaustion cleared' })); };
 
     // rolls
     // unarmed strike: one action, pick what it does
