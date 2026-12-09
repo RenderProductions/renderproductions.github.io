@@ -34,13 +34,21 @@
     for (const [p2, f, st] of P2.p) { if (f) { cx.fillStyle = f; cx.fill(p2); } if (st) { cx.strokeStyle = st; cx.stroke(p2); } }
     cx.restore();
   }
-  const FAR = new Image(); FAR.src = 'bg/far.svg';
-  const MID = new Image(); MID.src = 'bg/mid.svg';
-  // ?bg=new: the proposed parallax (bg/proposal/), not the default until it's approved. Each layer is
+  // The Forest and the Town at Dusk: six parallax layers (bg/forest/, made by bg/forest/gen.py). Each layer is
   // 2000 wide (200 to spare each side); farther layers slide more, so the playfield stays put.
-  const NEWBG = /[?&]bg=new\b/.test(location.search) ? [['1-sky', 60], ['2-mountains', 48], ['3-city', 36], ['4-hills', 26], ['5-forest', 16], ['6-cliffs', 6]].map(([n, k]) => {
-    const i = new Image(); i.src = 'bg/proposal/' + n + '.svg'; return { i, k, tall: n === '1-sky' };
-  }) : null;
+  const PARA = [['1-sky', 60], ['2-mountains', 48], ['3-city', 36], ['4-hills', 26], ['5-forest', 16], ['6-cliffs', 6]].map(([n, k], d) => {
+    const i = new Image(); i.src = 'bg/forest/' + n + '.svg'; return { i, k, d, tall: n === '1-sky', dusk: null };
+  });
+  // dusk: the same layers washed purple, the farther ones more (cached once each)
+  function duskOf(L) {
+    if (L.dusk) return L.dusk;
+    const c = document.createElement('canvas'); c.width = 2000; c.height = 900; const g = c.getContext('2d');
+    g.drawImage(L.i, 0, 0, 2000, 900);
+    const t = L.d / 5;                                    // far: violet; near: a warmer, darker rose
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${150 + 40 * t | 0},${110 + 10 * t | 0},${190 - 50 * t | 0})`; g.fillRect(0, 0, 2000, 900);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(L.i, 0, 0, 2000, 900);
+    return (L.dusk = c);
+  }
 
   // ---------------------------------------------------------------- the level (x, y = bottom-left, y up)
   const GROUND = 90;
@@ -731,12 +739,6 @@
   }
   addEventListener('resize', resize);
 
-  function layer(img, k, sc, baseY, gap, haze) {
-    if (!img.complete || !img.naturalWidth) return;
-    const w = img.naturalWidth * sc, h = img.naturalHeight * sc, off = -((mouse.px - W / 2) / (W / 2)) * k, offY = ((mouse.py - H / 2) / (H / 2)) * k * 0.3;
-    for (let x = -w + (off % (w + gap)) - (w + gap); x < W + w; x += w + gap) cx.drawImage(img, x, baseY - h + offY, w, h);
-    if (haze) { cx.fillStyle = haze; cx.fillRect(0, 0, W, H); }
-  }
   // ---------------------------------------------------------------- the descent: four stages, ever closer to hell
   // Hunt: a new stage every 3 rounds. Endless: every 4 waves. Stages 2-4 are drawn in code (stand-ins in the
   // placeholders' style) until the user draws their own.
@@ -793,8 +795,12 @@
     cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
     const i = S.stage || 0;
     if (i <= 1) {
-      layer(FAR, 18, 1.45, H - GROUND + 30, 60, i === 0 ? 'rgba(200,228,245,.35)' : 'rgba(40,20,60,.45)');
-      layer(MID, 45, 1.2, H - GROUND + 26, -40, i === 0 ? null : 'rgba(30,15,45,.35)');
+      for (const L of PARA) {
+        if (!L.i.complete || !L.i.naturalWidth) continue;
+        if (i === 1 && L.tall) continue;                  // dusk keeps the stage's own sky
+        if (i === 1) cx.drawImage(duskOf(L), -200 - ax * L.k, ay * L.k * 0.3);
+        else cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
+      }
     } else {
       const c = BACK[i] || (BACK[i] = backdrop(i));
       cx.drawImage(c, -200 - ax * 30, ay * 8);
@@ -1107,13 +1113,7 @@
     mouse.px += (mouse.x - mouse.px) * 0.08; mouse.py += (mouse.y - mouse.py) * 0.08;
     cx.setTransform(scale, 0, 0, scale, 0, 0);
     if (shake > 0.3) cx.translate(rnd(-shake, shake), rnd(-shake, shake));
-    if (NEWBG) {
-      const ax = (mouse.px - W / 2) / (W / 2), ay = (mouse.py - H / 2) / (H / 2);
-      cx.fillStyle = '#7fbde6'; cx.fillRect(-20, -20, W + 40, H + 40);
-      for (const L of NEWBG) if (L.i.complete && L.i.naturalWidth) cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
-    } else {
-      drawStageBack();
-    }
+    drawStageBack();
     for (const r of SOLIDS) drawLedge(r);
     cx.drawImage(stain, 0, 0);
     eternisLayer();
