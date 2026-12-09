@@ -104,6 +104,7 @@ export const REASONS: Record<string, string> = {
   'oddjob': 'Odd job',
   'rain': 'Polygon rain',
   'chess': 'Iso-Chess run',
+  'hatty': 'Hatty-Hunt',
   'holiday.advent': 'Advent calendar',
   'holiday.santa': 'Secret Santa',
   'order.reserve': 'Order (set aside)',

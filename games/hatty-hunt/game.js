@@ -187,12 +187,10 @@
     hats.push({ x, y: H + 60, px: x, py: H + 60, sx: 0, sy: 0, fall: 9, jumping: 0, wall: 0, longjump: 0, frame: 0, dir: Math.random() < 0.5 ? 1 : -1,
       keyX: 0, jump: false, state: 'wander', t: 0, next: rnd(0.5, 1.5), sense: 0, react: P.react * rnd(0.8, 1.25), threat: null, bang: 0, dead: false, deadT: 0, until: 0, bush: null, gold: false,
       mode: 'plane', courage: 0, hp: 1, sc: 1, ang: 0, side: 1, kind: null });
-    // the rare ones: a Golden Hattian (skittish, fast, worth 1,000) and, very rarely, one wearing a top hat (2,500)
-    if (S.mode === 'play' || S.mode === 'intro') {
-      const r = Math.random(), h = hats[hats.length - 1];
-      if (r < 0.01) { h.kind = 'hatted'; h.react *= 0.8; }
-      else if (r < 0.05) { h.kind = 'gold'; h.react *= 0.45; }
-      if (h.kind) pops.push({ x: h.x, y: 760, text: h.kind === 'gold' ? 'A GOLDEN HATTIAN!' : 'IS THAT... A HAT?', t: 0, c: '#ffe600' });
+    // the rare one: a Golden Hattian (about 1 in 25): skittish, fast, never joins a pack, worth 1,000
+    if ((S.mode === 'play' || S.mode === 'intro') && Math.random() < 0.04) {
+      const h = hats[hats.length - 1]; h.kind = 'gold'; h.react *= 0.45;
+      pops.push({ x: h.x, y: 760, text: 'A GOLDEN HATTIAN!', t: 0, c: '#ffe600' });
     }
     if (at == null) S.spawned++;
   }
@@ -403,7 +401,7 @@
       grimace(4, 0.6); speak('miss', 0.4); faith(-4);
       // the ones that saw it laugh at you
       let laughed = false;
-      for (const h of hats) if (!h.dead && h.mode === 'plane' && (h.state === 'wander' || h.state === 'stalk' || (h.kind === 'hatted' && h.state !== 'call')) && onGround(h) && Math.random() < (h.kind === 'hatted' ? 1 : 0.6)) { if (h.state === 'wander') setState(h, 'taunt', 1.3); laughed = true; }
+      for (const h of hats) if (!h.dead && h.mode === 'plane' && (h.state === 'wander' || h.state === 'stalk') && onGround(h) && Math.random() < 0.6) { if (h.state === 'wander') setState(h, 'taunt', 1.3); laughed = true; }
       if (laughed) sfx.laugh();
     }
     for (const h of hats) if (!h.dead && Math.hypot(h.x - x, h.y - y) < P.R * 1.3) scare(h, x, y, !mouse.on);
@@ -436,7 +434,7 @@
   //   4 Smite (100): Eternis stops time; when it starts again, light comes down on every Hattian there is
   const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water' }, { id: 'bless', key: '2', cost: 25, name: 'Blessed Shells' },
     { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke' }, { id: 'smite', key: '4', cost: 100, name: 'Smite' }];
-  let flasks = [], beams = [], rings = [], hatsOff = [];
+  let flasks = [], beams = [], rings = [];
   function faith(n) { S.faith = Math.max(0, Math.min(100, (S.faith || 0) + n)); }
   function usePower(id) {
     const P2 = POWERS.find((q) => q.id === id);
@@ -484,7 +482,6 @@
     flasks = flasks.filter((f) => !f.done);
     for (const b of beams) b.t += DT; beams = beams.filter((b) => b.t < 0.6);
     for (const r of rings) r.t += DT; rings = rings.filter((r) => r.t < 0.7);
-    for (const q of hatsOff) { q.t += DT; q.vy -= 0.7; q.x += q.vx; q.y += q.vy; q.a += q.va; } hatsOff = hatsOff.filter((q) => q.y > -100);
     if (S.timeStop > 0) {
       S.timeStop -= DT;
       if (S.timeStop <= 0) {                // time starts again, and the light comes down
@@ -532,11 +529,10 @@
   function kill(h, x, y, tag) {
     const air = h.fall > 1;
     h.dead = true; h.deadT = 0; h.state = 'dead'; h.dieStep = 0; h.wall = 0;
-    const worth = h.kind === 'hatted' ? 2500 : h.kind === 'gold' ? 1000 : 100;
+    const worth = h.kind === 'gold' ? 1000 : 100;
     const pts = Math.round(worth * (1 + 0.25 * S.streak)) + (air ? 50 : 0);
     S.score += pts; S.hits++; S.streak++; blessing(); faith((air ? 14 : 10) + (h.kind ? 20 : 0));
-    if (h.kind === 'hatted') hatsOff.push({ x: h.x, y: h.y + 50, vx: rnd(-6, 6), vy: 14, a: 0, va: rnd(-0.4, 0.4), t: 0 });
-    const label = tag || (h.kind === 'hatted' ? 'THE HAT! +' : h.kind === 'gold' ? 'GOLDEN +' : air ? 'AIR SHOT +' : '+');
+    const label = tag || (h.kind === 'gold' ? 'GOLDEN +' : air ? 'AIR SHOT +' : '+');
     pops.push({ x: h.x, y: h.y + 60, text: label + pts, t: 0, c: air || h.kind ? '#ffe600' : '#ffffff' });
     blood(x, y, h.x >= x ? 1 : -1);
     if (tag) return;                       // the powers kill in bulk: one sound for all of them
@@ -598,7 +594,7 @@
   // ---------------------------------------------------------------- rounds
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
-    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; flasks = []; beams = []; rings = []; hatsOff = [];
+    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; flasks = []; beams = []; rings = [];
     S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
@@ -840,7 +836,6 @@
     cx.translate(X, Y - lift); if (h.dir < 0) cx.scale(-1, 1);
     if (lean) cx.rotate(lean);
     cx.drawImage(h.kind === 'gold' ? goldOf(k, img) : img, -rc[0], -rc[1]);
-    if (h.kind === 'hatted') topHat(img.naturalWidth / 2 - rc[0], -rc[1] + 6, -0.18);
     cx.restore();
     // the user's particles: Alert when it notices you, Sweat while it runs, Courage when the hivemind takes over
     if (h.bang > 0) particle('alert', X + 22, Y - 78 - (0.6 - h.bang) * 20, 0.55);
@@ -856,14 +851,6 @@
     g.drawImage(img, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffc61a'; g.fillRect(0, 0, c.width, c.height);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0);
     return (GOLD[k] = c);
-  }
-  // the top hat from the user's first Hattian prototypes: grey, a little crooked
-  function topHat(x, y, tilt) {
-    cx.save(); cx.translate(x, y); cx.rotate(tilt); cx.lineWidth = 2.5; cx.strokeStyle = '#3a3a3a'; cx.lineJoin = 'miter';
-    cx.fillStyle = '#9a9a9a'; cx.beginPath(); cx.moveTo(-14, -4); cx.lineTo(-12, -34); cx.lineTo(14, -36); cx.lineTo(15, -4); cx.closePath(); cx.fill(); cx.stroke();
-    cx.fillStyle = '#7a7a7a'; cx.beginPath(); cx.ellipse(0, -3, 25, 6, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
-    cx.fillStyle = '#5a5a5a'; cx.fillRect(-13, -12, 28, 6);
-    cx.restore();
   }
   // an attacker out of the scene: charging (FrontRun), leaping (lunge2), latched (lunge / lunge2)
   function drawAttacker(h, a) {
@@ -983,7 +970,6 @@
     for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.fillStyle = '#000'; cx.fillText(p.text, p.x + 2, H - p.y - p.t * 40 + 2); cx.fillStyle = p.c; cx.fillText(p.text, p.x, H - p.y - p.t * 40); }
     cx.globalAlpha = 1;
     drawPowers();
-    for (const q of hatsOff) { cx.save(); cx.translate(q.x, H - q.y); cx.rotate(q.a); topHat(0, 0, 0); cx.restore(); }
     // the Call warps the air; the poison creeps in while something chews on you; getting hurt flashes red
     if (hats.some((o) => !o.dead && o.state === 'call')) { cx.fillStyle = `rgba(110,30,150,${0.1 + 0.06 * Math.sin(performance.now() / 120)})`; cx.fillRect(0, 0, W, H); }
     const chewing = hats.filter((o) => !o.dead && o.mode === 'latched');
@@ -1030,8 +1016,36 @@
     $('o-round').textContent = S.round; $('o-roundl').textContent = S.endless ? 'Wave' : 'Round';
     $('o-extra').textContent = S.endless ? `Survived ${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')} · ${S.hits} Hattians` : '';
     $('o-best').textContent = (S.endless ? S.bestE : S.best).toLocaleString();
+    claim();
   }
-  function start(endless) { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(endless); }
+  // Polygons for a Hunt: a ticket from the bot when it starts (if you're logged in), the rounds cleared when it ends
+  const loggedIn = () => !!(window.RV && RV.me && RV.me() && RV.token && RV.token());
+  function withGuild() {
+    if (RV.guild()) return Promise.resolve(RV.guild());
+    return RV.servers().then((l) => { if (!l.length) throw new Error('play in a server with the bot first'); RV.setGuild(l[0].id); return l[0].id; });
+  }
+  function payStatus() {
+    const el = $('t-pay'); if (!el) return;
+    if (!loggedIn()) { el.innerHTML = 'Hunt pays Polygons for every round you clear: <a href="#" id="t-login">log in with Discord</a> first.'; const l = $('t-login'); if (l) l.onclick = (e) => { e.preventDefault(); RV.login(); }; return; }
+    withGuild().then(() => RV.run('__hatty status')).then((r) => { const d = r && r.hatty; if (d) el.textContent = `Hunt pays Polygons for every round you clear: ⬡${d.paid} of ⬡${d.cap} earned today.`; }).catch(() => { el.textContent = ''; });
+  }
+  function getTicket() {
+    S.ticket = null;
+    if (!loggedIn()) return;
+    withGuild().then(() => RV.run('__hatty start')).then((r) => { S.ticket = r && r.hatty && r.hatty.ticket || null; }).catch(() => {});
+  }
+  function claim() {
+    const box = $('o-pay'); box.textContent = '';
+    if (S.endless) return;
+    const rounds = Math.max(0, S.round - 1);
+    if (!loggedIn()) { box.textContent = 'Log in with Discord before you start to earn Polygons for the rounds you clear.'; return; }
+    if (!S.ticket) { box.textContent = 'This hunt started without a ticket from RendConomy, so it can\'t be paid.'; return; }
+    box.textContent = 'Sending your hunt to RendConomy…';
+    const id = S.ticket; S.ticket = null;   // one claim per ticket
+    withGuild().then(() => RV.run('__hatty finish ' + JSON.stringify({ id, r: rounds }))).then((r) => { box.textContent = String(r.content || 'Hunt recorded.'); })
+      .catch((e) => { box.textContent = e.message === 'login' ? 'Your login ran out, so this hunt wasn\'t sent.' : 'Couldn\'t reach the bot: ' + e.message; });
+  }
+  function start(endless) { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(endless); if (!endless) getTicket(); }
   $('play').onclick = () => start(false); $('endless').onclick = () => start(true); $('again').onclick = () => start(S.endless);
   addEventListener('keydown', (e) => {
     if (!$('settings').hidden) return;
@@ -1047,8 +1061,9 @@
     S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0; S.endless = false; S.reloadT = 0;
     hats = []; parts = []; pops = []; sx.clearRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) spawn();
-    S.spawned = 0; HUNTER.say = null; music.play('chapel'); hud();
+    S.spawned = 0; HUNTER.say = null; music.play('chapel'); hud(); payStatus();
   };
+  setTimeout(payStatus, 1200);   // once rv.js (the login) has loaded
 
   // ---------------------------------------------------------------- the settings panel
   function openSet(open) {

@@ -9,6 +9,7 @@ import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
 import { chessFinish, chessStart, chessStatus } from '../games/chess';
+import { hattyFinish, hattyStart, hattyStatus } from '../games/hatty';
 import { cheatStatus, useCheat } from '../cheats/cheats';
 import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
@@ -428,6 +429,15 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       if (rest === 'start') return { content: '', chess: chessStart(db, a.guild_id, a.user_id, now) };
       if (rest.startsWith('finish ')) return { content: chessFinish(db, a.guild_id, a.user_id, rest.slice(7), now) };
       return { content: 'Unknown Iso-Chess request.' };
+    }
+    // Hatty-Hunt on the site: a ticket when a Hunt starts, a few Polygons for the rounds it cleared
+    if (line.startsWith('__hatty ')) {
+      me(ctx);
+      const rest = line.slice(8).trim();
+      if (rest === 'status') return { content: '', hatty: hattyStatus(db, a.user_id, now) };
+      if (rest === 'start') return { content: '', hatty: hattyStart(db, a.guild_id, a.user_id, now) };
+      if (rest.startsWith('finish ')) return { content: db.tx(() => hattyFinish(db, a.guild_id, a.user_id, rest.slice(7), now)) };
+      return { content: 'Unknown Hatty-Hunt request.' };
     }
     // Render's File Tycoon on the site: cashing out game earnings, and its achievements (needs an account here)
     if (line.startsWith('__rft ')) {
