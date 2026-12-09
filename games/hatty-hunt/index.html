@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hatty-Hunt | Render Productions</title>
+<meta name="description" content="Hatty-Hunt: the Hattians are loose. Hit your quota before they get away.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Render Productions">
+<meta property="og:title" content="Hatty-Hunt | Render Productions">
+<meta property="og:description" content="The Hattians are loose. Hit your quota before they get away.">
+<meta property="og:url" content="https://renderproductions.github.io/games/hatty-hunt/">
+<meta property="og:image" content="https://renderproductions.github.io/og/games.png">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=VT323&display=swap">
+<style>
+  :root { --bg: #070b15; --text: #e8ecff; --dim: #8a93b8; --bright: #ffe600; --line: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 'IBM Plex Mono', monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 12px; gap: 10px; overflow: hidden; }
+  .stage { position: relative; width: min(100%, calc((100vh - 90px) * 16 / 9)); aspect-ratio: 16 / 9; border: 1px solid var(--line); background: #8ec8ec; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage::before, .stage::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--bright); pointer-events: none; z-index: 3; }
+  .stage::before { top: -6px; left: -6px; border-right: 0; border-bottom: 0; }
+  .stage::after { bottom: -6px; right: -6px; border-left: 0; border-top: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
+  .hud { width: min(100%, calc((100vh - 90px) * 16 / 9)); display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .hud .t { font: 30px/1 VT323, monospace; color: var(--bright); letter-spacing: .04em; text-transform: none; margin-right: auto; }
+  .hud b { color: var(--text); font-weight: 600; }
+  #h-shells { display: inline-flex; gap: 3px; vertical-align: middle; }
+  #h-shells i { width: 7px; height: 16px; background: linear-gradient(#c0392b 60%, #d4a54a 60%); border: 1px solid #000; }
+  .quota { display: flex; gap: 4px; justify-content: center; width: min(100%, calc((100vh - 90px) * 16 / 9)); }
+  .quota b { width: 22px; height: 22px; border: 2px solid var(--dim); position: relative; }
+  .quota b.got { background: var(--text); border-color: var(--text); }
+  .quota b.line::after { content: ''; position: absolute; right: -5px; top: -6px; bottom: -6px; width: 2px; background: #e8141c; }
+  .panel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(7,11,21,.72); z-index: 2; padding: 20px; }
+  .panel[hidden], .banner[hidden] { display: none; }
+  .panel h1 { font: clamp(48px, 9vw, 110px)/.9 VT323, monospace; color: var(--bright); margin: 0 0 8px; letter-spacing: .03em; text-shadow: 4px 4px 0 #000; }
+  .panel p { margin: 4px 0; max-width: 560px; color: var(--text); }
+  .panel .dim { color: var(--dim); font-size: 13px; }
+  .btn { margin-top: 16px; font: 26px VT323, monospace; letter-spacing: .06em; background: var(--bright); color: #000; border: 0; padding: 8px 28px; cursor: pointer; box-shadow: 4px 4px 0 #000; }
+  .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #000; }
+  .stats { display: flex; gap: 28px; margin: 10px 0; font: 22px VT323, monospace; }
+  .stats span { display: block; font: 12px 'IBM Plex Mono', monospace; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
+  .banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 2; }
+  .banner b { display: block; font: clamp(40px, 7vw, 84px)/.9 VT323, monospace; color: var(--bright); text-shadow: 4px 4px 0 #000; }
+  .banner span { font: clamp(18px, 2.4vw, 28px) VT323, monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
+  .back { font-size: 12px; color: var(--dim); }
+  .back a { color: var(--dim); }
+</style>
+</head>
+<body data-hub="corner">
+<div class="hud">
+  <span class="t">HATTY-HUNT</span>
+  <span>Round <b id="h-round">–</b></span>
+  <span>Score <b id="h-score">0</b></span>
+  <span>Best <b id="h-best">0</b></span>
+  <span>Time <b id="h-time">0</b></span>
+  <span>Shells <span id="h-shells"></span></span>
+</div>
+<div class="stage">
+  <canvas id="game" aria-label="Hatty-Hunt"></canvas>
+  <div class="banner" id="banner" hidden></div>
+  <div class="panel" id="title">
+    <h1>HATTY-HUNT</h1>
+    <p>The Hattians are loose. Hit your quota each round before the clock or your shells run out.</p>
+    <p class="dim">Mouse: aim and click. They see the crosshair coming, so don't be obvious. Phone: tap to fire, and they scatter from every shot. Bushes stop bullets. Mid-air hits are worth more.</p>
+    <p class="dim">Nobody knows why they're called Hattians.</p>
+    <button class="btn" id="play">START</button>
+  </div>
+  <div class="panel" id="over" hidden>
+    <h1>GAME OVER</h1>
+    <div class="stats"><div><span>Score</span><b id="o-score">0</b></div><div><span>Round</span><b id="o-round">0</b></div><div><span>Best</span><b id="o-best">0</b></div></div>
+    <button class="btn" id="again">AGAIN</button>
+  </div>
+</div>
+<div class="quota" id="h-quota" aria-label="Quota"></div>
+<div class="back"><a href="/games/">← Games</a></div>
+<script src="game.js?v=1"></script>
+<script src="/rv.js" defer></script>
+</body>
+</html>
