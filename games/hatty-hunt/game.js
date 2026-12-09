@@ -777,7 +777,7 @@
   // ---------------------------------------------------------------- drawing
   let scale = 1;
   function resize() {
-    const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const box = cv.parentElement.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);   // 1.5, not 2: a sharp enough picture at about half the pixels
     cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr);
     scale = cv.width / W;
   }
@@ -942,11 +942,20 @@
   }
   // Scratch's "Lol ur ded": each frame brightness -10, ghost +10, whirl +10, ten times, then gone
   const DIE = document.createElement('canvas'), dx = DIE.getContext('2d', { willReadFrequently: true });
+  // The same frame, facing and step always look the same, so each is worked out once and kept (it used to run the
+  // whole pixel loop, and read the pixels back, on every frame of every death).
   function drawDying(h, img, rc, X, Y, sc = 1, ang = 0) {
     const n = Math.min(10, h.dieStep), w = Math.ceil(img.naturalWidth), hh = Math.ceil(img.naturalHeight);
     if (n >= 10) return;
+    const flip = h.dir < 0 && h.mode === 'plane' ? 1 : 0, cache = img._die || (img._die = [[], []]);
+    let step = cache[flip][n];
+    if (!step) step = cache[flip][n] = dieStep(img, n, w, hh, flip);
+    const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
+    cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(step, -rx, -rc[1]); cx.restore();
+  }
+  function dieStep(img, n, w, hh, flip) {
     DIE.width = w; DIE.height = hh;
-    dx.save(); if (h.dir < 0 && h.mode === 'plane') { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
+    dx.save(); if (flip) { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
     const src = dx.getImageData(0, 0, w, hh), out = dx.createImageData(w, hh), sd = src.data, od = out.data;
     const whirl = (n * 10 * Math.PI) / 180, bright = -n / 10, alpha = 1 - n / 10, half = Math.max(w, hh) / 2;
     for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) {
@@ -956,9 +965,18 @@
       const a = (sj * w + si) * 4, b = (j * w + i) * 4;
       od[b] = Math.max(0, sd[a] + bright * 255); od[b + 1] = Math.max(0, sd[a + 1] + bright * 255); od[b + 2] = Math.max(0, sd[a + 2] + bright * 255); od[b + 3] = sd[a + 3] * alpha;
     }
-    dx.putImageData(out, 0, 0);
-    const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
-    cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(DIE, -rx, -rc[1]); cx.restore();
+    const c = document.createElement('canvas'); c.width = w; c.height = hh; c.getContext('2d').putImageData(out, 0, 0);
+    return c;
+  }
+  // Father David's SVG parts are rendered once into images at the screen's resolution, and again only when he's
+  // recoloured (a new src) or the screen changes size; while a recolour loads, the last image is kept.
+  function flatPart(img, w, h) {
+    const b = img._flat;
+    if (!img.complete || !img.naturalWidth) return b ? b.c : null;
+    if (b && b.s === scale && b.src === img.src) return b.c;
+    const c = document.createElement('canvas'); c.width = Math.ceil(w * scale); c.height = Math.ceil(h * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    img._flat = { s: scale, src: img.src, c }; return c;
   }
   // the art's bead centres, top to bottom, then the top of the crucifix (in the hunter drawing's units)
   const ROSARY_ART = [[448, 77], [451.5, 85.98], [451, 94.48], [450.75, 102.73], [450.75, 111.73], [450.25, 119.48], [449.75, 128.48], [449.33, 132.48]];
@@ -998,7 +1016,8 @@
   }
   function drawHunter() {
     const Hn = HUNTER, K = Hn.K, w = Hn.W * K, h = Hn.H * K;
-    if (!Hn.body.naturalWidth || !Hn.arm.naturalWidth) return;
+    const body = flatPart(Hn.body, w, h), arm = flatPart(Hn.arm, w, h);
+    if (!body || !arm) return;
     // as in the user's mockup: the left edge of the screen cuts him at x 29 of his drawing, the bottom at y 171
     const BX = -29 * K, BY = H - 171.03 * K, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
     // aim at the crosshair (or the last tap), from the shoulder
@@ -1011,7 +1030,7 @@
     const kick = Hn.kick, r = Hn.rot - kick * 0.24;
     cx.save(); cx.globalAlpha = Hn.fade;
     cx.save(); cx.translate(px - kick * 10 * Math.cos(r), py - kick * 10 * Math.sin(r)); cx.rotate(r); cx.translate(-px, -py);
-    cx.drawImage(Hn.arm, BX, BY, w, h);
+    cx.drawImage(arm, BX, BY, w, h);
     if (kick > 0.55) {                                    // the muzzle flash
       const mx = BX + Hn.muzzle[0] * K, my = BY + Hn.muzzle[1] * K;
       cx.translate(mx, my); cx.rotate(Hn.base);
@@ -1027,13 +1046,14 @@
       const ax2 = px - kick * 10 * Math.cos(r) + hx * c - hy * sn, ay2 = py - kick * 10 * Math.sin(r) + hx * sn + hy * c;
       if (!NOROSARY) { stepRosary(ax2, ay2, K); drawRosary(K); }
     }
-    cx.drawImage(Hn.body, BX, BY, w, h);
+    cx.drawImage(body, BX, BY, w, h);
     // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
     // (the body art has a bare face; every expression, his usual grim one too, is laid on from the sheet)
-    if (Hn.faces.naturalWidth) {
+    const sheet = flatPart(Hn.faces, 385.50028 * K, 180.40097 * K);
+    if (sheet) {
       const [ox, oy] = FACE_AT[Hn.face], fw = 95, fh = 86;
-      const fs = Hn.faces.naturalWidth / 385.50028;        // the sheet's own units
-      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 42.89) * K, BY + 10.73 * K, fw * K, fh * K);
+      const fs = K * scale;                                 // the rendered sheet's pixels per unit of the art
+      cx.drawImage(sheet, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 42.89) * K, BY + 10.73 * K, fw * K, fh * K);
     }
     cx.restore();
     // what he says: a bubble out to the right of his head
