@@ -80,7 +80,7 @@
   var walker = null;
   function pet(f) {
     var me = RV.me && RV.me();
-    var noRoom = /^\/(games\/(rft|chess)|varandia|backstage|activity)/.test(location.pathname);
+    var noRoom = /^\/(games\/(rft|chess|hatty-hunt)|varandia|backstage|activity)/.test(location.pathname);
     var mine = me && f.pets && f.pets[me.id];
     if (!mine || !mine.length || !on('pet') || noRoom) { if (walker) { walker.el.remove(); walker = null; } return; }
     var g = RV.guild && RV.guild();
