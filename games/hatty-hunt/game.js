@@ -118,7 +118,7 @@
   try { S.best = +localStorage.getItem('hatty_best') || 0; } catch (e) {}
   let hats = [], parts = [], pops = [], flash = 0, shake = 0;
   // ---------------------------------------------------------------- settings (kept in this browser)
-  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, shake: true, flash: true };
+  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, music: 0.6, shake: true, flash: true };
   const SET = Object.assign({}, DEF);
   try { Object.assign(SET, JSON.parse(localStorage.getItem('hatty_settings')) || {}); } catch (e) {}
   const saveSet = () => { try { localStorage.setItem('hatty_settings', JSON.stringify(SET)); } catch (e) {} };
@@ -452,10 +452,10 @@
     if (pass) {
       const bonus = S.shells * 50 + Math.floor(S.time) * 10;
       S.score += bonus;
-      S.mode = 'clear'; S.clearT = 2.4;
+      S.mode = 'clear'; S.clearT = 2.4; music.jingle('clear'); music.rate(1);
       banner('ROUND CLEAR', `+${bonus} bonus · ${S.shells} shells, ${Math.floor(S.time)}s left`);
     } else {
-      S.mode = 'over';
+      S.mode = 'over'; music.rate(1); music.jingle('over', 'chapel');
       if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('hatty_best', S.best); } catch (e) {} }
       over();
     }
@@ -476,7 +476,7 @@
       if (S.spawned < S.total && alive < P.field && S.spawnT <= 0) { spawn(); S.spawnT = rnd(0.5, 1.1); }
       if (S.endT > 0) { S.endT -= DT; if (S.endT <= 0) endRound(); }
       else if (S.time <= 0 || (S.spawned >= S.total && alive === 0)) endRound();
-      if (Math.floor(S.time * 30) % 15 === 0) hud();
+      if (Math.floor(S.time * 30) % 15 === 0) { hud(); music.rate(S.time < 10 ? 1.06 : 1); }
     }
     if (S.mode === 'play') { S.chargeT -= DT; S.callT -= DT; }
     S.hurtT = Math.max(0, S.hurtT - DT);
@@ -679,17 +679,17 @@
     $('o-round').textContent = S.round;
     $('o-best').textContent = S.best.toLocaleString();
   }
-  function start() { $('title').hidden = true; $('over').hidden = true; sfx.init(); newGame(); }
+  function start() { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(); }
   $('play').onclick = start; $('again').onclick = start;
 
   // ---------------------------------------------------------------- the settings panel
   function openSet(open) {
-    $('settings').hidden = !open; S.paused = open;
+    $('settings').hidden = !open; S.paused = open; music.duck(open);
     if (!open) return;
     for (const b of document.querySelectorAll('[data-blood]')) b.classList.toggle('on', b.dataset.blood === SET.blood);
     for (const b of document.querySelectorAll('[data-cross]')) b.classList.toggle('on', b.dataset.cross === SET.cross);
     for (const b of document.querySelectorAll('[data-amount]')) b.classList.toggle('on', +b.dataset.amount === SET.amount);
-    $('s-vol').value = Math.round(SET.vol * 100); $('s-shake').checked = SET.shake; $('s-flash').checked = SET.flash;
+    $('s-vol').value = Math.round(SET.vol * 100); $('s-music').value = Math.round(SET.music * 100); $('s-shake').checked = SET.shake; $('s-flash').checked = SET.flash;
     if (SET.blood !== 'rainbow') $('s-blood').value = SET.blood;
     $('s-cross').value = SET.cross;
     swatch();
@@ -701,7 +701,7 @@
   const set = (k, v) => { SET[k] = v; saveSet(); openSet(true); };
   $('gear').onclick = () => openSet(true); $('gear2').onclick = () => openSet(true);
   $('s-close').onclick = () => openSet(false);
-  $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); openSet(true); };
+  $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); music.volume(SET.music); openSet(true); };
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-blood],[data-cross],[data-amount]'); if (!t) return;
     if (t.dataset.blood) set('blood', t.dataset.blood); else if (t.dataset.cross) set('cross', t.dataset.cross); else set('amount', +t.dataset.amount);
@@ -710,6 +710,7 @@
   $('s-cross').oninput = (e) => set('cross', e.target.value);
   $('s-vol').oninput = (e) => { SET.vol = e.target.value / 100; saveSet(); sfx.init(); sfx.volume(SET.vol); };
   $('s-vol').onchange = () => sfx.shot();
+  $('s-music').oninput = (e) => { SET.music = e.target.value / 100; saveSet(); sfx.init(); music.init(); music.volume(SET.music); };
   $('s-shake').onchange = (e) => { SET.shake = e.target.checked; saveSet(); };
   $('s-flash').onchange = (e) => { SET.flash = e.target.checked; saveSet(); };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') openSet($('settings').hidden); });
@@ -765,6 +766,53 @@
     volume(v) { if (this.out) this.out.gain.value = v; }
   };
 
+  // ---------------------------------------------------------------- music: the Chapel, Hellborn, and the two jingles
+  // Loops are cut to their exact musical length; an MP3 starts with a few silent samples of encoder padding,
+  // so each loop starts after them, and ends exactly one loop later.
+  const music = {
+    out: null, buf: {}, cur: null, want: null, duckT: 0,
+    LEN: { hellborn: 52 * 4 * 60 / 168, chapel: 60 },
+    init() {
+      const c = sfx.ctx; if (!c || this.out) return;
+      this.out = c.createGain(); this.out.gain.value = SET.music; this.out.connect(c.destination);
+      for (const n of ['chapel', 'hellborn', 'clear', 'over'])
+        fetch('music/' + n + '.mp3').then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((b) => {
+          const d = b.getChannelData(0); let k = 0; while (k < 4000 && Math.abs(d[k]) < 1e-4) k++;   // skip the padding
+          this.buf[n] = { b, start: k / b.sampleRate };
+          if (this.want === n && (!this.cur || this.cur.name !== n)) this.play(n);
+        }).catch(() => {});
+    },
+    volume(v) { if (this.out) this.out.gain.setTargetAtTime(v, sfx.ctx.currentTime, 0.05); },
+    stop(fade = 0.6) {
+      const c = sfx.ctx, cur = this.cur; if (!c || !cur) return; this.cur = null;
+      cur.g.gain.setTargetAtTime(0, c.currentTime, fade / 4); try { cur.src.stop(c.currentTime + fade); } catch (e) {}
+    },
+    play(name) {
+      this.want = name;
+      const c = sfx.ctx, B = this.buf[name]; if (!c || !this.out) return;
+      if (this.cur && this.cur.name === name) return;
+      this.stop();
+      if (!B) return;                         // it starts as soon as it has loaded
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = B.b; src.loop = true; src.loopStart = B.start; src.loopEnd = B.start + this.LEN[name];
+      g.gain.setValueAtTime(0, c.currentTime); g.gain.setTargetAtTime(1, c.currentTime, 0.15);
+      src.connect(g).connect(this.out); src.start(c.currentTime, B.start);
+      this.cur = { name, src, g };
+    },
+    // a jingle over the top: the loop dips while it plays (or stops, then `after` starts)
+    jingle(name, after) {
+      const c = sfx.ctx, B = this.buf[name]; if (!c || !this.out || !B) { if (after) this.play(after); return; }
+      if (after) this.stop(0.3); else if (this.cur) { const g = this.cur.g.gain; g.setTargetAtTime(0.25, c.currentTime, 0.1); g.setTargetAtTime(1, c.currentTime + B.b.duration - 0.6, 0.3); }
+      const src = c.createBufferSource(); src.buffer = B.b; src.connect(this.out); src.start(c.currentTime + 0.05, B.start);
+      if (after) { this.want = after; src.onended = () => { if (this.want === after) this.play(after); }; }
+    },
+    rate(r) { if (this.cur && sfx.ctx) this.cur.src.playbackRate.setTargetAtTime(r, sfx.ctx.currentTime, 0.4); },
+    duck(on) { if (this.cur && sfx.ctx) this.cur.g.gain.setTargetAtTime(on ? 0.35 : 1, sfx.ctx.currentTime, 0.1); }
+  };
+  // browsers only allow sound after a click or a key: the first one starts the Chapel on the title screen
+  const wake = () => { sfx.init(); music.init(); if (S.mode === 'title' || S.mode === 'over') music.play('chapel'); removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); };
+  addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+
   // ---------------------------------------------------------------- loop: fixed 30 ticks a second, drawn smoothly
   let acc = 0, last = performance.now();
   function frame(now) {
@@ -778,5 +826,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { costume, ai, physics, startCharge, setState, S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { costume, ai, physics, startCharge, setState, music, S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();
