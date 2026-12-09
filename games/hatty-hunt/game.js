@@ -133,16 +133,15 @@
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
-  // The rosary (beads and crucifix) is its own layer: it hangs from the end of the barrel and swings, whatever the gun does.
-  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), rosary: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 327.45859, H: 226.51308,
-    pivot: [126.5, 86.03], muzzle: [313.5, 44.03], base: Math.atan2(44.03 - 86.03, 313.5 - 126.5), hang: [311.5, 47],
-    sw: 0, sv: 0, last: null, lastT: 0 };
+  // The rosary isn't in these layers: it's simulated bead by bead (stepRosary) from the end of the barrel.
+  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 327.45859, H: 226.51308,
+    pivot: [126.5, 86.03], muzzle: [313.5, 44.03], base: Math.atan2(44.03 - 86.03, 313.5 - 126.5), hang: [309.46, 45] };
   function hunterColours() {
     // skin: the face, the hand (#ff1a1a) and the neck (#d41515); hair: hair, beard and brows (#ff8100 in the art,
     // #ff0000 on the faces sheet). The bandolier's colours aren't in this list, so they never change.
     const m = { '#ff1a1a': SET.skin, '#d41515': shade(SET.skin, 0.83), '#ff8100': SET.hair, '#ff0000': SET.hair,
       '#2f00ff': SET.gun, '#1f00a8': shade(SET.gun, 0.66), '#28006a': shade(SET.gun, 0.42), '#030051': shade(SET.gun, 0.28), '#290000': SET.coat };
-    for (const part of ['body', 'arm', 'faces', 'rosary']) {
+    for (const part of ['body', 'arm', 'faces']) {
       const txt = HUNTER.src[part]; if (!txt) continue;
       const svg = txt.replace(/#[0-9a-f]{6}/gi, (h) => m[h.toLowerCase()] || h);
       const old = HUNTER[part].src; HUNTER[part].src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -150,7 +149,7 @@
     }
   }
   // the faces sheet draws a neck under every head: the body already has it (behind the coat), so drop them
-  Promise.all(['body', 'arm', 'faces', 'rosary'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text())
+  Promise.all(['body', 'arm', 'faces'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text())
     .then((t) => { HUNTER.src[p2] = p2 === 'faces' ? t.replace(/<path [^>]*fill="#d41515"[^>]*\/>/gi, '') : t; }))).then(hunterColours).catch(() => {});
   // Father David, priest of Eternis, the God of Time (the user's lines). Faces from sprites/hunter-faces.svg:
   // 0 grim (his usual), 1 worried, 2 yelling, 3 pained, 4 snarling.
@@ -574,7 +573,7 @@
   function blood(x, y, away) {
     for (let i = 0, n = Math.round(70 * SET.amount); i < n; i++) {
       const a = rnd(0, Math.PI * 2), sp = rnd(3, 15);
-      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(1.5, 4.5), c: bloodColor(i), life: 3, leaf: false });
+      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(2.5, 6), c: bloodColor(i), life: 3, leaf: false, trail: [] });
     }
     // a puff where it lands
     if (SET.amount > 0) parts.push({ x, y, vx: 0, vy: 0, r: 26, c: bloodColor(1), life: 0.12, puff: true });
@@ -611,6 +610,7 @@
         for (const r of SOLIDS) if (qx >= r.x && qx <= r.x + r.w && qy >= r.y && qy <= r.y + r.h) { splat(p, qx, qy, r); landed = true; break; }
         if (landed) break;
       }
+      if (p.trail) { p.trail.unshift([p.x, p.y]); if (p.trail.length > 3) p.trail.pop(); }
       p.x = nx; p.y = ny;
       if (landed || p.life <= 0 || p.y < -40 || p.x < -40 || p.x > W + 40) parts.splice(i, 1);
     }
@@ -910,6 +910,43 @@
     const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
     cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(DIE, -rx, -rc[1]); cx.restore();
   }
+  // the art's bead centres, top to bottom, then the top of the crucifix (in the hunter drawing's units)
+  const ROSARY_ART = [[448, 77], [451.5, 85.98], [451, 94.48], [450.75, 102.73], [450.75, 111.73], [450.25, 119.48], [449.75, 128.48], [449.33, 132.48]];
+  const ROSARY_LEN = ROSARY_ART.slice(1).map((q, i) => Math.hypot(q[0] - ROSARY_ART[i][0], q[1] - ROSARY_ART[i][1]));
+  let rosary = null, rosaryT = 0;
+  function stepRosary(ax, ay, K) {
+    const now = performance.now(), dt = Math.min(0.04, rosaryT ? (now - rosaryT) / 1000 : 0.016); rosaryT = now;
+    if (!rosary) rosary = ROSARY_ART.map((q) => ({ x: ax + (q[0] - 448) * K, y: ay + (q[1] - 77) * K, ox: ax + (q[0] - 448) * K, oy: ay + (q[1] - 77) * K }));
+    const steps = 3, h = dt / steps, g = 2600 * h * h;
+    for (let st = 0; st < steps; st++) {
+      rosary[0].x = rosary[0].ox = ax; rosary[0].y = rosary[0].oy = ay;
+      for (let i = 1; i < rosary.length; i++) {
+        const q = rosary[i], vx = (q.x - q.ox) * 0.985, vy = (q.y - q.oy) * 0.985;
+        q.ox = q.x; q.oy = q.y; q.x += vx; q.y += vy + g * (i === rosary.length - 1 ? 1.4 : 1);
+      }
+      for (let it = 0; it < 6; it++) for (let i = 1; i < rosary.length; i++) {
+        const p0 = rosary[i - 1], p1 = rosary[i], dx = p1.x - p0.x, dy = p1.y - p0.y, d = Math.hypot(dx, dy) || 0.001;
+        const diff = (d - ROSARY_LEN[i - 1] * K) / d;
+        if (i === 1) { p1.x -= dx * diff; p1.y -= dy * diff; }
+        else { p0.x += dx * diff * 0.5; p0.y += dy * diff * 0.5; p1.x -= dx * diff * 0.5; p1.y -= dy * diff * 0.5; }
+      }
+    }
+  }
+  function drawRosary(K) {
+    if (!rosary) return;
+    cx.save(); cx.lineCap = 'round'; cx.lineJoin = 'round';
+    cx.beginPath(); rosary.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y));
+    cx.strokeStyle = '#000'; cx.lineWidth = 2.4 * K; cx.stroke(); cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.1 * K; cx.stroke();
+    // the crucifix hangs along the last link
+    const L = rosary[rosary.length - 1], P = rosary[rosary.length - 2];
+    cx.save(); cx.translate(L.x, L.y); cx.rotate(Math.atan2(L.y - P.y, L.x - P.x) - Math.PI / 2); cx.scale(K, K); cx.translate(-449.33, -132.48);
+    cx.fillStyle = '#f5ff8c'; cx.fill(CRUCIFIX); cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX); cx.restore();
+    for (let i = 1; i < rosary.length - 1; i++) {
+      const q = rosary[i]; cx.beginPath(); cx.arc(q.x, q.y, 4.25 * K, 0, Math.PI * 2);
+      cx.fillStyle = '#a08bff'; cx.fill(); cx.lineWidth = 2 * K * 0.9; cx.strokeStyle = '#000'; cx.stroke();
+    }
+    cx.restore();
+  }
   function drawHunter() {
     const Hn = HUNTER, K = Hn.K, w = Hn.W * K, h = Hn.H * K;
     if (!Hn.body.naturalWidth || !Hn.arm.naturalWidth) return;
@@ -934,19 +971,12 @@
       cx.closePath(); cx.fill(); cx.stroke();
     }
     cx.restore();
-    // the rosary: find where the barrel's end is now, and let the beads swing from it like a pendulum
-    if (Hn.rosary.naturalWidth) {
+    // the rosary: a chain hung from the end of the barrel. Every bead is its own point with gravity, held to
+    // its neighbours at the spacing in the user's art, so it whips when he fires and sways as he aims.
+    {
       const hx = BX + Hn.hang[0] * K - px, hy = BY + Hn.hang[1] * K - py, c = Math.cos(r), sn = Math.sin(r);
       const ax2 = px - kick * 10 * Math.cos(r) + hx * c - hy * sn, ay2 = py - kick * 10 * Math.sin(r) + hx * sn + hy * c;
-      const now = performance.now(), dt = Math.min(0.05, Hn.lastT ? (now - Hn.lastT) / 1000 : 0.016); Hn.lastT = now;
-      if (Hn.last && dt > 0) {
-        const vx = (ax2 - Hn.last[0]) / dt, vy = (ay2 - Hn.last[1]) / dt, pv = Hn.last[2] || 0, pvy = Hn.last[3] || 0;
-        const accx = (vx - pv) / dt, accy = (vy - pvy) / dt, L = 140;
-        Hn.sv += (-(900 + accy) / L * Math.sin(Hn.sw) - accx / L * Math.cos(Hn.sw)) * dt - Hn.sv * 3.2 * dt;
-        Hn.sv = Math.max(-18, Math.min(18, Hn.sv)); Hn.sw = Math.max(-1.2, Math.min(1.2, Hn.sw + Hn.sv * dt));
-        Hn.last = [ax2, ay2, vx, vy];
-      } else Hn.last = [ax2, ay2, 0, 0];
-      cx.save(); cx.translate(ax2, ay2); cx.rotate(Hn.sw); cx.drawImage(Hn.rosary, -Hn.hang[0] * K, -Hn.hang[1] * K, w, h); cx.restore();
+      stepRosary(ax2, ay2, K); drawRosary(K);
     }
     cx.drawImage(Hn.body, BX, BY, w, h);
     // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
@@ -1094,7 +1124,21 @@
     drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
+    // blood, cartoon style: each drop pulls a tapering tail along the way it came, with an ink outline and a shine
     for (const p of parts) {
+      if (!p.trail) continue;
+      const pts = [[p.x, p.y], ...p.trail];
+      for (const pass of [0, 1]) {
+        cx.strokeStyle = pass ? p.c : 'rgba(0,0,0,.6)'; cx.lineCap = 'round';
+        for (let k = 0; k < pts.length - 1; k++) {
+          cx.lineWidth = Math.max(0.5, p.r * 2 * (1 - k / pts.length)) + (pass ? 0 : 3);
+          cx.beginPath(); cx.moveTo(pts[k][0], H - pts[k][1]); cx.lineTo(pts[k + 1][0], H - pts[k + 1][1]); cx.stroke();
+        }
+      }
+      cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(p.x - p.r * 0.3, H - p.y - p.r * 0.35, p.r * 0.32, 0, Math.PI * 2); cx.fill();
+    }
+    for (const p of parts) {
+      if (p.trail) continue;
       cx.fillStyle = p.c; cx.globalAlpha = p.puff ? Math.max(0, p.life / 0.12) * 0.6 : 1;
       cx.beginPath(); cx.arc(p.x, H - p.y, p.r, 0, Math.PI * 2); cx.fill();
     }
