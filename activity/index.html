@@ -165,6 +165,10 @@
   form.cl { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; border-top: 1px solid var(--line); background: var(--bg); }
   form.cl span { padding-left: 12px; color: var(--gold); font-family: var(--display); font-size: 20px; }
   form.cl input { flex: 1; background: transparent; border: 0; color: var(--text); font: inherit; padding: 12px 12px 12px 6px; outline: none; }
+  .srv { font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 3px 6px; max-width: 170px; }
+  .srv[hidden] { display: none; }
+  .gate .go { display: inline-block; margin-top: 14px; padding: 10px 18px; border-radius: 8px; background: var(--gold); color: #111; font-weight: 700; border: 0; cursor: pointer; font: inherit; }
+  main.gated > :not(.gate) { display: none !important; }
   .gate { margin: auto; max-width: 460px; text-align: center; padding: 24px; color: var(--dim); }
   .gate img { width: 96px; } .gate b { color: var(--text); display: block; font-family: var(--display); font-size: 28px; color: var(--gold); margin: 8px 0; }
 
@@ -194,7 +198,7 @@
 <header>
   <img src="art-rend-conomy.png" alt="">
   <div class="title"><b>RENDER'S VISION</b><span>Rend-Conomy · Trading Floor</span></div>
-  <div class="status"><span class="light" id="light">Market</span><div class="who"><i id="who-i">?</i><span id="who">Connecting…</span></div></div>
+  <div class="status"><span class="light" id="light">Market</span><select class="srv" id="srv" hidden aria-label="Server"></select><div class="who"><i id="who-i">?</i><span id="who">Connecting…</span></div></div>
 </header>
 <div class="tape" aria-hidden="true"><div class="tape-in" id="tape"></div></div>
 <div class="event" id="event" hidden></div>
@@ -335,7 +339,17 @@
 import { DiscordSDK } from './sdk.js';
 
 const $ = (id) => document.getElementById(id);
-const API = (p) => '/.proxy/api/' + p;
+// The floor runs in two places: inside Discord (an Activity) and on the site in a normal browser.
+// In Discord it talks to the Worker through Discord's proxy and logs in with the Activity; in a browser it
+// uses the site's "Log in with Discord" (rv.js), the Worker's address, and the server the player picks.
+const IN_DISCORD = new URLSearchParams(location.search).has('frame_id');
+const RELAY = 'https://rend-conomy.lowrendergaming.workers.dev';
+const DATA = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data';
+const API = (p) => IN_DISCORD ? '/.proxy/api/' + p
+  : p === 'market' ? DATA + '/prices.json?t=' + Date.now()
+  : p === 'week' ? DATA + '/history-7d.json?t=' + Date.now()
+  : RELAY + '/api/' + p;
+let guildId = null;   // the server this floor plays in
 const fmt = (n) => '⬡ ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const started = Date.now();
@@ -395,9 +409,10 @@ function render(result) {
 // ---------- talking to the bot (through the Worker) ----------
 let gambling = 0; // when they last played a Rend-Sino game (for Rich Presence)
 async function run(line, quiet) {
-  if (!token || !sdk || !sdk.guildId) { if (!quiet) log(line, { content: 'Open the Trading Floor from Discord to trade.' }); return null; }
+  if (!token || !guildId) { if (!quiet) log(line, { content: IN_DISCORD ? 'Open the Trading Floor from Discord to trade.' : 'Log in with Discord to play.' }); return null; }
   if (/^(coinflip|cf|flip|dice|roulette|wheel|rl|slots)\b/i.test(line)) { gambling = Date.now(); presence(); }
-  const r = await fetch(API('run'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ guild_id: sdk.guildId, line }) });
+  const r = await fetch(API('run'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ guild_id: guildId, line }) });
+  if (r.status === 401 && !IN_DISCORD) { try { localStorage.removeItem('rv_token'); } catch (e) {} loginGate('Your login ran out.'); return null; }
   const j = await r.json().catch(() => ({}));
   if (j.status === 'done') { if (!quiet) log(line, j.result); return j.result; }   // live: the reply came with the request
   const { id, error } = j;
@@ -722,12 +737,17 @@ $('cl').addEventListener('submit', async (e) => {
 });
 
 // ---------- start ----------
-function gate(html) { $('main').innerHTML = `<div class="gate">${html}</div>`; }
+// a gate covers the floor (logging in, no server) without throwing the floor away
+function gate(html) {
+  const m = $('main'); let g = m.querySelector(':scope > .gate');
+  if (!g) { g = document.createElement('div'); g.className = 'gate'; m.appendChild(g); }
+  g.innerHTML = html; m.classList.add('gated');
+}
+function ungate() { const m = $('main'), g = m.querySelector(':scope > .gate'); if (g) g.remove(); m.classList.remove('gated'); }
 async function start() {
   loadMarket();
   setInterval(loadMarket, 60000);
-  const inDiscord = new URLSearchParams(location.search).has('frame_id');
-  if (!inDiscord) { $('who').textContent = 'Preview · open from Discord'; return; }
+  if (!IN_DISCORD) return startOnSite();
   try {
     const cfg = await fetch(API('config')).then((r) => r.json());
     sdk = new DiscordSDK(cfg.clientId);
@@ -741,6 +761,7 @@ async function start() {
     const name = me.global_name || me.username;
     $('who').textContent = name;
     $('who-i').textContent = name.slice(0, 1).toUpperCase();
+    guildId = sdk.guildId;
     if (!sdk.guildId) { gate('<img src="art-rend-conomy.png" alt=""><b>THE FLOOR IS IN SERVERS</b>Open the Trading Floor from a voice channel or chat in a server with Render\'s Vision.'); return; }
     presence();
     refreshDesk();
@@ -753,6 +774,39 @@ async function start() {
     $('who').textContent = 'Could not log in';
     log('login', { content: "Couldn't log you in. Close the Activity and try again.\n-# " + (e && e.message ? e.message : e) });
   }
+}
+// ---------- on the site (a normal browser) ----------
+function loadRv() {
+  return new Promise((ok, fail) => {
+    if (window.RV) return ok(window.RV);
+    const s = document.createElement('script'); s.src = '/rv.js?v=' + Date.now().toString(36).slice(0, 6); s.onload = () => ok(window.RV); s.onerror = fail; document.head.appendChild(s);
+  });
+}
+function loginGate(why) {
+  $('who').textContent = 'Not logged in'; $('who-i').textContent = '?'; $('srv').hidden = true;
+  gate(`<img src="art-rend-conomy.png" alt=""><b>THE TRADING FLOOR</b>${why ? why + ' ' : ''}Log in with Discord to play Rend-Conomy as you, in your server.<br><button type="button" class="go" id="login">Log in with Discord</button>`);
+  $('login').onclick = () => window.RV && RV.login();
+}
+async function startOnSite() {
+  let RVx;
+  try { RVx = await loadRv(); } catch (e) { gate('<b>COULDN\'T LOAD</b>Try reloading the page.'); return; }
+  token = RVx.token();
+  if (!token) return loginGate();
+  me = RVx.me() || {};
+  const name = me.name || me.global_name || me.username || 'You';
+  $('who').textContent = name; $('who-i').textContent = name.slice(0, 1).toUpperCase();
+  const servers = await RVx.servers().catch(() => []);
+  if (!servers.length) { gate('<img src="art-rend-conomy.png" alt=""><b>NO SERVER YET</b>Play once in a server with Render\'s Vision (try <code>r!daily</code>), and it shows up here within a few minutes.'); return; }
+  const keep = RVx.guild();
+  guildId = servers.some((x) => x.id === keep) ? keep : servers[0].id;
+  RVx.setGuild(guildId);
+  const sel = $('srv');
+  sel.innerHTML = servers.map((x) => `<option value="${x.id}"${x.id === guildId ? ' selected' : ''}>${esc(x.server || 'A server')}</option>`).join('');
+  sel.hidden = servers.length < 2;
+  sel.onchange = () => { guildId = sel.value; RVx.setGuild(guildId); refreshDesk(); refreshFarm(); log('server', { content: 'Now playing in **' + esc(sel.options[sel.selectedIndex].text) + '**.' }); };
+  refreshDesk(); setInterval(refreshDesk, 60000);
+  refreshFarm(); setInterval(refreshFarm, 120000);
+  log('welcome', { content: "**Welcome to the Trading Floor.** Pick a company to trade it, try a quick bet at the Rend-Sino, or type any command below.\n-# Everything here runs through RendConomy, as you, in your server." });
 }
 start();
 </script>
