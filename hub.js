@@ -11,7 +11,8 @@
   'use strict';
   if (window.RPHub || !document.body) return;
   var path = location.pathname;
-  if (/^\/(backstage|activity|console|redirect|varandia)\//.test(path)) return;   // Varandia keeps its own book look
+  if (/^\/(backstage|console|redirect|varandia)\//.test(path)) return;   // Varandia keeps its own book look
+  if (/^\/activity\//.test(path) && /[?&]frame_id=/.test(location.search)) return;   // the Play Hub inside Discord: no site menu there
 
   var NAV = [
     ['Home', '/'], ['Play', '/activity/'],
@@ -27,7 +28,8 @@
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var small = window.innerWidth < 700;
   // full-screen games (<body data-hub="corner">): folded to start with, in the bottom-right corner, out of the way
-  var corner = document.body.getAttribute('data-hub') === 'corner';
+  var corner = /^corner/.test(document.body.getAttribute('data-hub') || '');
+  var leftCorner = document.body.getAttribute('data-hub') === 'corner-left';   // the Play Hub: its command line is bottom-right
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   var B = 'var(--bright,var(--accent,#ffe600))';
@@ -191,7 +193,7 @@
       if (tb) y = Math.max(y, tb.getBoundingClientRect().bottom + 8);
     }
     if (corner) y = window.innerHeight - hub.offsetHeight - 16 - (parseInt(getComputedStyle(document.body).getPropertyValue('--hub-gap'), 10) || 0);
-    place(window.innerWidth - hub.offsetWidth - 16, y);
+    place(leftCorner ? 16 : window.innerWidth - hub.offsetWidth - 16, y);
   }
   function settle() { if (saved.x != null) place(saved.x, saved.y); else home(); }
 
