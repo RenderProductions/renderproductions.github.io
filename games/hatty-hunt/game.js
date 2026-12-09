@@ -133,14 +133,16 @@
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
-  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 317.5276, H: 215.78085,
-    pivot: [126.5, 75.3], muzzle: [313.5, 33.3], base: Math.atan2(33.3 - 75.3, 313.5 - 126.5) };
+  // The rosary (beads and crucifix) is its own layer: it hangs from the end of the barrel and swings, whatever the gun does.
+  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), rosary: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 327.45859, H: 226.51308,
+    pivot: [126.5, 86.03], muzzle: [313.5, 44.03], base: Math.atan2(44.03 - 86.03, 313.5 - 126.5), hang: [311.5, 47],
+    sw: 0, sv: 0, last: null, lastT: 0 };
   function hunterColours() {
     // skin: the face, the hand (#ff1a1a) and the neck (#d41515); hair: hair, beard and brows (#ff8100 in the art,
     // #ff0000 on the faces sheet). The bandolier's colours aren't in this list, so they never change.
     const m = { '#ff1a1a': SET.skin, '#d41515': shade(SET.skin, 0.83), '#ff8100': SET.hair, '#ff0000': SET.hair,
       '#2f00ff': SET.gun, '#1f00a8': shade(SET.gun, 0.66), '#28006a': shade(SET.gun, 0.42), '#030051': shade(SET.gun, 0.28), '#290000': SET.coat };
-    for (const part of ['body', 'arm', 'faces']) {
+    for (const part of ['body', 'arm', 'faces', 'rosary']) {
       const txt = HUNTER.src[part]; if (!txt) continue;
       const svg = txt.replace(/#[0-9a-f]{6}/gi, (h) => m[h.toLowerCase()] || h);
       const old = HUNTER[part].src; HUNTER[part].src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -148,7 +150,7 @@
     }
   }
   // the faces sheet draws a neck under every head: the body already has it (behind the coat), so drop them
-  Promise.all(['body', 'arm', 'faces'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text())
+  Promise.all(['body', 'arm', 'faces', 'rosary'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text())
     .then((t) => { HUNTER.src[p2] = p2 === 'faces' ? t.replace(/<path [^>]*fill="#d41515"[^>]*\/>/gi, '') : t; }))).then(hunterColours).catch(() => {});
   // Father David, priest of Eternis, the God of Time (the user's lines). Faces from sprites/hunter-faces.svg:
   // 0 grim (his usual), 1 worried, 2 yelling, 3 pained, 4 snarling.
@@ -435,8 +437,8 @@
   //   2 Blessed Shells (25): the next 3 shots go through bushes, and one pries off a latched Hattian
   //   3 Rebuke (20): every Hattian that's Calling goes quiet, every one coming at you is thrown back into the scene
   //   4 Smite (100): Eternis stops time; when it starts again, light comes down on every Hattian there is
-  const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water' }, { id: 'bless', key: '2', cost: 25, name: 'Blessed Shells' },
-    { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke' }, { id: 'smite', key: '4', cost: 100, name: 'Smite' }];
+  const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water', short: 'WATER' }, { id: 'bless', key: '2', cost: 30, name: 'Blessed Shells', short: 'BLESS' },
+    { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke', short: 'REBUKE' }, { id: 'smite', key: '4', cost: 100, name: 'Smite', short: 'SMITE' }];
   let flasks = [], beams = [], rings = [];
   function faith(n) { S.faith = Math.max(0, Math.min(100, (S.faith || 0) + n)); }
   function usePower(id) {
@@ -891,8 +893,8 @@
   function drawHunter() {
     const Hn = HUNTER, K = Hn.K, w = Hn.W * K, h = Hn.H * K;
     if (!Hn.body.naturalWidth || !Hn.arm.naturalWidth) return;
-    // as in the user's mockup: the left edge of the screen cuts him at x 29 of his drawing, the bottom at y 160
-    const BX = -29 * K, BY = H - 160.3 * K, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
+    // as in the user's mockup: the left edge of the screen cuts him at x 29 of his drawing, the bottom at y 171
+    const BX = -29 * K, BY = H - 171.03 * K, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
     // aim at the crosshair (or the last tap), from the shoulder
     const tx = mouse.x, ty = H - mouse.y;
     const want = Math.max(-1.05, Math.min(0.32, Math.atan2(ty - py, tx - px) - Hn.base));
@@ -912,12 +914,26 @@
       cx.closePath(); cx.fill(); cx.stroke();
     }
     cx.restore();
+    // the rosary: find where the barrel's end is now, and let the beads swing from it like a pendulum
+    if (Hn.rosary.naturalWidth) {
+      const hx = BX + Hn.hang[0] * K - px, hy = BY + Hn.hang[1] * K - py, c = Math.cos(r), sn = Math.sin(r);
+      const ax2 = px - kick * 10 * Math.cos(r) + hx * c - hy * sn, ay2 = py - kick * 10 * Math.sin(r) + hx * sn + hy * c;
+      const now = performance.now(), dt = Math.min(0.05, Hn.lastT ? (now - Hn.lastT) / 1000 : 0.016); Hn.lastT = now;
+      if (Hn.last && dt > 0) {
+        const vx = (ax2 - Hn.last[0]) / dt, vy = (ay2 - Hn.last[1]) / dt, pv = Hn.last[2] || 0, pvy = Hn.last[3] || 0;
+        const accx = (vx - pv) / dt, accy = (vy - pvy) / dt, L = 140;
+        Hn.sv += (-(900 + accy) / L * Math.sin(Hn.sw) - accx / L * Math.cos(Hn.sw)) * dt - Hn.sv * 3.2 * dt;
+        Hn.sv = Math.max(-18, Math.min(18, Hn.sv)); Hn.sw = Math.max(-1.2, Math.min(1.2, Hn.sw + Hn.sv * dt));
+        Hn.last = [ax2, ay2, vx, vy];
+      } else Hn.last = [ax2, ay2, 0, 0];
+      cx.save(); cx.translate(ax2, ay2); cx.rotate(Hn.sw); cx.drawImage(Hn.rosary, -Hn.hang[0] * K, -Hn.hang[1] * K, w, h); cx.restore();
+    }
     cx.drawImage(Hn.body, BX, BY, w, h);
     // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
     if (Hn.face && Hn.faces.naturalWidth) {
       const [ox, oy] = FACE_AT[Hn.face], fw = 95, fh = 86;
       const fs = Hn.faces.naturalWidth / 385.50028;        // the sheet's own units
-      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 40.69) * K, BY + 0 * K, fw * K, fh * K);
+      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 40.69) * K, BY + 10.73 * K, fw * K, fh * K);
     }
     cx.restore();
     // what he says: a bubble out to the right of his head
@@ -942,6 +958,99 @@
     if (S.blessed > 0) { cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,236,140,.7)'; cx.beginPath(); cx.arc(X, Y, 30 + Math.sin(performance.now() / 120) * 3, 0, Math.PI * 2); cx.stroke(); }
     cx.fillStyle = SET.cross; cx.fillRect(X - 2, Y - 2, 4, 4);
     cx.restore();
+  }
+  // ---------------------------------------------------------------- the HUD, in the scene (the user's mockup):
+  // Health in the giant cross top left, Faith as a decade of rosary beads beside it with the powers under it,
+  // the round, clock, score and quota top centre, the shells top right.
+  const CROSS = new Path2D('M76.26412,54.04754v21.25h35.25l12.5,-13.5l17,20l-14.75,16.75l-14.25,-10.5l-36.18078,-0.19499v67l15.16666,15.16667l-22.16666,22.16666l-22,-22l14.66667,-15.66666v-66h-28l-13.5,16.14491l-17.5,-21.75l16.25,-20.75l14,13.5h28.25v-22.11659l-12.48588,-13.5l20,-18.88523l20,18.25z');
+  const CRUCIFIX = new Path2D('M449.33334,132.47914l-4.66667,4l3.66667,3.33334l-0.33333,6.66666l-8,-1.33333l-5.66667,-3.66667l-4.33333,3.33334l4.33333,6.33334l4.33333,-1.33334l9,1l-4.66667,15.33334l-4.66667,4.66666l5.66667,3.33334l5.33333,-1.66667l-2.66667,-4l5,-16.66666l5.66667,0.66666l4,2.33334l4.66667,-2.66666l-2.66667,-4.33334l-3,2l-7.33333,-2v-6.66666l4.66667,-3.33334z');
+  const CRACKS = [[[58, 60], [64, 72], [57, 84], [66, 96]], [[52, 130], [61, 142], [55, 156]], [[100, 80], [90, 86], [82, 81]], [[30, 78], [22, 86]]];
+  let hudChips = [];
+  function txt(t, x, y, size, col, align) {
+    cx.font = size + 'px VT323, monospace'; cx.textAlign = align || 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = '#000'; cx.lineJoin = 'round'; cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y);
+  }
+  function drawShell(x, y, s, gold, a) {
+    cx.save(); cx.globalAlpha *= a; cx.translate(x, y); cx.scale(s, s); cx.lineWidth = 2 / s * 1.2; cx.strokeStyle = '#000';
+    cx.fillStyle = gold ? '#f2c94c' : '#aa1919'; cx.fillRect(-3.6, -13.5, 7.2, 13.5); cx.strokeRect(-3.6, -13.5, 7.2, 13.5);
+    cx.fillStyle = gold ? '#fff3b0' : '#748930'; cx.fillRect(-3.6, -3.6, 7.2, 7.1); cx.strokeRect(-3.6, -3.6, 7.2, 7.1);
+    cx.restore();
+  }
+  function drawHud() {
+    hudChips = [];
+    if (S.mode === 'title') return;
+    const now = performance.now(), low = S.hp <= 6 && S.mode === 'play';
+    // Health: the cross fills with red from the foot up
+    const cs = 1.05, jig = S.hurtT > 0 ? S.hurtT * 30 : 0, pulse = low ? 1 + 0.04 * Math.sin(now / 110) : 1;
+    cx.save(); cx.translate(20 + 72 * cs + rnd(-jig, jig), 6 + 106 * cs + rnd(-jig, jig)); cx.scale(cs * pulse, cs * pulse); cx.translate(-72, -106);
+    cx.fillStyle = 'rgba(10,4,6,.55)'; cx.fill(CROSS);
+    const f = Math.max(0, S.hp / S.maxHp), top = 21 + (192 - 21) * (1 - f);
+    cx.save(); cx.clip(CROSS);
+    cx.fillStyle = low ? `rgb(${200 + 55 * (0.5 + 0.5 * Math.sin(now / 110)) | 0},20,28)` : '#d0121b'; cx.fillRect(0, top, 150, 200);
+    cx.fillStyle = 'rgba(255,255,255,.22)'; cx.fillRect(0, top, 150, 3);
+    cx.restore();
+    cx.lineWidth = 7; cx.strokeStyle = '#000'; cx.lineJoin = 'miter'; cx.stroke(CROSS);
+    cx.lineWidth = 2.5; cx.strokeStyle = '#f5ff8c'; cx.stroke(CROSS);
+    if (low) { cx.lineWidth = 2.5; cx.strokeStyle = '#000'; for (const c of CRACKS) { cx.beginPath(); c.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke(); } }
+    cx.restore();
+    txt(String(Math.max(0, Math.ceil(S.hp))), 20 + 68.7 * cs, 6 + 82 * cs, 46, '#fff');
+    // Faith: ten beads (10 Faith each) draped from the cross's arm, ending in his crucifix; it shines when Smite is ready
+    const faithN = Math.max(0, Math.min(100, S.faith || 0)), bx0 = 178, by0 = 52, gap = 31;
+    cx.save(); cx.strokeStyle = '#000'; cx.lineWidth = 5; cx.beginPath();
+    for (let i = -0.6; i <= 10; i += 0.2) { const x = bx0 + i * gap, y = by0 + Math.sin(Math.max(0, i) / 10 * Math.PI) * 16; i === -0.6 ? cx.moveTo(x - 14, y - 6) : cx.lineTo(x, y); }
+    cx.stroke(); cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.6; cx.stroke(); cx.restore();
+    for (let i = 0; i < 10; i++) {
+      const x = bx0 + i * gap, y = by0 + Math.sin((i + 0.5) / 10 * Math.PI) * 16, fill = Math.max(0, Math.min(1, (faithN - i * 10) / 10));
+      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.fillStyle = '#231b38'; cx.fill();
+      if (fill > 0) {
+        cx.save(); cx.clip(); cx.fillStyle = fill >= 1 ? '#a08bff' : '#6a58b8'; cx.fillRect(x - 12, y + 11 - 22 * fill, 24, 22 * fill);
+        if (fill >= 1) { cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(x - 3.5, y - 4, 3.2, 0, Math.PI * 2); cx.fill(); }
+        cx.restore();
+      }
+      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.lineWidth = 2.5; cx.strokeStyle = '#000'; cx.stroke();
+    }
+    const full = faithN >= 100, ex = bx0 + 10 * gap + 6, ey = by0;
+    cx.save(); cx.translate(ex, ey); cx.rotate(Math.sin(now / 700) * 0.08); cx.scale(1.35, 1.35); cx.translate(-449.5, -133);
+    if (full) { cx.shadowColor = '#fff3b0'; cx.shadowBlur = 18 + 8 * Math.sin(now / 150); }
+    cx.fillStyle = full ? '#fff7b8' : '#9a9c58'; cx.fill(CRUCIFIX); cx.shadowBlur = 0; cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX);
+    cx.restore();
+    // the powers: key, name, and their cost in beads; lit when there's Faith enough. Click or tap them, or press 1-4
+    let px2 = 170;
+    for (const P2 of POWERS) {
+      const beads = P2.cost / 10, ready = faithN >= P2.cost && S.mode === 'play', label = P2.short;
+      cx.font = '24px VT323, monospace'; const wv = Math.max(cx.measureText(label).width + 38, beads * 7 + 36), hgt = 44, y = 92;
+      cx.fillStyle = ready ? 'rgba(40,28,8,.78)' : 'rgba(0,0,0,.5)'; cx.fillRect(px2, y, wv, hgt);
+      cx.lineWidth = 2; cx.strokeStyle = ready ? '#ffd34d' : 'rgba(255,255,255,.25)'; cx.strokeRect(px2, y, wv, hgt);
+      cx.fillStyle = ready ? '#ffd34d' : 'rgba(255,255,255,.35)'; cx.fillRect(px2, y, 22, hgt);
+      cx.font = '24px VT323, monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#000'; cx.fillText(P2.key, px2 + 11, y + hgt / 2 + 1);
+      cx.textAlign = 'left'; cx.fillStyle = ready ? '#fff3b0' : 'rgba(255,255,255,.5)'; cx.fillText(label, px2 + 30, y + 15);
+      for (let b = 0; b < beads; b++) { cx.beginPath(); cx.arc(px2 + 33 + b * 7, y + 33, 2.8, 0, Math.PI * 2); cx.fillStyle = ready ? '#a08bff' : 'rgba(160,139,255,.35)'; cx.fill(); }
+      hudChips.push({ id: P2.id, x: px2, y, w: wv, h: hgt });
+      px2 += wv + 6;
+    }
+    // top centre: round (or wave) and clock, then score and best, then the quota
+    const clock = S.endless ? `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}` : String(Math.max(0, Math.ceil(S.time)));
+    txt(`${S.endless ? 'WAVE' : 'ROUND'} ${S.round || '-'}   ${clock}`, W / 2, 30, 40, '#ffe600');
+    txt(`SCORE ${S.score.toLocaleString()}    BEST ${(S.endless ? S.bestE : S.best).toLocaleString()}`, W / 2, 62, 26, '#fff');
+    if (!S.endless) {
+      const n = Math.max(S.total, S.hits), sz = 20, g2 = 6, x0 = W / 2 - (n * (sz + g2) - g2) / 2;
+      for (let i = 0; i < n; i++) {
+        const x = x0 + i * (sz + g2); cx.fillStyle = i < S.hits ? '#fff' : 'rgba(0,0,0,.45)'; cx.fillRect(x, 82, sz, sz);
+        cx.lineWidth = 2.5; cx.strokeStyle = '#000'; cx.strokeRect(x, 82, sz, sz);
+        if (i === S.quota - 1) { cx.fillStyle = '#e8141c'; cx.fillRect(x + sz + 1, 76, 4, sz + 12); }
+      }
+    }
+    // top right: the shells (gold while blessed); in Endless a reload slides them back in one by one
+    const gold = S.blessed > 0, reloading = S.reloadT > 0;
+    const shown = reloading ? Math.floor(MAG * (1 - S.reloadT / 1.3)) : Math.max(0, S.shells), cap = 16;
+    const xr = W - 92;
+    for (let i = 0; i < Math.min(shown, cap); i++) {
+      const slide = reloading && i === shown - 1 ? 1 - ((MAG * (1 - S.reloadT / 1.3)) % 1) : 0;
+      drawShell(xr - i * 22, 58 - slide * 20, 2.5, gold, 1 - slide * 0.6);
+    }
+    if (shown > cap) txt('+' + (shown - cap), xr - cap * 22 - 6, 42, 30, '#fff', 'right');
+    if (reloading) txt('RELOADING', xr - 60, 92, 28, '#ffe600');
+    else if (S.mode === 'play' && S.shells <= 0 && !S.endless) txt('OUT OF SHELLS', xr - 80, 42, 28, '#ff6b6b');
   }
   function draw(a) {
     // ease the parallax toward the aim
@@ -985,27 +1094,14 @@
       const g = cx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H);
       g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${0.25 + 0.15 * Math.sin(performance.now() / 200)})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
     }
+    drawHud();
     if (S.fadeT > 0) { cx.fillStyle = `rgba(0,0,0,${Math.min(1, (0.9 - Math.abs(S.fadeT - 0.45)) / 0.45)})`; cx.fillRect(0, 0, W, H); }
     drawCross();
     if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 3})`; cx.fillRect(0, 0, W, H); }
   }
 
   // ---------------------------------------------------------------- HUD and screens
-  function hud() {
-    $('h-round').textContent = S.round || '–'; $('h-roundl').textContent = S.endless ? 'Wave' : 'Round';
-    $('h-timel').textContent = S.endless ? 'Survived' : 'Time';
-    $('h-hp').style.width = (S.hp / S.maxHp * 100) + '%'; $('h-hpn').textContent = S.hp;
-    $('h-hp').parentElement.classList.toggle('low', S.hp <= 6);
-    $('h-score').textContent = S.score.toLocaleString();
-    $('h-best').textContent = (S.endless ? S.bestE : S.best).toLocaleString();
-    $('h-time').textContent = S.endless ? `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}` : Math.max(0, Math.ceil(S.time));
-    $('h-shells').innerHTML = S.reloadT > 0 ? '<em>RELOADING</em>' : '<i></i>'.repeat(Math.max(0, S.shells));
-    let q = '';
-    if (!S.endless) for (let i = 0; i < Math.max(S.total, S.hits); i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
-    $('h-quota').innerHTML = S.endless ? '' : q;
-    $('h-faith').style.width = (S.faith || 0) + '%';
-    for (const b of document.querySelectorAll('[data-power]')) b.classList.toggle('ready', (S.faith || 0) >= POWERS.find((q) => q.id === b.dataset.power).cost);
-  }
+  function hud() {}   // the HUD is drawn in the scene each frame (drawHud)
   function banner(big, small) {
     const b = $('banner');
     if (!big) { b.hidden = true; return; }
@@ -1055,8 +1151,6 @@
     if (e.key === 'r' || e.key === 'R') reload();
     const pw = POWERS.find((q) => q.key === e.key); if (pw) usePower(pw.id);
   });
-  $('powers').innerHTML = POWERS.map((q) => `<button data-power="${q.id}" title="${q.name} (${q.key})"><kbd>${q.key}</kbd><b>${q.name}</b><small>${q.cost}</small></button>`).join('');
-  $('powers').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-power]'); if (b) { e.stopPropagation(); e.preventDefault(); usePower(b.dataset.power); } });
   // back to the title: the chapel, a few Hattians wandering about, nothing counted
   $('menu').onclick = () => {
     $('over').hidden = true; $('title').hidden = false; banner();
@@ -1113,6 +1207,8 @@
     e.preventDefault();
     if (e.button === 2) { reload(); return; }   // right-click reloads (Endless)
     const [x, y] = toWorld(e);
+    const chip = hudChips.find((c) => x >= c.x && x <= c.x + c.w && H - y >= c.y && H - y <= c.y + c.h);
+    if (chip) { usePower(chip.id); return; }
     if (e.pointerType === 'mouse') { mouse.on = true; mouse.x = x; mouse.y = y; } else { mouse.on = false; mouse.x = x; mouse.y = y; mouse.lx = x; mouse.ly = y; }
     shoot(x, y);
   });
