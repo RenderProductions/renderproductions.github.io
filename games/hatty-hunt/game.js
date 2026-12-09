@@ -34,13 +34,21 @@
     for (const [p2, f, st] of P2.p) { if (f) { cx.fillStyle = f; cx.fill(p2); } if (st) { cx.strokeStyle = st; cx.stroke(p2); } }
     cx.restore();
   }
-  const FAR = new Image(); FAR.src = 'bg/far.svg';
-  const MID = new Image(); MID.src = 'bg/mid.svg';
-  // ?bg=new: the proposed parallax (bg/proposal/), not the default until it's approved. Each layer is
+  // The Forest and the Town at Dusk: six parallax layers (bg/forest/, made by bg/forest/gen.py). Each layer is
   // 2000 wide (200 to spare each side); farther layers slide more, so the playfield stays put.
-  const NEWBG = /[?&]bg=new\b/.test(location.search) ? [['1-sky', 60], ['2-mountains', 48], ['3-city', 36], ['4-hills', 26], ['5-forest', 16], ['6-cliffs', 6]].map(([n, k]) => {
-    const i = new Image(); i.src = 'bg/proposal/' + n + '.svg'; return { i, k, tall: n === '1-sky' };
-  }) : null;
+  const PARA = [['1-sky', 60], ['2-mountains', 48], ['3-city', 36], ['4-hills', 26], ['5-forest', 16], ['6-cliffs', 6]].map(([n, k], d) => {
+    const i = new Image(); i.src = 'bg/forest/' + n + '.svg'; return { i, k, d, tall: n === '1-sky', dusk: null };
+  });
+  // dusk: the same layers washed purple, the farther ones more (cached once each)
+  function duskOf(L) {
+    if (L.dusk) return L.dusk;
+    const c = document.createElement('canvas'); c.width = 2000; c.height = 900; const g = c.getContext('2d');
+    g.drawImage(L.i, 0, 0, 2000, 900);
+    const t = L.d / 5;                                    // far: violet; near: a warmer, darker rose
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${150 + 40 * t | 0},${110 + 10 * t | 0},${190 - 50 * t | 0})`; g.fillRect(0, 0, 2000, 900);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(L.i, 0, 0, 2000, 900);
+    return (L.dusk = c);
+  }
 
   // ---------------------------------------------------------------- the level (x, y = bottom-left, y up)
   const GROUND = 90;
@@ -133,8 +141,9 @@
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
-  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 317.5276, H: 215.78085,
-    pivot: [126.5, 75.3], muzzle: [313.5, 33.3], base: Math.atan2(33.3 - 75.3, 313.5 - 126.5) };
+  // The rosary isn't in these layers: it's simulated bead by bead (stepRosary) from the end of the barrel.
+  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 327.45859, H: 226.51308,
+    pivot: [126.5, 86.03], muzzle: [313.5, 44.03], base: Math.atan2(44.03 - 86.03, 313.5 - 126.5), hang: [309.46, 45] };
   function hunterColours() {
     // skin: the face, the hand (#ff1a1a) and the neck (#d41515); hair: hair, beard and brows (#ff8100 in the art,
     // #ff0000 on the faces sheet). The bandolier's colours aren't in this list, so they never change.
@@ -435,8 +444,8 @@
   //   2 Blessed Shells (25): the next 3 shots go through bushes, and one pries off a latched Hattian
   //   3 Rebuke (20): every Hattian that's Calling goes quiet, every one coming at you is thrown back into the scene
   //   4 Smite (100): Eternis stops time; when it starts again, light comes down on every Hattian there is
-  const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water' }, { id: 'bless', key: '2', cost: 25, name: 'Blessed Shells' },
-    { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke' }, { id: 'smite', key: '4', cost: 100, name: 'Smite' }];
+  const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water', short: 'WATER' }, { id: 'bless', key: '2', cost: 30, name: 'Blessed Shells', short: 'BLESS' },
+    { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke', short: 'REBUKE' }, { id: 'smite', key: '4', cost: 100, name: 'Smite', short: 'SMITE' }];
   let flasks = [], beams = [], rings = [];
   function faith(n) { S.faith = Math.max(0, Math.min(100, (S.faith || 0) + n)); }
   function usePower(id) {
@@ -488,7 +497,7 @@
     if (S.timeStop > 0) {
       S.timeStop -= DT;
       if (S.timeStop <= 0) {                // time starts again, and the light comes down
-        S.timeStop = 0; sfx.bell(1);
+        S.timeStop = 0; sfx.bell(1); S.eternisOut = performance.now();
         for (const h of hats) {
           if (h.dead) continue;
           beams.push({ x: h.x, y: h.y, t: 0 });
@@ -518,16 +527,36 @@
       const k = r.t / 0.7; cx.save(); cx.strokeStyle = `rgba(255,236,160,${1 - k})`; cx.lineWidth = 18 * (1 - k) + 2;
       cx.beginPath(); cx.arc(150, H - 140, 80 + k * 1500, 0, Math.PI * 2); cx.stroke(); cx.restore();
     }
-    if (S.timeStop > 0) {                // Eternis holds the world still: sepia, and a clock running backward
-      cx.save(); cx.fillStyle = 'rgba(150,110,40,0.28)'; cx.fillRect(0, 0, W, H);
-      const t = performance.now() / 1000;
-      cx.translate(W / 2, H / 2); cx.strokeStyle = 'rgba(255,240,200,0.5)'; cx.lineWidth = 8;
-      cx.beginPath(); cx.arc(0, 0, 220, 0, Math.PI * 2); cx.stroke();
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cx.beginPath(); cx.moveTo(Math.cos(a) * 190, Math.sin(a) * 190); cx.lineTo(Math.cos(a) * 215, Math.sin(a) * 215); cx.stroke(); }
-      cx.lineWidth = 10; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(-t * 6) * 170, Math.sin(-t * 6) * 170); cx.stroke();
-      cx.lineWidth = 14; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(-t * 1.5) * 110, Math.sin(-t * 1.5) * 110); cx.stroke();
-      cx.restore();
-    }
+    // Smite: Eternis, the God of Time (the user's art), looks in. The world goes still and sepia while his hands
+    // run backward; when time starts again he fades as the light comes down.
+    const out = S.eternisOut ? (performance.now() - S.eternisOut) / 600 : 1;
+    if (S.timeStop > 0 || out < 1) { cx.fillStyle = `rgba(150,110,40,${0.3 * (S.timeStop > 0 ? 1 : 1 - out)})`; cx.fillRect(0, 0, W, H); }
+  }
+  function eternisLayer() {             // in the sky, behind the Hattians
+    const out = S.eternisOut ? (performance.now() - S.eternisOut) / 600 : 1;
+    if (S.timeStop > 0 || out < 1) drawEternis(S.timeStop > 0 ? 1.6 - S.timeStop : 1.6, S.timeStop > 0 ? 0 : out);
+  }
+  const ETERNIS = new Image(); ETERNIS.src = 'sprites/eternis-head.svg';
+  const E_HANDS = { min: new Path2D('M196.78454,57.3977l26.66261,18.51006l-4.33247,1.90747l-23.42201,-17.67172z'),
+    hour: new Path2D('M194.65119,63.38825l10.87181,27.25222l-2.98216,3.67634l-10.82618,-30.5992z'),
+    hub: new Path2D('M191.71938,52.18466l6.62411,1.3291l2.69269,3.68664l-0.72287,4.63951l-8.28837,5.5398l-4.85801,-3.13299l-0.74587,-6.6504z') };
+  function drawEternis(el, out) {
+    const into = Math.min(1, el / 0.3), ease = 1 - Math.pow(1 - into, 3), a = into * (1 - out);
+    cx.save();
+    const cxx = W / 2, cyy = H * 0.4 - (1 - ease) * 120 - out * 60, k = 3.4 + ease * 0.8 + out * 0.6;
+    // his light behind him
+    const g = cx.createRadialGradient(cxx, cyy, 60, cxx, cyy, 420 + Math.sin(el * 9) * 14);
+    g.addColorStop(0, `rgba(255,243,176,${0.75 * a})`); g.addColorStop(1, 'rgba(255,236,140,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    cx.globalAlpha = a;
+    cx.translate(cxx, cyy); cx.scale(k, k); cx.rotate(Math.sin(el * 2.2) * 0.05);
+    cx.translate(-194.1, -59.1);
+    if (ETERNIS.naturalWidth) cx.drawImage(ETERNIS, 138, 1.4, 112.2, 111.4);
+    // the hands run backward, the long one fast, the short one slower
+    const hand = (path, ang) => { cx.save(); cx.translate(194.1, 59.1); cx.rotate(ang); cx.translate(-194.1, -59.1); cx.fillStyle = '#05002f'; cx.strokeStyle = '#020011'; cx.lineWidth = 2; cx.fill(path); cx.stroke(path); cx.restore(); };
+    hand(E_HANDS.hour, -el * 2.4); hand(E_HANDS.min, -el * 11);
+    cx.fillStyle = '#05002f'; cx.strokeStyle = '#020011'; cx.lineWidth = 2; cx.fill(E_HANDS.hub); cx.stroke(E_HANDS.hub);
+    cx.restore();
   }
   function kill(h, x, y, tag) {
     const air = h.fall > 1;
@@ -552,7 +581,7 @@
   function blood(x, y, away) {
     for (let i = 0, n = Math.round(70 * SET.amount); i < n; i++) {
       const a = rnd(0, Math.PI * 2), sp = rnd(3, 15);
-      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(1.5, 4.5), c: bloodColor(i), life: 3, leaf: false });
+      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(2.5, 6), c: bloodColor(i), life: 3, leaf: false, trail: [] });
     }
     // a puff where it lands
     if (SET.amount > 0) parts.push({ x, y, vx: 0, vy: 0, r: 26, c: bloodColor(1), life: 0.12, puff: true });
@@ -589,6 +618,7 @@
         for (const r of SOLIDS) if (qx >= r.x && qx <= r.x + r.w && qy >= r.y && qy <= r.y + r.h) { splat(p, qx, qy, r); landed = true; break; }
         if (landed) break;
       }
+      if (p.trail) { p.trail.unshift([p.x, p.y]); if (p.trail.length > 3) p.trail.pop(); }
       p.x = nx; p.y = ny;
       if (landed || p.life <= 0 || p.y < -40 || p.x < -40 || p.x > W + 40) parts.splice(i, 1);
     }
@@ -597,7 +627,7 @@
   // ---------------------------------------------------------------- rounds
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
-    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; flasks = []; beams = []; rings = [];
+    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = [];
     S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
@@ -709,12 +739,6 @@
   }
   addEventListener('resize', resize);
 
-  function layer(img, k, sc, baseY, gap, haze) {
-    if (!img.complete || !img.naturalWidth) return;
-    const w = img.naturalWidth * sc, h = img.naturalHeight * sc, off = -((mouse.px - W / 2) / (W / 2)) * k, offY = ((mouse.py - H / 2) / (H / 2)) * k * 0.3;
-    for (let x = -w + (off % (w + gap)) - (w + gap); x < W + w; x += w + gap) cx.drawImage(img, x, baseY - h + offY, w, h);
-    if (haze) { cx.fillStyle = haze; cx.fillRect(0, 0, W, H); }
-  }
   // ---------------------------------------------------------------- the descent: four stages, ever closer to hell
   // Hunt: a new stage every 3 rounds. Endless: every 4 waves. Stages 2-4 are drawn in code (stand-ins in the
   // placeholders' style) until the user draws their own.
@@ -771,8 +795,12 @@
     cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
     const i = S.stage || 0;
     if (i <= 1) {
-      layer(FAR, 18, 1.45, H - GROUND + 30, 60, i === 0 ? 'rgba(200,228,245,.35)' : 'rgba(40,20,60,.45)');
-      layer(MID, 45, 1.2, H - GROUND + 26, -40, i === 0 ? null : 'rgba(30,15,45,.35)');
+      for (const L of PARA) {
+        if (!L.i.complete || !L.i.naturalWidth) continue;
+        if (i === 1 && L.tall) continue;                  // dusk keeps the stage's own sky
+        if (i === 1) cx.drawImage(duskOf(L), -200 - ax * L.k, ay * L.k * 0.3);
+        else cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
+      }
     } else {
       const c = BACK[i] || (BACK[i] = backdrop(i));
       cx.drawImage(c, -200 - ax * 30, ay * 8);
@@ -888,11 +916,48 @@
     const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
     cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(DIE, -rx, -rc[1]); cx.restore();
   }
+  // the art's bead centres, top to bottom, then the top of the crucifix (in the hunter drawing's units)
+  const ROSARY_ART = [[448, 77], [451.5, 85.98], [451, 94.48], [450.75, 102.73], [450.75, 111.73], [450.25, 119.48], [449.75, 128.48], [449.33, 132.48]];
+  const ROSARY_LEN = ROSARY_ART.slice(1).map((q, i) => Math.hypot(q[0] - ROSARY_ART[i][0], q[1] - ROSARY_ART[i][1]));
+  let rosary = null, rosaryT = 0;
+  function stepRosary(ax, ay, K) {
+    const now = performance.now(), dt = Math.min(0.04, rosaryT ? (now - rosaryT) / 1000 : 0.016); rosaryT = now;
+    if (!rosary) rosary = ROSARY_ART.map((q) => ({ x: ax + (q[0] - 448) * K, y: ay + (q[1] - 77) * K, ox: ax + (q[0] - 448) * K, oy: ay + (q[1] - 77) * K }));
+    const steps = 3, h = dt / steps, g = 2600 * h * h;
+    for (let st = 0; st < steps; st++) {
+      rosary[0].x = rosary[0].ox = ax; rosary[0].y = rosary[0].oy = ay;
+      for (let i = 1; i < rosary.length; i++) {
+        const q = rosary[i], vx = (q.x - q.ox) * 0.985, vy = (q.y - q.oy) * 0.985;
+        q.ox = q.x; q.oy = q.y; q.x += vx; q.y += vy + g * (i === rosary.length - 1 ? 1.4 : 1);
+      }
+      for (let it = 0; it < 6; it++) for (let i = 1; i < rosary.length; i++) {
+        const p0 = rosary[i - 1], p1 = rosary[i], dx = p1.x - p0.x, dy = p1.y - p0.y, d = Math.hypot(dx, dy) || 0.001;
+        const diff = (d - ROSARY_LEN[i - 1] * K) / d;
+        if (i === 1) { p1.x -= dx * diff; p1.y -= dy * diff; }
+        else { p0.x += dx * diff * 0.5; p0.y += dy * diff * 0.5; p1.x -= dx * diff * 0.5; p1.y -= dy * diff * 0.5; }
+      }
+    }
+  }
+  function drawRosary(K) {
+    if (!rosary) return;
+    cx.save(); cx.lineCap = 'round'; cx.lineJoin = 'round';
+    cx.beginPath(); rosary.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y));
+    cx.strokeStyle = '#000'; cx.lineWidth = 2.4 * K; cx.stroke(); cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.1 * K; cx.stroke();
+    // the crucifix hangs along the last link
+    const L = rosary[rosary.length - 1], P = rosary[rosary.length - 2];
+    cx.save(); cx.translate(L.x, L.y); cx.rotate(Math.atan2(L.y - P.y, L.x - P.x) - Math.PI / 2); cx.scale(K, K); cx.translate(-449.33, -132.48);
+    cx.fillStyle = '#f5ff8c'; cx.fill(CRUCIFIX); cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX); cx.restore();
+    for (let i = 1; i < rosary.length - 1; i++) {
+      const q = rosary[i]; cx.beginPath(); cx.arc(q.x, q.y, 4.25 * K, 0, Math.PI * 2);
+      cx.fillStyle = '#a08bff'; cx.fill(); cx.lineWidth = 2 * K * 0.9; cx.strokeStyle = '#000'; cx.stroke();
+    }
+    cx.restore();
+  }
   function drawHunter() {
     const Hn = HUNTER, K = Hn.K, w = Hn.W * K, h = Hn.H * K;
     if (!Hn.body.naturalWidth || !Hn.arm.naturalWidth) return;
-    // as in the user's mockup: the left edge of the screen cuts him at x 29 of his drawing, the bottom at y 160
-    const BX = -29 * K, BY = H - 160.3 * K, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
+    // as in the user's mockup: the left edge of the screen cuts him at x 29 of his drawing, the bottom at y 171
+    const BX = -29 * K, BY = H - 171.03 * K, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
     // aim at the crosshair (or the last tap), from the shoulder
     const tx = mouse.x, ty = H - mouse.y;
     const want = Math.max(-1.05, Math.min(0.32, Math.atan2(ty - py, tx - px) - Hn.base));
@@ -912,12 +977,19 @@
       cx.closePath(); cx.fill(); cx.stroke();
     }
     cx.restore();
+    // the rosary: a chain hung from the end of the barrel. Every bead is its own point with gravity, held to
+    // its neighbours at the spacing in the user's art, so it whips when he fires and sways as he aims.
+    {
+      const hx = BX + Hn.hang[0] * K - px, hy = BY + Hn.hang[1] * K - py, c = Math.cos(r), sn = Math.sin(r);
+      const ax2 = px - kick * 10 * Math.cos(r) + hx * c - hy * sn, ay2 = py - kick * 10 * Math.sin(r) + hx * sn + hy * c;
+      stepRosary(ax2, ay2, K); drawRosary(K);
+    }
     cx.drawImage(Hn.body, BX, BY, w, h);
     // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
     if (Hn.face && Hn.faces.naturalWidth) {
       const [ox, oy] = FACE_AT[Hn.face], fw = 95, fh = 86;
       const fs = Hn.faces.naturalWidth / 385.50028;        // the sheet's own units
-      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 40.69) * K, BY + 0 * K, fw * K, fh * K);
+      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 40.69) * K, BY + 10.73 * K, fw * K, fh * K);
     }
     cx.restore();
     // what he says: a bubble out to the right of his head
@@ -943,20 +1015,108 @@
     cx.fillStyle = SET.cross; cx.fillRect(X - 2, Y - 2, 4, 4);
     cx.restore();
   }
+  // ---------------------------------------------------------------- the HUD, in the scene (the user's mockup):
+  // Health in the giant cross top left, Faith as a decade of rosary beads beside it with the powers under it,
+  // the round, clock, score and quota top centre, the shells top right.
+  const CROSS = new Path2D('M76.26412,54.04754v21.25h35.25l12.5,-13.5l17,20l-14.75,16.75l-14.25,-10.5l-36.18078,-0.19499v67l15.16666,15.16667l-22.16666,22.16666l-22,-22l14.66667,-15.66666v-66h-28l-13.5,16.14491l-17.5,-21.75l16.25,-20.75l14,13.5h28.25v-22.11659l-12.48588,-13.5l20,-18.88523l20,18.25z');
+  const CRUCIFIX = new Path2D('M449.33334,132.47914l-4.66667,4l3.66667,3.33334l-0.33333,6.66666l-8,-1.33333l-5.66667,-3.66667l-4.33333,3.33334l4.33333,6.33334l4.33333,-1.33334l9,1l-4.66667,15.33334l-4.66667,4.66666l5.66667,3.33334l5.33333,-1.66667l-2.66667,-4l5,-16.66666l5.66667,0.66666l4,2.33334l4.66667,-2.66666l-2.66667,-4.33334l-3,2l-7.33333,-2v-6.66666l4.66667,-3.33334z');
+  const CRACKS = [[[58, 60], [64, 72], [57, 84], [66, 96]], [[52, 130], [61, 142], [55, 156]], [[100, 80], [90, 86], [82, 81]], [[30, 78], [22, 86]]];
+  let hudChips = [];
+  function txt(t, x, y, size, col, align) {
+    cx.font = size + 'px VT323, monospace'; cx.textAlign = align || 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = '#000'; cx.lineJoin = 'round'; cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y);
+  }
+  function drawShell(x, y, s, gold, a) {
+    cx.save(); cx.globalAlpha *= a; cx.translate(x, y); cx.scale(s, s); cx.lineWidth = 2 / s * 1.2; cx.strokeStyle = '#000';
+    cx.fillStyle = gold ? '#f2c94c' : '#aa1919'; cx.fillRect(-3.6, -13.5, 7.2, 13.5); cx.strokeRect(-3.6, -13.5, 7.2, 13.5);
+    cx.fillStyle = gold ? '#fff3b0' : '#748930'; cx.fillRect(-3.6, -3.6, 7.2, 7.1); cx.strokeRect(-3.6, -3.6, 7.2, 7.1);
+    cx.restore();
+  }
+  function drawHud() {
+    hudChips = [];
+    if (S.mode === 'title') return;
+    const now = performance.now(), low = S.hp <= 6 && S.mode === 'play';
+    // Health: the cross fills with red from the foot up
+    const cs = 1.05, jig = S.hurtT > 0 ? S.hurtT * 30 : 0, pulse = low ? 1 + 0.04 * Math.sin(now / 110) : 1;
+    cx.save(); cx.translate(20 + 72 * cs + rnd(-jig, jig), 6 + 106 * cs + rnd(-jig, jig)); cx.scale(cs * pulse, cs * pulse); cx.translate(-72, -106);
+    cx.fillStyle = 'rgba(10,4,6,.55)'; cx.fill(CROSS);
+    const f = Math.max(0, S.hp / S.maxHp), top = 21 + (192 - 21) * (1 - f);
+    cx.save(); cx.clip(CROSS);
+    cx.fillStyle = low ? `rgb(${200 + 55 * (0.5 + 0.5 * Math.sin(now / 110)) | 0},20,28)` : '#d0121b'; cx.fillRect(0, top, 150, 200);
+    cx.fillStyle = 'rgba(255,255,255,.22)'; cx.fillRect(0, top, 150, 3);
+    cx.restore();
+    cx.lineWidth = 7; cx.strokeStyle = '#000'; cx.lineJoin = 'miter'; cx.stroke(CROSS);
+    cx.lineWidth = 2.5; cx.strokeStyle = '#f5ff8c'; cx.stroke(CROSS);
+    if (low) { cx.lineWidth = 2.5; cx.strokeStyle = '#000'; for (const c of CRACKS) { cx.beginPath(); c.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke(); } }
+    cx.restore();
+    txt(String(Math.max(0, Math.ceil(S.hp))), 20 + 68.7 * cs, 6 + 82 * cs, 46, '#fff');
+    // Faith: ten beads (10 Faith each) draped from the cross's arm, ending in his crucifix; it shines when Smite is ready
+    const faithN = Math.max(0, Math.min(100, S.faith || 0)), bx0 = 178, by0 = 52, gap = 31;
+    cx.save(); cx.strokeStyle = '#000'; cx.lineWidth = 5; cx.beginPath();
+    for (let i = -0.6; i <= 10; i += 0.2) { const x = bx0 + i * gap, y = by0 + Math.sin(Math.max(0, i) / 10 * Math.PI) * 16; i === -0.6 ? cx.moveTo(x - 14, y - 6) : cx.lineTo(x, y); }
+    cx.stroke(); cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.6; cx.stroke(); cx.restore();
+    for (let i = 0; i < 10; i++) {
+      const x = bx0 + i * gap, y = by0 + Math.sin((i + 0.5) / 10 * Math.PI) * 16, fill = Math.max(0, Math.min(1, (faithN - i * 10) / 10));
+      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.fillStyle = '#231b38'; cx.fill();
+      if (fill > 0) {
+        cx.save(); cx.clip(); cx.fillStyle = fill >= 1 ? '#a08bff' : '#6a58b8'; cx.fillRect(x - 12, y + 11 - 22 * fill, 24, 22 * fill);
+        if (fill >= 1) { cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(x - 3.5, y - 4, 3.2, 0, Math.PI * 2); cx.fill(); }
+        cx.restore();
+      }
+      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.lineWidth = 2.5; cx.strokeStyle = '#000'; cx.stroke();
+    }
+    const full = faithN >= 100, ex = bx0 + 10 * gap + 6, ey = by0;
+    cx.save(); cx.translate(ex, ey); cx.rotate(Math.sin(now / 700) * 0.08); cx.scale(1.35, 1.35); cx.translate(-449.5, -133);
+    if (full) { cx.shadowColor = '#fff3b0'; cx.shadowBlur = 18 + 8 * Math.sin(now / 150); }
+    cx.fillStyle = full ? '#fff7b8' : '#9a9c58'; cx.fill(CRUCIFIX); cx.shadowBlur = 0; cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX);
+    cx.restore();
+    // the powers: key, name, and their cost in beads; lit when there's Faith enough. Click or tap them, or press 1-4
+    let px2 = 170;
+    for (const P2 of POWERS) {
+      const beads = P2.cost / 10, ready = faithN >= P2.cost && S.mode === 'play', label = P2.short;
+      cx.font = '24px VT323, monospace'; const wv = Math.max(cx.measureText(label).width + 38, beads * 7 + 36), hgt = 44, y = 92;
+      cx.fillStyle = ready ? 'rgba(40,28,8,.78)' : 'rgba(0,0,0,.5)'; cx.fillRect(px2, y, wv, hgt);
+      cx.lineWidth = 2; cx.strokeStyle = ready ? '#ffd34d' : 'rgba(255,255,255,.25)'; cx.strokeRect(px2, y, wv, hgt);
+      cx.fillStyle = ready ? '#ffd34d' : 'rgba(255,255,255,.35)'; cx.fillRect(px2, y, 22, hgt);
+      cx.font = '24px VT323, monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#000'; cx.fillText(P2.key, px2 + 11, y + hgt / 2 + 1);
+      cx.textAlign = 'left'; cx.fillStyle = ready ? '#fff3b0' : 'rgba(255,255,255,.5)'; cx.fillText(label, px2 + 30, y + 15);
+      for (let b = 0; b < beads; b++) { cx.beginPath(); cx.arc(px2 + 33 + b * 7, y + 33, 2.8, 0, Math.PI * 2); cx.fillStyle = ready ? '#a08bff' : 'rgba(160,139,255,.35)'; cx.fill(); }
+      hudChips.push({ id: P2.id, x: px2, y, w: wv, h: hgt });
+      px2 += wv + 6;
+    }
+    // top centre: round (or wave) and clock, then score and best, then the quota
+    const clock = S.endless ? `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}` : String(Math.max(0, Math.ceil(S.time)));
+    txt(`${S.endless ? 'WAVE' : 'ROUND'} ${S.round || '-'}   ${clock}`, W / 2, 30, 40, '#ffe600');
+    txt(`SCORE ${S.score.toLocaleString()}    BEST ${(S.endless ? S.bestE : S.best).toLocaleString()}`, W / 2, 62, 26, '#fff');
+    if (!S.endless) {
+      const n = Math.max(S.total, S.hits), sz = 20, g2 = 6, x0 = W / 2 - (n * (sz + g2) - g2) / 2;
+      for (let i = 0; i < n; i++) {
+        const x = x0 + i * (sz + g2); cx.fillStyle = i < S.hits ? '#fff' : 'rgba(0,0,0,.45)'; cx.fillRect(x, 82, sz, sz);
+        cx.lineWidth = 2.5; cx.strokeStyle = '#000'; cx.strokeRect(x, 82, sz, sz);
+        if (i === S.quota - 1) { cx.fillStyle = '#e8141c'; cx.fillRect(x + sz + 1, 76, 4, sz + 12); }
+      }
+    }
+    // top right: the shells (gold while blessed); in Endless a reload slides them back in one by one
+    const gold = S.blessed > 0, reloading = S.reloadT > 0;
+    const shown = reloading ? Math.floor(MAG * (1 - S.reloadT / 1.3)) : Math.max(0, S.shells), cap = 16;
+    const xr = W - 92;
+    for (let i = 0; i < Math.min(shown, cap); i++) {
+      const slide = reloading && i === shown - 1 ? 1 - ((MAG * (1 - S.reloadT / 1.3)) % 1) : 0;
+      drawShell(xr - i * 22, 58 - slide * 20, 2.5, gold, 1 - slide * 0.6);
+    }
+    if (shown > cap) txt('+' + (shown - cap), xr - cap * 22 - 6, 42, 30, '#fff', 'right');
+    if (reloading) txt('RELOADING', xr - 60, 92, 28, '#ffe600');
+    else if (S.mode === 'play' && S.shells <= 0 && !S.endless) txt('OUT OF SHELLS', xr - 80, 42, 28, '#ff6b6b');
+  }
   function draw(a) {
     // ease the parallax toward the aim
     mouse.px += (mouse.x - mouse.px) * 0.08; mouse.py += (mouse.y - mouse.py) * 0.08;
     cx.setTransform(scale, 0, 0, scale, 0, 0);
     if (shake > 0.3) cx.translate(rnd(-shake, shake), rnd(-shake, shake));
-    if (NEWBG) {
-      const ax = (mouse.px - W / 2) / (W / 2), ay = (mouse.py - H / 2) / (H / 2);
-      cx.fillStyle = '#7fbde6'; cx.fillRect(-20, -20, W + 40, H + 40);
-      for (const L of NEWBG) if (L.i.complete && L.i.naturalWidth) cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
-    } else {
-      drawStageBack();
-    }
+    drawStageBack();
     for (const r of SOLIDS) drawLedge(r);
     cx.drawImage(stain, 0, 0);
+    eternisLayer();
     for (const h of hats) if (h.dead && h.mode === 'plane') drawHat(h, a);
     for (const h of hats) if (!h.dead && h.mode === 'plane') drawHat(h, a);
     for (const b of BUSHES) drawBush(b);
@@ -964,7 +1124,21 @@
     drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
+    // blood, cartoon style: each drop pulls a tapering tail along the way it came, with an ink outline and a shine
     for (const p of parts) {
+      if (!p.trail) continue;
+      const pts = [[p.x, p.y], ...p.trail];
+      for (const pass of [0, 1]) {
+        cx.strokeStyle = pass ? p.c : 'rgba(0,0,0,.6)'; cx.lineCap = 'round';
+        for (let k = 0; k < pts.length - 1; k++) {
+          cx.lineWidth = Math.max(0.5, p.r * 2 * (1 - k / pts.length)) + (pass ? 0 : 3);
+          cx.beginPath(); cx.moveTo(pts[k][0], H - pts[k][1]); cx.lineTo(pts[k + 1][0], H - pts[k + 1][1]); cx.stroke();
+        }
+      }
+      cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(p.x - p.r * 0.3, H - p.y - p.r * 0.35, p.r * 0.32, 0, Math.PI * 2); cx.fill();
+    }
+    for (const p of parts) {
+      if (p.trail) continue;
       cx.fillStyle = p.c; cx.globalAlpha = p.puff ? Math.max(0, p.life / 0.12) * 0.6 : 1;
       cx.beginPath(); cx.arc(p.x, H - p.y, p.r, 0, Math.PI * 2); cx.fill();
     }
@@ -985,27 +1159,14 @@
       const g = cx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H);
       g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${0.25 + 0.15 * Math.sin(performance.now() / 200)})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
     }
+    drawHud();
     if (S.fadeT > 0) { cx.fillStyle = `rgba(0,0,0,${Math.min(1, (0.9 - Math.abs(S.fadeT - 0.45)) / 0.45)})`; cx.fillRect(0, 0, W, H); }
     drawCross();
     if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 3})`; cx.fillRect(0, 0, W, H); }
   }
 
   // ---------------------------------------------------------------- HUD and screens
-  function hud() {
-    $('h-round').textContent = S.round || '–'; $('h-roundl').textContent = S.endless ? 'Wave' : 'Round';
-    $('h-timel').textContent = S.endless ? 'Survived' : 'Time';
-    $('h-hp').style.width = (S.hp / S.maxHp * 100) + '%'; $('h-hpn').textContent = S.hp;
-    $('h-hp').parentElement.classList.toggle('low', S.hp <= 6);
-    $('h-score').textContent = S.score.toLocaleString();
-    $('h-best').textContent = (S.endless ? S.bestE : S.best).toLocaleString();
-    $('h-time').textContent = S.endless ? `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}` : Math.max(0, Math.ceil(S.time));
-    $('h-shells').innerHTML = S.reloadT > 0 ? '<em>RELOADING</em>' : '<i></i>'.repeat(Math.max(0, S.shells));
-    let q = '';
-    if (!S.endless) for (let i = 0; i < Math.max(S.total, S.hits); i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
-    $('h-quota').innerHTML = S.endless ? '' : q;
-    $('h-faith').style.width = (S.faith || 0) + '%';
-    for (const b of document.querySelectorAll('[data-power]')) b.classList.toggle('ready', (S.faith || 0) >= POWERS.find((q) => q.id === b.dataset.power).cost);
-  }
+  function hud() {}   // the HUD is drawn in the scene each frame (drawHud)
   function banner(big, small) {
     const b = $('banner');
     if (!big) { b.hidden = true; return; }
@@ -1055,8 +1216,6 @@
     if (e.key === 'r' || e.key === 'R') reload();
     const pw = POWERS.find((q) => q.key === e.key); if (pw) usePower(pw.id);
   });
-  $('powers').innerHTML = POWERS.map((q) => `<button data-power="${q.id}" title="${q.name} (${q.key})"><kbd>${q.key}</kbd><b>${q.name}</b><small>${q.cost}</small></button>`).join('');
-  $('powers').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-power]'); if (b) { e.stopPropagation(); e.preventDefault(); usePower(b.dataset.power); } });
   // back to the title: the chapel, a few Hattians wandering about, nothing counted
   $('menu').onclick = () => {
     $('over').hidden = true; $('title').hidden = false; banner();
@@ -1113,6 +1272,8 @@
     e.preventDefault();
     if (e.button === 2) { reload(); return; }   // right-click reloads (Endless)
     const [x, y] = toWorld(e);
+    const chip = hudChips.find((c) => x >= c.x && x <= c.x + c.w && H - y >= c.y && H - y <= c.y + c.h);
+    if (chip) { usePower(chip.id); return; }
     if (e.pointerType === 'mouse') { mouse.on = true; mouse.x = x; mouse.y = y; } else { mouse.on = false; mouse.x = x; mouse.y = y; mouse.lx = x; mouse.ly = y; }
     shoot(x, y);
   });
