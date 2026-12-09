@@ -360,6 +360,7 @@
     blood(x, y, h.x >= x ? 1 : -1);
     if (h.hp > 0) { sfx.play('pop', 0.9, 0.7); pops.push({ x, y: y + 40, text: 'HIT', t: 0, c: '#ffe600' }); if (SET.shake) shake = 8; return; }
     const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
+    if (h.mode === 'latched') { S.shells += 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
     h.dead = true; h.deadT = 0; h.dieStep = 0; h.wall = 0;
     const pts = Math.round(what[1] * (1 + 0.25 * S.streak));
     S.score += pts; S.hits++; S.streak++;
@@ -435,7 +436,7 @@
   }
   function nextRound() {
     S.round++; P = params();
-    S.total = 8; S.quota = Math.min(7, 3 + Math.ceil(S.round / 2)); S.shells = S.total + 4;
+    S.total = 8; S.quota = Math.min(7, 3 + Math.ceil(S.round / 2)); S.shells = S.total + 6;
     S.hits = 0; S.spawned = 0; S.time = 35; S.spawnT = 1.2; S.endT = 0; S.chargeT = 4; S.callT = 5; S.calls = 0;
     S.hp = Math.min(S.maxHp, S.hp + 5);   // a breather between rounds
     hats = hats.filter((h) => h.dead);
