@@ -137,7 +137,7 @@
     const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f))));
     return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
-  const bloodColor = (i) => SET.blood === 'rainbow' ? `hsl(${Math.floor(Math.random() * 360)},85%,${45 + (i % 3) * 7}%)` : shade(SET.blood, [0.82, 1, 0.64, 1.15][i % 4]);
+  const bloodColor = (i) => SET.blood === 'rainbow' ? `hsl(${Math.floor(Math.random() * 12) * 30},85%,${45 + (i % 3) * 7}%)` : shade(SET.blood, [0.82, 1, 0.64, 1.15][i % 4]);
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
@@ -156,9 +156,9 @@
       if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
     }
   }
-  // the faces sheet draws a neck under every head: the body already has it (behind the coat), so drop them
+  // the faces sheet holds only his features (brows, eyes, nose, mouth) for each expression
   Promise.all(['body', 'arm', 'faces'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text())
-    .then((t) => { HUNTER.src[p2] = p2 === 'faces' ? t.replace(/<path [^>]*fill="#d41515"[^>]*\/>/gi, '') : t; }))).then(hunterColours).catch(() => {});
+    .then((t) => { HUNTER.src[p2] = t; }))).then(hunterColours).catch(() => {});
   // Father David, priest of Eternis, the God of Time (the user's lines). Faces from sprites/hunter-faces.svg:
   // 0 grim (his usual), 1 worried, 2 yelling, 3 pained, 4 snarling.
   const LINES = {
@@ -398,9 +398,26 @@
     const order = { latched: 0, leap: 1, charge: 2 };
     const front = hats.filter((h) => !h.dead && h.mode !== 'plane').sort((a, b) => order[a.mode] - order[b.mode]).find((h) => hitsAttacker(h, x, y));
     if (front) { hitAttacker(front, x, y, blessedShot); hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9; return; }
-    const bush = blessedShot ? null : inBush(x, y);   // blessed shells go straight through the leaves
+    // Blessed Shells are 12 gauge (the green shells): buckshot that spreads over a circle and through the leaves,
+    // where his usual slug hits one Hattian exactly where you aim
+    if (blessedShot) {
+      const R = BUCK;
+      for (let i = 0; i < 9; i++) { const a = rnd(0, Math.PI * 2), d = Math.sqrt(Math.random()) * R; parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: 0, vy: 0, r: 7, c: '#fff3b0', life: 0.09, puff: true }); }
+      rings2.push({ x, y, t: 0 });
+      const got = hats.filter((h) => !h.dead && h.mode === 'plane' && Math.hypot(h.x - x, h.y - y) < R + 26);
+      if (got.length) {
+        scale2 = got.length > 1 ? 0.6 : 1;
+        if (got.length === 1) kill(got[0], got[0].x, got[0].y);
+        else { for (const h of got) kill(h, h.x, h.y, 'BUCKSHOT +'); sfx.play('oops'); sfx.play('wah'); grimace(2, 0.5); speak('kill', 0.5); if (SET.shake) shake = 14; }
+        scale2 = 1;
+        for (const h of hats) if (!h.dead && Math.hypot(h.x - x, h.y - y) < P.R * 1.3) scare(h, x, y, !mouse.on);
+        hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9;
+        return;
+      }
+    }
+    const bush = blessedShot ? null : inBush(x, y);
     let hit = null, best = 1e9;
-    if (!bush) for (const h of hats) {
+    if (!bush && !blessedShot) for (const h of hats) {
       if (h.mode !== 'plane') continue;
       if (h.dead) continue;
       if (x > h.x - 27 && x < h.x + 27 && y > h.y - 44 && y < h.y + 47) { const d = Math.hypot(x - h.x, y - h.y); if (d < best) { best = d; hit = h; } }
@@ -446,7 +463,8 @@
   //   4 Smite (100): Eternis stops time; when it starts again, light comes down on every Hattian there is
   const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water', short: 'WATER' }, { id: 'bless', key: '2', cost: 30, name: 'Blessed Shells', short: 'BLESS' },
     { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke', short: 'REBUKE' }, { id: 'smite', key: '4', cost: 100, name: 'Smite', short: 'SMITE' }];
-  let flasks = [], beams = [], rings = [];
+  let flasks = [], beams = [], rings = [], rings2 = [];
+  const BUCK = 120;   // the buckshot's spread
   function faith(n) { S.faith = Math.max(0, Math.min(100, (S.faith || 0) + n)); }
   function usePower(id) {
     const P2 = POWERS.find((q) => q.id === id);
@@ -494,6 +512,7 @@
     flasks = flasks.filter((f) => !f.done);
     for (const b of beams) b.t += DT; beams = beams.filter((b) => b.t < 0.6);
     for (const r of rings) r.t += DT; rings = rings.filter((r) => r.t < 0.7);
+    for (const r of rings2) r.t += DT; rings2 = rings2.filter((r) => r.t < 0.25);
     if (S.timeStop > 0) {
       S.timeStop -= DT;
       if (S.timeStop <= 0) {                // time starts again, and the light comes down
@@ -522,6 +541,10 @@
       g.addColorStop(0, `rgba(255,250,210,${a * 0.2})`); g.addColorStop(1, `rgba(255,236,140,${a})`);
       cx.fillStyle = g; cx.fillRect(b.x - 34, 0, 68, H - b.y + 40);
       cx.fillStyle = `rgba(255,255,255,${a})`; cx.fillRect(b.x - 8, 0, 16, H - b.y + 40);
+    }
+    for (const r of rings2) {            // the buckshot's spread
+      const k = r.t / 0.25; cx.save(); cx.strokeStyle = `rgba(255,243,176,${0.9 * (1 - k)})`; cx.lineWidth = 4;
+      cx.beginPath(); cx.arc(r.x, H - r.y, BUCK * (0.7 + 0.3 * k), 0, Math.PI * 2); cx.stroke(); cx.restore();
     }
     for (const r of rings) {             // Rebuke: a ring of light out of Father David
       const k = r.t / 0.7; cx.save(); cx.strokeStyle = `rgba(255,236,160,${1 - k})`; cx.lineWidth = 18 * (1 - k) + 2;
@@ -578,10 +601,11 @@
   // stays for the whole run.
   const stain = document.createElement('canvas'); stain.width = W; stain.height = H;
   const sx = stain.getContext('2d');
+  let scale2 = 1;   // several kills from one shot share the blood
   function blood(x, y, away) {
-    for (let i = 0, n = Math.round(70 * SET.amount); i < n; i++) {
+    for (let i = 0, n = Math.round(42 * SET.amount * (scale2 || 1)); i < n; i++) {
       const a = rnd(0, Math.PI * 2), sp = rnd(3, 15);
-      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(2.5, 6), c: bloodColor(i), life: 3, leaf: false, trail: [] });
+      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(3, 7), c: bloodColor(i), life: 3, leaf: false, trail: [] });
     }
     // a puff where it lands
     if (SET.amount > 0) parts.push({ x, y, vx: 0, vy: 0, r: 26, c: bloodColor(1), life: 0.12, puff: true });
@@ -589,21 +613,31 @@
   function leaves(x, y) {
     for (let i = 0; i < 12; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(2, 6); parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 3, r: rnd(2, 4), c: '#217632', life: 1.2, leaf: true }); }
   }
-  function splat(p, hx, hy, r) {
-    const X = hx, Y = H - hy;
-    sx.save();
-    sx.beginPath(); sx.rect(r.x, H - r.y - r.h, r.w, r.h); sx.clip();
-    sx.fillStyle = p.c;
-    sx.beginPath(); sx.arc(X, Y, p.r * 1.4, 0, Math.PI * 2); sx.fill();
-    // a streak along the way it was flying
-    const len = Math.min(18, Math.hypot(p.vx, p.vy) * 1.2), ang = Math.atan2(-p.vy, p.vx);
-    sx.translate(X, Y); sx.rotate(ang);
-    sx.beginPath(); sx.ellipse(len / 2, 0, len / 2 + p.r, p.r * 0.7, 0, 0, Math.PI * 2); sx.fill();
-    sx.restore();
-    // drips under a ledge's underside
-    if (hy <= r.y + 2 && Math.random() < 0.5) {
-      sx.save(); sx.fillStyle = p.c; sx.fillRect(X - 1, Y, 2, rnd(4, 14)); sx.restore();
+  // Landed drops are queued, then painted together after each tick: one clip per ledge and one fill per colour,
+  // not a save, clip and restore for every drop.
+  let splats = [];
+  function splat(p, hx, hy, r) { splats.push({ p, X: hx, Y: H - hy, r, under: hy <= r.y + 2 }); }
+  function flushSplats() {
+    if (!splats.length) return;
+    const byRect = new Map();
+    for (const q of splats) { let l = byRect.get(q.r); if (!l) byRect.set(q.r, l = []); l.push(q); }
+    for (const [r, list] of byRect) {
+      sx.save(); sx.beginPath(); sx.rect(r.x, H - r.y - r.h, r.w, r.h); sx.clip();
+      const byCol = new Map();
+      for (const { p, X, Y } of list) {
+        let path = byCol.get(p.c); if (!path) byCol.set(p.c, path = new Path2D());
+        path.moveTo(X + p.r * 1.4, Y); path.arc(X, Y, p.r * 1.4, 0, Math.PI * 2);
+        // a streak along the way it was flying
+        const len = Math.min(18, Math.hypot(p.vx, p.vy) * 1.2), ang = Math.atan2(-p.vy, p.vx), cx2 = X + Math.cos(ang) * len / 2, cy2 = Y + Math.sin(ang) * len / 2;
+        path.moveTo(cx2 + Math.cos(ang) * (len / 2 + p.r), cy2 + Math.sin(ang) * (len / 2 + p.r));
+        path.ellipse(cx2, cy2, len / 2 + p.r, p.r * 0.7, ang, 0, Math.PI * 2);
+      }
+      for (const [c, path] of byCol) { sx.fillStyle = c; sx.fill(path); }
+      sx.restore();
+      // drips under a ledge's underside
+      for (const { p, X, Y, under } of list) if (under && Math.random() < 0.5) { sx.fillStyle = p.c; sx.fillRect(X - 1, Y, 2, rnd(4, 14)); }
     }
+    splats = [];
   }
   function stepParts() {
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -622,12 +656,13 @@
       p.x = nx; p.y = ny;
       if (landed || p.life <= 0 || p.y < -40 || p.x < -40 || p.x > W + 40) parts.splice(i, 1);
     }
+    flushSplats();
   }
 
   // ---------------------------------------------------------------- rounds
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
-    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = [];
+    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = []; rings2 = [];
     S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
@@ -986,10 +1021,11 @@
     }
     cx.drawImage(Hn.body, BX, BY, w, h);
     // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
-    if (Hn.face && Hn.faces.naturalWidth) {
+    // (the body art has a bare face; every expression, his usual grim one too, is laid on from the sheet)
+    if (Hn.faces.naturalWidth) {
       const [ox, oy] = FACE_AT[Hn.face], fw = 95, fh = 86;
       const fs = Hn.faces.naturalWidth / 385.50028;        // the sheet's own units
-      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 40.69) * K, BY + 10.73 * K, fw * K, fh * K);
+      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 42.89) * K, BY + 10.73 * K, fw * K, fh * K);
     }
     cx.restore();
     // what he says: a bubble out to the right of his head
@@ -1011,7 +1047,7 @@
     cx.save(); cx.lineWidth = 6; cx.strokeStyle = 'rgba(0,0,0,.65)';
     const ring = () => { cx.beginPath(); cx.arc(X, Y, 22, 0, Math.PI * 2); cx.moveTo(X - 36, Y); cx.lineTo(X - 10, Y); cx.moveTo(X + 10, Y); cx.lineTo(X + 36, Y); cx.moveTo(X, Y - 36); cx.lineTo(X, Y - 10); cx.moveTo(X, Y + 10); cx.lineTo(X, Y + 36); cx.stroke(); };
     ring(); cx.lineWidth = 2.5; cx.strokeStyle = S.blessed > 0 ? '#fff3b0' : SET.cross; ring();
-    if (S.blessed > 0) { cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,236,140,.7)'; cx.beginPath(); cx.arc(X, Y, 30 + Math.sin(performance.now() / 120) * 3, 0, Math.PI * 2); cx.stroke(); }
+    if (S.blessed > 0) { cx.lineWidth = 2; cx.setLineDash([10, 8]); cx.strokeStyle = 'rgba(255,236,140,.75)'; cx.beginPath(); cx.arc(X, Y, BUCK + Math.sin(performance.now() / 120) * 3, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]); }
     cx.fillStyle = SET.cross; cx.fillRect(X - 2, Y - 2, 4, 4);
     cx.restore();
   }
@@ -1124,18 +1160,24 @@
     drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
-    // blood, cartoon style: each drop pulls a tapering tail along the way it came, with an ink outline and a shine
-    for (const p of parts) {
-      if (!p.trail) continue;
-      const pts = [[p.x, p.y], ...p.trail];
-      for (const pass of [0, 1]) {
-        cx.strokeStyle = pass ? p.c : 'rgba(0,0,0,.6)'; cx.lineCap = 'round';
-        for (let k = 0; k < pts.length - 1; k++) {
-          cx.lineWidth = Math.max(0.5, p.r * 2 * (1 - k / pts.length)) + (pass ? 0 : 3);
-          cx.beginPath(); cx.moveTo(pts[k][0], H - pts[k][1]); cx.lineTo(pts[k + 1][0], H - pts[k + 1][1]); cx.stroke();
-        }
+    // blood, cartoon style: each drop is a teardrop pointing back the way it came, with an ink outline and a shine.
+    // All drops go into a few paths (one per colour), so a burst is a handful of draw calls, not hundreds.
+    {
+      const ink = new Path2D(), shine = new Path2D(), byCol = new Map();
+      for (const p of parts) {
+        if (!p.trail) continue;
+        const X = p.x, Y = H - p.y, r = p.r, t = p.trail[p.trail.length - 1] || [p.x, p.y], tx = t[0], ty = H - t[1];
+        const dx = tx - X, dy = ty - Y, d = Math.hypot(dx, dy), q = new Path2D();
+        if (d > r) { const ang = Math.atan2(dy, dx); q.moveTo(tx, ty); q.arc(X, Y, r, ang + Math.PI / 2, ang + Math.PI * 1.5); q.closePath(); }
+        else q.arc(X, Y, r, 0, Math.PI * 2);
+        ink.addPath(q); let c = byCol.get(p.c); if (!c) byCol.set(p.c, c = new Path2D()); c.addPath(q);
+        shine.moveTo(X - r * 0.3 + r * 0.32, Y - r * 0.35); shine.arc(X - r * 0.3, Y - r * 0.35, r * 0.32, 0, Math.PI * 2);
       }
-      cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(p.x - p.r * 0.3, H - p.y - p.r * 0.35, p.r * 0.32, 0, Math.PI * 2); cx.fill();
+      if (byCol.size) {
+        cx.lineJoin = 'round'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.6)'; cx.stroke(ink);
+        for (const [c, q] of byCol) { cx.fillStyle = c; cx.fill(q); }
+        cx.fillStyle = 'rgba(255,255,255,.55)'; cx.fill(shine); cx.lineJoin = 'miter';
+      }
     }
     for (const p of parts) {
       if (p.trail) continue;
