@@ -143,7 +143,9 @@
       if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
     }
   }
-  Promise.all(['body', 'arm', 'faces'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text()).then((t) => { HUNTER.src[p2] = t; }))).then(hunterColours).catch(() => {});
+  // the faces sheet draws a neck under every head: the body already has it (behind the coat), so drop them
+  Promise.all(['body', 'arm', 'faces'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text())
+    .then((t) => { HUNTER.src[p2] = p2 === 'faces' ? t.replace(/<path [^>]*fill="#d41515"[^>]*\/>/gi, '') : t; }))).then(hunterColours).catch(() => {});
   // Father David, priest of Eternis, the God of Time (the user's lines). Faces from sprites/hunter-faces.svg:
   // 0 grim (his usual), 1 worried, 2 yelling, 3 pained, 4 snarling.
   const LINES = {
