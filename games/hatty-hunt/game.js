@@ -39,6 +39,15 @@
   const PARA = [['1-sky', 60], ['2-mountains', 48], ['3-city', 36], ['4-hills', 26], ['5-forest', 16], ['6-cliffs', 6]].map(([n, k], d) => {
     const i = new Image(); i.src = 'bg/forest/' + n + '.svg'; return { i, k, d, tall: n === '1-sky', dusk: null };
   });
+  // Each layer is rendered from its SVG once into a plain image, and that is what's drawn every frame: on a GPU,
+  // drawing the SVGs themselves each frame cost the Forest more than half its frame rate (the user's ?fps test).
+  // World resolution (2000 wide) is plenty for scenery behind the action and keeps the memory down.
+  function flat(L) {
+    if (L.flat) return L.flat;
+    const c = document.createElement('canvas'); c.width = 2000; c.height = L.tall ? 1200 : 900;
+    c.getContext('2d').drawImage(L.i, 0, 0, c.width, c.height);
+    return (L.flat = c);
+  }
   // dusk: the same layers washed purple, the farther ones more (cached once each)
   function duskOf(L) {
     if (L.dusk) return L.dusk;
@@ -827,14 +836,14 @@
   function drawStageBack() {
     const ax = (mouse.px - W / 2) / (W / 2), ay = (mouse.py - H / 2) / (H / 2);
     const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, ST.sky[0]); sky.addColorStop(1, ST.sky[1]);
-    cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
     const i = S.stage || 0;
+    if (i !== 0 || !PARA[0].flat) { cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40); }
     if (i <= 1) {
       for (const L of PARA) {
         if (!L.i.complete || !L.i.naturalWidth) continue;
         if (i === 1 && L.tall) continue;                  // dusk keeps the stage's own sky
         if (i === 1) cx.drawImage(duskOf(L), -200 - ax * L.k, ay * L.k * 0.3);
-        else cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
+        else cx.drawImage(flat(L), -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3);
       }
     } else {
       const c = BACK[i] || (BACK[i] = backdrop(i));
