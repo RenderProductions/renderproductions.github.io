@@ -18,6 +18,11 @@
   for (const k in RC) { const i = new Image(); i.src = 'sprites/' + k + '.svg'; IMG[k] = i; }
   const FAR = new Image(); FAR.src = 'bg/far.svg';
   const MID = new Image(); MID.src = 'bg/mid.svg';
+  // ?bg=new: the proposed parallax (bg/proposal/), not the default until it's approved. Each layer is
+  // 2000 wide (200 to spare each side); farther layers slide more, so the playfield stays put.
+  const NEWBG = /[?&]bg=new\b/.test(location.search) ? [['1-sky', 60], ['2-mountains', 48], ['3-city', 36], ['4-hills', 26], ['5-forest', 16], ['6-cliffs', 6]].map(([n, k]) => {
+    const i = new Image(); i.src = 'bg/proposal/' + n + '.svg'; return { i, k, tall: n === '1-sky' };
+  }) : null;
 
   // ---------------------------------------------------------------- the level (x, y = bottom-left, y up)
   const GROUND = 90;
@@ -403,10 +408,16 @@
     mouse.px += (mouse.x - mouse.px) * 0.08; mouse.py += (mouse.y - mouse.py) * 0.08;
     cx.setTransform(scale, 0, 0, scale, 0, 0);
     if (shake > 0.3) cx.translate(rnd(-shake, shake), rnd(-shake, shake));
-    const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#8ec8ec'); sky.addColorStop(1, '#dcf0fa');
-    cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
-    layer(FAR, 18, 1.45, H - GROUND + 30, 60, 'rgba(200,228,245,.35)');
-    layer(MID, 45, 1.2, H - GROUND + 26, -40, null);
+    if (NEWBG) {
+      const ax = (mouse.px - W / 2) / (W / 2), ay = (mouse.py - H / 2) / (H / 2);
+      cx.fillStyle = '#7fbde6'; cx.fillRect(-20, -20, W + 40, H + 40);
+      for (const L of NEWBG) if (L.i.complete && L.i.naturalWidth) cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
+    } else {
+      const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#8ec8ec'); sky.addColorStop(1, '#dcf0fa');
+      cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
+      layer(FAR, 18, 1.45, H - GROUND + 30, 60, 'rgba(200,228,245,.35)');
+      layer(MID, 45, 1.2, H - GROUND + 26, -40, null);
+    }
     for (const r of SOLIDS) drawLedge(r);
     cx.drawImage(stain, 0, 0);
     for (const h of hats) if (h.dead) drawHat(h, a);

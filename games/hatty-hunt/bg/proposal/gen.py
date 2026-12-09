@@ -1,34 +1,34 @@
 import random, math
 W, H = 2000, 900          # wider than the 1600 view, so layers can slide
 GROUND = 810              # screen y of the ground top in the game (900 - 90)
-def svg(body, w=W, h=H):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><g stroke-width="2" stroke-linejoin="miter" stroke-linecap="round" fill-rule="nonzero">{body}</g></svg>'
+def svg(body, w=W, h=H, top=0):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 {top} {w} {h}"><g stroke-width="2" stroke-linejoin="miter" stroke-linecap="round" fill-rule="nonzero">{body}</g></svg>'
 def poly(pts, fill, stroke):
     return f'<path d="M{" L".join(f"{x:.1f},{y:.1f}" for x,y in pts)}z" fill="{fill}" stroke="{stroke}"/>'
 
 # 1. sky: gradient, an angular sun, flat clouds
 def sky():
     r = random.Random(1)
-    b = ['<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fbde6"/><stop offset=".7" stop-color="#bfe2f5"/><stop offset="1" stop-color="#e4f4fb"/></linearGradient></defs>',
-         f'<rect width="{W}" height="{H}" fill="url(#g)" stroke="none"/>']
+    b = ['<defs><linearGradient id="g" x1="0" x2="0" gradientUnits="userSpaceOnUse" y1="-150" y2="1050"><stop offset="0" stop-color="#7fbde6"/><stop offset=".7" stop-color="#bfe2f5"/><stop offset="1" stop-color="#e4f4fb"/></linearGradient></defs>',
+         f'<rect y="-150" width="{W}" height="{H + 300}" fill="url(#g)" stroke="none"/>']
     cx, cy, R = 1180, 150, 62
     b.append(poly([(cx + R * 1.25 * math.cos(a), cy + R * 1.25 * math.sin(a)) for a in [i * math.pi / 8 for i in range(16)]], '#fff6c2', '#f2d77a'))
     b.append(poly([(cx + R * math.cos(a + .2), cy + R * math.sin(a + .2)) for a in [i * math.pi / 4 for i in range(8)]], '#ffe98a', '#e8c24e'))
     for x, y, s in [(180, 150, 1.1), (620, 90, .8), (980, 210, 1.3), (1760, 120, .9), (1250, 330, .7), (400, 330, .6)]:
         pts = [(-90, 0), (-70, -22), (-38, -26), (-22, -52), (12, -58), (34, -34), (64, -40), (92, -14), (96, 0)]
         b.append(poly([(x + px * s, y + py * s) for px, py in pts], '#ffffff', '#b7d5e8'))
-    return svg(''.join(b))
+    return svg(''.join(b), h=H + 300, top=-150)
 
 # 2. mountains far away, hazy purple with snow
 def mountains():
     r = random.Random(2); b = []
-    for layer, (base, fill, stroke, hmin, hmax) in enumerate([(GROUND - 160, '#b7bddb', '#9aa1c4', 180, 330), (GROUND - 110, '#a1a8cc', '#8288b0', 120, 250)]):
+    for layer, (base, fill, stroke, hmin, hmax) in enumerate([(GROUND - 110, '#b7bddb', '#9aa1c4', 150, 290), (GROUND - 70, '#a1a8cc', '#8288b0', 100, 210)]):
         x = -60
         while x < W + 60:
             w = r.uniform(220, 380); h = r.uniform(hmin, hmax); peak = x + w * r.uniform(.4, .6)
             pts = [(x, base + 120), (x + w * .15, base - h * .35), (peak - w * .08, base - h * .9), (peak, base - h), (peak + w * .12, base - h * .78), (x + w * .85, base - h * .3), (x + w, base + 120)]
             b.append(poly(pts, fill, stroke))
-            if layer == 0 or h > 200:   # snow caps
+            if layer == 0 or h > 170:   # snow caps
                 b.append(poly([(peak - w * .08, base - h * .9), (peak, base - h), (peak + w * .12, base - h * .78), (peak + w * .07, base - h * .7), (peak + w * .02, base - h * .8), (peak - w * .04, base - h * .72)], '#f2f4ff', '#c5cae6'))
             x += w * r.uniform(.55, .75)
     return svg(''.join(b))
@@ -37,7 +37,7 @@ def mountains():
 def city():
     r = random.Random(3); b = []; x = -20
     while x < W:
-        w = r.choice([70, 90, 110, 130]); h = r.uniform(160, 380); top = GROUND - 40 - h
+        w = r.choice([70, 90, 110, 130]); h = r.uniform(120, 300); top = GROUND - 40 - h
         b.append(f'<rect x="{x}" y="{top:.0f}" width="{w}" height="{h + 60:.0f}" fill="#aaa6b8" stroke="#8a8698"/>')
         if r.random() < .3: b.append(f'<path d="M{x + w / 2},{top} V{top - r.uniform(20, 50):.0f}" stroke="#8a8698" fill="none"/>')
         cols = max(2, int((w - 8) // 28)); ww = (w - 8 - (cols - 1) * 5) / cols
