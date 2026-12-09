@@ -468,7 +468,7 @@
     if (h.hp > 0) { sfx.play('pop', 0.9, 0.7); pops.push({ x, y: y + 40, text: 'HIT', t: 0, c: '#ffe600' }); if (SET.shake) shake = 8; return; }
     const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
     if (h.mode === 'latched') { S.shells = S.endless ? Math.min(MAG, S.shells + 2) : S.shells + 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
-    h.dead = true; h.deadT = 0; h.dieStep = 0; h.wall = 0;
+    h.dead = true; h.deadT = 0; h.dieStep = 99; h.wall = 0;   // gone at once: the gibs take its place (no whirl, the user)
     gibsAt(h.x, h.y, h.x >= x ? 1 : -1, Math.min(2.2, h.sc || 1));
     const pts = Math.round(what[1] * (1 + 0.25 * S.streak));
     S.score += pts; S.hits++; S.streak++; blessing(); faith(16);
@@ -612,7 +612,7 @@
   }
   function kill(h, x, y, tag) {
     const air = h.fall > 1;
-    h.dead = true; h.deadT = 0; h.state = 'dead'; h.dieStep = 0; h.wall = 0;
+    h.dead = true; h.deadT = 0; h.state = 'dead'; h.dieStep = 99; h.wall = 0;   // gone at once: the gibs take its place
     const worth = h.kind === 'gold' ? 1000 : 100;
     const pts = Math.round(worth * (1 + 0.25 * S.streak)) + (air ? 50 : 0);
     S.score += pts; S.hits++; S.streak++; blessing(); faith((air ? 14 : 10) + (h.kind ? 20 : 0));
@@ -1053,7 +1053,7 @@
     const k = costume(h), img = IMG[k], rc = RC[k];
     if (!img.complete || !img.naturalWidth) return;
     const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a, X = x, Y = H - y;
-    if (h.dead) { drawDying(h, img, rc, X, Y); return; }
+    if (h.dead) return;
     // the Call: rings of sound rolling out of its open head
     if (h.state === 'call') {
       cx.save(); cx.lineWidth = 4;
@@ -1101,42 +1101,14 @@
     const img = IMG[k]; if (!img.naturalWidth) return;
     const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a;
     const X = x + (h.mode === 'latched' ? h.jx || 0 : 0), Y = H - y + (h.mode === 'latched' ? h.jy || 0 : 0);
-    if (h.dead) { drawDying(h, img, [img.naturalWidth / 2, img.naturalHeight / 2], X, Y, h.sc, h.ang); return; }
+    if (h.dead) return;
     const bob = h.mode === 'charge' ? [0, 6, 10, 6, 0, 6][Math.floor(h.frame / 2) % 6] * h.sc * 0.5 : 0;
     cx.save(); cx.translate(X, Y - bob); cx.rotate(h.ang); cx.scale(h.sc, h.sc);
     cx.drawImage(img, -img.naturalWidth / 2, h.mode === 'charge' ? -RC[k][1] : -img.naturalHeight / 2);
     cx.restore();
     if (h.mode === 'charge') particle('courage', X + 22 * h.sc, Y - 62 * h.sc, 0.9 * h.sc);
   }
-  // Scratch's "Lol ur ded": each frame brightness -10, ghost +10, whirl +10, ten times, then gone
-  const DIE = document.createElement('canvas'), dx = DIE.getContext('2d', { willReadFrequently: true });
-  // Each dying Hattian keeps one small canvas, worked out again only when its step changes (once a tick, not every
-  // frame), and it goes when the Hattian does. (A cache of every frame, facing and step filled the GPU's memory.)
-  function drawDying(h, img, rc, X, Y, sc = 1, ang = 0) {
-    const n = Math.min(10, h.dieStep), w = Math.ceil(img.naturalWidth), hh = Math.ceil(img.naturalHeight);
-    if (n >= 10) { h.dieC = null; return; }
-    const flip = h.dir < 0 && h.mode === 'plane' ? 1 : 0;
-    if (!h.dieC || h.dieN !== n || h.dieImg !== img || lost(h.dieC)) { h.dieC = dieStep(img, n, w, hh, flip, h.dieC); h.dieN = n; h.dieImg = img; }
-    const step = h.dieC;
-    const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
-    cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(step, -rx, -rc[1]); cx.restore();
-  }
-  function dieStep(img, n, w, hh, flip, c) {
-    DIE.width = w; DIE.height = hh;
-    dx.save(); if (flip) { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
-    const src = dx.getImageData(0, 0, w, hh), out = dx.createImageData(w, hh), sd = src.data, od = out.data;
-    const whirl = (n * 10 * Math.PI) / 180, bright = -n / 10, alpha = 1 - n / 10, half = Math.max(w, hh) / 2;
-    for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) {
-      const ox = i - w / 2, oy = j - hh / 2, f = Math.max(1 - Math.hypot(ox, oy) / half, 0), ang = whirl * f * f;
-      const c = Math.cos(ang), s2 = Math.sin(ang), si = Math.round(w / 2 + ox * c - oy * s2), sj = Math.round(hh / 2 + ox * s2 + oy * c);
-      if (si < 0 || sj < 0 || si >= w || sj >= hh) continue;
-      const a = (sj * w + si) * 4, b = (j * w + i) * 4;
-      od[b] = Math.max(0, sd[a] + bright * 255); od[b + 1] = Math.max(0, sd[a + 1] + bright * 255); od[b + 2] = Math.max(0, sd[a + 2] + bright * 255); od[b + 3] = sd[a + 3] * alpha;
-    }
-    if (!c || c.width !== w || c.height !== hh) c = canvas(w, hh);
-    c._g.putImageData(out, 0, 0);
-    return c;
-  }
+
   // Father David's SVG parts are rendered once into images at the screen's resolution, and again only when he's
   // recoloured (a new src) or the screen changes size; while a recolour loads, the last image is kept.
   function flatPart(img, w, h) {
