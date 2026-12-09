@@ -40,6 +40,9 @@
   .panel .dim { color: var(--dim); font-size: 13px; }
   .btn { margin-top: 16px; font: 26px VT323, monospace; letter-spacing: .06em; background: var(--bright); color: #000; border: 0; padding: 8px 28px; cursor: pointer; box-shadow: 4px 4px 0 #000; }
   .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #000; }
+  .btn.alt { background: none; color: var(--text); border: 2px solid var(--line); box-shadow: none; }
+  .btn.alt:hover { border-color: var(--bright); color: var(--bright); }
+  .over-btns { display: flex; gap: 14px; justify-content: center; }
   .stats { display: flex; gap: 28px; margin: 10px 0; font: 22px VT323, monospace; }
   .stats span { display: block; font: 12px 'IBM Plex Mono', monospace; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
   .banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 2; }
@@ -117,12 +120,12 @@
     <h1>GAME OVER</h1>
     <p class="dim" id="o-why"></p>
     <div class="stats"><div><span>Score</span><b id="o-score">0</b></div><div><span>Round</span><b id="o-round">0</b></div><div><span>Best</span><b id="o-best">0</b></div></div>
-    <button class="btn" id="again">AGAIN</button>
+    <div class="over-btns"><button class="btn" id="again">AGAIN</button><button class="btn alt" id="menu">MENU</button></div>
   </div>
 </div>
 <div class="quota" id="h-quota" aria-label="Quota"></div>
 <div class="back"><a href="/games/">← Games</a></div>
-<script src="game.js?v=16"></script>
+<script src="game.js?v=17"></script>
 <script src="/rv.js" defer></script>
 </body>
 </html>

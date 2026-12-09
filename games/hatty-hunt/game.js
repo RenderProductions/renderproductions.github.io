@@ -777,6 +777,14 @@
   }
   function start() { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(); }
   $('play').onclick = start; $('again').onclick = start;
+  // back to the title: the chapel, a few Hattians wandering about, nothing counted
+  $('menu').onclick = () => {
+    $('over').hidden = true; $('title').hidden = false; banner();
+    S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0;
+    hats = []; parts = []; pops = []; sx.clearRect(0, 0, W, H);
+    for (let i = 0; i < 3; i++) spawn();
+    S.spawned = 0; HUNTER.say = null; music.play('chapel'); hud();
+  };
 
   // ---------------------------------------------------------------- the settings panel
   function openSet(open) {
