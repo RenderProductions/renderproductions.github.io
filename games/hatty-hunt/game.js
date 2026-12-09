@@ -982,10 +982,9 @@
     const L = rosary[rosary.length - 1], P = rosary[rosary.length - 2];
     cx.save(); cx.translate(L.x, L.y); cx.rotate(Math.atan2(L.y - P.y, L.x - P.x) - Math.PI / 2); cx.scale(K, K); cx.translate(-449.33, -132.48);
     cx.fillStyle = '#f5ff8c'; cx.fill(CRUCIFIX); cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX); cx.restore();
-    for (let i = 1; i < rosary.length - 1; i++) {
-      const q = rosary[i]; cx.beginPath(); cx.arc(q.x, q.y, 4.25 * K, 0, Math.PI * 2);
-      cx.fillStyle = '#a08bff'; cx.fill(); cx.lineWidth = 2 * K * 0.9; cx.strokeStyle = '#000'; cx.stroke();
-    }
+    cx.beginPath();                      // all six beads in one path: one fill, one outline
+    for (let i = 1; i < rosary.length - 1; i++) { const q = rosary[i]; cx.moveTo(q.x + 4.25 * K, q.y); cx.arc(q.x, q.y, 4.25 * K, 0, Math.PI * 2); }
+    cx.fillStyle = '#a08bff'; cx.fill(); cx.lineWidth = 2 * K * 0.9; cx.strokeStyle = '#000'; cx.stroke();
     cx.restore();
   }
   function drawHunter() {
@@ -1017,7 +1016,7 @@
     {
       const hx = BX + Hn.hang[0] * K - px, hy = BY + Hn.hang[1] * K - py, c = Math.cos(r), sn = Math.sin(r);
       const ax2 = px - kick * 10 * Math.cos(r) + hx * c - hy * sn, ay2 = py - kick * 10 * Math.sin(r) + hx * sn + hy * c;
-      stepRosary(ax2, ay2, K); drawRosary(K);
+      if (!NOROSARY) { stepRosary(ax2, ay2, K); drawRosary(K); }
     }
     cx.drawImage(Hn.body, BX, BY, w, h);
     // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
@@ -1430,10 +1429,20 @@
 
   // ---------------------------------------------------------------- loop: fixed 30 ticks a second, drawn smoothly
   let acc = 0, last = performance.now();
+  // for testing on your own machine: ?fps shows the frame rate, ?norosary leaves the rosary off
+  const QS = new URLSearchParams(location.search), NOROSARY = QS.has('norosary'), FPS = QS.has('fps') ? { n: 0, t: 0, fps: 0, ms: 0, worst: 0, w: 0 } : null;
+  function fpsMeter(now, ms) {
+    FPS.n++; FPS.ms += ms; FPS.w = Math.max(FPS.w, now - (FPS.last || now)); FPS.last = now;
+    if (now - FPS.t > 1000) { FPS.fps = FPS.n * 1000 / (now - FPS.t); FPS.avg = FPS.ms / FPS.n; FPS.worst = FPS.w; FPS.n = 0; FPS.ms = 0; FPS.w = 0; FPS.t = now; }
+    cx.save(); cx.setTransform(scale, 0, 0, scale, 0, 0); cx.font = '24px VT323, monospace'; cx.textAlign = 'left'; cx.textBaseline = 'top';
+    const t = `${FPS.fps.toFixed(0)} fps · draw ${(FPS.avg || 0).toFixed(1)} ms · worst ${FPS.worst.toFixed(0)} ms${NOROSARY ? ' · no rosary' : ''}`;
+    cx.fillStyle = 'rgba(0,0,0,.7)'; cx.fillRect(8, H - 40, cx.measureText(t).width + 16, 32); cx.fillStyle = '#7dff4a'; cx.fillText(t, 16, H - 36); cx.restore();
+  }
   function frame(now) {
     acc += Math.min(250, now - last); last = now;
     while (acc >= 1000 * DT) { tick(); acc -= 1000 * DT; }
-    draw(acc / (1000 * DT));
+    const t1 = performance.now(); draw(acc / (1000 * DT));
+    if (FPS) fpsMeter(now, performance.now() - t1);
     requestAnimationFrame(frame);
   }
   resize(); hud();
