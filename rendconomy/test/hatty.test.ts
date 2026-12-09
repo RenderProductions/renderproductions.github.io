@@ -55,5 +55,6 @@ test('Hatty-Hunt: achievements go on the Discord account, once each, only the ga
   assert.match(hattyAchieve(db, G, A, 'hatty_goliath'), /Already/);
   assert.match(hattyAchieve(db, G, A, 'rft_gregulator'), /Unknown/);
   assert.match(hattyAchieve(db, G, A, 'millionaire'), /Unknown/);
-  assert.deepEqual(hattyStatus(db, A).achievements, ['hatty_goliath']);
+  assert.match(hattyAchieve(db, G, A, 'hatty_repent'), /Repent/);
+  assert.deepEqual(hattyStatus(db, A).achievements, ['hatty_goliath', 'hatty_repent']);
 });

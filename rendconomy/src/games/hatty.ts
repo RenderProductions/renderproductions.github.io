@@ -23,8 +23,8 @@ const today = (now: number) => Number(dayKey(now).replace(/-/g, ''));
 function paidToday(db: Db, userId: string, now: number): number {
   return getProgress(db, userId, 'hatty_day') === today(now) ? getProgress(db, userId, 'hatty_paid') : 0;
 }
-/** The game's achievements (the user's four), held on the Discord account like Render's File Tycoon's. */
-export const HATTY_ACHIEVEMENTS = ['hatty_goliath', 'hatty_crusade', 'hatty_fockin', 'hatty_unbeatable'];
+/** The game's achievements (the user's), held on the Discord account like Render's File Tycoon's. */
+export const HATTY_ACHIEVEMENTS = ['hatty_goliath', 'hatty_crusade', 'hatty_fockin', 'hatty_unbeatable', 'hatty_gate', 'hatty_repent'];
 export function hattyStatus(db: Db, userId: string, now = Date.now()) {
   return {
     paid: paidToday(db, userId, now) / 100, cap: HATTY.dailyCap / 100,

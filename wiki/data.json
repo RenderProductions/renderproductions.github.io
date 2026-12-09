@@ -4695,6 +4695,22 @@
    "secret": false
   },
   {
+   "id": "hatty_gate",
+   "name": "At Hell's Gate",
+   "desc": "Reach the Gates of Hell in a Hatty-Hunt Hunt",
+   "category": "On the site",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
+   "id": "hatty_repent",
+   "name": "Repent",
+   "desc": "Die in Hatty-Hunt",
+   "category": "On the site",
+   "rarity": "common",
+   "secret": false
+  },
+  {
    "id": "museum_donor",
    "name": "Museum Donor",
    "desc": "Surrender your most prized possession to the museum",
@@ -4899,7 +4915,7 @@
    "name": "On the site: Complete",
    "desc": "Unlock every On the site achievement",
    "category": "Mastery",
-   "rarity": "epic",
+   "rarity": "legendary",
    "secret": false
   },
   {

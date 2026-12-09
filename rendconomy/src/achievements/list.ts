@@ -250,6 +250,8 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['hatty_crusade', "One Man's Crusade of Hell", 'Reach wave 30 in Hatty-Hunt Endless', 'site', 'legendary'],
   ['hatty_fockin', "Fockin' Die!", 'Splash five Hattians with one Holy Water, or kill five with one blessed shot, in Hatty-Hunt', 'site', 'rare'],
   ['hatty_unbeatable', 'Unbeatable', 'Find a way to gain infinite Faith in Hatty-Hunt', 'site', 'rare'],
+  ['hatty_gate', "At Hell's Gate", 'Reach the Gates of Hell in a Hatty-Hunt Hunt', 'site', 'rare'],
+  ['hatty_repent', 'Repent', 'Die in Hatty-Hunt', 'site', 'common'],
   ['museum_donor', 'Museum Donor', 'Surrender your most prized possession to the museum', 'museum', 'rare'],
   ['the_curator', 'The Curator', 'Surrender all of your most valued items to the Museum', 'museum', 'mythic'],
   ['party_guest', 'Party Guest', 'Show up for a birthday party', 'birthday', 'common'],

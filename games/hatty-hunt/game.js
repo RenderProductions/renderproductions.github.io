@@ -678,7 +678,7 @@
   }
 
   // ---------------------------------------------------------------- rounds
-  // ---------------------------------------------------------------- achievements (the user's four)
+  // ---------------------------------------------------------------- achievements (the user's)
   // On the Discord account, like Render's File Tycoon's: earned here first (so they show at once, logged in or not),
   // then each is sent to RendConomy (`__hatty achieve`) when you're logged in, and what the account already holds
   // comes back with `__hatty status`, so they follow you between devices.
@@ -686,9 +686,11 @@
     { id: 'hatty_goliath', name: 'David versus Goliath', tier: 'Rare', desc: 'Have three Hattians latch onto you at once, and survive. (Hunt)' },
     { id: 'hatty_crusade', name: "One Man's Crusade of Hell", tier: 'Legendary', desc: 'Reach wave 30. (Endless)' },
     { id: 'hatty_fockin', name: "Fockin' Die!", tier: 'Rare', desc: 'Splash five Hattians with one Holy Water, or kill five with one blessed shot.' },
-    { id: 'hatty_unbeatable', name: 'Unbeatable', tier: 'Rare', desc: 'Find a way to gain infinite Faith.' }
+    { id: 'hatty_unbeatable', name: 'Unbeatable', tier: 'Rare', desc: 'Find a way to gain infinite Faith.' },
+    { id: 'hatty_gate', name: "At Hell's Gate", tier: 'Rare', desc: 'Reach the Gates of Hell. (Hunt)' },
+    { id: 'hatty_repent', name: 'Repent', tier: 'Common', desc: 'Die.' }
   ];
-  const TIER = { Rare: '#4aa3ff', Legendary: '#ffb000' };
+  const TIER = { Common: '#c9c9c9', Rare: '#4aa3ff', Legendary: '#ffb000' };
   let GOT = {}, SENT = {};
   try { GOT = JSON.parse(localStorage.getItem('hatty_achievements')) || {}; SENT = JSON.parse(localStorage.getItem('hatty_achievements_sent')) || {}; } catch (e) {}
   for (const k of Object.keys(GOT)) if (!k.startsWith('hatty_')) { GOT['hatty_' + k] = GOT[k]; delete GOT[k]; }   // the first day's ids
@@ -697,7 +699,7 @@
   let toasts = [], sending = false;
   function unlock(id) {
     if (GOT[id]) return;
-    GOT[id] = Date.now(); keepAch();
+    GOT[id] = Date.now(); keepAch(); (S.newAch = S.newAch || []).push(ACH.find((q) => q.id === id).name);
     toasts.push({ a: ACH.find((q) => q.id === id), t: 0, t0: 0 }); sfx.bell(1); achList(); sendAch();
   }
   // one at a time; anything that doesn't get through is tried again next time
@@ -744,7 +746,7 @@
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
     S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = []; rings2 = [];
-    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0; S.goliath = false; S.smites = [];
+    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0; S.goliath = false; S.smites = []; S.newAch = [];
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
   }
@@ -797,6 +799,7 @@
       banner('ROUND CLEAR', `+${bonus} bonus · ${S.shells} shells, ${Math.floor(S.time)}s left`);
     } else {
       S.mode = 'over'; music.rate(1); music.jingle('over', 'chapel');
+      if (dead) unlock('hatty_repent');
       if (S.endless) { if (S.score > S.bestE) { S.bestE = S.score; try { localStorage.setItem('hatty_best_endless', S.bestE); } catch (e) {} } }
       else if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('hatty_best', S.best); } catch (e) {} }
       over();
@@ -875,6 +878,7 @@
   function enterStage(i, fade) {
     if (STAGES[i] === ST && !fade) return;
     ST = STAGES[i]; S.stage = i;
+    if (i === 3 && !S.endless && S.mode !== 'title') unlock('hatty_gate');
     // let go of the other stages' backgrounds
     for (const L of PARA) { if (i !== 0) L.flat = drop(L.flat); if (i !== 1) L.dusk = drop(L.dusk); }
     for (const j of [2, 3]) if (j !== i && BACK[j]) BACK[j] = drop(BACK[j]);
@@ -1334,6 +1338,7 @@
     $('o-round').textContent = S.round; $('o-roundl').textContent = S.endless ? 'Wave' : 'Round';
     $('o-extra').textContent = S.endless ? `Survived ${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')} · ${S.hits} Hattians` : '';
     $('o-best').textContent = (S.endless ? S.bestE : S.best).toLocaleString();
+    $('o-ach').textContent = S.newAch && S.newAch.length ? '🏆 ' + S.newAch.join(' · ') : '';
     claim();
   }
   // Polygons for a Hunt: a ticket from the bot when it starts (if you're logged in), the rounds cleared when it ends
