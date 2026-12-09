@@ -582,7 +582,7 @@
       const p = parts[i];
       p.life -= DT;
       if (p.puff) { p.r += 3; if (p.life <= 0) parts.splice(i, 1); continue; }
-      p.vy -= p.leaf ? 0.25 : 0.7; p.vx *= p.leaf ? 0.95 : 0.99;
+      if (p.ember) { p.vx += rnd(-0.1, 0.1); } else { p.vy -= p.leaf ? 0.25 : 0.7; p.vx *= p.leaf ? 0.95 : 0.99; }
       const nx = p.x + p.vx, ny = p.y + p.vy, d = Math.hypot(p.vx, p.vy), n = Math.max(1, Math.ceil(d / 2));
       let landed = false;
       if (!p.leaf) for (let k = 1; k <= n; k++) {
@@ -597,6 +597,7 @@
 
   // ---------------------------------------------------------------- rounds
   function newGame(endless) {
+    S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
     S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; flasks = []; beams = []; rings = []; hatsOff = [];
     S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
@@ -609,13 +610,15 @@
     S.spawnT = 1.2; S.endT = 0; S.chargeT = 6; S.callT = 8; S.calls = 0; S.lowSaid = false;
     S.mode = 'intro'; S.introT = 1.8;
     setTimeout(() => speak('start', 1, true), 400);
-    banner('ENDLESS', 'Survive. It gets worse every 30 seconds.');
+    banner('ENDLESS', 'The Forest · survive. It gets worse every 30 seconds.');
     hud();
   }
   function nextWave() {
     S.round++; P = params(); S.waveT = 30; S.calls = 0; S.lowSaid = false;
     S.hp = Math.min(S.maxHp, S.hp + 3);
-    pops.push({ x: W / 2, y: 640, text: `WAVE ${S.round}  +3 HEALTH`, t: 0, c: '#ffe600' });
+    const st = stageOf();
+    if (st !== S.stage) { enterStage(st, true); banner(ST.name.toUpperCase(), `Wave ${S.round}`); setTimeout(() => { if (S.mode === 'play') banner(); }, 2200); }
+    else pops.push({ x: W / 2, y: 640, text: `WAVE ${S.round}  +3 HEALTH`, t: 0, c: '#ffe600' });
     hud();
   }
   function reload() {
@@ -631,7 +634,9 @@
     S.mode = 'intro'; S.introT = 1.8;
     if (S.round === 1) setTimeout(() => speak('start', 1, true), 400);
     S.lowSaid = false;
-    banner(`ROUND ${S.round}`, `Hit ${S.quota} of ${S.total}`);
+    const st = stageOf(), newStage = st !== (S.stage || 0) || S.round === 1;
+    enterStage(st, st !== (S.stage || 0));
+    banner(`ROUND ${S.round}`, newStage ? `${ST.name.toUpperCase()} · hit ${S.quota} of ${S.total}` : `Hit ${S.quota} of ${S.total}`);
     hud();
   }
   function endRound(dead) {
@@ -691,7 +696,7 @@
     for (const p of pops) p.t += DT;
     pops = pops.filter((p) => p.t < 1);
     for (const b of BUSHES) b.rustle = Math.max(0, (b.rustle || 0) - DT);
-    flash = Math.max(0, flash - DT); shake *= 0.8; HUNTER.kick *= 0.78;
+    flash = Math.max(0, flash - DT); shake *= 0.8; S.fadeT = Math.max(0, (S.fadeT || 0) - DT); HUNTER.kick *= 0.78;
     HUNTER.faceT -= DT; if (HUNTER.faceT <= 0) HUNTER.face = 0;
     if (HUNTER.say) { HUNTER.say.t += DT; if (HUNTER.say.t > HUNTER.say.dur) HUNTER.say = null; }
   }
@@ -711,20 +716,90 @@
     for (let x = -w + (off % (w + gap)) - (w + gap); x < W + w; x += w + gap) cx.drawImage(img, x, baseY - h + offY, w, h);
     if (haze) { cx.fillStyle = haze; cx.fillRect(0, 0, W, H); }
   }
+  // ---------------------------------------------------------------- the descent: four stages, ever closer to hell
+  // Hunt: a new stage every 3 rounds. Endless: every 4 waves. Stages 2-4 are drawn in code (stand-ins in the
+  // placeholders' style) until the user draws their own.
+  const STAGES = [
+    { name: 'The Forest', sky: ['#8ec8ec', '#dcf0fa'], dirt: ['#7e6023', '#453413'], top: ['#217632', '#13451d'], bush: ['#217632', '#13451d'] },
+    { name: 'The Town at Dusk', sky: ['#2e2150', '#f0915a'], dirt: ['#5d5a66', '#34323b'], top: ['#8b8796', '#4a4752'], bush: ['#2d4a33', '#16261a'] },
+    { name: 'The Catacombs', sky: ['#120d09', '#2e241b'], dirt: ['#5a5046', '#2c2620'], top: ['#7d7264', '#3d362e'], bush: ['#d8cfb8', '#6e6655'] },
+    { name: 'The Gates of Hell', sky: ['#1a0303', '#b3300a'], dirt: ['#1d1518', '#07050a'], top: ['#d9480f', '#6b1a03'], bush: ['#3d1712', '#150605'] }
+  ];
+  const stageOf = () => Math.min(3, Math.floor((S.round - 1) / (S.endless ? 4 : 3)));
+  let ST = STAGES[0];
+  function enterStage(i, fade) {
+    if (STAGES[i] === ST && !fade) return;
+    ST = STAGES[i]; S.stage = i;
+    if (fade) { S.fadeT = 0.9; setTimeout(() => sx.clearRect(0, 0, W, H), 450); }   // a new place: the old blood stays behind
+  }
+  // the deep stages' backdrops, drawn once
+  function backdrop(i) {
+    const c = document.createElement('canvas'); c.width = 2000; c.height = H; const g = c.getContext('2d');
+    g.lineWidth = 2; g.lineJoin = 'miter';
+    const poly = (pts, f, st) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) g.lineTo(q[0], q[1]); g.closePath(); g.fillStyle = f; g.fill(); if (st) { g.strokeStyle = st; g.stroke(); } };
+    if (i === 2) {                       // catacombs: a block wall, three great arches, niches of skulls
+      for (let y = 0; y < H; y += 46) for (let x = (y / 46) % 2 ? -40 : 0; x < 2000; x += 90) { g.fillStyle = (x * 7 + y) % 3 ? '#3a3129' : '#352d26'; g.fillRect(x, y, 88, 44); g.strokeStyle = '#211b16'; g.strokeRect(x + 1, y + 1, 87, 43); }
+      for (const ax of [330, 1000, 1670]) {
+        poly([[ax - 230, H], [ax - 230, 330], [ax - 150, 210], [ax, 160], [ax + 150, 210], [ax + 230, 330], [ax + 230, H]], '#140f0b', '#0a0806');
+        for (let r = 0; r < 4; r++) for (let k = -2; k <= 2; k++) {
+          const nx = ax + k * 80, ny = 300 + r * 110;
+          g.fillStyle = '#0a0806'; g.fillRect(nx - 30, ny - 26, 60, 52);
+          g.fillStyle = '#d8cfb8'; g.strokeStyle = '#6e6655'; g.beginPath(); g.arc(nx, ny + 2, 17, 0, Math.PI * 2); g.fill(); g.stroke();   // a skull (rather like a Hattian)
+          g.fillStyle = '#0a0806'; g.beginPath(); g.arc(nx - 6, ny, 4.5, 0, Math.PI * 2); g.arc(nx + 6, ny, 4.5, 0, Math.PI * 2); g.fill();
+        }
+      }
+    } else if (i === 3) {                // hell: jagged peaks, the gate, a lava sea
+      let x = -40; const peaks = [[-40, H]];
+      while (x < 2040) { peaks.push([x, 260 + Math.random() * 220]); x += 60 + Math.random() * 90; peaks.push([x, 420 + Math.random() * 160]); x += 40 + Math.random() * 60; }
+      peaks.push([2040, H]); poly(peaks, '#1a0606', '#3d0c0c');
+      const gx = 1000;                   // the gate
+      poly([[gx - 260, H], [gx - 260, 300], [gx - 190, 300], [gx - 190, H]], '#0c0304', '#4a0f0b');
+      poly([[gx + 190, H], [gx + 190, 300], [gx + 260, 300], [gx + 260, H]], '#0c0304', '#4a0f0b');
+      poly([[gx - 270, 300], [gx, 120], [gx + 270, 300], [gx + 200, 320], [gx, 200], [gx - 200, 320]], '#0c0304', '#4a0f0b');
+      const glow = g.createLinearGradient(0, 220, 0, H); glow.addColorStop(0, 'rgba(255,90,20,.15)'); glow.addColorStop(1, 'rgba(255,140,40,.85)');
+      poly([[gx - 190, H], [gx - 190, 320], [gx, 210], [gx + 190, 320], [gx + 190, H]], glow, null);
+      for (let k = -3; k <= 3; k++) { g.strokeStyle = '#0c0304'; g.lineWidth = 6; g.beginPath(); g.moveTo(gx + k * 50, 250 + Math.abs(k) * 20); g.lineTo(gx + k * 50, H); g.stroke(); }
+      g.lineWidth = 2;
+      const lava = g.createLinearGradient(0, H - 170, 0, H); lava.addColorStop(0, '#ff7a1a'); lava.addColorStop(1, '#8f1d04');
+      g.fillStyle = lava; g.fillRect(0, H - 150, 2000, 150);
+    }
+    return c;
+  }
+  const BACK = {};
+  function drawStageBack() {
+    const ax = (mouse.px - W / 2) / (W / 2), ay = (mouse.py - H / 2) / (H / 2);
+    const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, ST.sky[0]); sky.addColorStop(1, ST.sky[1]);
+    cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
+    const i = S.stage || 0;
+    if (i <= 1) {
+      layer(FAR, 18, 1.45, H - GROUND + 30, 60, i === 0 ? 'rgba(200,228,245,.35)' : 'rgba(40,20,60,.45)');
+      layer(MID, 45, 1.2, H - GROUND + 26, -40, i === 0 ? null : 'rgba(30,15,45,.35)');
+    } else {
+      const c = BACK[i] || (BACK[i] = backdrop(i));
+      cx.drawImage(c, -200 - ax * 30, ay * 8);
+      if (i === 2) for (const [x, y] of [[150, 260], [700, 260], [1500, 260], [1180, 260]]) {   // candles
+        const f = 1 + Math.sin(performance.now() / 90 + x) * 0.15, X = x - ax * 30;
+        const g = cx.createRadialGradient(X, y, 2, X, y, 90 * f); g.addColorStop(0, 'rgba(255,200,90,.5)'); g.addColorStop(1, 'rgba(255,200,90,0)');
+        cx.fillStyle = g; cx.fillRect(X - 90, y - 90, 180, 180);
+        cx.fillStyle = '#e8dcc0'; cx.fillRect(X - 5, y, 10, 26); cx.fillStyle = '#ffd34d'; cx.beginPath(); cx.ellipse(X, y - 6, 4, 9 * f, 0, 0, Math.PI * 2); cx.fill();
+      }
+      if (i === 3 && Math.random() < 0.5) parts.push({ x: rnd(0, W), y: -10, vx: rnd(-0.5, 0.5), vy: rnd(2, 4), r: rnd(1.5, 3.5), c: Math.random() < 0.5 ? '#ffb347' : '#ff6a1a', life: 4, leaf: true, ember: true });
+    }
+  }
   function drawLedge(r) {
     const X = r.x, Y = H - r.y - r.h;
-    cx.fillStyle = '#7e6023'; cx.strokeStyle = '#453413'; cx.lineWidth = 2;
+    cx.fillStyle = ST.dirt[0]; cx.strokeStyle = ST.dirt[1]; cx.lineWidth = 2;
     cx.fillRect(X, Y, r.w, r.h); cx.strokeRect(X + 1, Y + 1, r.w - 2, r.h - 2);
     // grass on top, jagged underneath like the trees
     const gh = Math.min(16, r.h * 0.7);
-    cx.fillStyle = '#217632'; cx.strokeStyle = '#13451d';
+    cx.fillStyle = ST.top[0]; cx.strokeStyle = ST.top[1];
     cx.beginPath(); cx.moveTo(X, Y); cx.lineTo(X + r.w, Y); cx.lineTo(X + r.w, Y + gh);
     for (let x = X + r.w, i = 0; x > X; x -= 18, i++) cx.lineTo(Math.max(X, x - 9), Y + gh + (i % 2 ? 2 : 7));
     cx.lineTo(X, Y + gh); cx.closePath(); cx.fill(); cx.stroke();
   }
   function drawBush(b) {
     const X = b.x + (b.rustle ? Math.sin(b.rustle * 60) * 3 : 0), Y = H - b.y, w = b.w, h = b.h;
-    cx.fillStyle = '#217632'; cx.strokeStyle = '#13451d'; cx.lineWidth = 2; cx.lineJoin = 'miter';
+    cx.fillStyle = ST.bush[0]; cx.strokeStyle = ST.bush[1]; cx.lineWidth = 2; cx.lineJoin = 'miter';
     const blob = (ox, sw, sh) => {
       cx.beginPath(); cx.moveTo(X + ox - sw / 2, Y);
       cx.lineTo(X + ox - sw / 2 + sw * 0.08, Y - sh * 0.55); cx.lineTo(X + ox - sw * 0.22, Y - sh * 0.8); cx.lineTo(X + ox - sw * 0.05, Y - sh * 0.7);
@@ -888,10 +963,7 @@
       cx.fillStyle = '#7fbde6'; cx.fillRect(-20, -20, W + 40, H + 40);
       for (const L of NEWBG) if (L.i.complete && L.i.naturalWidth) cx.drawImage(L.i, -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3, 2000, L.tall ? 1200 : 900);
     } else {
-      const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#8ec8ec'); sky.addColorStop(1, '#dcf0fa');
-      cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);
-      layer(FAR, 18, 1.45, H - GROUND + 30, 60, 'rgba(200,228,245,.35)');
-      layer(MID, 45, 1.2, H - GROUND + 26, -40, null);
+      drawStageBack();
     }
     for (const r of SOLIDS) drawLedge(r);
     cx.drawImage(stain, 0, 0);
@@ -924,6 +996,7 @@
       const g = cx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H);
       g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${0.25 + 0.15 * Math.sin(performance.now() / 200)})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
     }
+    if (S.fadeT > 0) { cx.fillStyle = `rgba(0,0,0,${Math.min(1, (0.9 - Math.abs(S.fadeT - 0.45)) / 0.45)})`; cx.fillRect(0, 0, W, H); }
     drawCross();
     if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 3})`; cx.fillRect(0, 0, W, H); }
   }
@@ -970,6 +1043,7 @@
   // back to the title: the chapel, a few Hattians wandering about, nothing counted
   $('menu').onclick = () => {
     $('over').hidden = true; $('title').hidden = false; banner();
+    S.stage = 0; ST = STAGES[0];
     S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0; S.endless = false; S.reloadT = 0;
     hats = []; parts = []; pops = []; sx.clearRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) spawn();
@@ -1146,5 +1220,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { enterStage, STAGES, costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();
