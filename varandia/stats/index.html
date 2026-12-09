@@ -84,6 +84,7 @@
               <tr><td class="sc">Stamina</td><td style="text-align:left">5 + Stamina × 2, then 2 + half Stamina every level after the first</td></tr>
               <tr><td class="sc">Initiative</td><td style="text-align:left">d20 + half Speed</td></tr>
               <tr><td class="sc">Movement</td><td style="text-align:left">20 ft, plus 5 ft for every 2 Speed</td></tr>
+              <tr><td class="sc">Actions</td><td style="text-align:left"><span data-abase>1</span> a turn, plus 1 for every <span data-aevery>12</span> Speed</td></tr>
               <tr><td class="sc">Melee attack</td><td style="text-align:left">d20 + half Strength, against Defense</td></tr>
               <tr><td class="sc">Saving throw</td><td style="text-align:left">d20 + half the stat it tests, plus your proficiency bonus if your class is good at that save</td></tr>
             </tbody>
@@ -106,6 +107,18 @@
           <ul style="margin: 0; padding-left: 1.2em; font-size: 16px; display: flex; flex-direction: column; gap: 4px">
             <li><b class="sc">Short rest</b> (about an hour): get back <span data-sr-hp>1d6 + your level</span> Health and <span data-sr-st>half</span> your Stamina. <span data-sr-n>Two</span> between long rests.</li>
             <li><b class="sc">Long rest</b> (a night's sleep): Health and Stamina full, Exhaustion cleared, infusions end.</li>
+          </ul>
+        </div>
+
+        <div class="inked" style="padding: 20px 22px">
+          <h2 id="turn" style="margin-bottom: 8px">Your turn</h2>
+          <ul style="margin: 0; padding-left: 1.2em; font-size: 16px; display: flex; flex-direction: column; gap: 4px">
+            <li><b class="sc">Actions:</b> <span data-abase>1</span>, plus 1 for every <span data-aevery>12</span> Speed. Attacking, casting a spell, dashing or hiding each take one.</li>
+            <li><b class="sc">A quick action</b>, once a turn: pay <span data-aquick>1</span> Stamina instead of an action. Anything that says <i>Bonus Action</i> is a quick action, and a spell cast as one costs <span data-aquick>1</span> Stamina more.</li>
+            <li><b class="sc">A reaction</b>, once a round, outside your turn: spend one of your next turn's actions. Anything that says <i>Reaction</i> works this way.</li>
+            <li><b class="sc">Move</b> your Movement whenever you like in your turn. Walking away from a fight is free: no one gets a swing at you for leaving.</li>
+            <li><b class="sc">Instant</b> spells take no action at all.</li>
+            <li>Features with uses, like Action Surge or Second Wind, come back with the rests their class says.</li>
           </ul>
         </div>
 
@@ -133,6 +146,10 @@
     T.$$('[data-points]').forEach(function (e) { e.textContent = d.creation.points; });
     T.$$('[data-max]').forEach(function (e) { e.textContent = d.leveling.maxLevel; });
     T.$$('[data-ppl]').forEach(function (e) { e.textContent = d.leveling.pointsPerLevel; });
+    var A = d.actions || {};
+    T.$$('[data-abase]').forEach(function (e) { if (A.base != null) e.textContent = A.base; });
+    T.$$('[data-aevery]').forEach(function (e) { if (A.every) e.textContent = A.every; });
+    T.$$('[data-aquick]').forEach(function (e) { if (A.quickStamina != null) e.textContent = A.quickStamina; });
     var R = d.death || {}, SR = (d.rest && d.rest.short) || {};
     T.$$('[data-dn]').forEach(function (e) { if (R.need) e.textContent = R.need; });
     T.$$('[data-dr]').forEach(function (e) { if (R.resists) e.textContent = R.resists; });
