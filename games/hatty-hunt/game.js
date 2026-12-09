@@ -699,8 +699,39 @@
       if (g.life <= 0 || g.y < -80 || g.x < -80 || g.x > W + 80) gibs.splice(i, 1);
     }
   }
-  function drawGibs() {
+  function drawBlood() {
+    // blood, cartoon style: each drop is a teardrop pointing back the way it came, outlined in a darker shade of its own colour, with a shine.
+    // All drops go into a few paths (one per colour), so a burst is a handful of draw calls, not hundreds.
+    {
+      const shine = new Path2D(), byCol = new Map();
+      for (const p of parts) {
+        if (!p.trail) continue;
+        const X = p.x, Y = H - p.y, r = p.r, t = p.trail[p.trail.length - 1] || [p.x, p.y], tx = t[0], ty = H - t[1];
+        const dx = tx - X, dy = ty - Y, d = Math.hypot(dx, dy), q = new Path2D();
+        // the tail is at most a couple of drops long, so a fast fall stays a teardrop instead of a streak
+        if (d > r) { const ang = Math.atan2(dy, dx), L = Math.min(d, r * 2.3); q.moveTo(X + Math.cos(ang) * L, Y + Math.sin(ang) * L); q.arc(X, Y, r, ang + Math.PI / 2, ang + Math.PI * 1.5); q.closePath(); }
+        else q.arc(X, Y, r, 0, Math.PI * 2);
+        let c = byCol.get(p.c); if (!c) byCol.set(p.c, c = new Path2D()); c.addPath(q);
+        shine.moveTo(X - r * 0.3 + r * 0.32, Y - r * 0.35); shine.arc(X - r * 0.3, Y - r * 0.35, r * 0.32, 0, Math.PI * 2);
+      }
+      if (byCol.size) {
+        cx.lineJoin = 'round'; cx.lineWidth = 3;
+        for (const [c, q] of byCol) { cx.strokeStyle = ink(c, 0.55); cx.stroke(q); }
+        for (const [c, q] of byCol) { cx.fillStyle = c; cx.fill(q); }
+        cx.fillStyle = 'rgba(255,255,255,.55)'; cx.fill(shine); cx.lineJoin = 'miter';
+      }
+    }
+    for (const p of parts) {
+      if (p.trail) continue;
+      cx.fillStyle = p.c; cx.globalAlpha = p.puff ? Math.max(0, p.life / 0.12) * 0.6 : 1;
+      cx.beginPath(); cx.arc(p.x, H - p.y, p.r, 0, Math.PI * 2); cx.fill();
+    }
+    cx.globalAlpha = 1;
+  }
+  // front: the attackers' gibs (big, near the camera) go in front of Father David with them; the field's go behind him
+  function drawGibs(front) {
     for (const g of gibs) {
+      if ((g.sc > 1) !== !!front) continue;
       const c = gibImage(g.k, g.c); if (!c) continue;
       const [w, h] = GIB[g.k];
       cx.save(); cx.globalAlpha = Math.min(1, g.life); cx.translate(g.x, H - g.y); cx.rotate(-g.a); cx.scale(g.sc, g.sc);
@@ -1325,38 +1356,14 @@
     eternisLayer();
     for (const h of hats) if (h.dead && h.mode === 'plane') drawHat(h, a);
     for (const h of hats) if (!h.dead && h.mode === 'plane') drawHat(h, a);
+    drawGibs(false);                       // out in the field, among the Hattians and behind the bushes
     for (const b of BUSHES) drawBush(b);
+    drawBlood();                           // behind Father David, like everything out in the field
     // the ones coming for you are in front of everything; the latched ones nearest of all
     drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
-    drawGibs();
-    // blood, cartoon style: each drop is a teardrop pointing back the way it came, outlined in a darker shade of its own colour, with a shine.
-    // All drops go into a few paths (one per colour), so a burst is a handful of draw calls, not hundreds.
-    {
-      const shine = new Path2D(), byCol = new Map();
-      for (const p of parts) {
-        if (!p.trail) continue;
-        const X = p.x, Y = H - p.y, r = p.r, t = p.trail[p.trail.length - 1] || [p.x, p.y], tx = t[0], ty = H - t[1];
-        const dx = tx - X, dy = ty - Y, d = Math.hypot(dx, dy), q = new Path2D();
-        // the tail is at most a couple of drops long, so a fast fall stays a teardrop instead of a streak
-        if (d > r) { const ang = Math.atan2(dy, dx), L = Math.min(d, r * 2.3); q.moveTo(X + Math.cos(ang) * L, Y + Math.sin(ang) * L); q.arc(X, Y, r, ang + Math.PI / 2, ang + Math.PI * 1.5); q.closePath(); }
-        else q.arc(X, Y, r, 0, Math.PI * 2);
-        let c = byCol.get(p.c); if (!c) byCol.set(p.c, c = new Path2D()); c.addPath(q);
-        shine.moveTo(X - r * 0.3 + r * 0.32, Y - r * 0.35); shine.arc(X - r * 0.3, Y - r * 0.35, r * 0.32, 0, Math.PI * 2);
-      }
-      if (byCol.size) {
-        cx.lineJoin = 'round'; cx.lineWidth = 3;
-        for (const [c, q] of byCol) { cx.strokeStyle = ink(c, 0.55); cx.stroke(q); }
-        for (const [c, q] of byCol) { cx.fillStyle = c; cx.fill(q); }
-        cx.fillStyle = 'rgba(255,255,255,.55)'; cx.fill(shine); cx.lineJoin = 'miter';
-      }
-    }
-    for (const p of parts) {
-      if (p.trail) continue;
-      cx.fillStyle = p.c; cx.globalAlpha = p.puff ? Math.max(0, p.life / 0.12) * 0.6 : 1;
-      cx.beginPath(); cx.arc(p.x, H - p.y, p.r, 0, Math.PI * 2); cx.fill();
-    }
+    drawGibs(true);
     cx.globalAlpha = 1;
     cx.font = '28px VT323, monospace'; cx.textAlign = 'center';
     for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.fillStyle = ink(p.c); cx.fillText(p.text, p.x + 2, H - p.y - p.t * 40 + 2); cx.fillStyle = p.c; cx.fillText(p.text, p.x, H - p.y - p.t * 40); }
