@@ -6,7 +6,7 @@ on phones its links show as a row under the bar on Rend-Conomy pages. The old su
 Use --check to only report pages that are out of sync."""
 import re, subprocess, sys
 
-LINKS = [('/play/', 'Play'), ('/rend-conomy/', 'Rend-Conomy'), ('/varandia/', 'Varandia'), ('/games/', 'Games'),
+LINKS = [('/activity/', 'Play'), ('/rend-conomy/', 'Rend-Conomy'), ('/varandia/', 'Varandia'), ('/games/', 'Games'),
          ('/wiki/', 'Wiki'), ('/patch-notes/', 'Updates')]
 # what's under the Rend-Conomy menu (and which pages count as Rend-Conomy)
 MENU = [('/rend-conomy/', 'Market'), ('/rend-conomy/exchange/', 'Exchange'), ('/rend-conomy/map/', 'City map'),

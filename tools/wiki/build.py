@@ -37,7 +37,7 @@ def topbar(current):
     return f'''<header class="topbar">
   <a class="brand" href="/wiki/"><i aria-hidden="true"></i>RENDER PRODUCTIONS <span>· WIKI</span></a>
   <nav aria-label="Site">
-    <a href="/play/">Play</a><a href="/rend-conomy/">Rend-Conomy</a><a href="/varandia/">Varandia</a><a href="/games/">Games</a>
+    <a href="/activity/">Play</a><a href="/rend-conomy/">Rend-Conomy</a><a href="/varandia/">Varandia</a><a href="/games/">Games</a>
     <a href="/wiki/" aria-current="page">Wiki</a><a href="/patch-notes/">Updates</a>
     <div class="topsearch"><label class="sr" for="ts">Search the wiki</label><input id="ts" type="search" data-search placeholder="Search the wiki  ( / )" autocomplete="off"></div>
   </nav>

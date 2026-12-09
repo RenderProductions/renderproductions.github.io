@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rend-Conomy Trading Floor</title>
-<meta name="description" content="The Trading Floor: play Rend-Conomy inside Discord. Trade the market, play the Rend-Sino and run commands, all from a Discord Activity.">
-<!-- The Discord Activity. Runs inside Discord (through the Cloudflare Worker in worker.js), not on the site.
-     Everything it does goes through the bot, as you, in the server you opened it in. -->
+<title>Rend-Conomy Play Hub</title>
+<meta name="description" content="The Play Hub: play Rend-Conomy in Discord or in your browser. Your desk, the market, the Rend-Sino, your farm, pets, crew, city and more.">
+<!-- The Play Hub (once the Trading Floor). One page in two places: inside Discord as an Activity (served by
+     the Worker in worker.js) and on the site at /activity/ (with the site's Discord login). Everything it does
+     goes through the bot, as you, in your server. -->
 <link rel="stylesheet" href="fonts.css">
 <style>
   :root {
@@ -165,6 +166,53 @@
   form.cl { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; border-top: 1px solid var(--line); background: var(--bg); }
   form.cl span { padding-left: 12px; color: var(--gold); font-family: var(--display); font-size: 20px; }
   form.cl input { flex: 1; background: transparent; border: 0; color: var(--text); font: inherit; padding: 12px 12px 12px 6px; outline: none; }
+  /* ---- the Play Hub's own pieces ---- */
+  .screens { flex-wrap: wrap; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(130px, auto); grid-auto-flow: dense; gap: 10px; }
+  .tile { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 13px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow: hidden; transition: border-color .2s, transform .2s; }
+  .tile:hover { border-color: var(--line-2); transform: translateY(-2px); }
+  .tile .ico { position: absolute; right: 10px; top: 10px; width: 38px; height: 38px; image-rendering: pixelated; opacity: .9; }
+  .tile .big { font-family: var(--display); font-size: 40px; line-height: 1; color: var(--gold); }
+  .tile .mid { font-size: 17px; color: var(--text); }
+  .tile .d { font-size: 12px; color: var(--dim); }
+  .tile .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+  .tile .row .sbtn { padding: 5px 9px; }
+  .t-wallet, .t-crew, .t-inbox, .t-stuff { grid-column: span 2; }
+  .t-pet { grid-row: span 2; }
+  .t-pet .petpic { width: 88px; height: 88px; image-rendering: pixelated; margin: 4px 0; animation: bob 3s ease-in-out infinite; }
+  .t-pet.sleepy .petpic { filter: saturate(.5) brightness(.8); animation-duration: 6s; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .meter { display: grid; grid-template-columns: 46px 1fr 34px; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); }
+  .meter i { display: block; height: 7px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .meter i b { display: block; height: 100%; background: var(--up); transition: width .6s; }
+  .meter.low i b { background: var(--down); }
+  .cd { font-variant-numeric: tabular-nums; }
+  .forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+  .fbox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 7px; }
+  .fbox h3 { margin: 0; font-family: var(--display); font-size: 20px; color: var(--gold); font-weight: 400; letter-spacing: .04em; }
+  .fbox label { font-size: 11px; color: var(--dim); }
+  .fbox input, .fbox select, .rvform input, .rvform select, .rvform textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; width: 100%; }
+  .fbox .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fbox .sbtn, .stage-btns .sbtn { padding: 6px 10px; }
+  .fbox p { margin: 0; font-size: 11px; color: var(--faint); }
+  .stuff { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; }
+  .item { display: grid; grid-template-columns: 24px 1fr auto auto; align-items: center; gap: 7px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+  .item img.emo { width: 20px; height: 20px; }
+  .item .q { color: var(--dim); }
+  .tchips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tchips button { font-size: 11px; padding: 3px 7px; color: var(--dim); background: var(--bg); border: 1px dashed var(--line-2); border-radius: 99px; }
+  .tchips button:hover { color: var(--text); }
+  .tchips img.emo { width: 14px; height: 14px; vertical-align: -2px; }
+  .rvform { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px; border: 1px dashed var(--line-2); border-radius: 8px; max-width: 420px; }
+  .rvform .t { font-family: var(--display); font-size: 20px; color: var(--gold); }
+  .rvform label { font-size: 11px; color: var(--dim); }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .t-pet { grid-row: auto; } .t-wallet, .t-crew, .t-inbox, .t-stuff { grid-column: auto; } }
+  @media (max-width: 560px) { .tiles { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .t-pet .petpic { animation: none; } .tile:hover { transform: none; } }
+  .srv { font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 3px 6px; max-width: 170px; }
+  .srv[hidden] { display: none; }
+  .gate .go { display: inline-block; margin-top: 14px; padding: 10px 18px; border-radius: 8px; background: var(--gold); color: #111; font-weight: 700; border: 0; cursor: pointer; font: inherit; }
+  main.gated > :not(.gate) { display: none !important; }
   .gate { margin: auto; max-width: 460px; text-align: center; padding: 24px; color: var(--dim); }
   .gate img { width: 96px; } .gate b { color: var(--text); display: block; font-family: var(--display); font-size: 28px; color: var(--gold); margin: 8px 0; }
 
@@ -188,26 +236,93 @@
     .bs { gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) { .tape-in, .msg { animation: none; } .tk { transition: none; } }
+
+  /* =================== the site's look (Dec 9, 2026) ===================
+     Same palette, square corners, CRT grain and scanlines, bracketed panels and bento tiles as the rest of
+     renderproductions.github.io, so the Play Hub looks like part of the site in Discord and in the browser. */
+  :root {
+    --bg: #050810; --bg-2: #070b16; --panel: #090e1a; --panel-2: #0d1322;
+    --line: rgba(255, 230, 0, 0.2); --line-2: rgba(255, 230, 0, 0.45);
+    --text: #e8ecff; --dim: #8a93ab; --faint: #5d6680; --gold: #ffe600; --gold-2: #d4bc00;
+  }
+  body { background: radial-gradient(ellipse at 50% 0%, rgba(255, 230, 0, 0.06), transparent 60%), var(--bg); }
+  body::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .06;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  body::after { content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0, rgba(0,0,0,.18) 1px, transparent 1px, transparent 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45) 100%); }
+  header, .tape, .event, main { position: relative; z-index: 2; }
+  /* square corners everywhere, like the site */
+  .card, .msg, .tk, .tile, .fbox, .rvform, .sbtn, .big-btn, .screens button, .who, .srv, .item, .tchips button, .stepper, .stepper button, .stepper input, .chips button, .ranges button, .pill, .cl, .fbox input, .fbox select, .rvform input, .rvform select, .rvform textarea, .meter i, .gate .go, .btns button, .sel, .ticket, .detail, .welcome { border-radius: 0 !important; }
+  /* the top bar: the site's brand line */
+  header { background: linear-gradient(180deg, #070b16, var(--bg)); border-bottom: 1px solid var(--line); }
+  .title b { text-shadow: 0 0 12px rgba(255, 230, 0, .3); }
+  .title span { color: var(--dim); }
+  /* section tabs, like the site's subnav */
+  .screens button { background: var(--panel); border: 1px solid var(--line); color: var(--dim); padding: 6px 12px; transition: color .15s, border-color .15s; }
+  .screens button:hover { color: var(--gold); border-color: var(--gold); }
+  .screens button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: rgba(255, 230, 0, 0.08); }
+  /* buttons, like the site's .btn */
+  .sbtn { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--gold); transition: background .15s, border-color .15s; }
+  .sbtn:hover:not(:disabled) { background: rgba(255, 230, 0, .14); border-color: var(--gold); }
+  .sbtn:disabled { opacity: .5; }
+  .btns button { border-radius: 0; }
+  /* panels get the site's bracket corners */
+  .card, .fbox, .msg.big { position: relative; background: var(--panel); border: 1px solid var(--line); }
+  .card::before, .card::after, .fbox::before, .fbox::after { content: ''; position: absolute; width: 10px; height: 10px; border: 0 solid var(--gold); pointer-events: none; }
+  .card::before, .fbox::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .card::after, .fbox::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .label { color: var(--dim); }
+  .fbox h3, .rvform .t { font-size: 22px; letter-spacing: 1px; }
+  /* Home: the Games page's bento tiles (dark rim, a colored outline, a bar of color along the bottom) */
+  .tile { --c: var(--gold); background: var(--panel); border: 2px solid rgba(0,0,0,.6); outline: 1px solid color-mix(in srgb, var(--c) 30%, transparent); outline-offset: -1px;
+    transition: transform .18s ease, outline-color .18s, box-shadow .18s; }
+  .tile:hover, .tile:focus-visible { transform: translateY(-3px); outline-color: var(--c); box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 0 1px var(--c), 0 0 28px color-mix(in srgb, var(--c) 25%, transparent); }
+  .tile::after { content: ''; position: absolute; inset: auto 0 0 0; height: 3px; background: var(--c); opacity: .55; transition: opacity .18s; }
+  .tile:hover::after { opacity: 1; }
+  .tile .label { color: var(--c); letter-spacing: .14em; }
+  .tile .big { color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+  .t-wallet { --c: #ffe600; } .t-pet { --c: #ff6fb5; } .t-farm { --c: #7bd389; } .t-crew { --c: #ff6b6b; }
+  .t-fish { --c: #4da3ff; } .t-inbox { --c: #38e1ff; } .t-stuff { --c: #ff9f1c; }
+  /* replies */
+  .msg { background: var(--panel); border: 1px solid var(--line); border-left-width: 3px; }
+  .log-head { border-top: 1px solid var(--line); padding-top: 10px; }
+  .cl { border-top: 1px solid var(--line-2); background: #04060b; }
+  .tk { background: var(--panel); border: 2px solid rgba(0,0,0,.6); outline: 1px solid rgba(var(--c-rgb), .3); outline-offset: -1px; }
+  .tk:hover { outline-color: rgba(var(--c-rgb), .9); box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+  .gate .go { font-family: var(--mono); }
+  @media (prefers-reduced-motion: reduce) { .tile:hover, .tk:hover { transform: none; } }
 </style>
 </head>
 <body>
 <header>
   <img src="art-rend-conomy.png" alt="">
-  <div class="title"><b>RENDER'S VISION</b><span>Rend-Conomy · Trading Floor</span></div>
-  <div class="status"><span class="light" id="light">Market</span><div class="who"><i id="who-i">?</i><span id="who">Connecting…</span></div></div>
+  <div class="title"><b>RENDER'S VISION</b><span>Rend-Conomy · Play Hub</span></div>
+  <div class="status"><span class="light" id="light">Market</span><select class="srv" id="srv" hidden aria-label="Server"></select><div class="who"><i id="who-i">?</i><span id="who">Connecting…</span></div></div>
 </header>
 <div class="tape" aria-hidden="true"><div class="tape-in" id="tape"></div></div>
 <div class="event" id="event" hidden></div>
 <main id="main">
   <section class="left" id="stage">
     <nav class="screens" aria-label="Screens">
-      <button type="button" data-screen="market" aria-pressed="true">📈 Market</button>
-      <button type="button" data-screen="game" aria-pressed="false">🎰 Rend-Sino</button>
-      <button type="button" data-screen="farm" aria-pressed="false">🌾 Farm</button>
+      <button type="button" data-screen="home" aria-pressed="true"><img class="emo px" data-emo="houses" alt=""> Home</button>
       <button type="button" data-screen="desk" aria-pressed="false">💼 Desk</button>
-      <button type="button" data-screen="lake" aria-pressed="false">🎣 Lake</button>
+      <button type="button" data-screen="market" aria-pressed="false">📈 Market</button>
+      <button type="button" data-screen="game" aria-pressed="false">🎰 Rend-Sino</button>
+      <button type="button" data-screen="shop" aria-pressed="false"><img class="emo px" data-emo="main_street" alt=""> Main Street</button>
+      <button type="button" data-screen="farm" aria-pressed="false">🌾 Farm</button>
+      <button type="button" data-screen="city" aria-pressed="false"><img class="emo px" data-emo="city" alt=""> City</button>
+      <button type="button" data-screen="pets" aria-pressed="false"><img class="emo px" data-emo="paw" alt=""> Pets</button>
+      <button type="button" data-screen="lake" aria-pressed="false">🎣 Fishing</button>
+      <button type="button" data-screen="crew" aria-pressed="false"><img class="emo px" data-emo="heist" alt=""> Crew</button>
+      <button type="button" data-screen="jobs" aria-pressed="false"><img class="emo px" data-emo="toolbox" alt=""> Odd Jobs</button>
+      <button type="button" data-screen="trades" aria-pressed="false"><img class="emo px" data-emo="handshake" alt=""> Trades</button>
+      <button type="button" data-screen="inbox" aria-pressed="false"><img class="emo px" data-emo="bell" alt=""> Inbox</button>
     </nav>
-    <div class="screen" id="s-market">
+    <div class="screen" id="s-home">
+      <div class="msg big" id="home-last" hidden></div>
+      <div class="tiles" id="home-main"><div class="msg big wait">Opening your day…</div></div>
+    </div>
+    <div class="screen" id="s-market" hidden>
     <div class="board" id="board" role="group" aria-label="Companies"></div>
     <div class="welcome" id="welcome"><b>Pick a company</b> to see its chart and trade it.<br>Everything you do here runs through RendConomy, as you, in this server.</div>
     <div class="detail" id="detail" hidden>
@@ -246,22 +361,102 @@
         <button class="sbtn" type="button" data-play="water">💧 Water</button><button class="sbtn" type="button" data-play="harvest">🧺 Harvest</button><button class="sbtn" type="button" data-play="farm sell">💰 Sell to Marquez</button><button class="sbtn" type="button" data-play="fertilize">🧪 Fertilize</button><button class="sbtn" type="button" data-play="compost">♻️ Compost</button><button class="sbtn" type="button" data-play="buyplot">🪧 Buy a plot</button>
       </div>
       <div class="stage-btns">
-        <button class="sbtn" type="button" data-play="plant carrot">🥕 Plant carrots</button><button class="sbtn" type="button" data-play="plant corn">🌽 Corn</button><button class="sbtn" type="button" data-play="plant tomato">🍅 Tomatoes</button><button class="sbtn" type="button" data-play="plant pumpkin">🎃 Pumpkins</button><button class="sbtn" type="button" data-play="plant polygon fruit"><img class="emo px" src="/bot/emojis/rc_polyfruit.png" alt=""> Polygon Fruit</button>
+        <button class="sbtn" type="button" data-play="plant carrot">🥕 Plant carrots</button><button class="sbtn" type="button" data-play="plant corn">🌽 Corn</button><button class="sbtn" type="button" data-play="plant tomato">🍅 Tomatoes</button><button class="sbtn" type="button" data-play="plant pumpkin">🎃 Pumpkins</button><button class="sbtn" type="button" data-play="plant polygon fruit"><img class="emo px" data-emo="polyfruit" alt=""> Polygon Fruit</button>
       </div>
     </div>
     <div class="screen" id="s-desk" hidden>
       <div class="msg big" id="desk-last" hidden></div>
       <div class="msg big wait" id="desk-main">Opening the books…</div>
       <div class="stage-btns">
-        <button class="sbtn" type="button" data-play="daily">🎁 Daily</button><button class="sbtn" type="button" data-play="dividends">💸 Dividends</button><button class="sbtn" type="button" data-play="savings">🐖 Savings</button><button class="sbtn" type="button" data-play="short">🐻 Shorts</button><button class="sbtn" type="button" data-play="loans">📜 Loans</button><button class="sbtn" type="button" data-play="history">🧾 History</button>
+        <button class="sbtn" type="button" data-play="daily">🎁 Daily</button><button class="sbtn" type="button" data-play="dividends">💸 Dividends</button><button class="sbtn" type="button" data-play="savings">🐖 Savings</button><button class="sbtn" type="button" data-play="short">🐻 Shorts</button><button class="sbtn" type="button" data-play="loans">📜 Loans</button><button class="sbtn" type="button" data-play="history">🧾 History</button><button class="sbtn" type="button" data-play="showcase">🏆 Showcase</button>
+      </div>
+      <div class="forms">
+        <div class="fbox"><h3>Savings</h3>
+          <label for="save-amt">Deposit</label><input id="save-amt" inputmode="decimal" placeholder="500 or all">
+          <label for="save-days">For</label><select id="save-days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option></select>
+          <div class="acts"><button class="sbtn" type="button" data-form="savings deposit {save-amt} {save-days}">Lock it away</button></div>
+          <label for="save-id">Withdraw early (account #)</label><input id="save-id" inputmode="numeric" placeholder="1">
+          <div class="acts"><button class="sbtn" type="button" data-form="savings withdraw {save-id}">Withdraw</button></div></div>
       </div>
     </div>
     <div class="screen" id="s-lake" hidden>
       <div class="msg big" id="lake-last" hidden></div>
       <div class="msg big wait" id="lake-main">The lake is quiet. Cast a line?</div>
       <div class="stage-btns">
-        <button class="sbtn" type="button" data-play="fish">🎣 Cast</button><button class="sbtn" type="button" data-play="fish carrot">🥕 Cast with a carrot</button><button class="sbtn" type="button" data-play="fish sell">🧺 Sell the catch</button><button class="sbtn" type="button" data-play="compost">♻️ Compost the junk</button>
+        <button class="sbtn" type="button" data-play="fish"><img class="emo px" data-emo="lake" alt=""> The Lake</button><button class="sbtn" type="button" data-play="fish river"><img class="emo px" data-emo="river" alt=""> The River</button><button class="sbtn" type="button" data-play="fish pier"><img class="emo px" data-emo="pier" alt=""> The Pier</button><button class="sbtn" type="button" data-play="fish deep"><img class="emo px" data-emo="boat" alt=""> The Deep</button><button class="sbtn" type="button" data-play="fish sewer"><img class="emo px" data-emo="sewer" alt=""> The Sewer</button><button class="sbtn" type="button" data-play="fish ice"><img class="emo px" data-emo="ice" alt=""> Ice Fishing</button><button class="sbtn" type="button" data-play="fish carrot">🥕 Cast with a carrot</button>
       </div>
+      <div class="stage-btns">
+        <button class="sbtn" type="button" data-play="fish bag"><img class="emo px" data-emo="net" alt=""> Bag</button><button class="sbtn" type="button" data-play="fish sell">🧺 Sell the catch</button><button class="sbtn" type="button" data-play="fish dex"><img class="emo px" data-emo="book" alt=""> Fishdex</button><button class="sbtn" type="button" data-play="fish shop"><img class="emo px" data-emo="rod" alt=""> Tackle shop</button><button class="sbtn" type="button" data-play="fish records"><img class="emo px" data-emo="medal_gold" alt=""> Records</button><button class="sbtn" type="button" data-play="compost">♻️ Compost the junk</button>
+      </div>
+      <p class="label" style="text-transform:none;letter-spacing:0;margin-top:8px">The River needs a Fiberglass Rod, the Pier a Carbon Rod, the Deep a Boat. The Sewer adds Heat.</p>
+    </div>
+    <div class="screen" id="s-shop" hidden>
+      <div class="msg big" id="shop-last" hidden></div>
+      <div class="msg big wait" id="shop-main">The street wakes up…</div>
+      <div class="forms"><div class="fbox" style="grid-column: 1 / -1"><h3>Your stuff</h3><div class="stuff" id="inv"><span class="label">…</span></div>
+        <div class="acts"><button class="sbtn" type="button" data-play="inventory">🛍 Full inventory</button></div></div></div>
+    </div>
+    <div class="screen" id="s-city" hidden>
+      <div class="msg big" id="city-last" hidden></div>
+      <div class="msg big wait" id="city-main">Walking the block…</div>
+      <div class="stage-btns">
+        <button class="sbtn" type="button" data-play="property">🏠 Mine</button><button class="sbtn" type="button" data-play="property map"><img class="emo px" data-emo="map" alt=""> Map</button><button class="sbtn" type="button" data-play="property buildings"><img class="emo px" data-emo="construction" alt=""> Buildings</button><button class="sbtn" type="button" data-play="property repair all">🔨 Repair all</button><button class="sbtn" type="button" data-play="property party">🎉 Party</button><button class="sbtn" type="button" data-play="property freight"><img class="emo px" data-emo="freight" alt=""> Ship freight</button><button class="sbtn" type="button" data-play="property goods"><img class="emo px" data-emo="goods" alt=""> Goods</button><button class="sbtn" type="button" data-play="property landmark"><img class="emo px" data-emo="landmark_stadium" alt=""> Landmarks</button>
+      </div>
+      <div class="forms">
+        <div class="fbox"><h3>A tile</h3>
+          <label for="p-lot">Tile (A–H and 1–8, like C4)</label><input id="p-lot" placeholder="C4" autocapitalize="characters">
+          <label for="p-kind">Building</label><select id="p-kind"><option value="shack">Shack · ⬡2,500</option><option value="apartment">Apartment · ⬡8,000</option><option value="shop">Corner Shop · ⬡20,000</option><option value="mansion">Mansion · ⬡120,000</option><option value="lighthouse">Lighthouse · ⬡45,000 (edge)</option><option value="station">Station · ⬡15,000</option><option value="factory">Factory · ⬡35,000</option><option value="warehouse">Warehouse · ⬡18,000</option><option value="barn">Barn · ⬡12,000</option><option value="bank">Bank Branch · ⬡60,000</option><option value="park">Park · ⬡5,000</option><option value="police">Police Station · ⬡25,000</option></select>
+          <div class="acts"><button class="sbtn" type="button" data-form="property build {p-lot} {p-kind}">Build (+⬡1,000 land)</button><button class="sbtn" type="button" data-form="property info {p-lot}">Info</button><button class="sbtn" type="button" data-form="property upgrade {p-lot}">Upgrade</button><button class="sbtn" type="button" data-form="property repair {p-lot}">Repair</button><button class="sbtn" type="button" data-form="property evict {p-lot}">Evict</button><button class="sbtn" type="button" data-form="property sell {p-lot}">Sell and tear down</button></div></div>
+        <div class="fbox"><h3>Bids</h3>
+          <label for="p-amt">Bid on that tile</label><input id="p-amt" inputmode="decimal" placeholder="12000">
+          <div class="acts"><button class="sbtn" type="button" data-form="property bid {p-lot} {p-amt}">✉ Place a bid</button><button class="sbtn" type="button" data-form="property accept {p-lot}">Accept a bid</button><button class="sbtn" type="button" data-form="property refuse {p-lot}">Refuse (15%)</button></div>
+          <p>On someone's building: at least 25% over its value; they have 24 hours. On a condemned one: an auction bid.</p></div>
+        <div class="fbox"><h3>Landmarks</h3><label for="p-give">Toward the next landmark</label><input id="p-give" inputmode="decimal" placeholder="5000"><div class="acts"><button class="sbtn" type="button" data-form="property landmark donate {p-give}"><img class="emo px" data-emo="brick" alt=""> Donate</button></div>
+          <label for="p-tick">Storefront: a player company for your Corner Shop on that tile</label><input id="p-tick" placeholder="REND" autocapitalize="characters" list="tickers"><datalist id="tickers"></datalist><div class="acts"><button class="sbtn" type="button" data-form="property storefront {p-lot} {p-tick}">Set it</button></div></div>
+      </div>
+    </div>
+    <div class="screen" id="s-pets" hidden>
+      <div class="msg big" id="pets-last" hidden></div>
+      <div class="msg big wait" id="pets-main">Calling your pet…</div>
+      <div class="stage-btns">
+        <button class="sbtn" type="button" data-play="pet feed"><img class="emo px" data-emo="petfood" alt=""> Feed</button><button class="sbtn" type="button" data-play="pet pet"><img class="emo px" data-emo="love" alt=""> Pet</button><button class="sbtn" type="button" data-play="pet play"><img class="emo px" data-emo="ball" alt=""> Play</button><button class="sbtn" type="button" data-play="pet"><img class="emo px" data-emo="paw" alt=""> Check on it</button><button class="sbtn" type="button" data-play="pet shelter">🏠 The shelter</button>
+      </div>
+      <div class="forms">
+        <div class="fbox"><h3>Adopt</h3><label for="pet-kind">Pet</label><select id="pet-kind"><option value="">…</option></select><label for="pet-name">Name it (optional)</label><input id="pet-name" maxlength="24" placeholder="Biscuit"><div class="acts"><button class="sbtn" type="button" id="pet-adopt">Adopt</button></div><p>One pet at a time.</p></div>
+        <div class="fbox"><h3>Rename</h3><input id="pet-new" maxlength="24" placeholder="A new name" aria-label="New name"><div class="acts"><button class="sbtn" type="button" data-form="pet name {pet-new}">Rename</button></div></div>
+        <div class="fbox"><h3>Rehome</h3><p>Gives your pet up for good. No refund.</p><div class="acts"><button class="sbtn" type="button" id="pet-rehome">Rehome…</button></div></div>
+      </div>
+    </div>
+    <div class="screen" id="s-crew" hidden>
+      <div class="msg big" id="crew-last" hidden></div>
+      <div class="msg big wait" id="crew-main">Finding your crew…</div>
+      <div class="stage-btns">
+        <button class="sbtn" type="button" data-play="crew"><img class="emo px" data-emo="heist" alt=""> Crew</button><button class="sbtn" type="button" data-play="crew turf"><img class="emo px" data-emo="map" alt=""> Turf</button><button class="sbtn" type="button" data-play="crew top"><img class="emo px" data-emo="leaderboard" alt=""> Top crews</button>
+      </div>
+      <div class="forms">
+        <div class="fbox"><h3>Members</h3><label for="c-to">Player</label><select class="players" id="c-to"></select><div class="acts"><button class="sbtn" type="button" data-form="crew invite <@{c-to}>">Invite</button><button class="sbtn" type="button" data-form="crew kick <@{c-to}>">Kick</button></div><p>Start a crew or use the crew bank with the buttons on your crew.</p></div>
+        <div class="fbox"><h3>Turf</h3><label for="c-d">District</label><select id="c-d"><option value="oldtown">Old Town</option><option value="docks">The Docks</option><option value="midtown">Midtown</option><option value="yards">The Yards</option></select><div class="acts"><button class="sbtn" type="button" data-form="crew claim {c-d}">Claim (⬡5,000)</button><button class="sbtn" type="button" data-form="crew war {c-d}">Declare war (⬡5,000)</button></div><p>A war lasts 48 hours.</p></div>
+      </div>
+    </div>
+    <div class="screen" id="s-jobs" hidden>
+      <div class="msg big" id="jobs-last" hidden></div>
+      <div class="msg big wait" id="jobs-main">Checking the job board…</div>
+      <form class="fbox" id="job-form" style="flex-direction:row;margin-top:12px"><input id="job-ans" placeholder="Your answer" autocomplete="off" aria-label="Your answer"><button class="sbtn" type="submit">Answer</button></form>
+      <div class="stage-btns"><button class="sbtn" type="button" data-play="oddjob"><img class="emo px" data-emo="toolbox" alt=""> New job</button></div>
+      <p class="label" style="text-transform:none;letter-spacing:0">Quick tasks for a little pay: up to 10 a day. You have 90 seconds for each.</p>
+    </div>
+    <div class="screen" id="s-trades" hidden>
+      <div class="msg big" id="trades-last" hidden></div>
+      <div class="msg big wait" id="trades-main">…</div>
+      <div class="forms">
+        <div class="fbox"><h3>Answer an offer</h3><label for="t-id">Trade number</label><input id="t-id" inputmode="numeric" placeholder="3"><div class="acts"><button class="sbtn" type="button" data-form="trade accept {t-id}">Accept</button><button class="sbtn" type="button" data-form="trade decline {t-id}">Decline</button><button class="sbtn" type="button" data-form="trade cancel {t-id}">Cancel mine</button></div></div>
+        <div class="fbox"><h3>Make an offer</h3><label for="t-to">Player</label><select class="players" id="t-to"></select><label for="t-give">You give</label><input id="t-give" placeholder="500 and 2 coffee"><div class="tchips" id="t-chips"></div><label for="t-want">For their</label><input id="t-want" placeholder="snow globe"><div class="acts"><button class="sbtn" type="button" id="t-send">Send the offer</button></div><p>What you give is held until they answer (24 hours).</p></div>
+        <div class="fbox"><h3>Send Polygons</h3><label for="g-amt">Amount (5% fee) to the player above</label><input id="g-amt" inputmode="decimal" placeholder="250"><div class="acts"><button class="sbtn" type="button" id="g-send">🎁 Gift</button></div></div>
+      </div>
+    </div>
+    <div class="screen" id="s-inbox" hidden>
+      <div class="msg big wait" id="inbox-main">…</div>
+      <div class="stage-btns"><button class="sbtn" type="button" data-play="inbox"><img class="emo px" data-emo="bell" alt=""> Refresh</button></div>
     </div>
   </section>
   <aside class="right">
@@ -273,9 +468,8 @@
     </div>
     <div class="card">
       <div class="casino"><img src="art-rendsino.png" alt=""><div><div class="disp" style="font-size:24px;color:var(--gold)">THE REND-SINO</div><div class="label">Quick bets · ⬡ <span id="bet-v">25</span></div></div></div>
-      <div class="casino-btns"><button class="sbtn" type="button" data-game="slots {b}">🎰 Slots</button><button class="sbtn" type="button" data-game="coinflip {b} heads">🪙 Flip</button><button class="sbtn" type="button" data-game="roulette {b} red">🎡 Red</button><button class="sbtn" type="button" data-game="dice {b} over 50">🎲 Over 50</button><button class="sbtn" type="button" data-game="roulette {b} 17">🎡 Lucky 17</button><button class="sbtn" type="button" data-game="gambling">📊 Record</button></div>
-      <div class="casino-btns"><button class="sbtn" type="button" data-game="rocket {b}">🚀 Rocket</button><button class="sbtn" type="button" data-game="blackjack {b}">🃏 Blackjack</button><button class="sbtn" type="button" data-game="mines {b}">💣 Mines</button><button class="sbtn" type="button" data-game="hilo {b}">🔼 Hi-Lo</button><button class="sbtn" type="button" data-game="bus {b}">🚌 The Bus</button><button class="sbtn" type="button" data-game="derby">🐎 Derby</button></div>
-      <div class="casino-btns"><button class="sbtn" type="button" data-game="heist vault">🦹 Heist: vault</button><button class="sbtn" type="button" data-game="heist stash">🦹 Stash</button><button class="sbtn" type="button" data-game="heist reserve">🏦 The Bank</button></div>
+      <div class="casino-btns"><button class="sbtn" type="button" data-game="slots {b}">🎰 Slots</button><button class="sbtn" type="button" data-game="blackjack {b}">🃏 Blackjack</button><button class="sbtn" type="button" data-game="coinflip {b} heads">🪙 Flip</button></div>
+      <div class="casino-btns"><button class="sbtn" type="button" data-game="rocket {b}">🚀 Rocket</button><button class="sbtn" type="button" data-game="derby">🐎 Derby</button><button class="sbtn" type="button" data-game="gambling">📊 Record</button></div>
     </div>
     <div class="card farm" id="farm-card">
       <div class="label">Your farm</div>
@@ -285,7 +479,7 @@
     </div>
     <div class="log-head"><span class="label">The tape</span><span class="label" style="text-transform:none;letter-spacing:0">type any command below</span></div>
     <div class="log" id="log" aria-live="polite"></div>
-    <form class="cl" id="cl"><span>r!</span><input id="line" autocomplete="off" placeholder="balance · buy RRM 5 · roulette 50 red" aria-label="Command"></form>
+    <form class="cl" id="cl"><span>r!</span><input id="line" autocomplete="off" placeholder="balance · buy RRM 5 · slots 50" aria-label="Command"></form>
   </aside>
 </main>
 
@@ -293,6 +487,8 @@
 <script>
 // The bot's own pixel emojis in place of standard ones, like on the site (same list as /rv.js).
 (function () {
+  var EMO = new URLSearchParams(location.search).has('frame_id') ? '/emojis/' : '/bot/emojis/';
+  window.EMO = EMO;
   var PIX = {
     '🧑‍🌾': 'farmhand', '🐦‍⬛': 'crow', '🌾': 'farm', '💧': 'wateringcan', '🧺': 'harvest', '🧪': 'fertilizer', '♻': 'compost',
     '🥕': 'carrot', '🌽': 'corn', '🍅': 'tomato', '🎃': 'pumpkin', '🌧': 'rain', '⛈': 'storm', '🪧': 'newplot',
@@ -303,6 +499,7 @@
     '🌱': 'start', '❓': 'secret', '🎄': 'holiday', '🎅': 'santa', '⛄': 'snowman', '☃': 'snowman', '❄': 'snowflake', '🎉': 'promoted', '📣': 'megaphone', '📢': 'megaphone',
     '⚡': 'quickadd', '🔥': 'hotfix', '🆕': 'new', '🩹': 'fixed', '🗑': 'removed', '✅': 'yes', '⏳': 'time', '⌛': 'time'
   };
+  PIX['🌍'] = 'event';
   var RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).join('|') + ')\uFE0F?', 'g');
   var SKIP = 'script,style,textarea,input,select,option,code,pre,svg,[data-noemoji]';
   function swap(root) {
@@ -315,7 +512,7 @@
       RE.lastIndex = 0;
       while ((m = RE.exec(text))) {
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        var img = document.createElement('img'); img.className = 'emo px'; img.src = '/emojis/rc_' + PIX[m[1]] + '.png'; img.alt = m[0];
+        var img = document.createElement('img'); img.className = 'emo px'; img.src = EMO + 'rc_' + PIX[m[1]] + '.png'; img.alt = m[0];
         img.onerror = function () { this.replaceWith(document.createTextNode(this.alt)); };
         frag.appendChild(img); last = m.index + m[0].length;
       }
@@ -324,8 +521,18 @@
       t.parentNode.replaceChild(frag, t);
     });
   }
-  function go() {
+  function fill(root) { (root.querySelectorAll ? root : document).querySelectorAll('img[data-emo]:not([src])').forEach(function (i) { i.src = EMO + 'rc_' + i.dataset.emo + '.png'; }); }
+  window.fillEmo = fill;
+  // every pixel emoji the bot has (a copy of bot/emojis/pix.json, kept in step by a test), so nothing is left as a plain emoji
+  function more(list) {
+    var n = 0; for (var k in list) if (!PIX[k]) { PIX[k] = list[k]; n++; }
+    if (!n) return;
+    RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\uFE0F?', 'g');
     swap(document.body);
+  }
+  fetch('pix.json').then(function (r) { return r.json(); }).then(more).catch(function () {});
+  function go() {
+    fill(document); swap(document.body);
     new MutationObserver(function (l) { l.forEach(function (r) { r.addedNodes.forEach(function (x) { if (!(x.classList && x.classList.contains('px'))) swap(x); }); }); }).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
@@ -335,7 +542,17 @@
 import { DiscordSDK } from './sdk.js';
 
 const $ = (id) => document.getElementById(id);
-const API = (p) => '/.proxy/api/' + p;
+// The floor runs in two places: inside Discord (an Activity) and on the site in a normal browser.
+// In Discord it talks to the Worker through Discord's proxy and logs in with the Activity; in a browser it
+// uses the site's "Log in with Discord" (rv.js), the Worker's address, and the server the player picks.
+const IN_DISCORD = new URLSearchParams(location.search).has('frame_id');
+const RELAY = 'https://rend-conomy.lowrendergaming.workers.dev';
+const DATA = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data';
+const API = (p) => IN_DISCORD ? '/.proxy/api/' + p
+  : p === 'market' ? DATA + '/prices.json?t=' + Date.now()
+  : p === 'week' ? DATA + '/history-7d.json?t=' + Date.now()
+  : RELAY + '/api/' + p;
+let guildId = null;   // the server this floor plays in
 const fmt = (n) => '⬡ ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const started = Date.now();
@@ -372,7 +589,7 @@ function md(text) {
     if (line.startsWith('-# ')) { small = true; line = line.slice(3); }
     line = line
       .replace(/&lt;t:(\d+)(?::([A-Za-z]))?&gt;/g, (_, s, f) => { const d = new Date(Number(s) * 1000); if (f === 'R') { const m = Math.round((d - Date.now()) / 60000); return Math.abs(m) < 60 ? (m >= 0 ? `in ${m}m` : `${-m}m ago`) : (m >= 0 ? `in ${Math.round(m / 60)}h` : `${Math.round(-m / 60)}h ago`); } return d.toLocaleString(); })
-      .replace(/&lt;a?:(rc_[a-z0-9_]+):\d+&gt;/gi, '<img class="emo" src="emojis/$1.png" alt="">').replace(/&lt;a?:\w+:\d+&gt;/g, '')
+      .replace(/&lt;a?:(rc_[a-z0-9_]+):\d+&gt;/gi, (m, n) => '<img class="emo" src="' + window.EMO + n + '.png" alt="">').replace(/&lt;a?:\w+:\d+&gt;/g, '')
       .replace(/&lt;#\d+&gt;/g, '#channel').replace(/&lt;@!?\d+&gt;/g, '@someone')
       .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/^# (.*)$/, '<b style="font-family:var(--display);font-size:24px">$1</b>');
@@ -395,9 +612,10 @@ function render(result) {
 // ---------- talking to the bot (through the Worker) ----------
 let gambling = 0; // when they last played a Rend-Sino game (for Rich Presence)
 async function run(line, quiet) {
-  if (!token || !sdk || !sdk.guildId) { if (!quiet) log(line, { content: 'Open the Trading Floor from Discord to trade.' }); return null; }
+  if (!token || !guildId) { if (!quiet) log(line, { content: IN_DISCORD ? 'Open the Play Hub from Discord to play.' : 'Log in with Discord to play.' }); return null; }
   if (/^(coinflip|cf|flip|dice|roulette|wheel|rl|slots)\b/i.test(line)) { gambling = Date.now(); presence(); }
-  const r = await fetch(API('run'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ guild_id: sdk.guildId, line }) });
+  const r = await fetch(API('run'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ guild_id: guildId, line }) });
+  if (r.status === 401 && !IN_DISCORD) { try { localStorage.removeItem('rv_token'); } catch (e) {} loginGate('Your login ran out.'); return null; }
   const j = await r.json().catch(() => ({}));
   if (j.status === 'done') { if (!quiet) log(line, j.result); return j.result; }   // live: the reply came with the request
   const { id, error } = j;
@@ -459,6 +677,7 @@ async function pressBtn(d, id) {
   d.querySelectorAll('.btns button, .btns select').forEach((b) => { b.disabled = true; });
   const r = await run('__press ' + id, true);
   if (!r) { d._note = "Couldn't reach the bot. Try again."; paint(d); return; }
+  if (r.form) { paint(d); d.appendChild(formFor(d, r.form)); return; }   // a button that opens a form
   d._note = r.notice || '';
   if (r.update) apply(d, r.update); else paint(d);
   if (r.followUp) log(d._line, r.followUp);
@@ -482,13 +701,21 @@ function follow(d, key, every) {
 // Each screen has a main view (refreshed from a command: farm, balance, fish bag) and a "last" slot for the
 // reply to whatever you just did. Games play out full size on the Rend-Sino screen.
 const SCREENS = {
+  home: {},
   market: {},
+  shop: { ctx: 'shop', main: 'shop-main', last: 'shop-last' },
+  city: { ctx: 'property', main: 'city-main', last: 'city-last' },
+  pets: { ctx: 'pet', main: 'pets-main', last: 'pets-last' },
+  crew: { ctx: 'crew', main: 'crew-main', last: 'crew-last' },
+  jobs: { ctx: 'oddjob', main: 'jobs-main', last: 'jobs-last' },
+  trades: { ctx: 'trade', main: 'trades-main', last: 'trades-last' },
+  inbox: { ctx: 'inbox', main: 'inbox-main', last: 'inbox-main' },
   game: { main: 'game-main' },
   farm: { ctx: 'farm', main: 'farm-main', last: 'farm-last' },
   desk: { ctx: 'balance', main: 'desk-main', last: 'desk-last' },
   lake: { ctx: 'fish bag', main: 'lake-main', last: 'lake-last' }
 };
-let screen = 'market';
+let screen = 'home';
 const ctxAt = {};
 function go(s) {
   if (!SCREENS[s]) return;
@@ -496,6 +723,11 @@ function go(s) {
   for (const k of Object.keys(SCREENS)) $('s-' + k).hidden = k !== s;
   document.querySelectorAll('[data-screen]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.screen === s)));
   if (SCREENS[s].ctx && Date.now() - (ctxAt[s] || 0) > 20000) refreshCtx(s);
+  if (s === 'home') home();
+  if (s === 'shop' || s === 'trades') inventory();
+  if (s === 'pets') shelter();
+  if (s === 'trades' || s === 'crew') fillPlayers();
+  try { history.replaceState(null, '', '#' + s); } catch (e) {}
   if (innerWidth <= 760) $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function refreshCtx(s) {
@@ -518,7 +750,14 @@ const ROUTES = [
   [/^(rocket|blackjack|bj|mines|hilo|bus|derby|heist|slots|coinflip|cf|flip|dice|roulette|wheel|rl|gambling)\b/i, 'game'],
   [/^(farm|field|garden|plant|sow|water|harvest|reap|sellcrops|fertili[sz]e|compost|buyplot)\b/i, 'farm'],
   [/^(fish|sellfish|cast)\b/i, 'lake'],
-  [/^(balance|bal|pf|portfolio|wallet|daily|dividends|divs|savings|save|short|shorts|loans|repay|payback|history)\b/i, 'desk']
+  [/^(balance|bal|pf|portfolio|wallet|daily|dividends|divs|savings|save|short|shorts|loans|repay|payback|history|showcase)\b/i, 'desk'],
+  [/^(pet|pets|mypet)\b/i, 'pets'],
+  [/^(crew|crews|gang)\b/i, 'crew'],
+  [/^(property|estate|city|build|landmark)\b/i, 'city'],
+  [/^(oddjob|job)\b/i, 'jobs'],
+  [/^(trade|gift)\b/i, 'trades'],
+  [/^inbox\b/i, 'inbox'],
+  [/^(shop|purchase|inventory|inv|use|sellitem)\b/i, 'shop']
 ];
 // Runs a command where it belongs: on its screen, or in the tape if it has none.
 async function play(line) {
@@ -546,9 +785,105 @@ async function play(line) {
   const r = await run(line, true);
   if (!r) { wait(last, "Couldn't reach the bot. Try again in a moment."); return null; }
   // farm commands answer with the farm itself (the field comes as emoji-only content)
-  if (line.toLowerCase() === c.ctx || (s === 'farm' && r.content)) { last.hidden = true; show($(c.main), line, r); ctxAt[s] = Date.now(); }
+  if (line.toLowerCase() === c.ctx || c.last === c.main || (s === 'farm' && r.content)) { if (c.last !== c.main) last.hidden = true; show($(c.main), line, r); ctxAt[s] = Date.now(); }
   else { show(last, line, r); refreshCtx(s); }
+  if (s === 'shop' || s === 'pets') HOME_AT = 0;
   return r;
+}
+
+// ---------- Home: everything at a glance (one quiet call to the bot) ----------
+let HOME = null, HOME_AT = 0;
+const ico = (n) => `<img class="emo px" src="${window.EMO}rc_${n}.png" alt="">`;
+const leftOf = (at) => { const s = Math.max(0, Math.round((at - Date.now()) / 1000)); return s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; };
+const cd = (at) => `<span class="cd" data-at="${at}">${leftOf(at)}</span>`;
+setInterval(() => document.querySelectorAll('.cd[data-at]').forEach((e) => { const at = Number(e.dataset.at); e.textContent = leftOf(at); if (at <= Date.now() && !e.dataset.done) { e.dataset.done = 1; if (screen === 'home') home(true); } }), 1000);
+async function homeData(fresh) {
+  if (!fresh && HOME && Date.now() - HOME_AT < 15000) return HOME;
+  const r = await run('__home', true);
+  if (r && r.home) { HOME = r.home; HOME_AT = Date.now(); }
+  return HOME;
+}
+const meter = (l, n) => `<div class="meter${n < 25 ? ' low' : ''}"><span>${l}</span><i><b style="width:${Math.max(0, Math.min(100, n))}%"></b></i><span>${n}%</span></div>`;
+const tile = (cls, to, inner) => `<div class="tile ${cls}" data-go="${to}" role="link" tabindex="0">${inner}</div>`;
+async function home(fresh) {
+  const box = $('home-main');
+  const h = await homeData(fresh !== false);
+  if (!h) { if (!box.querySelector('.tile')) box.innerHTML = '<div class="msg big wait">' + (token ? "Couldn't reach the bot. Try again in a moment." : 'Log in to see your day.') + '</div>'; return; }
+  const now = Date.now(), t = [], p = h.pet, f = h.farm, c = h.crew;
+  t.push(tile('t-wallet', 'desk', `${ico('purse')}<span class="label">Your wallet</span><span class="big">${esc(h.wallet)}</span><span class="d">${h.daily.ready ? 'Your daily allowance is ready.' : 'Next daily in ' + cd(h.daily.at) + '.'}${h.daily.streak > 1 ? ' ' + h.daily.streak + '-day streak.' : ''}</span><div class="row">${h.daily.ready ? '<button class="sbtn" type="button" data-cmd="daily">🎁 Collect your daily</button>' : ''}<button class="sbtn" type="button" data-cmd="dividends">💸 Dividends</button></div>`));
+  if (p) {
+    const sleepy = !p.rock && Math.min(p.full, p.mood) < 25;
+    t.push(tile('t-pet' + (sleepy ? ' sleepy' : ''), 'pets', `<span class="label">Your pet</span><img class="petpic" src="${window.EMO}rc_${esc(p.kind)}.png" alt=""><span class="mid">${esc(p.name)}</span><span class="d">Level ${p.level}</span>${p.rock ? '<span class="d">Doesn\'t need anything. Ever.</span>' : meter('Fed', p.full) + meter('Happy', p.mood)}<div class="row">${p.rock ? '' : '<button class="sbtn" type="button" data-cmd="pet feed">' + ico('petfood') + ' Feed</button>'}${p.petAt > now ? '<button class="sbtn" type="button" disabled>' + ico('love') + ' ' + cd(p.petAt) + '</button>' : '<button class="sbtn" type="button" data-cmd="pet pet">' + ico('love') + ' Pet</button>'}${p.playAt > now ? '<button class="sbtn" type="button" disabled>' + ico('ball') + ' ' + cd(p.playAt) + '</button>' : '<button class="sbtn" type="button" data-cmd="pet play">' + ico('ball') + ' Play</button>'}</div>`));
+  } else t.push(tile('t-pet', 'pets', `<span class="label">Your pet</span><img class="petpic" src="${window.EMO}rc_paw.png" alt=""><span class="mid">No pet yet</span><span class="d">A looked-after pet gives a boost that grows as it levels.</span><div class="row"><button class="sbtn" type="button" data-screen="pets">Visit the shelter</button></div>`));
+  t.push(tile('t-farm', 'farm', `${ico('farm')}<span class="label">Your farm</span>${f.ready ? `<span class="big">${f.ready}</span><span class="d">ready to harvest</span>` : f.growing ? `<span class="mid">${f.growing} growing</span><span class="d">${f.next ? 'Next one ready in ' + cd(f.next) : ''}</span>` : `<span class="mid">Nothing planted</span><span class="d">${f.plots} plots waiting.</span>`}${f.wilted ? `<span class="d">${f.wilted} wilted.</span>` : ''}${f.hand ? '<span class="d">Your Farmhand is on it.</span>' : ''}<div class="row">${f.ready ? '<button class="sbtn" type="button" data-cmd="harvest">🧺 Harvest</button>' : f.growing && !f.hand ? '<button class="sbtn" type="button" data-cmd="water">💧 Water</button>' : ''}</div>`));
+  t.push(tile('t-crew', 'crew', `${ico('heist')}<span class="label">Your crew</span>${c ? `<span class="mid">${esc(c.name)}</span><span class="d">${c.members} ${c.members === 1 ? 'member' : 'members'} · ${esc(c.bank)} in the bank${c.turf.length ? ' · holds ' + c.turf.map(esc).join(', ') : ''}</span>${c.war ? `<span class="d" style="color:var(--down)">At war over ${esc(c.war.where)}: ${c.war.us} to ${c.war.them}, ends in ${cd(c.war.ends)}</span>` : ''}` : '<span class="mid">No crew</span><span class="d">Crews team up and fight over turf.</span>'}`));
+  t.push(tile('t-fish', 'lake', `${ico('fishing')}<span class="label">Fishing</span><span class="big">${h.fish}</span><span class="d">fish in your bag</span><div class="row"><button class="sbtn" type="button" data-cmd="fish">${ico('lake')} Cast at the Lake</button></div>`));
+  t.push(tile('t-inbox', 'inbox', `${ico('bell')}<span class="label">Inbox</span><span class="big">${h.inbox}</span><span class="d">${h.inbox === 1 ? 'new notification' : 'new notifications'}</span>`));
+  const n = h.items.reduce((a, i) => a + i.qty, 0);
+  t.push(tile('t-stuff', 'shop', `${ico('main_street')}<span class="label">Your stuff</span><span class="big">${n}</span><span class="d">${n === 1 ? 'thing' : 'things'} in your inventory</span>`));
+  box.innerHTML = t.join('');
+}
+// your stuff: cards with a Use button; the same things as chips for a trade offer
+async function inventory() {
+  const h = await homeData();
+  const list = h ? h.items : [], box = $('inv');
+  box.innerHTML = list.length ? list.map((i) => `<div class="item"><span>${md(i.emoji)}</span><span>${esc(i.name)}</span><span class="q">×${i.qty}</span>${i.use ? `<button class="sbtn" type="button" data-play="use ${esc(i.name.toLowerCase())}">Use</button>` : '<span></span>'}</div>`).join('') : '<span class="label" style="text-transform:none;letter-spacing:0">Nothing yet. Marquez has plenty.</span>';
+  $('t-chips').innerHTML = list.slice(0, 30).map((i) => `<button type="button" data-n="${esc(i.name.toLowerCase())}">${md(i.emoji)} ${esc(i.name)}</button>`).join('');
+}
+$('t-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const g = $('t-give'), v = g.value.trim(); g.value = (v ? v + ' and ' : '') + '1 ' + b.dataset.n; g.focus(); });
+// pets: the adopt list; rehoming takes two clicks
+async function shelter() {
+  const h = await homeData();
+  if (h) $('pet-kind').innerHTML = h.shelter.map((k) => `<option value="${esc(k.id)}">${esc(k.name)} · ${esc(k.cost)}</option>`).join('');
+}
+$('pet-adopt').onclick = () => { const k = $('pet-kind').value, n = $('pet-name').value.trim(); if (k) busy(() => play('pet adopt ' + k + (n ? ' ' + n : ''))); };
+let rehomeArmed = 0;
+$('pet-rehome').onclick = () => {
+  const b = $('pet-rehome');
+  if (rehomeArmed > Date.now()) { rehomeArmed = 0; b.textContent = 'Rehome…'; busy(() => play('pet rehome confirm')); return; }
+  rehomeArmed = Date.now() + 4000; b.textContent = 'Sure? Click again';
+  setTimeout(() => { if (rehomeArmed && rehomeArmed <= Date.now()) { rehomeArmed = 0; b.textContent = 'Rehome…'; } }, 4100);
+};
+// other players in this server (for trades and crews), from the published profiles
+let PLAYERS = null;
+async function fillPlayers() {
+  if (!PLAYERS) {
+    const d = await fetch(IN_DISCORD ? API('profiles') : DATA + '/profiles.json?t=' + Date.now()).then((r) => r.json()).catch(() => null);
+    PLAYERS = d && d.users ? d.users : {};
+  }
+  const mine = me && me.id;
+  const list = Object.entries(PLAYERS).filter(([id, u]) => id !== mine && (u.servers || []).some((x) => x.id === guildId)).map(([id, u]) => ({ id, name: u.name || 'Someone' })).sort((a, b) => a.name.localeCompare(b.name));
+  document.querySelectorAll('select.players').forEach((sel) => {
+    const keep = sel.value;
+    sel.innerHTML = list.length ? list.map((p) => `<option value="${p.id}"${p.id === keep ? ' selected' : ''}>${esc(p.name)}</option>`).join('') : '<option value="">No other players here yet</option>';
+  });
+}
+$('t-send').onclick = () => { const to = $('t-to').value, g = $('t-give').value.trim(), w = $('t-want').value.trim(); if (to && g && w) busy(() => play(`trade <@${to}> ${g} for ${w}`)); };
+$('g-send').onclick = () => { const to = $('t-to').value, a = $('g-amt').value.trim(); if (to && a) busy(() => play(`gift <@${to}> ${a}`)); };
+$('job-form').addEventListener('submit', (e) => { e.preventDefault(); const a = $('job-ans').value.trim(); if (!a) return; $('job-ans').value = ''; busy(() => play('oddjob ' + a)); });
+// a form a button opened (a Discord modal), drawn here; what's typed goes back with "__form"
+function formFor(d, m) {
+  const f = document.createElement('form'); f.className = 'rvform';
+  f.innerHTML = `<div class="t">${esc(m.title || 'Fill this in')}</div>` + (m.fields || []).map((x, i) => {
+    const id = 'rvf' + i + Math.random().toString(36).slice(2, 6), req = x.required === false ? '' : ' required', lim = (x.max ? ` maxlength="${x.max}"` : '') + (x.min ? ` minlength="${x.min}"` : '');
+    const input = x.options ? `<select id="${id}" name="${esc(x.id)}"${req}>${x.options.map((o) => `<option value="${esc(o.value)}"${o.default ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+      : x.style === 'paragraph' ? `<textarea id="${id}" name="${esc(x.id)}" rows="3"${lim}${req} placeholder="${esc(x.placeholder || '')}">${esc(x.value || '')}</textarea>`
+      : `<input id="${id}" name="${esc(x.id)}"${lim}${req} autocomplete="off" placeholder="${esc(x.placeholder || '')}" value="${esc(x.value || '')}">`;
+    return `<label for="${id}">${esc(x.label || x.id)}</label>${input}`;
+  }).join('') + '<div class="btns"><button type="submit" class="primary">Submit</button><button type="button" data-x>Cancel</button></div>';
+  f.querySelector('[data-x]').onclick = () => { f.remove(); paint(d); };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const vals = {}; [...f.elements].forEach((q) => { if (q.name) vals[q.name] = q.value; });
+    f.querySelectorAll('button,input,select,textarea').forEach((q) => { q.disabled = true; });
+    const r = await run('__form ' + m.id + ' ' + JSON.stringify(vals), true);
+    d._note = r ? r.notice || '' : "Couldn't reach the bot. Try again.";
+    if (r && r.update) apply(d, r.update); else paint(d);
+    if (r && r.followUp) log(d._line, r.followUp);
+    HOME_AT = 0; refreshDesk();
+  };
+  setTimeout(() => { const q = f.querySelector('input,select,textarea'); if (q) q.focus(); }, 0);
+  return f;
 }
 
 // ---------- the farm card ----------
@@ -663,6 +998,7 @@ function select(t) { pick = t; drawMarket(); presence(); }
 async function loadMarket() {
   const m = await fetch(API('market')).then((r) => r.json()).catch(() => null);
   if (m && m.companies) market = m;
+  if (m && m.players && $('tickers')) $('tickers').innerHTML = Object.keys(m.players).map((t) => `<option value="${esc(t)}">`).join('');
   week = await fetch(API('week')).then((r) => r.json()).catch(() => week);
   if (market && week && week.event) market.event = { id: week.event.id, ticker: week.event.ticker };
   drawMarket();
@@ -680,14 +1016,14 @@ function presence() {
   const casino = Date.now() - gambling < 5 * 60000; // played in the last 5 minutes
   const activity = {
     type: 0,
-    details: casino ? 'At the Rend-Sino' : 'On the Trading Floor',
+    details: casino ? 'At the Rend-Sino' : 'In the Play Hub',
     state: casino ? 'Feeling lucky' : c ? `Watching ${c.id} at ${fmt(market.prices[c.id])}` : 'Reading the market',
     timestamps: { start: started },
     assets: { large_image: 'rend_conomy', large_text: "RendConomy · Rend-Conomy" }
   };
   if (casino) Object.assign(activity.assets, { small_image: 'rendsino', small_text: 'The Rend-Sino' });
   else if (c) Object.assign(activity.assets, { small_image: c.id.toLowerCase(), small_text: nameOf(c) });
-  if (casino) setTimeout(presence, 5 * 60000 + 1000); // back to the Trading Floor afterwards
+  if (casino) setTimeout(presence, 5 * 60000 + 1000); // back to the Play Hub afterwards
   sdk.commands.setActivity({ activity }).catch((e) => console.warn('presence', e));
 }
 
@@ -708,10 +1044,25 @@ document.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click',
   await run(a === 'sell all' ? `sell ${pick} all` : a === 'cover' ? `cover ${pick}` : `${a} ${pick} ${q}`);
   refreshDesk();
 })));
-document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => busy(async () => { await play(b.dataset.cmd); refreshDesk(); })));
-document.querySelectorAll('[data-game]').forEach((b) => b.addEventListener('click', () => busy(async () => { await play(b.dataset.game.replace('{b}', $('bet-v').textContent)); refreshDesk(); })));
-document.querySelectorAll('[data-farm], [data-play]').forEach((b) => b.addEventListener('click', () => busy(async () => { await play(b.dataset.farm || b.dataset.play); refreshFarm(); refreshDesk(); })));
-document.querySelectorAll('[data-screen]').forEach((b) => b.addEventListener('click', () => go(b.dataset.screen)));
+// one listener for every button, so buttons drawn later (Home's tiles, item cards) work too
+document.addEventListener('click', (e) => {
+  const scr = e.target.closest('[data-screen]'); if (scr) { go(scr.dataset.screen); return; }
+  const b = e.target.closest('[data-cmd],[data-game],[data-farm],[data-play],[data-form]');
+  if (b && !b.disabled) {
+    e.stopPropagation();
+    if (b.dataset.form) {   // fills {field} from the inputs: "savings deposit {save-amt} {save-days}"
+      let empty = false;
+      const line = b.dataset.form.replace(/\{([\w-]+)\}/g, (m, id) => { const v = ($(id) && $(id).value || '').trim(); if (!v) empty = true; return v; });
+      if (empty) { const f = b.dataset.form.match(/\{([\w-]+)\}/g).map((m) => $(m.slice(1, -1))).find((x) => x && !x.value.trim()); if (f) f.focus(); return; }
+      busy(async () => { await play(line.trim()); refreshDesk(); });
+      return;
+    }
+    const line = b.dataset.cmd || b.dataset.farm || b.dataset.play || b.dataset.game.replace('{b}', $('bet-v').textContent);
+    busy(async () => { await play(line); if (b.dataset.farm || b.dataset.play) refreshFarm(); refreshDesk(); if (screen === 'home') home(); });
+    return;
+  }
+  const t = e.target.closest('[data-go]'); if (t) go(t.dataset.go);
+});
 $('cl').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('line').value.trim().replace(/^[rt]!/i, '');
@@ -722,12 +1073,17 @@ $('cl').addEventListener('submit', async (e) => {
 });
 
 // ---------- start ----------
-function gate(html) { $('main').innerHTML = `<div class="gate">${html}</div>`; }
+// a gate covers the floor (logging in, no server) without throwing the floor away
+function gate(html) {
+  const m = $('main'); let g = m.querySelector(':scope > .gate');
+  if (!g) { g = document.createElement('div'); g.className = 'gate'; m.appendChild(g); }
+  g.innerHTML = html; m.classList.add('gated');
+}
+function ungate() { const m = $('main'), g = m.querySelector(':scope > .gate'); if (g) g.remove(); m.classList.remove('gated'); }
 async function start() {
   loadMarket();
   setInterval(loadMarket, 60000);
-  const inDiscord = new URLSearchParams(location.search).has('frame_id');
-  if (!inDiscord) { $('who').textContent = 'Preview · open from Discord'; return; }
+  if (!IN_DISCORD) return startOnSite();
   try {
     const cfg = await fetch(API('config')).then((r) => r.json());
     sdk = new DiscordSDK(cfg.clientId);
@@ -741,18 +1097,54 @@ async function start() {
     const name = me.global_name || me.username;
     $('who').textContent = name;
     $('who-i').textContent = name.slice(0, 1).toUpperCase();
-    if (!sdk.guildId) { gate('<img src="art-rend-conomy.png" alt=""><b>THE FLOOR IS IN SERVERS</b>Open the Trading Floor from a voice channel or chat in a server with Render\'s Vision.'); return; }
+    guildId = sdk.guildId;
+    if (!sdk.guildId) { gate('<img src="art-rend-conomy.png" alt=""><b>THE FLOOR IS IN SERVERS</b>Open the Play Hub from a voice channel or chat in a server with Render\'s Vision.'); return; }
     presence();
+    go(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
     refreshDesk();
     setInterval(refreshDesk, 60000);
     refreshFarm();
     setInterval(refreshFarm, 120000);
-    log('welcome', { content: "**Welcome to the Trading Floor.** Pick a company to trade it, try a quick bet at the Rend-Sino, or type any command below.\n-# Everything here runs through RendConomy, as you, in this server." });
+    log('welcome', { content: "**Welcome to the Play Hub.** Everything you can do is up top: your day on Home, the market, the Rend-Sino, your farm, pets, crew and city. Or type any command below.\n-# Everything here runs through RendConomy, as you, in this server." });
   } catch (e) {
     console.error(e);
     $('who').textContent = 'Could not log in';
     log('login', { content: "Couldn't log you in. Close the Activity and try again.\n-# " + (e && e.message ? e.message : e) });
   }
+}
+// ---------- on the site (a normal browser) ----------
+function loadRv() {
+  return new Promise((ok, fail) => {
+    if (window.RV) return ok(window.RV);
+    const s = document.createElement('script'); s.src = '/rv.js?v=' + Date.now().toString(36).slice(0, 6); s.onload = () => ok(window.RV); s.onerror = fail; document.head.appendChild(s);
+  });
+}
+function loginGate(why) {
+  $('who').textContent = 'Not logged in'; $('who-i').textContent = '?'; $('srv').hidden = true;
+  gate(`<img src="art-rend-conomy.png" alt=""><b>THE PLAY HUB</b>${why ? why + ' ' : ''}Log in with Discord to play Rend-Conomy as you, in your server.<br><button type="button" class="go" id="login">Log in with Discord</button>`);
+  $('login').onclick = () => window.RV && RV.login();
+}
+async function startOnSite() {
+  let RVx;
+  try { RVx = await loadRv(); } catch (e) { gate('<b>COULDN\'T LOAD</b>Try reloading the page.'); return; }
+  token = RVx.token();
+  if (!token) return loginGate();
+  me = RVx.me() || {};
+  const name = me.name || me.global_name || me.username || 'You';
+  $('who').textContent = name; $('who-i').textContent = name.slice(0, 1).toUpperCase();
+  const servers = await RVx.servers().catch(() => []);
+  if (!servers.length) { gate('<img src="art-rend-conomy.png" alt=""><b>NO SERVER YET</b>Play once in a server with Render\'s Vision (try <code>r!daily</code>), and it shows up here within a few minutes.'); return; }
+  const keep = RVx.guild();
+  guildId = servers.some((x) => x.id === keep) ? keep : servers[0].id;
+  RVx.setGuild(guildId);
+  const sel = $('srv');
+  sel.innerHTML = servers.map((x) => `<option value="${x.id}"${x.id === guildId ? ' selected' : ''}>${esc(x.server || 'A server')}</option>`).join('');
+  sel.hidden = servers.length < 2;
+  sel.onchange = () => { guildId = sel.value; RVx.setGuild(guildId); HOME_AT = 0; for (const k in ctxAt) ctxAt[k] = 0; go(screen); refreshDesk(); refreshFarm(); log('server', { content: 'Now playing in **' + esc(sel.options[sel.selectedIndex].text) + '**.' }); };
+  go(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
+  refreshDesk(); setInterval(refreshDesk, 60000);
+  refreshFarm(); setInterval(refreshFarm, 120000);
+  log('welcome', { content: "**Welcome to the Play Hub.** Everything you can do is up top: your day on Home, the market, the Rend-Sino, your farm, pets, crew and city. Or type any command below.\n-# Everything here runs through RendConomy, as you, in your server." });
 }
 start();
 </script>

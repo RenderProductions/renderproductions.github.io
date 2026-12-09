@@ -1,6 +1,6 @@
 // Polygon Holidays on the site: a string of lights along the top and gentle snow, in December only
 // (Eastern time, like the bot). Reduced motion gets the lights without the snow or the twinkle.
-// Preview any time with ?holiday=1. (A copy lives in activity/holiday.js for the Trading Floor.)
+// Preview any time with ?holiday=1. (A copy lives in activity/holiday.js for the Play Hub.)
 (function () {
   try { if ((JSON.parse(localStorage.getItem('rp_prefs') || '{}')).holiday === false) return; } catch (e) {}   // Settings on the profile page
   try {

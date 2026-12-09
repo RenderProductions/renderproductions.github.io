@@ -80,7 +80,7 @@
   var walker = null;
   function pet(f) {
     var me = RV.me && RV.me();
-    var noRoom = /^\/(games\/(rft|chess)|varandia|backstage)/.test(location.pathname);
+    var noRoom = /^\/(games\/(rft|chess)|varandia|backstage|activity)/.test(location.pathname);
     var mine = me && f.pets && f.pets[me.id];
     if (!mine || !mine.length || !on('pet') || noRoom) { if (walker) { walker.el.remove(); walker = null; } return; }
     var g = RV.guild && RV.guild();
@@ -106,7 +106,7 @@
       bubble = document.createElement('div'); bubble.className = 'lf-pet-card';
       bubble.innerHTML = '<b>' + esc(p.name) + '</b><small>' + esc(PETNAMES[p.kind] || 'Pet') + ' · level ' + p.level + '</small>' +
         (p.kind === 'petrock' ? '<p>Doesn\'t need anything. Ever.</p>' : '<p><span>🍖 Fed</span><code>' + bar(p.full) + '</code></p><p><span>💕 Happy</span><code>' + bar(p.mood) + '</code></p>') +
-        '<a href="/play/">Feed and play in the Play hub →</a><button type="button" class="lf-hide">Hide my pet</button>';
+        '<a href="/activity/#pets">Feed and play in the Play Hub →</a><button type="button" class="lf-hide">Hide my pet</button>';
       bubble.style.left = Math.max(8, Math.min(innerWidth - 248, w.x - 90)) + 'px';
       document.body.appendChild(bubble);
       bubble.querySelector('.lf-hide').onclick = function () { var q = prefs(); q.pet = false; try { localStorage.setItem('rp_prefs', JSON.stringify(q)); } catch (e) {} bubble.remove(); el.remove(); walker = null; };

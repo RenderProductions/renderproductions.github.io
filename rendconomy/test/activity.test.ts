@@ -11,7 +11,7 @@ import { pollRelay, toRelay } from '../src/discord/background';
 
 const G = 'g1', A = '111111111111111111';
 
-test('the Trading Floor plays button games: buttons come through, presses and live frames go back', async () => {
+test('the Play Hub plays button games: buttons come through, presses and live frames go back', async () => {
   const db = freshDb();
   const now = eastern('2026-11-16T12:00', -5);
   const ctx = (at = now): Ctx => ({ db, config: botConfig(), rng: seededRng(9), now: at, guildId: G, channelId: `activity:${G}`, user: { id: A, name: 'Floor' }, isOwner: false, isMod: false, notes: [] });

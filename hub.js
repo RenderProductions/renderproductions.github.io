@@ -14,7 +14,7 @@
   if (/^\/(backstage|activity|console|redirect|varandia)\//.test(path)) return;   // Varandia keeps its own book look
 
   var NAV = [
-    ['Home', '/'], ['Play', '/play/'],
+    ['Home', '/'], ['Play', '/activity/'],
     ['Rend-Conomy', '/rend-conomy/', [['Market', '/rend-conomy/'], ['Exchange', '/rend-conomy/exchange/'], ['City map', '/rend-conomy/map/'],
       ['Museum', '/museum/'], ['The bot', '/bot/'], ['Players', '/profile/']]],
     ['Varandia', '/varandia/'], ['Games', '/games/'], ['Wiki', '/wiki/'], ['Updates', '/patch-notes/']
