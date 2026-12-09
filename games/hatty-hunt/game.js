@@ -424,6 +424,7 @@
         if (got.length === 1) kill(got[0], got[0].x, got[0].y);
         else { for (const h of got) kill(h, h.x, h.y, 'BUCKSHOT +'); sfx.play('oops'); sfx.play('wah'); grimace(2, 0.5); speak('kill', 0.5); if (SET.shake) shake = 14; }
         scale2 = 1;
+        if (got.length >= 5) unlock('fockin');
         for (const h of hats) if (!h.dead && Math.hypot(h.x - x, h.y - y) < P.R * 1.3) scare(h, x, y, !mouse.on);
         hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9;
         return;
@@ -506,6 +507,8 @@
     } else if (id === 'smite') {
       speak('special', 1, true, 'Smite!');
       S.timeStop = 1.6; sfx.tick();
+      const now = performance.now(); S.smites = (S.smites || []).filter((t) => now - t < 60000); S.smites.push(now);
+      if (S.smites.length >= 3) unlock('unbeatable');
     }
   }
   function splash(x, y) {
@@ -520,6 +523,7 @@
       else if (d < R2 * 2) scare(h, x, y, true);
     }
     sfx.play('oops'); if (n) sfx.play('wah', 0.8, 0.8); if (SET.shake) shake = 14;
+    if (n >= 5) unlock('fockin');
   }
   function stepPowers() {
     for (const f of flasks) { f.t += DT / 0.45; if (f.t >= 1 && !f.done) { f.done = true; splash(f.x1, f.y1); } }
@@ -674,10 +678,46 @@
   }
 
   // ---------------------------------------------------------------- rounds
+  // ---------------------------------------------------------------- achievements (the user's four), kept in this browser
+  const ACH = [
+    { id: 'goliath', name: 'David versus Goliath', tier: 'Rare', desc: 'Have three Hattians latch onto you at once, and survive. (Hunt)' },
+    { id: 'crusade', name: "One Man's Crusade of Hell", tier: 'Legendary', desc: 'Reach wave 30. (Endless)' },
+    { id: 'fockin', name: "Fockin' Die!", tier: 'Rare', desc: 'Splash five Hattians with one Holy Water, or kill five with one blessed shot.' },
+    { id: 'unbeatable', name: 'Unbeatable', tier: 'Rare', desc: 'Find a way to gain infinite Faith.' }
+  ];
+  const TIER = { Rare: '#4aa3ff', Legendary: '#ffb000' };
+  let GOT = {}; try { GOT = JSON.parse(localStorage.getItem('hatty_achievements')) || {}; } catch (e) {}
+  let toasts = [];
+  function unlock(id) {
+    if (GOT[id]) return;
+    GOT[id] = Date.now(); try { localStorage.setItem('hatty_achievements', JSON.stringify(GOT)); } catch (e) {}
+    toasts.push({ a: ACH.find((q) => q.id === id), t: 0, t0: 0 }); sfx.bell(1); achList();
+  }
+  function drawToasts() {
+    const now = performance.now();
+    if (toasts[0] && !toasts[0].t0) toasts[0].t0 = now;   // each starts when it reaches the front
+    if (toasts[0]) toasts[0].t = (now - toasts[0].t0) / 1000;
+    toasts = toasts.filter((q) => q.t < 4.2);
+    toasts.forEach((q, i) => {
+      if (i) return;                                   // one at a time; the next waits its turn
+      const k = Math.min(1, q.t * 4, (4.2 - q.t) * 3), w = 560, h = 74, x = W / 2 - w / 2, y = 150 - (1 - k) * 30, col = TIER[q.a.tier];
+      cx.save(); cx.globalAlpha = Math.max(0, k);
+      cx.fillStyle = 'rgba(7,11,21,.9)'; cx.fillRect(x, y, w, h); cx.lineWidth = 3; cx.strokeStyle = col; cx.strokeRect(x, y, w, h);
+      cx.fillStyle = col; cx.fillRect(x, y, 8, h);
+      cx.textAlign = 'left'; cx.textBaseline = 'middle';
+      cx.font = '20px VT323, monospace'; cx.fillStyle = col; cx.fillText(`ACHIEVEMENT · ${q.a.tier.toUpperCase()}`, x + 24, y + 20);
+      cx.font = '34px VT323, monospace'; cx.fillStyle = '#fff'; cx.fillText(q.a.name, x + 24, y + 50);
+      cx.restore();
+    });
+  }
+  function achList() {
+    const n = ACH.filter((q) => GOT[q.id]).length; $('ach-open').textContent = `Achievements ${n}/${ACH.length}`;
+    $('ach-list').innerHTML = ACH.map((q) => `<div class="ach${GOT[q.id] ? ' got' : ''}" style="--t:${TIER[q.tier]}"><b>${q.name}</b><span class="tier">${q.tier}</span><p>${q.desc}</p><small>${GOT[q.id] ? 'Earned ' + new Date(GOT[q.id]).toLocaleDateString() : 'Locked'}</small></div>`).join('');
+  }
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
     S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = []; rings2 = [];
-    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
+    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0; S.goliath = false; S.smites = [];
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
   }
@@ -693,6 +733,7 @@
   }
   function nextWave() {
     S.round++; P = params(); S.waveT = 30; S.calls = 0; S.lowSaid = false;
+    if (S.round >= 30) unlock('crusade');
     S.hp = Math.min(S.maxHp, S.hp + 3);
     const st = stageOf();
     if (st !== S.stage) { enterStage(st, true); banner(ST.name.toUpperCase(), `Wave ${S.round}`); setTimeout(() => { if (S.mode === 'play') banner(); }, 2200); }
@@ -769,6 +810,11 @@
       h.px = h.x; h.py = h.y; ai(h); physics(h);
     }
     hats = hats.filter((h) => !(h.dead && h.dieStep > 11));
+    if (!S.endless && S.mode === 'play') {
+      const on = hats.filter((o) => !o.dead && o.mode === 'latched').length;
+      if (on >= 3) S.goliath = true;
+      else if (on === 0 && S.goliath && S.hp > 0) { S.goliath = false; unlock('goliath'); }
+    }
     stepPowers();
     stepParts();
     for (const p of pops) p.t += DT;
@@ -1241,6 +1287,7 @@
     }
     drawHud();
     if (S.fadeT > 0) { cx.fillStyle = `rgba(0,0,0,${Math.min(1, (0.9 - Math.abs(S.fadeT - 0.45)) / 0.45)})`; cx.fillRect(0, 0, W, H); }
+    drawToasts();
     drawCross();
     if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 3})`; cx.fillRect(0, 0, W, H); }
   }
@@ -1326,6 +1373,8 @@
   }
   const set = (k, v) => { SET[k] = v; saveSet(); openSet(true); };
   $('gear').onclick = () => openSet(true); $('gear2').onclick = () => openSet(true);
+  $('ach-open').onclick = () => { achList(); $('achievements').hidden = false; };
+  $('ach-close').onclick = () => { $('achievements').hidden = true; };
   $('s-close').onclick = () => openSet(false);
   $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); music.volume(SET.music); hunterColours(); openSet(true); };
   document.addEventListener('click', (e) => {
@@ -1484,10 +1533,10 @@
     if (FPS) fpsMeter(now, performance.now() - t1);
     requestAnimationFrame(frame);
   }
-  resize(); hud();
+  resize(); hud(); achList();
   // a few Hattians wander the title screen
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { enterStage, STAGES, costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { spawn, enterStage, STAGES, costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();
