@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   // the site comes alive (life.js): live flashes, achievement pop-ups, your pet, light under the pointer, previews
-  (function () { if (document.querySelector('script[src^="/life.js"]')) return; var s = document.createElement('script'); s.src = '/life.js?v=1'; s.defer = true; document.head.appendChild(s); })();
+  (function () { if (document.querySelector('script[src^="/life.js"]')) return; var s = document.createElement('script'); s.src = '/life.js?v=2'; s.defer = true; document.head.appendChild(s); })();
   // Settings on the profile page: "Top bar" brings back the old bar in place of the Community Hub (hub.js)
   function topBar() { try { return (JSON.parse(localStorage.getItem('rp_prefs') || '{}')).nav === 'bar'; } catch (e) { return false; } }
   document.documentElement.classList.toggle('rp-topbar', topBar());
@@ -310,7 +310,7 @@
       if (pop) { pop.remove(); return; }
       pop = document.createElement('div'); pop.className = 'rv-epop'; pop.innerHTML = '<span class="rv-dim">Loading…</span>';
       li.appendChild(pop);
-      RV.run('inbox').then(function (r) { RV.show(pop, 'inbox', r); badge(0); pop.insertAdjacentHTML('beforeend', '<p style="margin:.5rem 0 0"><a href="/play/">Open the hub →</a></p>'); })
+      RV.run('inbox').then(function (r) { RV.show(pop, 'inbox', r); badge(0); pop.insertAdjacentHTML('beforeend', '<p style="margin:.5rem 0 0"><a href="/activity/#inbox">Open the Play Hub →</a></p>'); })
         .catch(function (err) { pop.textContent = err.message === 'login' ? 'Log in again to see notifications.' : err.message; });
     };
     if (!RV.guild()) RV.servers().then(function (l) { if (l.length) { ls.set('rv_guild', RV.guild() || l[0].id); check(); } });

@@ -1,4 +1,4 @@
-// Things the bot does on its own while connected: shift reminder DMs, the Trading Floor relay, the
+// Things the bot does on its own while connected: shift reminder DMs, the Play Hub relay, the
 // little web API for the site, and a status that reacts to the market.
 import { BY_ID } from '../achievements/list';
 import { petOf } from '../social/pets';
@@ -206,12 +206,12 @@ export function startFarmhands(db: Db, client: Client, prefix: string, rng: Rng)
   setTimeout(tick, 45_000).unref();
 }
 
-// ---------------------------------------------------------------- the Trading Floor (Discord Activity)
+// ---------------------------------------------------------------- the Play Hub (Discord Activity)
 
 const ALLOWED = new Set(['underground', 'property', 'landmark', 'vip', 'use', 'inbox', 'showcase', 'trade', 'oddjob', 'farmhand', 'shop', 'purchase', 'sellitem', 'inventory', 'gift', 'loans', 'portfolio', 'rocket', 'blackjack', 'bus', 'hilo', 'mines', 'derby', 'heist', 'advent', 'santa', 'farm', 'plant', 'water', 'harvest', 'sellcrops', 'fertilize', 'compost', 'buyplot', 'balance', 'buy', 'sell', 'short', 'cover', 'dividends', 'daily', 'savings', 'event', 'leaderboard', 'reserve', 'bank', 'order', 'gambling',
   'coinflip', 'dice', 'roulette', 'slots', 'fish', 'achievements', 'market', 'compare', 'profile', 'history',
   'pet', 'crew', 'sellfish', 'collection', 'help']);
-// ---------------------------------------------------------------- the Trading Floor's buttons and live updates
+// ---------------------------------------------------------------- the Play Hub's buttons and live updates
 // The Activity can't receive message edits, so it asks: "__press <button id>" presses a button (at the moment
 // the player clicked), and "__poll <key>" fetches the next frame of anything live (the Rocket's multiplier,
 // the Derby race, a heist's countdown). Live updates are kept here in memory for 15 minutes.
@@ -400,7 +400,7 @@ interface LiveSocket {
 
 export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Client): void {
   const url = process.env.ACTIVITY_URL ?? '', secret = process.env.ACTIVITY_SECRET ?? '';
-  if (!url || !secret) { console.log('[activity] ACTIVITY_URL / ACTIVITY_SECRET not set, so the Trading Floor relay is off.'); return; }
+  if (!url || !secret) { console.log('[activity] ACTIVITY_URL / ACTIVITY_SECRET not set, so the Play Hub relay is off.'); return; }
   const headers = { 'X-Bot-Secret': secret, 'Content-Type': 'application/json' };
   let busy = false, failing = false;
   type Action = { id: string; guild_id: string; user_id: string; line: string; created?: number };
@@ -465,7 +465,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
     }
     const parsed = parsePrefix(config.prefix + line.replace(/^\S*?!/, ''), config.prefix);
     if (!parsed || 'unknown' in parsed) return { content: didYouMean(config.prefix + line.replace(/^\S*?!/, ''), config.prefix) ?? 'Unknown command.' };
-    if (!ALLOWED.has(parsed.cmd.name)) return { content: `\`${parsed.cmd.name}\` does not work from the Trading Floor. Use it in chat.` };
+    if (!ALLOWED.has(parsed.cmd.name)) return { content: `\`${parsed.cmd.name}\` does not work from the Play Hub. Use it in chat.` };
     const out = await execute(find(parsed.cmd.name)!, ctx, parsed.args);
     return { content: '', ...toRelay(out, now) };
   };
@@ -530,7 +530,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
     } catch (e) { if (!failing) console.error('[activity] Could not reach the Worker:', (e as Error).message); failing = true; }
     finally { busy = false; }
   }, 2000).unref();
-  console.log('[activity] Listening for the Trading Floor at', url);
+  console.log('[activity] Listening for the Play Hub at', url);
 }
 
 // ---------------------------------------------------------------- the web API

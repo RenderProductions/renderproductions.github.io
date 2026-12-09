@@ -68,7 +68,7 @@ Commands are plain functions in `src/commands/` (see `types.ts`); add new ones t
 ## Only the main bot
 
 These `.env` settings make the bot act on the outside world. Set them on the main bot only, never on the test bot:
-`PUBLISH_SITE_DATA=1` + `GITHUB_TOKEN` (site data), `NEWS_WEBHOOK` (market news), `ACTIVITY_URL` + `ACTIVITY_SECRET` (the Trading Floor).
+`PUBLISH_SITE_DATA=1` + `GITHUB_TOKEN` (site data), `NEWS_WEBHOOK` (market news), `ACTIVITY_URL` + `ACTIVITY_SECRET` (the Play Hub Activity).
 
 ## Hosting on Bot-Hosting.net
 

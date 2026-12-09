@@ -24,7 +24,7 @@
   <nav class="nav" aria-label="Main">
     <a class="brand" href="/">RENDER PRODUCTIONS</a>
     <ul>
-      <li><a href="/play/">Play</a></li>
+      <li><a href="/activity/">Play</a></li>
       <li class="menu here"><a href="/rend-conomy/" aria-current="true" aria-haspopup="true">Rend-Conomy</a><div class="menu-list" role="menu"><a href="/rend-conomy/">Market</a><a href="/rend-conomy/exchange/">Exchange</a><a href="/rend-conomy/map/">City map</a><a href="/museum/">Museum</a><a href="/bot/" aria-current="page">The bot</a><a href="/profile/">Players</a></div></li>
       <li><a href="/varandia/">Varandia</a></li>
       <li><a href="/games/">Games</a></li>
@@ -63,7 +63,7 @@
     <p>The bot publishes a public profile for each player on <a href="/profile/">the profile page</a> and in a public data file in this website's GitHub repository: your Discord ID, name and profile picture, your achievements, collectibles, title, profile style, net worth, job, shifts worked and best casino win, and the names of the servers where you play. You can hide yours at any time with <code>r!profile private</code>, and it disappears the next time the site updates (within a few minutes).</p>
 
     <h2>The website and logging in</h2>
-    <p>"Log in with Discord" asks Discord who you are (your ID, name and picture). Your browser keeps a Discord login token (it lasts up to 7 days, or until you log out) so you can play from the site. When you do something on the site (in the Play hub, the Trading Floor, the games or the profile customizer), your browser sends that request and your token to the site's relay, a small service on Cloudflare, which checks with Discord who you are and passes the request to the bot. The relay keeps each request and the bot's answer for about an hour, then deletes it. It also keeps a copy of the public profiles and market prices so pages load quickly.</p>
+    <p>"Log in with Discord" asks Discord who you are (your ID, name and picture). Your browser keeps a Discord login token (it lasts up to 7 days, or until you log out) so you can play from the site. When you do something on the site (in the Play Hub, the games or the profile customizer), your browser sends that request and your token to the site's relay, a small service on Cloudflare, which checks with Discord who you are and passes the request to the bot. The relay keeps each request and the bot's answer for about an hour, then deletes it. It also keeps a copy of the public profiles and market prices so pages load quickly.</p>
     <p>If you link a role with <strong>Linked Roles</strong>, the relay stores the Discord tokens that let it update your role's details (like your net worth or achievement count) until you unlink it in Discord.</p>
     <p>If you use <strong>Story of Varandia</strong>, the characters and campaigns you save are stored by the relay with your Discord ID and name, so you can open them on any device and share them with your campaign. A campaign's Discord webhook, if its game master adds one, is stored too, so rolls can be posted to their channel.</p>
     <p>If you write for <strong>the wiki</strong> (edits and community pages, with the Wiki Contributor role) or <strong>comment on a community page</strong>, what you write is stored by the relay with your Discord ID, name and picture. Approved edits, community pages and comments are public on the wiki, with your name. You can delete your own comments; ask me to remove anything else.</p>
