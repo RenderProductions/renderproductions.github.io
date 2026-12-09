@@ -464,7 +464,7 @@
   }
   function hitAttacker(h, x, y, blessedShot) {
     h.hp = blessedShot ? 0 : h.hp - 1;
-    blood(x, y, h.x >= x ? 1 : -1);
+    if (h.hp > 0) blood(x, y, h.x >= x ? 1 : -1);   // a wound sprays; a kill bursts into gibs that bleed
     if (h.hp > 0) { sfx.play('pop', 0.9, 0.7); pops.push({ x, y: y + 40, text: 'HIT', t: 0, c: '#ffe600' }); if (SET.shake) shake = 8; return; }
     const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
     if (h.mode === 'latched') { S.shells = S.endless ? Math.min(MAG, S.shells + 2) : S.shells + 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
@@ -618,7 +618,7 @@
     S.score += pts; S.hits++; S.streak++; blessing(); faith((air ? 14 : 10) + (h.kind ? 20 : 0));
     const label = tag || (h.kind === 'gold' ? 'GOLDEN +' : air ? 'AIR SHOT +' : '+');
     pops.push({ x: h.x, y: h.y + 60, text: label + pts, t: 0, c: air || h.kind ? '#ffe600' : '#ffffff' });
-    blood(x, y, h.x >= x ? 1 : -1); gibsAt(h.x, h.y, h.x >= x ? 1 : -1);
+    gibsAt(h.x, h.y, h.x >= x ? 1 : -1);     // no burst: the blood trails from the gibs (the user)
     if (tag) return;                       // the powers kill in bulk: one sound for all of them
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 12;
     grimace(2, 0.5); speak('kill', 0.3);
@@ -664,7 +664,8 @@
     const c = SET.blood === 'rainbow' ? hslHex(Math.floor(Math.random() * 12) * 30, 0.85, 0.5) : SET.blood;
     for (const k of Object.keys(GIB)) {
       gibImage(k, c);
-      gibs.push({ k, c, x: x + rnd(-12, 12), y: y + rnd(-10, 14), vx: away * rnd(2, 7) + rnd(-4, 4), vy: rnd(5, 12), a: rnd(0, 6.28), va: rnd(-0.35, 0.35), life: 6, sc: big || 1 });
+      gibs.push({ k, c, x: x + rnd(-12, 12), y: y + rnd(-10, 14), vx: away * rnd(2, 7) + rnd(-4, 4), vy: rnd(5, 12), a: rnd(0, 6.28), va: rnd(-0.35, 0.35), life: 6, sc: big || 1,
+        bleed: Math.round((k === 'eye' ? 4 : 9) * SET.amount * (scale2 || 1)) });
     }
     if (gibs.length > 48) gibs.splice(0, gibs.length - 48);
   }
@@ -673,6 +674,12 @@
       const g = gibs[i], hh = GIB[g.k][1] * g.sc * 0.35;
       g.life -= DT;
       if (!g.rest) {
+        // the blood trails out behind it while it flies, in its own colour, and lands where it lands
+        if (g.bleed > 0 && Math.random() < 0.55) {
+          g.bleed--;
+          parts.push({ x: g.x + rnd(-4, 4), y: g.y + rnd(-4, 4), vx: g.vx * 0.25 + rnd(-1.2, 1.2), vy: g.vy * 0.25 + rnd(-0.5, 1.5), r: rnd(2.5, 5.5) * Math.min(1.6, g.sc),
+            c: shade(g.c, [0.82, 1, 0.64, 1.15][g.bleed % 4]), life: 3, leaf: false, trail: [] });
+        }
         g.vy -= 0.7; g.vx *= 0.99;
         const nx = g.x + g.vx, ny = g.y + g.vy;
         for (const r of SOLIDS) {
@@ -1360,7 +1367,8 @@
         if (!p.trail) continue;
         const X = p.x, Y = H - p.y, r = p.r, t = p.trail[p.trail.length - 1] || [p.x, p.y], tx = t[0], ty = H - t[1];
         const dx = tx - X, dy = ty - Y, d = Math.hypot(dx, dy), q = new Path2D();
-        if (d > r) { const ang = Math.atan2(dy, dx); q.moveTo(tx, ty); q.arc(X, Y, r, ang + Math.PI / 2, ang + Math.PI * 1.5); q.closePath(); }
+        // the tail is at most a couple of drops long, so a fast fall stays a teardrop instead of a streak
+        if (d > r) { const ang = Math.atan2(dy, dx), L = Math.min(d, r * 2.3); q.moveTo(X + Math.cos(ang) * L, Y + Math.sin(ang) * L); q.arc(X, Y, r, ang + Math.PI / 2, ang + Math.PI * 1.5); q.closePath(); }
         else q.arc(X, Y, r, 0, Math.PI * 2);
         let c = byCol.get(p.c); if (!c) byCol.set(p.c, c = new Path2D()); c.addPath(q);
         shine.moveTo(X - r * 0.3 + r * 0.32, Y - r * 0.35); shine.arc(X - r * 0.3, Y - r * 0.35, r * 0.32, 0, Math.PI * 2);
