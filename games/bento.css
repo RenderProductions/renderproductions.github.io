@@ -12,7 +12,8 @@
 .t-chess{ grid-column: 1 / 11;  grid-row: 8 / 14; }
 .t-var  { grid-column: 11 / 18; grid-row: 8 / 14; }
 .t-tick { grid-column: 18 / 25; grid-row: 9 / 14; }
-.t-hh   { grid-column: 1 / 25;  grid-row: 14 / 19; }
+.t-hh   { grid-column: 1 / 25;  grid-row: 14 / 21; }
+.t-hh .art { object-position: center 68%; }
 
 .tile { --c: var(--bright); position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
   background: var(--panel); border: 2px solid rgba(0,0,0,.6); outline: 1px solid color-mix(in srgb, var(--c) 30%, transparent); outline-offset: -1px;
