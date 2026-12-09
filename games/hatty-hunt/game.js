@@ -424,7 +424,7 @@
         if (got.length === 1) kill(got[0], got[0].x, got[0].y);
         else { for (const h of got) kill(h, h.x, h.y, 'BUCKSHOT +'); sfx.play('oops'); sfx.play('wah'); grimace(2, 0.5); speak('kill', 0.5); if (SET.shake) shake = 14; }
         scale2 = 1;
-        if (got.length >= 5) unlock('fockin');
+        if (got.length >= 5) unlock('hatty_fockin');
         for (const h of hats) if (!h.dead && Math.hypot(h.x - x, h.y - y) < P.R * 1.3) scare(h, x, y, !mouse.on);
         hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9;
         return;
@@ -508,7 +508,7 @@
       speak('special', 1, true, 'Smite!');
       S.timeStop = 1.6; sfx.tick();
       const now = performance.now(); S.smites = (S.smites || []).filter((t) => now - t < 60000); S.smites.push(now);
-      if (S.smites.length >= 3) unlock('unbeatable');
+      if (S.smites.length >= 3) unlock('hatty_unbeatable');
     }
   }
   function splash(x, y) {
@@ -523,7 +523,7 @@
       else if (d < R2 * 2) scare(h, x, y, true);
     }
     sfx.play('oops'); if (n) sfx.play('wah', 0.8, 0.8); if (SET.shake) shake = 14;
-    if (n >= 5) unlock('fockin');
+    if (n >= 5) unlock('hatty_fockin');
   }
   function stepPowers() {
     for (const f of flasks) { f.t += DT / 0.45; if (f.t >= 1 && !f.done) { f.done = true; splash(f.x1, f.y1); } }
@@ -678,20 +678,45 @@
   }
 
   // ---------------------------------------------------------------- rounds
-  // ---------------------------------------------------------------- achievements (the user's four), kept in this browser
+  // ---------------------------------------------------------------- achievements (the user's four)
+  // On the Discord account, like Render's File Tycoon's: earned here first (so they show at once, logged in or not),
+  // then each is sent to RendConomy (`__hatty achieve`) when you're logged in, and what the account already holds
+  // comes back with `__hatty status`, so they follow you between devices.
   const ACH = [
-    { id: 'goliath', name: 'David versus Goliath', tier: 'Rare', desc: 'Have three Hattians latch onto you at once, and survive. (Hunt)' },
-    { id: 'crusade', name: "One Man's Crusade of Hell", tier: 'Legendary', desc: 'Reach wave 30. (Endless)' },
-    { id: 'fockin', name: "Fockin' Die!", tier: 'Rare', desc: 'Splash five Hattians with one Holy Water, or kill five with one blessed shot.' },
-    { id: 'unbeatable', name: 'Unbeatable', tier: 'Rare', desc: 'Find a way to gain infinite Faith.' }
+    { id: 'hatty_goliath', name: 'David versus Goliath', tier: 'Rare', desc: 'Have three Hattians latch onto you at once, and survive. (Hunt)' },
+    { id: 'hatty_crusade', name: "One Man's Crusade of Hell", tier: 'Legendary', desc: 'Reach wave 30. (Endless)' },
+    { id: 'hatty_fockin', name: "Fockin' Die!", tier: 'Rare', desc: 'Splash five Hattians with one Holy Water, or kill five with one blessed shot.' },
+    { id: 'hatty_unbeatable', name: 'Unbeatable', tier: 'Rare', desc: 'Find a way to gain infinite Faith.' }
   ];
   const TIER = { Rare: '#4aa3ff', Legendary: '#ffb000' };
-  let GOT = {}; try { GOT = JSON.parse(localStorage.getItem('hatty_achievements')) || {}; } catch (e) {}
-  let toasts = [];
+  let GOT = {}, SENT = {};
+  try { GOT = JSON.parse(localStorage.getItem('hatty_achievements')) || {}; SENT = JSON.parse(localStorage.getItem('hatty_achievements_sent')) || {}; } catch (e) {}
+  for (const k of Object.keys(GOT)) if (!k.startsWith('hatty_')) { GOT['hatty_' + k] = GOT[k]; delete GOT[k]; }   // the first day's ids
+  const keepAch = () => { try { localStorage.setItem('hatty_achievements', JSON.stringify(GOT)); localStorage.setItem('hatty_achievements_sent', JSON.stringify(SENT)); } catch (e) {} };
+  keepAch();
+  let toasts = [], sending = false;
   function unlock(id) {
     if (GOT[id]) return;
-    GOT[id] = Date.now(); try { localStorage.setItem('hatty_achievements', JSON.stringify(GOT)); } catch (e) {}
-    toasts.push({ a: ACH.find((q) => q.id === id), t: 0, t0: 0 }); sfx.bell(1); achList();
+    GOT[id] = Date.now(); keepAch();
+    toasts.push({ a: ACH.find((q) => q.id === id), t: 0, t0: 0 }); sfx.bell(1); achList(); sendAch();
+  }
+  // one at a time; anything that doesn't get through is tried again next time
+  function sendAch() {
+    if (sending || !loggedIn()) return;
+    const todo = Object.keys(GOT).filter((id) => !SENT[id]);
+    if (!todo.length) return;
+    sending = true;
+    const next = () => {
+      const id = todo.shift(); if (!id) { sending = false; keepAch(); return; }
+      withGuild().then(() => RV.run('__hatty achieve ' + id)).then(() => { SENT[id] = Date.now(); next(); }).catch(() => { sending = false; });
+    };
+    next();
+  }
+  // what the account already holds (from another device, say)
+  function mergeAch(ids) {
+    let changed = false;
+    for (const id of ids || []) { if (!GOT[id]) { GOT[id] = Date.now(); changed = true; } if (!SENT[id]) { SENT[id] = Date.now(); changed = true; } }
+    if (changed) { keepAch(); achList(); }
   }
   function drawToasts() {
     const now = performance.now();
@@ -712,6 +737,8 @@
   }
   function achList() {
     const n = ACH.filter((q) => GOT[q.id]).length; $('ach-open').textContent = `Achievements ${n}/${ACH.length}`;
+    $('ach-note').innerHTML = loggedIn() ? 'Kept on your Discord account, like the rest of your RendConomy achievements.' : 'Earned here, in this browser. <a href="#" id="ach-login">Log in with Discord</a> to put them on your account and your profile.';
+    const l = $('ach-login'); if (l) l.onclick = (e) => { e.preventDefault(); RV.login(); };
     $('ach-list').innerHTML = ACH.map((q) => `<div class="ach${GOT[q.id] ? ' got' : ''}" style="--t:${TIER[q.tier]}"><b>${q.name}</b><span class="tier">${q.tier}</span><p>${q.desc}</p><small>${GOT[q.id] ? 'Earned ' + new Date(GOT[q.id]).toLocaleDateString() : 'Locked'}</small></div>`).join('');
   }
   function newGame(endless) {
@@ -733,7 +760,7 @@
   }
   function nextWave() {
     S.round++; P = params(); S.waveT = 30; S.calls = 0; S.lowSaid = false;
-    if (S.round >= 30) unlock('crusade');
+    if (S.round >= 30) unlock('hatty_crusade');
     S.hp = Math.min(S.maxHp, S.hp + 3);
     const st = stageOf();
     if (st !== S.stage) { enterStage(st, true); banner(ST.name.toUpperCase(), `Wave ${S.round}`); setTimeout(() => { if (S.mode === 'play') banner(); }, 2200); }
@@ -813,7 +840,7 @@
     if (!S.endless && S.mode === 'play') {
       const on = hats.filter((o) => !o.dead && o.mode === 'latched').length;
       if (on >= 3) S.goliath = true;
-      else if (on === 0 && S.goliath && S.hp > 0) { S.goliath = false; unlock('goliath'); }
+      else if (on === 0 && S.goliath && S.hp > 0) { S.goliath = false; unlock('hatty_goliath'); }
     }
     stepPowers();
     stepParts();
@@ -1318,7 +1345,7 @@
   function payStatus() {
     const el = $('t-pay'); if (!el) return;
     if (!loggedIn()) { el.innerHTML = 'Hunt pays Polygons for every round you clear: <a href="#" id="t-login">log in with Discord</a> first.'; const l = $('t-login'); if (l) l.onclick = (e) => { e.preventDefault(); RV.login(); }; return; }
-    withGuild().then(() => RV.run('__hatty status')).then((r) => { const d = r && r.hatty; if (d) el.textContent = `Hunt pays Polygons for every round you clear: ⬡${d.paid} of ⬡${d.cap} earned today.`; }).catch(() => { el.textContent = ''; });
+    withGuild().then(() => RV.run('__hatty status')).then((r) => { const d = r && r.hatty; if (d) { el.textContent = `Hunt pays Polygons for every round you clear: ⬡${d.paid} of ⬡${d.cap} earned today.`; mergeAch(d.achievements); sendAch(); } }).catch(() => { el.textContent = ''; });
   }
   function getTicket() {
     S.ticket = null;
@@ -1352,7 +1379,8 @@
     for (let i = 0; i < 3; i++) spawn();
     S.spawned = 0; HUNTER.say = null; music.play('chapel'); hud(); payStatus();
   };
-  setTimeout(payStatus, 1200);   // once rv.js (the login) has loaded
+  achList();
+  setTimeout(() => { payStatus(); achList(); }, 1200);   // once rv.js (the login) has loaded
 
   // ---------------------------------------------------------------- the settings panel
   function openSet(open) {
@@ -1533,7 +1561,7 @@
     if (FPS) fpsMeter(now, performance.now() - t1);
     requestAnimationFrame(frame);
   }
-  resize(); hud(); achList();
+  resize(); hud();
   // a few Hattians wander the title screen
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;

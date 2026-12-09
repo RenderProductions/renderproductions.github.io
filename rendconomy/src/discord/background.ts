@@ -9,7 +9,7 @@ import { flattenList } from './card';
 import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthday';
 import { consoleFromDm } from './console';
 import { chessFinish, chessStart, chessStatus } from '../games/chess';
-import { hattyFinish, hattyStart, hattyStatus } from '../games/hatty';
+import { hattyAchieve, hattyFinish, hattyStart, hattyStatus } from '../games/hatty';
 import { cheatStatus, useCheat } from '../cheats/cheats';
 import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
@@ -437,6 +437,7 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       if (rest === 'status') return { content: '', hatty: hattyStatus(db, a.user_id, now) };
       if (rest === 'start') return { content: '', hatty: hattyStart(db, a.guild_id, a.user_id, now) };
       if (rest.startsWith('finish ')) return { content: db.tx(() => hattyFinish(db, a.guild_id, a.user_id, rest.slice(7), now)) };
+      if (rest.startsWith('achieve ')) return { content: db.tx(() => hattyAchieve(db, a.guild_id, a.user_id, rest.slice(8).trim(), now)) };
       return { content: 'Unknown Hatty-Hunt request.' };
     }
     // Render's File Tycoon on the site: cashing out game earnings, and its achievements (needs an account here)

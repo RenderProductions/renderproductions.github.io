@@ -3,7 +3,8 @@
 // and a run that claims more rounds than could have been played since the ticket pays nothing.
 // Deeper stages pay more: the Forest (rounds 1-3), the Town (4-6), the Catacombs (7-9), the Gates of Hell (10+).
 import { economy } from '../config';
-import { getProgress, setProgress } from '../achievements/achievements';
+import { award, getProgress, setProgress } from '../achievements/achievements';
+import { BY_ID } from '../achievements/list';
 import type { Db } from '../core/db';
 import { payFromReserve, siteCut } from '../core/economy';
 import { wallet } from '../core/ledger';
@@ -22,8 +23,17 @@ const today = (now: number) => Number(dayKey(now).replace(/-/g, ''));
 function paidToday(db: Db, userId: string, now: number): number {
   return getProgress(db, userId, 'hatty_day') === today(now) ? getProgress(db, userId, 'hatty_paid') : 0;
 }
+/** The game's achievements (the user's four), held on the Discord account like Render's File Tycoon's. */
+export const HATTY_ACHIEVEMENTS = ['hatty_goliath', 'hatty_crusade', 'hatty_fockin', 'hatty_unbeatable'];
 export function hattyStatus(db: Db, userId: string, now = Date.now()) {
-  return { paid: paidToday(db, userId, now) / 100, cap: HATTY.dailyCap / 100 };
+  return {
+    paid: paidToday(db, userId, now) / 100, cap: HATTY.dailyCap / 100,
+    achievements: HATTY_ACHIEVEMENTS.filter((id) => db.get('SELECT 1 FROM achievements WHERE user_id = ? AND id = ?', userId, id))
+  };
+}
+export function hattyAchieve(db: Db, guildId: string, userId: string, id: string, now = Date.now()): string {
+  if (!HATTY_ACHIEVEMENTS.includes(id) || !BY_ID[id]) return 'Unknown achievement.';
+  return award(db, guildId, userId, id, now) || 'Already unlocked.';
 }
 export function hattyStart(db: Db, guildId: string, userId: string, now = Date.now()): { ticket: string } {
   const ticket = 'h' + now.toString(36) + Math.floor(Math.random() * 1e9).toString(36);

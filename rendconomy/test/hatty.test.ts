@@ -4,7 +4,7 @@ import { freshDb } from './helpers';
 import { siteSlice } from '../src/core/economy';
 import { balance, wallet } from '../src/core/ledger';
 import { polygons } from '../src/core/money';
-import { HATTY, hattyEarned, hattyFinish, hattyStart, hattyStatus } from '../src/games/hatty';
+import { HATTY, hattyAchieve, hattyEarned, hattyFinish, hattyStart, hattyStatus } from '../src/games/hatty';
 import { find } from '../src/commands';
 import { botConfig } from '../src/config';
 import { seededRng } from '../src/core/rng';
@@ -47,4 +47,13 @@ test('Hatty-Hunt: the daily cap', async () => {
   }
   assert.ok(balance(db, wallet(G, A)) - start <= HATTY.dailyCap && balance(db, wallet(G, A)) - start >= HATTY.dailyCap - siteSlice(HATTY.dailyCap));
   assert.equal(hattyStatus(db, A, t0 + 3 * H).paid, HATTY.dailyCap / 100);
+});
+
+test('Hatty-Hunt: achievements go on the Discord account, once each, only the game\'s own', async () => {
+  const db = freshDb(); await join(db, A);
+  assert.match(hattyAchieve(db, G, A, 'hatty_goliath'), /David versus Goliath/);
+  assert.match(hattyAchieve(db, G, A, 'hatty_goliath'), /Already/);
+  assert.match(hattyAchieve(db, G, A, 'rft_gregulator'), /Unknown/);
+  assert.match(hattyAchieve(db, G, A, 'millionaire'), /Unknown/);
+  assert.deepEqual(hattyStatus(db, A).achievements, ['hatty_goliath']);
 });

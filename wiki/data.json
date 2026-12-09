@@ -4663,6 +4663,38 @@
    "secret": true
   },
   {
+   "id": "hatty_goliath",
+   "name": "David versus Goliath",
+   "desc": "Have three Hattians latch onto you at once and survive in a Hatty-Hunt Hunt",
+   "category": "On the site",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
+   "id": "hatty_crusade",
+   "name": "One Man's Crusade of Hell",
+   "desc": "Reach wave 30 in Hatty-Hunt Endless",
+   "category": "On the site",
+   "rarity": "legendary",
+   "secret": false
+  },
+  {
+   "id": "hatty_fockin",
+   "name": "Fockin' Die!",
+   "desc": "Splash five Hattians with one Holy Water, or kill five with one blessed shot, in Hatty-Hunt",
+   "category": "On the site",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
+   "id": "hatty_unbeatable",
+   "name": "Unbeatable",
+   "desc": "Find a way to gain infinite Faith in Hatty-Hunt",
+   "category": "On the site",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
    "id": "museum_donor",
    "name": "Museum Donor",
    "desc": "Surrender your most prized possession to the museum",
