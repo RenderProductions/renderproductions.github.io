@@ -104,7 +104,7 @@
   function params() {
     const r = S.round;
     return { react: Math.max(0.12, 0.5 - 0.04 * (r - 1)), lead: Math.min(0.3, 0.05 * (r - 1)), R: 200 + 12 * r,
-      field: Math.min(5, 2 + Math.floor(r / 2)), boost: Math.min(1.5, 1.15 + 0.03 * r) };
+      field: Math.min(5, 2 + Math.floor(r / 2)), boost: Math.min(1.8, 1.45 + 0.03 * r) };
   }
   let P = params();
 
@@ -125,7 +125,7 @@
 
   // ---------------------------------------------------------------- the Hattian AI: it only presses keys
   const onGround = (h) => h.fall < 2;
-  function blockedAhead(h, d) { return !!solidBox(h.x + d * 24, h.x + d * 54, h.y - 38, h.y + 30); }
+  function blockedAhead(h, d) { const reach = 54 + Math.abs(h.sx) * 5, p = h.x + d * 24, q = h.x + d * reach; return !!solidBox(Math.min(p, q), Math.max(p, q), h.y - 38, h.y + 30); }
   function ai(h) {
     h.t += DT; h.jump = false; h.bang = Math.max(0, h.bang - DT);
     if (h.dead) { h.keyX = 0; h.deadT += DT; return; }
@@ -183,7 +183,7 @@
   function costume(h) {
     if (h.dead) return 'die';
     const panic = h.state === 'flee' || h.state === 'hide';
-    if (h.wall > 0) return 'wall';
+    if (h.wall > 0 && h.sy <= 0) return 'wall';   // rising past a ledge's side isn't a wall slide
     if (h.fall > 1) return h.sy > 0 ? (panic ? 'jumpPanic' : 'jump') : (panic ? 'fallPanic' : 'fall');
     if (h.state === 'notice') return 'notice';
     if (h.state === 'taunt') return Math.floor(h.t * 6) % 2 ? 'taunt2' : 'taunt1';
@@ -211,7 +211,9 @@
       if (bush) { bush.rustle = 0.4; leaves(x, y); }
       pops.push({ x, y, text: 'MISS', t: 0, c: '#ffffff' });
       // the ones that saw it laugh at you
-      for (const h of hats) if (!h.dead && h.state !== 'flee' && h.state !== 'hide' && onGround(h) && Math.random() < 0.6) setState(h, 'taunt', 1.3);
+      let laughed = false;
+      for (const h of hats) if (!h.dead && h.state !== 'flee' && h.state !== 'hide' && onGround(h) && Math.random() < 0.6) { setState(h, 'taunt', 1.3); laughed = true; }
+      if (laughed) sfx.laugh();
     }
     for (const h of hats) if (!h.dead && Math.hypot(h.x - x, h.y - y) < P.R * 1.3) scare(h, x, y, !mouse.on);
     hud();
@@ -219,13 +221,12 @@
   }
   function kill(h, x, y) {
     const air = h.fall > 1;
-    h.dead = true; h.deadT = 0; h.state = 'dead';
-    h.sx = (h.x >= x ? 1 : -1) * 5; h.sy = 8; h.fall = 9; h.wall = 0; h.longjump = 0;
+    h.dead = true; h.deadT = 0; h.state = 'dead'; h.dieStep = 0; h.wall = 0;
     const pts = Math.round(100 * (1 + 0.25 * S.streak)) + (air ? 50 : 0);
     S.score += pts; S.hits++; S.streak++;
     pops.push({ x: h.x, y: h.y + 60, text: (air ? 'AIR SHOT +' : '+') + pts, t: 0, c: air ? '#ffe600' : '#ffffff' });
-    blood(x, y, h.sx > 0 ? 1 : -1);
-    sfx.pop(); shake = 12;
+    blood(x, y, h.x >= x ? 1 : -1);
+    sfx.play('oops'); sfx.play('wah'); shake = 12;
   }
 
   // ---------------------------------------------------------------- blood: each drop is a ray through the scene
@@ -326,8 +327,8 @@
       else if (S.time <= 0 || (S.spawned >= S.total && alive === 0)) endRound();
       if (Math.floor(S.time * 30) % 15 === 0) hud();
     }
-    for (const h of hats) { h.px = h.x; h.py = h.y; ai(h); physics(h); }
-    hats = hats.filter((h) => !(h.dead && h.deadT > 4));
+    for (const h of hats) { h.px = h.x; h.py = h.y; if (h.dead) { h.dieStep++; continue; } ai(h); physics(h); }
+    hats = hats.filter((h) => !(h.dead && h.dieStep > 11));
     stepParts();
     for (const p of pops) p.t += DT;
     pops = pops.filter((p) => p.t < 1);
@@ -372,13 +373,22 @@
     };
     blob(-w * 0.25, w * 0.55, h * 0.8); blob(w * 0.25, w * 0.55, h * 0.75); blob(0, w * 0.6, h);
   }
+  // the run bounces: airborne stride frames are lifted, the feet-down frames sit on the floor
+  const BOB = [5, 10, 5, 0, 5, 10, 5, 0];
   function drawHat(h, a) {
     const k = costume(h), img = IMG[k], rc = RC[k];
     if (!img.complete || !img.naturalWidth) return;
     const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a, X = x, Y = H - y;
+    if (h.dead) { drawDying(h, img, rc, X, Y); return; }
+    let lift = 0, lean = 0;
+    if (h.fall < 2 && h.frame > 0 && /^(walk|panic|idle)/.test(k)) {
+      const panic = h.state === 'flee';
+      lift = BOB[Math.floor(h.frame) % 8] * (panic ? 1.2 : 0.4);
+      lean = panic ? 0.12 : 0;
+    }
     cx.save();
-    if (h.dead && h.deadT > 3) cx.globalAlpha = Math.max(0, 4 - h.deadT);
-    cx.translate(X, Y); if (h.dir < 0) cx.scale(-1, 1);
+    cx.translate(X, Y - lift); if (h.dir < 0) cx.scale(-1, 1);
+    if (lean) cx.rotate(lean);
     cx.drawImage(img, -rc[0], -rc[1]);
     cx.restore();
     // fear particles: the "!" when it notices you, sweat while it runs
@@ -393,6 +403,26 @@
       const sx2 = X - h.dir * 22, sy2 = Y - 40 + ((h.t * 60) % 14);
       cx.beginPath(); cx.moveTo(sx2, sy2 - 7); cx.quadraticCurveTo(sx2 + 5, sy2 + 2, sx2, sy2 + 4); cx.quadraticCurveTo(sx2 - 5, sy2 + 2, sx2, sy2 - 7); cx.fill(); cx.stroke(); cx.restore();
     }
+  }
+  // Scratch's "Lol ur ded": each frame brightness -10, ghost +10, whirl +10, ten times, then gone
+  const DIE = document.createElement('canvas'), dx = DIE.getContext('2d', { willReadFrequently: true });
+  function drawDying(h, img, rc, X, Y) {
+    const n = Math.min(10, h.dieStep), w = Math.ceil(img.naturalWidth), hh = Math.ceil(img.naturalHeight);
+    if (n >= 10) return;
+    DIE.width = w; DIE.height = hh;
+    dx.save(); if (h.dir < 0) { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
+    const src = dx.getImageData(0, 0, w, hh), out = dx.createImageData(w, hh), sd = src.data, od = out.data;
+    const whirl = (n * 10 * Math.PI) / 180, bright = -n / 10, alpha = 1 - n / 10, half = Math.max(w, hh) / 2;
+    for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) {
+      const ox = i - w / 2, oy = j - hh / 2, f = Math.max(1 - Math.hypot(ox, oy) / half, 0), ang = whirl * f * f;
+      const c = Math.cos(ang), s2 = Math.sin(ang), si = Math.round(w / 2 + ox * c - oy * s2), sj = Math.round(hh / 2 + ox * s2 + oy * c);
+      if (si < 0 || sj < 0 || si >= w || sj >= hh) continue;
+      const a = (sj * w + si) * 4, b = (j * w + i) * 4;
+      od[b] = Math.max(0, sd[a] + bright * 255); od[b + 1] = Math.max(0, sd[a + 1] + bright * 255); od[b + 2] = Math.max(0, sd[a + 2] + bright * 255); od[b + 3] = sd[a + 3] * alpha;
+    }
+    dx.putImageData(out, 0, 0);
+    const rx = h.dir < 0 ? w - rc[0] : rc[0];
+    cx.drawImage(DIE, X - rx, Y - rc[1]);
   }
   function drawCross() {
     if (!mouse.on) return;
@@ -475,14 +505,22 @@
 
   // ---------------------------------------------------------------- sound
   const sfx = {
-    ctx: null, popBuf: null,
+    ctx: null, buf: {}, laughUntil: 0,
     init() {
       if (this.ctx) return;
       try {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        fetch('pop.wav').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => { this.popBuf = b; }).catch(() => {});
+        for (const n of ['pop', 'oops', 'wah', 'laugh'])
+          fetch(n + '.wav').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => { this.buf[n] = b; }).catch(() => {});
       } catch (e) { this.ctx = null; }
     },
+    play(n, vol = 0.8, rate = 1) {
+      const c = this.ctx, b = this.buf[n]; if (!c || !b) return 0;
+      const s = c.createBufferSource(), g = c.createGain(); g.gain.value = vol; s.buffer = b; s.playbackRate.value = rate;
+      s.connect(g).connect(c.destination); s.start(); return b.duration / rate;
+    },
+    // one laugh at a time, a little higher or lower each time
+    laugh() { const c = this.ctx; if (!c || c.currentTime < this.laughUntil) return; this.laughUntil = c.currentTime + this.play('laugh', 0.7, 0.92 + Math.random() * 0.2); },
     shot() {
       const c = this.ctx; if (!c) return;
       const len = 0.18, buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0);
@@ -490,8 +528,7 @@
       const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
       f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0.5;
       s.buffer = buf; s.connect(f).connect(g).connect(c.destination); s.start();
-    },
-    pop() { const c = this.ctx; if (!c || !this.popBuf) return; const s = c.createBufferSource(), g = c.createGain(); g.gain.value = 0.8; s.buffer = this.popBuf; s.connect(g).connect(c.destination); s.start(); }
+    }
   };
 
   // ---------------------------------------------------------------- loop: fixed 30 ticks a second, drawn smoothly
@@ -507,5 +544,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { costume, ai, physics,  S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();
