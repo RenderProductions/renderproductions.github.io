@@ -13,9 +13,27 @@
   const RC = { walk1: [43.24, 50.07], walk2: [45.93, 47.85], walk3: [47.47, 45.35], walk4: [43.24, 50.07], walk5: [45.93, 47.85], walk6: [47.47, 45.35],
     idle: [28.85, 44.07], wall: [61.51, 57.98], jump: [24.29, 70.49], fall: [32.64, 59.07],
     panic1: [48.31, 42.94], panic2: [49.28, 42.38], panic3: [49.54, 43.18], panic4: [48.31, 42.94], panic5: [49.28, 42.38], panic6: [49.54, 43.18],
-    jumpPanic: [49.65, 51.43], idlePanic: [33.34, 43.02], fallPanic: [36.61, 51.86], notice: [35.67, 43.02], taunt1: [35.67, 43.02], taunt2: [37.6, 41.13], die: [49.62, 42.52] };
+    jumpPanic: [49.65, 51.43], idlePanic: [33.34, 43.02], fallPanic: [36.61, 51.86], notice: [35.67, 43.02], taunt1: [35.67, 43.02], taunt2: [37.6, 41.13], die: [49.62, 42.52],
+    frontRun1: [33.34, 43.02], frontRun2: [33.34, 43.02], frontRun3: [33.34, 43.02], frontRun4: [34.34, 43.02], frontRun5: [34.34, 43.02], frontRun6: [33.34, 43.02],
+    summon1: [35.67, 38.99], summon2: [38.08, 34.95], lunge: [43.75, 31.8], lunge2: [43.75, 31.8] };
   const IMG = {};
   for (const k in RC) { const i = new Image(); i.src = 'sprites/' + k + '.svg'; IMG[k] = i; }
+  // the user's particle sheet (sprites/particles.svg): [path, fill, stroke], drawn around a centre point
+  const PX = {
+    alert: { c: [38, 50], p: [['M18.33669,80.37443c0,-5.31574 4.30926,-9.625 9.625,-9.625c5.31574,0 9.625,4.30926 9.625,9.625c0,5.31574 -4.30926,9.625 -9.625,9.625c-5.31574,0 -9.625,-4.30926 -9.625,-9.625z', '#ff0000', '#cb0000'],
+      ['M36.91331,68.75058l-4.25,-4l-7.5,0.5l-1.75,-51.75l19.75,-3.5l14.5,12.25z', '#ff0000', '#cb0000']] },
+    sweat: { c: [163, 68], p: [['M153.59508,74.82199c0,-5.24671 9.5,-28.5 9.5,-28.5c0,0 9.5,23.25329 9.5,28.5c0,5.24671 -4.2533,9.5 -9.5,9.5c-5.2467,0 -9.5,-4.25329 -9.5,-9.5z', '#00fffb', '#00c9cc'],
+      ['M168.3228,69.78907c0,0 1.44659,2.45412 1,4c-0.44659,1.54588 -3.6,5 -3.6,5', null, '#00c9cc']] },
+    courage: { c: [375.7, 47.5], p: [['M385.05655,38.91517l-5.34382,8.01573l10.01966,6.0118', null, '#9b0000'], ['M386.39251,56.95056l-8.68371,-4.67584l-2.67191,8.01573', null, '#9b0000'],
+      ['M367.02117,55.61461l4.67584,-7.34775l-6.67977,-2.00393', null, '#9b0000'], ['M365.68521,38.2472l7.34775,4.67584l2.67191,-7.34775', null, '#9b0000']] }
+  };
+  for (const k in PX) PX[k].p = PX[k].p.map(([d, f, st]) => [new Path2D(d), f, st]);
+  function particle(k, X, Y, s = 1, a = 1) {
+    const P2 = PX[k]; cx.save(); cx.globalAlpha = a; cx.translate(X, Y); cx.scale(s, s); cx.translate(-P2.c[0], -P2.c[1]);
+    cx.lineWidth = 2; cx.lineCap = 'round'; cx.lineJoin = 'miter';
+    for (const [p2, f, st] of P2.p) { if (f) { cx.fillStyle = f; cx.fill(p2); } if (st) { cx.strokeStyle = st; cx.stroke(p2); } }
+    cx.restore();
+  }
   const FAR = new Image(); FAR.src = 'bg/far.svg';
   const MID = new Image(); MID.src = 'bg/mid.svg';
   // ?bg=new: the proposed parallax (bg/proposal/), not the default until it's approved. Each layer is
@@ -95,7 +113,8 @@
   }
 
   // ---------------------------------------------------------------- game state
-  const S = { mode: 'title', round: 0, score: 0, best: 0, shells: 0, hits: 0, spawned: 0, quota: 0, total: 8, time: 0, streak: 0, spawnT: 0, endT: 0 };
+  const S = { mode: 'title', round: 0, score: 0, best: 0, shells: 0, hits: 0, spawned: 0, quota: 0, total: 8, time: 0, streak: 0, spawnT: 0, endT: 0,
+    hp: 20, maxHp: 20, hurtT: 0, chargeT: 0, callT: 0, calls: 0, why: '' };
   try { S.best = +localStorage.getItem('hatty_best') || 0; } catch (e) {}
   let hats = [], parts = [], pops = [], flash = 0, shake = 0;
   // ---------------------------------------------------------------- settings (kept in this browser)
@@ -115,19 +134,24 @@
   function params() {
     const r = S.round;
     return { react: Math.max(0.12, 0.5 - 0.04 * (r - 1)), lead: Math.min(0.3, 0.05 * (r - 1)), R: 200 + 12 * r,
-      field: Math.min(5, 2 + Math.floor(r / 2)), boost: Math.min(1.8, 1.45 + 0.03 * r) };
+      field: Math.min(5, 2 + Math.floor(r / 2)), boost: Math.min(1.8, 1.45 + 0.03 * r),
+      // the pack: how long a charge takes to reach you, how many at once, how many calls a round
+      charge: Math.max(1.0, 1.8 - 0.07 * r), chargers: 1 + Math.floor(r / 4), calls: Math.min(3, Math.floor(r / 2)) };
   }
   let P = params();
 
-  function spawn() {
-    const x = rnd(120, W - 120);
+  function spawn(at) {
+    const x = at != null ? Math.max(120, Math.min(W - 120, at + rnd(-160, 160))) : rnd(120, W - 120);
     hats.push({ x, y: H + 60, px: x, py: H + 60, sx: 0, sy: 0, fall: 9, jumping: 0, wall: 0, longjump: 0, frame: 0, dir: Math.random() < 0.5 ? 1 : -1,
-      keyX: 0, jump: false, state: 'wander', t: 0, next: rnd(0.5, 1.5), sense: 0, react: P.react * rnd(0.8, 1.25), threat: null, bang: 0, dead: false, deadT: 0, until: 0, bush: null, gold: false });
-    S.spawned++;
+      keyX: 0, jump: false, state: 'wander', t: 0, next: rnd(0.5, 1.5), sense: 0, react: P.react * rnd(0.8, 1.25), threat: null, bang: 0, dead: false, deadT: 0, until: 0, bush: null, gold: false,
+      mode: 'plane', courage: 0, hp: 1, sc: 1, ang: 0, side: 1 });
+    if (at == null) S.spawned++;
   }
 
   function setState(h, s, dur) { h.state = s; h.t = 0; h.until = dur || 0; if (s !== 'hide') h.bush = null; }
   function scare(h, x, y, quick) {
+    if (h.mode !== 'plane' || h.state === 'call') return;
+    h.courage = 0;                                  // a shot into the pack breaks its nerve
     h.threat = { x, y };
     if (h.state === 'flee') { h.until = Math.max(h.until, h.t + 1); return; }
     if (quick) setState(h, 'flee', rnd(1.4, 2.4)); else { setState(h, 'notice', 0.22); h.bang = 0.6; }
@@ -140,8 +164,24 @@
   function ai(h) {
     h.t += DT; h.jump = false; h.bang = Math.max(0, h.bang - DT);
     if (h.dead) { h.keyX = 0; h.deadT += DT; return; }
+    // the hivemind: three or more together stop being prey
+    let pack = 0;
+    for (const o of hats) if (o !== h && !o.dead && o.mode === 'plane' && Math.hypot(o.x - h.x, o.y - h.y) < 300) pack++;
+    h.pack = pack;
+    h.courage = pack >= 2 ? Math.min(1, h.courage + DT / 1.2) : Math.max(0, h.courage - DT / 0.6);
+    const brave = h.courage >= 1 && S.mode === 'play';
+    if (brave && h.state !== 'call' && h.state !== 'stalk') setState(h, 'stalk');
+    if (!brave && h.state === 'stalk') setState(h, 'wander');
+    // Call of the Mind: a lone Hattian out in the open tells the others where it is
+    if (S.mode === 'play' && h.state === 'wander' && pack === 0 && onGround(h) && S.calls < P.calls && S.callT <= 0 && !hats.some((o) => o.state === 'call') && Math.random() < 0.004) {
+      setState(h, 'call', 3); S.calls++; S.callT = 6; h.keyX = 0; h.hurtAt = 1; sfx.call();
+    }
+    // the charge: a brave one leaves the scene and comes for you
+    if (brave && onGround(h) && S.chargeT <= 0 && hats.filter((o) => !o.dead && o.mode !== 'plane').length < P.chargers) {
+      startCharge(h); return;
+    }
     // what it sees: where the crosshair is heading, not just where it is
-    if (mouse.on && S.mode === 'play') {
+    if (mouse.on && S.mode === 'play' && !brave && h.state !== 'call') {
       const tx = mouse.x + mouse.vx * P.lead, ty = mouse.y + mouse.vy * P.lead;
       const near = Math.hypot(tx - h.x, ty - h.y) < P.R;
       if (near && (h.state === 'wander' || h.state === 'taunt')) {
@@ -186,7 +226,83 @@
       }
       case 'hide': h.keyX = 0; if (h.t > h.until) setState(h, 'wander'); break;
       case 'taunt': h.keyX = 0; if (h.t > h.until) setState(h, 'wander'); break;
+      case 'stalk': {
+        // calm now: drift toward the middle, toward you
+        const d = Math.sign(W / 2 - h.x);
+        h.keyX = Math.abs(W / 2 - h.x) > 120 ? d * 0.45 : 0;
+        if (h.keyX && onGround(h) && blockedAhead(h, d)) h.hop = 6;
+        if (h.hop > 0) { h.jump = true; h.hop--; }
+        break;
+      }
+      case 'call': {
+        h.keyX = 0;
+        // 1d4 Psychic: here, a point of Health each second it keeps calling
+        if (h.t >= h.hurtAt) { hurt(1, 'Driven mad by the Call'); h.hurtAt++; }
+        if (h.t >= h.until) {
+          const n = Math.min(3, 1 + Math.floor(Math.random() * 3));
+          for (let i = 0; i < n; i++) spawn(h.x);   // reinforcements: extra targets, not part of the round's count
+          pops.push({ x: h.x, y: h.y + 80, text: `+${n} HATTIAN${n > 1 ? 'S' : ''}`, t: 0, c: '#c070ff' });
+          setState(h, 'wander');
+        }
+        break;
+      }
     }
+  }
+
+  // ---------------------------------------------------------------- the charge, the lunge, the bite
+  // A charging Hattian leaves the 2D scene and runs at the screen (FrontRun), leaps sealed shut (lunge2),
+  // and latches near an edge of the screen with its face split open (lunge), chewing: every frame it
+  // flips between lunge and lunge2 at a new angle, leaning out toward its edge.
+  function startCharge(h) {
+    h.mode = 'charge'; h.ct = 0; h.x0 = h.x; h.y0 = h.y; h.sc = 1; h.ang = 0; h.hp = 1;
+    h.side = h.x < W / 2 ? -1 : 1;
+    h.tx = W / 2 + h.side * rnd(420, 560); h.ty = rnd(400, 560);          // where it will latch: out toward the edge
+    S.chargeT = Math.max(1.4, rnd(3, 5) - S.round * 0.15);
+    sfx.laugh(0.62);
+  }
+  function stepCharge(h) {
+    h.px = h.x; h.py = h.y; h.ct += DT;
+    if (h.mode === 'charge') {
+      const k = Math.min(1, h.ct / P.charge), e = k * k;
+      h.x = h.x0 + (h.tx - h.x0) * e * 0.35; h.y = h.y0 + (110 - h.y0) * e;   // toward the bottom of the screen: toward you
+      h.sc = 1 + e * 1.8; h.frame += 1;
+      if (k >= 1) { h.mode = 'leap'; h.ct = 0; h.lx = h.x; h.ly = h.y; }
+    } else if (h.mode === 'leap') {
+      const k = Math.min(1, h.ct / 0.35), e = k * k;
+      h.x = h.lx + (h.tx - h.lx) * e; h.y = h.ly + (h.ty - h.ly) * e;
+      h.sc = 2.8 + e * 4.6; h.ang = h.side * 0.22 * e;
+      if (k >= 1) {                                                        // it lands on the glass
+        h.mode = 'latched'; h.ct = 0; h.hp = 3; h.chew = 0; h.chewAt = 0; h.open = true;
+        hurt(1 + Math.floor(Math.random() * 4), 'Eaten alive');            // Bite: 1d4 Piercing
+        sfx.chomp(); if (SET.shake) shake = 18;
+      }
+    } else if (h.mode === 'latched') {
+      h.chew += DT;
+      if (h.chew >= h.chewAt) {                                            // a new bite: new frame, new angle
+        h.open = !h.open; h.chewAt = h.chew + rnd(0.12, 0.2);
+        h.ang = h.side * rnd(0.12, 0.34) + rnd(-0.14, 0.14);
+        h.jx = rnd(-14, 14); h.jy = rnd(-10, 10);
+        if (!h.open) { sfx.chomp(); if (SET.shake) shake = Math.max(shake, 7); }
+      }
+      h.poisonAt = h.poisonAt || 1;
+      if (h.ct >= h.poisonAt) { hurt(1, 'Eaten alive'); h.poisonAt += 1; }   // the poison, every turn
+    }
+  }
+  // the hit area of an attacker that has left the scene: an ellipse the size it's drawn
+  function hitsAttacker(h, x, y) {
+    const k = h.mode === 'charge' ? frontKey(h) : (h.mode === 'latched' && h.open ? 'lunge' : 'lunge2');
+    const img = IMG[k]; if (!img.naturalWidth) return false;
+    const rx = img.naturalWidth * h.sc * 0.42, ry = img.naturalHeight * h.sc * 0.48;
+    const cxp = h.x + (h.mode === 'charge' ? 0 : h.jx || 0), cyp = h.y + (h.mode === 'charge' ? 0 : -(h.jy || 0));
+    return ((x - cxp) / rx) ** 2 + ((y - cyp) / ry) ** 2 <= 1;
+  }
+  const frontKey = (h) => 'frontRun' + (1 + Math.floor(h.frame / 2) % 6);
+  function hurt(n, why) {
+    if (S.mode !== 'play') return;
+    S.hp = Math.max(0, S.hp - n); S.hurtT = 0.35; S.why = why;
+    pops.push({ x: W / 2, y: 120, text: '-' + n, t: 0, c: '#ff3b3b' });
+    hud();
+    if (S.hp <= 0) endRound(true);
   }
 
   const WALK = ['walk1', 'walk2', 'walk3', 'idle', 'walk4', 'walk5', 'walk6', 'idle'];
@@ -196,6 +312,7 @@
     const panic = h.state === 'flee' || h.state === 'hide';
     if (h.wall > 0 && h.sy <= 0) return 'wall';   // rising past a ledge's side isn't a wall slide
     if (h.fall > 1) return h.sy > 0 ? (panic ? 'jumpPanic' : 'jump') : (panic ? 'fallPanic' : 'fall');
+    if (h.state === 'call') return h.t < 0.3 ? 'summon1' : (Math.floor(h.t * 5) % 2 ? 'summon2' : 'summon1');
     if (h.state === 'notice') return 'notice';
     if (h.state === 'taunt') return Math.floor(h.t * 6) % 2 ? 'taunt2' : 'taunt1';
     // the stride from the engine and the TODD fight: three frames, the feet-down Idle, three more, Idle again
@@ -210,9 +327,17 @@
   function shoot(x, y) {
     if (S.paused || S.mode !== 'play' || S.shells <= 0) return;
     S.shells--; sfx.shot(); if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
+    // the call scrambles your aim
+    const caller = hats.find((o) => !o.dead && o.state === 'call');
+    if (caller) { x += Math.sin(performance.now() / 90) * 30; y += Math.cos(performance.now() / 70) * 24; }
+    // attackers out of the scene are in front of everything: latched first, then leaping, then charging
+    const order = { latched: 0, leap: 1, charge: 2 };
+    const front = hats.filter((h) => !h.dead && h.mode !== 'plane').sort((a, b) => order[a.mode] - order[b.mode]).find((h) => hitsAttacker(h, x, y));
+    if (front) { hitAttacker(front, x, y); hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9; return; }
     const bush = inBush(x, y);
     let hit = null, best = 1e9;
     if (!bush) for (const h of hats) {
+      if (h.mode !== 'plane') continue;
       if (h.dead) continue;
       if (x > h.x - 27 && x < h.x + 27 && y > h.y - 44 && y < h.y + 47) { const d = Math.hypot(x - h.x, y - h.y); if (d < best) { best = d; hit = h; } }
     }
@@ -223,12 +348,23 @@
       pops.push({ x, y, text: 'MISS', t: 0, c: '#ffffff' });
       // the ones that saw it laugh at you
       let laughed = false;
-      for (const h of hats) if (!h.dead && h.state !== 'flee' && h.state !== 'hide' && onGround(h) && Math.random() < 0.6) { setState(h, 'taunt', 1.3); laughed = true; }
+      for (const h of hats) if (!h.dead && h.mode === 'plane' && (h.state === 'wander' || h.state === 'stalk') && onGround(h) && Math.random() < 0.6) { if (h.state === 'wander') setState(h, 'taunt', 1.3); laughed = true; }
       if (laughed) sfx.laugh();
     }
     for (const h of hats) if (!h.dead && Math.hypot(h.x - x, h.y - y) < P.R * 1.3) scare(h, x, y, !mouse.on);
     hud();
     if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9;
+  }
+  function hitAttacker(h, x, y) {
+    h.hp--;
+    blood(x, y, h.x >= x ? 1 : -1);
+    if (h.hp > 0) { sfx.play('pop', 0.9, 0.7); pops.push({ x, y: y + 40, text: 'HIT', t: 0, c: '#ffe600' }); if (SET.shake) shake = 8; return; }
+    const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
+    h.dead = true; h.deadT = 0; h.dieStep = 0; h.wall = 0;
+    const pts = Math.round(what[1] * (1 + 0.25 * S.streak));
+    S.score += pts; S.hits++; S.streak++;
+    pops.push({ x: h.x, y: h.y + 60 * h.sc, text: `${what[0]} +${pts}`, t: 0, c: '#ffe600' });
+    sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 14;
   }
   function kill(h, x, y) {
     const air = h.fall > 1;
@@ -293,22 +429,25 @@
 
   // ---------------------------------------------------------------- rounds
   function newGame() {
-    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = [];
+    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp;
     sx.clearRect(0, 0, W, H);
     nextRound();
   }
   function nextRound() {
     S.round++; P = params();
     S.total = 8; S.quota = Math.min(7, 3 + Math.ceil(S.round / 2)); S.shells = S.total + 4;
-    S.hits = 0; S.spawned = 0; S.time = 35; S.spawnT = 1.2; S.endT = 0;
+    S.hits = 0; S.spawned = 0; S.time = 35; S.spawnT = 1.2; S.endT = 0; S.chargeT = 4; S.callT = 5; S.calls = 0;
+    S.hp = Math.min(S.maxHp, S.hp + 5);   // a breather between rounds
     hats = hats.filter((h) => h.dead);
     S.mode = 'intro'; S.introT = 1.8;
     banner(`ROUND ${S.round}`, `Hit ${S.quota} of ${S.total}`);
     hud();
   }
-  function endRound() {
-    const pass = S.hits >= S.quota;
-    for (const h of hats) if (!h.dead) setState(h, 'taunt', 99);
+  function endRound(dead) {
+    const pass = !dead && S.hits >= S.quota;
+    if (!dead) S.why = S.hits >= S.quota ? '' : 'Missed the quota';
+    for (const h of hats) if (!h.dead) { if (h.mode === 'plane') setState(h, 'taunt', 99); else h.gone = true; }
+    hats = hats.filter((h) => !h.gone);
     if (pass) {
       const bonus = S.shells * 50 + Math.floor(S.time) * 10;
       S.score += bonus;
@@ -338,7 +477,13 @@
       else if (S.time <= 0 || (S.spawned >= S.total && alive === 0)) endRound();
       if (Math.floor(S.time * 30) % 15 === 0) hud();
     }
-    for (const h of hats) { h.px = h.x; h.py = h.y; if (h.dead) { h.dieStep++; continue; } ai(h); physics(h); }
+    if (S.mode === 'play') { S.chargeT -= DT; S.callT -= DT; }
+    S.hurtT = Math.max(0, S.hurtT - DT);
+    for (const h of hats) {
+      if (h.dead) { h.px = h.x; h.py = h.y; h.dieStep++; continue; }
+      if (h.mode !== 'plane') { if (S.mode === 'play') stepCharge(h); else { h.px = h.x; h.py = h.y; } continue; }
+      h.px = h.x; h.py = h.y; ai(h); physics(h);
+    }
     hats = hats.filter((h) => !(h.dead && h.dieStep > 11));
     stepParts();
     for (const p of pops) p.t += DT;
@@ -391,6 +536,16 @@
     if (!img.complete || !img.naturalWidth) return;
     const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a, X = x, Y = H - y;
     if (h.dead) { drawDying(h, img, rc, X, Y); return; }
+    // the Call: rings of sound rolling out of its open head
+    if (h.state === 'call') {
+      cx.save(); cx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        const r = ((h.t * 140 + i * 60) % 240) + 20;
+        cx.strokeStyle = `rgba(120,40,160,${Math.max(0, 1 - r / 260) * 0.8})`;
+        cx.beginPath(); cx.arc(X, Y - 20, r, 0, Math.PI * 2); cx.stroke();
+      }
+      cx.restore();
+    }
     let lift = 0, lean = 0;
     if (h.fall < 2 && h.frame > 0 && /^(walk|panic|idle)/.test(k)) {
       const panic = h.state === 'flee';
@@ -402,26 +557,31 @@
     if (lean) cx.rotate(lean);
     cx.drawImage(img, -rc[0], -rc[1]);
     cx.restore();
-    // fear particles: the "!" when it notices you, sweat while it runs
-    if (!h.dead && h.bang > 0) {
-      cx.save(); cx.fillStyle = '#e8141c'; cx.strokeStyle = '#000'; cx.lineWidth = 2;
-      const bx = X + 18, by = Y - 70 - (0.6 - h.bang) * 20;
-      cx.beginPath(); cx.moveTo(bx - 6, by - 22); cx.lineTo(bx + 6, by - 22); cx.lineTo(bx + 2, by); cx.lineTo(bx - 2, by); cx.closePath(); cx.fill(); cx.stroke();
-      cx.beginPath(); cx.arc(bx, by + 8, 4, 0, Math.PI * 2); cx.fill(); cx.stroke(); cx.restore();
-    }
-    if (!h.dead && (h.state === 'flee' || h.state === 'hide') && Math.floor(h.t * 8) % 3 === 0) {
-      cx.save(); cx.fillStyle = '#5fd8f0'; cx.strokeStyle = '#1a7e93'; cx.lineWidth = 1.5;
-      const sx2 = X - h.dir * 22, sy2 = Y - 40 + ((h.t * 60) % 14);
-      cx.beginPath(); cx.moveTo(sx2, sy2 - 7); cx.quadraticCurveTo(sx2 + 5, sy2 + 2, sx2, sy2 + 4); cx.quadraticCurveTo(sx2 - 5, sy2 + 2, sx2, sy2 - 7); cx.fill(); cx.stroke(); cx.restore();
-    }
+    // the user's particles: Alert when it notices you, Sweat while it runs, Courage when the hivemind takes over
+    if (h.bang > 0) particle('alert', X + 22, Y - 78 - (0.6 - h.bang) * 20, 0.55);
+    if ((h.state === 'flee' || h.state === 'hide') && Math.floor(h.t * 8) % 3 === 0) particle('sweat', X - h.dir * 24, Y - 40 + ((h.t * 60) % 14), 0.6);
+    if (h.courage > 0.05) particle('courage', X + 20, Y - 62, 1.2 + 0.15 * Math.sin(h.t * 10), Math.min(1, h.courage * 1.5));
+  }
+  // an attacker out of the scene: charging (FrontRun), leaping (lunge2), latched (lunge / lunge2)
+  function drawAttacker(h, a) {
+    const k = h.mode === 'charge' ? frontKey(h) : (h.mode === 'latched' && h.open ? 'lunge' : 'lunge2');
+    const img = IMG[k]; if (!img.naturalWidth) return;
+    const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a;
+    const X = x + (h.mode === 'latched' ? h.jx || 0 : 0), Y = H - y + (h.mode === 'latched' ? h.jy || 0 : 0);
+    if (h.dead) { drawDying(h, img, [img.naturalWidth / 2, img.naturalHeight / 2], X, Y, h.sc, h.ang); return; }
+    const bob = h.mode === 'charge' ? [0, 6, 10, 6, 0, 6][Math.floor(h.frame / 2) % 6] * h.sc * 0.5 : 0;
+    cx.save(); cx.translate(X, Y - bob); cx.rotate(h.ang); cx.scale(h.sc, h.sc);
+    cx.drawImage(img, -img.naturalWidth / 2, h.mode === 'charge' ? -RC[k][1] : -img.naturalHeight / 2);
+    cx.restore();
+    if (h.mode === 'charge') particle('courage', X + 22 * h.sc, Y - 62 * h.sc, 0.9 * h.sc);
   }
   // Scratch's "Lol ur ded": each frame brightness -10, ghost +10, whirl +10, ten times, then gone
   const DIE = document.createElement('canvas'), dx = DIE.getContext('2d', { willReadFrequently: true });
-  function drawDying(h, img, rc, X, Y) {
+  function drawDying(h, img, rc, X, Y, sc = 1, ang = 0) {
     const n = Math.min(10, h.dieStep), w = Math.ceil(img.naturalWidth), hh = Math.ceil(img.naturalHeight);
     if (n >= 10) return;
     DIE.width = w; DIE.height = hh;
-    dx.save(); if (h.dir < 0) { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
+    dx.save(); if (h.dir < 0 && h.mode === 'plane') { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
     const src = dx.getImageData(0, 0, w, hh), out = dx.createImageData(w, hh), sd = src.data, od = out.data;
     const whirl = (n * 10 * Math.PI) / 180, bright = -n / 10, alpha = 1 - n / 10, half = Math.max(w, hh) / 2;
     for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) {
@@ -432,12 +592,13 @@
       od[b] = Math.max(0, sd[a] + bright * 255); od[b + 1] = Math.max(0, sd[a + 1] + bright * 255); od[b + 2] = Math.max(0, sd[a + 2] + bright * 255); od[b + 3] = sd[a + 3] * alpha;
     }
     dx.putImageData(out, 0, 0);
-    const rx = h.dir < 0 ? w - rc[0] : rc[0];
-    cx.drawImage(DIE, X - rx, Y - rc[1]);
+    const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
+    cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(DIE, -rx, -rc[1]); cx.restore();
   }
   function drawCross() {
     if (!mouse.on) return;
-    const X = mouse.x, Y = H - mouse.y;
+    const calling = hats.some((o) => !o.dead && o.state === 'call');
+    const X = mouse.x + (calling ? Math.sin(performance.now() / 90) * 30 : 0), Y = H - mouse.y - (calling ? Math.cos(performance.now() / 70) * 24 : 0);
     cx.save(); cx.lineWidth = 6; cx.strokeStyle = 'rgba(0,0,0,.65)';
     const ring = () => { cx.beginPath(); cx.arc(X, Y, 22, 0, Math.PI * 2); cx.moveTo(X - 36, Y); cx.lineTo(X - 10, Y); cx.moveTo(X + 10, Y); cx.lineTo(X + 36, Y); cx.moveTo(X, Y - 36); cx.lineTo(X, Y - 10); cx.moveTo(X, Y + 10); cx.lineTo(X, Y + 36); cx.stroke(); };
     ring(); cx.lineWidth = 2.5; cx.strokeStyle = SET.cross; ring();
@@ -461,9 +622,12 @@
     }
     for (const r of SOLIDS) drawLedge(r);
     cx.drawImage(stain, 0, 0);
-    for (const h of hats) if (h.dead) drawHat(h, a);
-    for (const h of hats) if (!h.dead) drawHat(h, a);
+    for (const h of hats) if (h.dead && h.mode === 'plane') drawHat(h, a);
+    for (const h of hats) if (!h.dead && h.mode === 'plane') drawHat(h, a);
     for (const b of BUSHES) drawBush(b);
+    // the ones coming for you are in front of everything; the latched ones nearest of all
+    const rank = { charge: 0, leap: 1, latched: 2 };
+    for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
     for (const p of parts) {
       cx.fillStyle = p.c; cx.globalAlpha = p.puff ? Math.max(0, p.life / 0.12) * 0.6 : 1;
       cx.beginPath(); cx.arc(p.x, H - p.y, p.r, 0, Math.PI * 2); cx.fill();
@@ -472,6 +636,18 @@
     cx.font = '28px VT323, monospace'; cx.textAlign = 'center';
     for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.fillStyle = '#000'; cx.fillText(p.text, p.x + 2, H - p.y - p.t * 40 + 2); cx.fillStyle = p.c; cx.fillText(p.text, p.x, H - p.y - p.t * 40); }
     cx.globalAlpha = 1;
+    // the Call warps the air; the poison creeps in while something chews on you; getting hurt flashes red
+    if (hats.some((o) => !o.dead && o.state === 'call')) { cx.fillStyle = `rgba(110,30,150,${0.1 + 0.06 * Math.sin(performance.now() / 120)})`; cx.fillRect(0, 0, W, H); }
+    const chewing = hats.filter((o) => !o.dead && o.mode === 'latched');
+    if (chewing.length) { cx.fillStyle = `rgba(80,180,40,${Math.min(0.32, 0.12 + Math.max(...chewing.map((o) => o.ct)) * 0.05)})`; cx.fillRect(0, 0, W, H); }
+    if (S.hurtT > 0) {
+      const g = cx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.9);
+      g.addColorStop(0, 'rgba(200,0,0,0)'); g.addColorStop(1, `rgba(200,0,0,${S.hurtT * 1.6})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    }
+    if (S.mode === 'play' && S.hp <= 6) {   // low Health: the edges pulse
+      const g = cx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H);
+      g.addColorStop(0, 'rgba(120,0,0,0)'); g.addColorStop(1, `rgba(120,0,0,${0.25 + 0.15 * Math.sin(performance.now() / 200)})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    }
     drawCross();
     if (flash > 0) { cx.fillStyle = `rgba(255,255,255,${flash * 3})`; cx.fillRect(0, 0, W, H); }
   }
@@ -479,12 +655,14 @@
   // ---------------------------------------------------------------- HUD and screens
   function hud() {
     $('h-round').textContent = S.round || '–';
+    $('h-hp').style.width = (S.hp / S.maxHp * 100) + '%'; $('h-hpn').textContent = S.hp;
+    $('h-hp').parentElement.classList.toggle('low', S.hp <= 6);
     $('h-score').textContent = S.score.toLocaleString();
     $('h-best').textContent = S.best.toLocaleString();
     $('h-time').textContent = Math.max(0, Math.ceil(S.time));
     $('h-shells').innerHTML = '<i></i>'.repeat(Math.max(0, S.shells));
     let q = '';
-    for (let i = 0; i < S.total; i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
+    for (let i = 0; i < Math.max(S.total, S.hits); i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
     $('h-quota').innerHTML = q;
   }
   function banner(big, small) {
@@ -496,6 +674,7 @@
     banner();
     $('over').hidden = false;
     $('o-score').textContent = S.score.toLocaleString();
+    $('o-why').textContent = S.why || '';
     $('o-round').textContent = S.round;
     $('o-best').textContent = S.best.toLocaleString();
   }
@@ -564,7 +743,23 @@
       s.connect(g).connect(this.out); s.start(); return b.duration / rate;
     },
     // one laugh at a time, a little higher or lower each time
-    laugh() { const c = this.ctx; if (!c || c.currentTime < this.laughUntil) return; this.laughUntil = c.currentTime + this.play('laugh', 0.7, 0.92 + Math.random() * 0.2); },
+    laugh(rate) { const c = this.ctx; if (!c || c.currentTime < this.laughUntil) return; this.laughUntil = c.currentTime + this.play('laugh', 0.7, rate || 0.92 + Math.random() * 0.2); },
+    // Call of the Mind: a warbling low drone for its three seconds
+    call() {
+      const c = this.ctx; if (!c) return;
+      const o = c.createOscillator(), l = c.createOscillator(), lg = c.createGain(), g = c.createGain(), t = c.currentTime;
+      o.type = 'sawtooth'; o.frequency.value = 110; l.frequency.value = 7; lg.gain.value = 40; l.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.3); g.gain.setValueAtTime(0.18, t + 2.7); g.gain.linearRampToValueAtTime(0, t + 3);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+      o.connect(f).connect(g).connect(this.out); o.start(t); l.start(t); o.stop(t + 3.05); l.stop(t + 3.05);
+    },
+    chomp() {
+      const c = this.ctx; if (!c) return;
+      const n = Math.floor(c.sampleRate * 0.12), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0.9;
+      s.buffer = b; s.connect(f).connect(g).connect(this.out); s.start();
+    },
     shot() { this.play('gunshot', 0.6, 0.97 + Math.random() * 0.06); },
     volume(v) { if (this.out) this.out.gain.value = v; }
   };
@@ -582,5 +777,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { costume, ai, physics,  S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { costume, ai, physics, startCharge, setState, goRound(n) { S.round = n - 1; nextRound(); }, S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();

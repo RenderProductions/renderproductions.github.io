@@ -46,6 +46,9 @@
   .banner b { display: block; font: clamp(40px, 7vw, 84px)/.9 VT323, monospace; color: var(--bright); text-shadow: 4px 4px 0 #000; }
   .banner span { font: clamp(18px, 2.4vw, 28px) VT323, monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
   .back { font-size: 12px; color: var(--dim); }
+  .hp .bar { display: inline-block; width: 110px; height: 12px; border: 1px solid var(--line); vertical-align: middle; background: rgba(255,255,255,.05); }
+  .hp .bar i { display: block; height: 100%; background: #e8141c; transition: width .2s; }
+  .hp.low .bar i { animation: hpPulse .6s infinite alternate; } @keyframes hpPulse { to { background: #ff8080; } }
   .gear, .link { font: inherit; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; background: none; border: 1px solid var(--line); color: var(--text); padding: 3px 10px; cursor: pointer; }
   .gear:hover, .link:hover { border-color: var(--bright); color: var(--bright); }
   .panel .link { margin-top: 10px; }
@@ -70,6 +73,7 @@
 <body data-hub="corner">
 <div class="hud">
   <span class="t">HATTY-HUNT</span>
+  <span class="hp">Health <span class="bar"><i id="h-hp"></i></span> <b id="h-hpn">20</b></span>
   <span>Round <b id="h-round">–</b></span>
   <span>Score <b id="h-score">0</b></span>
   <span>Best <b id="h-best">0</b></span>
@@ -84,6 +88,7 @@
     <h1>HATTY-HUNT</h1>
     <p>The Hattians are loose. Hit your quota each round before the clock or your shells run out.</p>
     <p class="dim">Mouse: aim and click. They see the crosshair coming, so don't be obvious. Phone: tap to fire, and they scatter from every shot. Bushes stop bullets. Mid-air hits are worth more.</p>
+    <p class="dim">Alone, a Hattian is prey. Three together stop being afraid: break up a pack before one comes for you. If one is screaming, shut it up before its friends arrive.</p>
     <p class="dim">Nobody knows why they're called Hattians.</p>
     <button class="btn" id="play">START</button>
     <button class="link" id="gear2">Settings</button>
@@ -105,13 +110,14 @@
   </div>
   <div class="panel" id="over" hidden>
     <h1>GAME OVER</h1>
+    <p class="dim" id="o-why"></p>
     <div class="stats"><div><span>Score</span><b id="o-score">0</b></div><div><span>Round</span><b id="o-round">0</b></div><div><span>Best</span><b id="o-best">0</b></div></div>
     <button class="btn" id="again">AGAIN</button>
   </div>
 </div>
 <div class="quota" id="h-quota" aria-label="Quota"></div>
 <div class="back"><a href="/games/">← Games</a></div>
-<script src="game.js?v=7"></script>
+<script src="game.js?v=9"></script>
 <script src="/rv.js" defer></script>
 </body>
 </html>
