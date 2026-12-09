@@ -315,7 +315,7 @@
     if (h.state === 'call') return h.t < 0.3 ? 'summon1' : (Math.floor(h.t * 5) % 2 ? 'summon2' : 'summon1');
     if (h.state === 'notice') return 'notice';
     if (h.state === 'taunt') return Math.floor(h.t * 6) % 2 ? 'taunt2' : 'taunt1';
-    // the stride from the engine and the TODD fight: three frames, the feet-down Idle, three more, Idle again
+    // the stride from the engine: three frames, the feet-down Idle, three more, Idle again
     if (h.frame > 0) return (panic ? PANIC : WALK)[Math.floor(h.frame) % 8];
     return panic ? 'idlePanic' : 'idle';
   }
@@ -778,5 +778,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { costume, ai, physics, startCharge, setState, goRound(n) { S.round = n - 1; nextRound(); }, S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { costume, ai, physics, startCharge, setState, S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();
