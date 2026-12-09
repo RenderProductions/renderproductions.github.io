@@ -700,7 +700,11 @@
   function unlock(id) {
     if (GOT[id]) return;
     GOT[id] = Date.now(); keepAch(); (S.newAch = S.newAch || []).push(ACH.find((q) => q.id === id).name);
-    toasts.push({ a: ACH.find((q) => q.id === id), t: 0, t0: 0 }); sfx.bell(1); achList(); sendAch();
+    const a = ACH.find((q) => q.id === id);
+    // the site's own achievement pop-up (life.js), like every other unlock; the canvas card only if that isn't loaded
+    if (window.LF && LF.achievement) LF.achievement({ id, name: a.name, rarity: a.tier.toLowerCase(), secret: false });
+    else toasts.push({ a, t: 0, t0: 0 });
+    sfx.bell(1); achList(); sendAch();
   }
   // one at a time; anything that doesn't get through is tried again next time
   function sendAch() {

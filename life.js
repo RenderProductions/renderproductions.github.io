@@ -55,13 +55,22 @@
     var me = RV.me && RV.me();
     if (!me || !on('toasts') || !f.unlocks) return;
     var seen = ls.get('lf_toasted') || 0, newest = seen;
-    f.unlocks.filter(function (u) { return u.u === me.id && u.at > seen; }).reverse().forEach(function (u, i) {
+    var shown = ls.get('lf_shown') || {};
+    f.unlocks.filter(function (u) { return u.u === me.id && u.at > seen && !(shown[u.id] && u.at - shown[u.id] < 10 * 60000); }).reverse().forEach(function (u, i) {
       newest = Math.max(newest, u.at);
       if (!seen) return;   // the first visit only sets the mark: no pile of old pop-ups
       setTimeout(function () { toast(u); }, i * 900);
     });
     if (newest !== seen || !seen) ls.set('lf_toasted', newest || Date.now());
   }
+  // A game on the site shows its own unlock straight away (LF.achievement({ id, name, rarity })); the live feed then
+  // skips that one when the bot's copy of it comes through.
+  LF.achievement = function (u) {
+    var shown = ls.get('lf_shown') || {}, now = Date.now();
+    for (var k in shown) if (now - shown[k] > 10 * 60000) delete shown[k];
+    shown[u.id] = now; ls.set('lf_shown', shown);
+    if (on('toasts')) toast(u);
+  };
   function toast(u) {
     var box = document.getElementById('lf-toasts');
     if (!box) { box = document.createElement('div'); box.id = 'lf-toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }

@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   // the site comes alive (life.js): live flashes, achievement pop-ups, your pet, light under the pointer, previews
-  (function () { if (document.querySelector('script[src^="/life.js"]')) return; var s = document.createElement('script'); s.src = '/life.js?v=2'; s.defer = true; document.head.appendChild(s); })();
+  (function () { if (document.querySelector('script[src^="/life.js"]')) return; var s = document.createElement('script'); s.src = '/life.js?v=3'; s.defer = true; document.head.appendChild(s); })();
   // Settings on the profile page: "Top bar" brings back the old bar in place of the Community Hub (hub.js)
   function topBar() { try { return (JSON.parse(localStorage.getItem('rp_prefs') || '{}')).nav === 'bar'; } catch (e) { return false; } }
   document.documentElement.classList.toggle('rp-topbar', topBar());
