@@ -236,6 +236,61 @@
     .bs { gap: 6px; }
   }
   @media (prefers-reduced-motion: reduce) { .tape-in, .msg { animation: none; } .tk { transition: none; } }
+
+  /* =================== the site's look (Dec 9, 2026) ===================
+     Same palette, square corners, CRT grain and scanlines, bracketed panels and bento tiles as the rest of
+     renderproductions.github.io, so the Play Hub looks like part of the site in Discord and in the browser. */
+  :root {
+    --bg: #050810; --bg-2: #070b16; --panel: #090e1a; --panel-2: #0d1322;
+    --line: rgba(255, 230, 0, 0.2); --line-2: rgba(255, 230, 0, 0.45);
+    --text: #e8ecff; --dim: #8a93ab; --faint: #5d6680; --gold: #ffe600; --gold-2: #d4bc00;
+  }
+  body { background: radial-gradient(ellipse at 50% 0%, rgba(255, 230, 0, 0.06), transparent 60%), var(--bg); }
+  body::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .06;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  body::after { content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0, rgba(0,0,0,.18) 1px, transparent 1px, transparent 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45) 100%); }
+  header, .tape, .event, main { position: relative; z-index: 2; }
+  /* square corners everywhere, like the site */
+  .card, .msg, .tk, .tile, .fbox, .rvform, .sbtn, .big-btn, .screens button, .who, .srv, .item, .tchips button, .stepper, .stepper button, .stepper input, .chips button, .ranges button, .pill, .cl, .fbox input, .fbox select, .rvform input, .rvform select, .rvform textarea, .meter i, .gate .go, .btns button, .sel, .ticket, .detail, .welcome { border-radius: 0 !important; }
+  /* the top bar: the site's brand line */
+  header { background: linear-gradient(180deg, #070b16, var(--bg)); border-bottom: 1px solid var(--line); }
+  .title b { text-shadow: 0 0 12px rgba(255, 230, 0, .3); }
+  .title span { color: var(--dim); }
+  /* section tabs, like the site's subnav */
+  .screens button { background: var(--panel); border: 1px solid var(--line); color: var(--dim); padding: 6px 12px; transition: color .15s, border-color .15s; }
+  .screens button:hover { color: var(--gold); border-color: var(--gold); }
+  .screens button[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: rgba(255, 230, 0, 0.08); }
+  /* buttons, like the site's .btn */
+  .sbtn { background: var(--panel-2); border: 1px solid var(--line-2); color: var(--gold); transition: background .15s, border-color .15s; }
+  .sbtn:hover:not(:disabled) { background: rgba(255, 230, 0, .14); border-color: var(--gold); }
+  .sbtn:disabled { opacity: .5; }
+  .btns button { border-radius: 0; }
+  /* panels get the site's bracket corners */
+  .card, .fbox, .msg.big { position: relative; background: var(--panel); border: 1px solid var(--line); }
+  .card::before, .card::after, .fbox::before, .fbox::after { content: ''; position: absolute; width: 10px; height: 10px; border: 0 solid var(--gold); pointer-events: none; }
+  .card::before, .fbox::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .card::after, .fbox::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .label { color: var(--dim); }
+  .fbox h3, .rvform .t { font-size: 22px; letter-spacing: 1px; }
+  /* Home: the Games page's bento tiles (dark rim, a colored outline, a bar of color along the bottom) */
+  .tile { --c: var(--gold); background: var(--panel); border: 2px solid rgba(0,0,0,.6); outline: 1px solid color-mix(in srgb, var(--c) 30%, transparent); outline-offset: -1px;
+    transition: transform .18s ease, outline-color .18s, box-shadow .18s; }
+  .tile:hover, .tile:focus-visible { transform: translateY(-3px); outline-color: var(--c); box-shadow: 0 12px 30px rgba(0,0,0,.5), 0 0 0 1px var(--c), 0 0 28px color-mix(in srgb, var(--c) 25%, transparent); }
+  .tile::after { content: ''; position: absolute; inset: auto 0 0 0; height: 3px; background: var(--c); opacity: .55; transition: opacity .18s; }
+  .tile:hover::after { opacity: 1; }
+  .tile .label { color: var(--c); letter-spacing: .14em; }
+  .tile .big { color: #fff; text-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+  .t-wallet { --c: #ffe600; } .t-pet { --c: #ff6fb5; } .t-farm { --c: #7bd389; } .t-crew { --c: #ff6b6b; }
+  .t-fish { --c: #4da3ff; } .t-inbox { --c: #38e1ff; } .t-stuff { --c: #ff9f1c; }
+  /* replies */
+  .msg { background: var(--panel); border: 1px solid var(--line); border-left-width: 3px; }
+  .log-head { border-top: 1px solid var(--line); padding-top: 10px; }
+  .cl { border-top: 1px solid var(--line-2); background: #04060b; }
+  .tk { background: var(--panel); border: 2px solid rgba(0,0,0,.6); outline: 1px solid rgba(var(--c-rgb), .3); outline-offset: -1px; }
+  .tk:hover { outline-color: rgba(var(--c-rgb), .9); box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+  .gate .go { font-family: var(--mono); }
+  @media (prefers-reduced-motion: reduce) { .tile:hover, .tk:hover { transform: none; } }
 </style>
 </head>
 <body>
@@ -350,7 +405,7 @@
       <div class="forms">
         <div class="fbox"><h3>A tile</h3>
           <label for="p-lot">Tile (A–H and 1–8, like C4)</label><input id="p-lot" placeholder="C4" autocapitalize="characters">
-          <label for="p-kind">Building</label><select id="p-kind"><option value="shack">🛖 Shack · ⬡2,500</option><option value="apartment">🏢 Apartment · ⬡8,000</option><option value="shop">🏪 Corner Shop · ⬡20,000</option><option value="mansion">🏛️ Mansion · ⬡120,000</option><option value="lighthouse">🗼 Lighthouse · ⬡45,000 (edge)</option><option value="station">🚉 Station · ⬡15,000</option><option value="factory">🏭 Factory · ⬡35,000</option><option value="warehouse">📦 Warehouse · ⬡18,000</option><option value="barn">🐄 Barn · ⬡12,000</option><option value="bank">🏦 Bank Branch · ⬡60,000</option><option value="park">🌳 Park · ⬡5,000</option><option value="police">🚓 Police Station · ⬡25,000</option></select>
+          <label for="p-kind">Building</label><select id="p-kind"><option value="shack">Shack · ⬡2,500</option><option value="apartment">Apartment · ⬡8,000</option><option value="shop">Corner Shop · ⬡20,000</option><option value="mansion">Mansion · ⬡120,000</option><option value="lighthouse">Lighthouse · ⬡45,000 (edge)</option><option value="station">Station · ⬡15,000</option><option value="factory">Factory · ⬡35,000</option><option value="warehouse">Warehouse · ⬡18,000</option><option value="barn">Barn · ⬡12,000</option><option value="bank">Bank Branch · ⬡60,000</option><option value="park">Park · ⬡5,000</option><option value="police">Police Station · ⬡25,000</option></select>
           <div class="acts"><button class="sbtn" type="button" data-form="property build {p-lot} {p-kind}">Build (+⬡1,000 land)</button><button class="sbtn" type="button" data-form="property info {p-lot}">Info</button><button class="sbtn" type="button" data-form="property upgrade {p-lot}">Upgrade</button><button class="sbtn" type="button" data-form="property repair {p-lot}">Repair</button><button class="sbtn" type="button" data-form="property evict {p-lot}">Evict</button><button class="sbtn" type="button" data-form="property sell {p-lot}">Sell and tear down</button></div></div>
         <div class="fbox"><h3>Bids</h3>
           <label for="p-amt">Bid on that tile</label><input id="p-amt" inputmode="decimal" placeholder="12000">
@@ -444,6 +499,7 @@
     '🌱': 'start', '❓': 'secret', '🎄': 'holiday', '🎅': 'santa', '⛄': 'snowman', '☃': 'snowman', '❄': 'snowflake', '🎉': 'promoted', '📣': 'megaphone', '📢': 'megaphone',
     '⚡': 'quickadd', '🔥': 'hotfix', '🆕': 'new', '🩹': 'fixed', '🗑': 'removed', '✅': 'yes', '⏳': 'time', '⌛': 'time'
   };
+  PIX['🌍'] = 'event';
   var RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).join('|') + ')\uFE0F?', 'g');
   var SKIP = 'script,style,textarea,input,select,option,code,pre,svg,[data-noemoji]';
   function swap(root) {
@@ -467,6 +523,14 @@
   }
   function fill(root) { (root.querySelectorAll ? root : document).querySelectorAll('img[data-emo]:not([src])').forEach(function (i) { i.src = EMO + 'rc_' + i.dataset.emo + '.png'; }); }
   window.fillEmo = fill;
+  // every pixel emoji the bot has (a copy of bot/emojis/pix.json, kept in step by a test), so nothing is left as a plain emoji
+  function more(list) {
+    var n = 0; for (var k in list) if (!PIX[k]) { PIX[k] = list[k]; n++; }
+    if (!n) return;
+    RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\uFE0F?', 'g');
+    swap(document.body);
+  }
+  fetch('pix.json').then(function (r) { return r.json(); }).then(more).catch(function () {});
   function go() {
     fill(document); swap(document.body);
     new MutationObserver(function (l) { l.forEach(function (r) { r.addedNodes.forEach(function (x) { if (!(x.classList && x.classList.contains('px'))) swap(x); }); }); }).observe(document.body, { childList: true, subtree: true });
