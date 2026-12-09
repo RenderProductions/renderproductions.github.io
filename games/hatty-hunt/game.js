@@ -119,9 +119,10 @@
   const MAG = 8;   // Endless: shells in the gun, then a reload
   let hats = [], parts = [], pops = [], flash = 0, shake = 0;
   // ---------------------------------------------------------------- settings (kept in this browser)
-  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, music: 0.6, shake: true, flash: true, skin: '#ff0000', coat: '#290000', gun: '#2f00ff' };
+  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, music: 0.6, shake: true, flash: true, skin: '#ff1a1a', hair: '#ff8100', coat: '#290000', gun: '#2f00ff' };
   const SET = Object.assign({}, DEF);
   try { Object.assign(SET, JSON.parse(localStorage.getItem('hatty_settings')) || {}); } catch (e) {}
+  if (SET.skin === '#ff0000') SET.skin = DEF.skin;   // the old default (skin and hair were one colour then)
   const saveSet = () => { try { localStorage.setItem('hatty_settings', JSON.stringify(SET)); } catch (e) {} };
   // four shades of the chosen blood colour (or any hue at all, for Rainbow)
   function shade(hex, f) {
@@ -135,7 +136,9 @@
   const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 317.5276, H: 215.78085,
     pivot: [126.5, 75.3], muzzle: [313.5, 33.3], base: Math.atan2(33.3 - 75.3, 313.5 - 126.5) };
   function hunterColours() {
-    const m = { '#ff0000': SET.skin, '#ff1a1a': shade(SET.skin, 1.08), '#d41515': shade(SET.skin, 0.83),
+    // skin: the face, the hand (#ff1a1a) and the neck (#d41515); hair: hair, beard and brows (#ff8100 in the art,
+    // #ff0000 on the faces sheet). The bandolier's colours aren't in this list, so they never change.
+    const m = { '#ff1a1a': SET.skin, '#d41515': shade(SET.skin, 0.83), '#ff8100': SET.hair, '#ff0000': SET.hair,
       '#2f00ff': SET.gun, '#1f00a8': shade(SET.gun, 0.66), '#28006a': shade(SET.gun, 0.42), '#030051': shade(SET.gun, 0.28), '#290000': SET.coat };
     for (const part of ['body', 'arm', 'faces']) {
       const txt = HUNTER.src[part]; if (!txt) continue;
@@ -1072,7 +1075,7 @@
     for (const b of document.querySelectorAll('[data-blood]')) b.classList.toggle('on', b.dataset.blood === SET.blood);
     for (const b of document.querySelectorAll('[data-cross]')) b.classList.toggle('on', b.dataset.cross === SET.cross);
     for (const b of document.querySelectorAll('[data-amount]')) b.classList.toggle('on', +b.dataset.amount === SET.amount);
-    for (const k of ['skin', 'coat', 'gun']) { for (const b of document.querySelectorAll(`[data-${k}]`)) b.classList.toggle('on', b.dataset[k] === SET[k]); $('s-' + k).value = SET[k]; }
+    for (const k of ['skin', 'hair', 'coat', 'gun']) { for (const b of document.querySelectorAll(`[data-${k}]`)) b.classList.toggle('on', b.dataset[k] === SET[k]); $('s-' + k).value = SET[k]; }
     $('s-vol').value = Math.round(SET.vol * 100); $('s-music').value = Math.round(SET.music * 100); $('s-shake').checked = SET.shake; $('s-flash').checked = SET.flash;
     if (SET.blood !== 'rainbow') $('s-blood').value = SET.blood;
     $('s-cross').value = SET.cross;
@@ -1087,14 +1090,14 @@
   $('s-close').onclick = () => openSet(false);
   $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); music.volume(SET.music); hunterColours(); openSet(true); };
   document.addEventListener('click', (e) => {
-    const hc = e.target.closest('[data-skin],[data-coat],[data-gun]');
-    if (hc) { const k = ['skin', 'coat', 'gun'].find((q) => hc.dataset[q]); SET[k] = hc.dataset[k]; saveSet(); hunterColours(); openSet(true); return; }
+    const hc = e.target.closest('[data-skin],[data-hair],[data-coat],[data-gun]');
+    if (hc) { const k = ['skin', 'hair', 'coat', 'gun'].find((q) => hc.dataset[q]); SET[k] = hc.dataset[k]; saveSet(); hunterColours(); openSet(true); return; }
     const t = e.target.closest('[data-blood],[data-cross],[data-amount]'); if (!t) return;
     if (t.dataset.blood) set('blood', t.dataset.blood); else if (t.dataset.cross) set('cross', t.dataset.cross); else set('amount', +t.dataset.amount);
   });
   $('s-blood').oninput = (e) => set('blood', e.target.value);
   $('s-cross').oninput = (e) => set('cross', e.target.value);
-  for (const k of ['skin', 'coat', 'gun']) $('s-' + k).oninput = (e) => { SET[k] = e.target.value; saveSet(); hunterColours(); openSet(true); };
+  for (const k of ['skin', 'hair', 'coat', 'gun']) $('s-' + k).oninput = (e) => { SET[k] = e.target.value; saveSet(); hunterColours(); openSet(true); };
   $('s-vol').oninput = (e) => { SET.vol = e.target.value / 100; saveSet(); sfx.init(); sfx.volume(SET.vol); };
   $('s-vol').onchange = () => sfx.shot();
   $('s-music').oninput = (e) => { SET.music = e.target.value / 100; saveSet(); sfx.init(); music.init(); music.volume(SET.music); };
