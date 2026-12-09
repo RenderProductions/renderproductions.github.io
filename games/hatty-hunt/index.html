@@ -43,6 +43,7 @@
   .btn.alt { background: none; color: var(--text); border: 2px solid var(--line); box-shadow: none; }
   .btn.alt:hover { border-color: var(--bright); color: var(--bright); }
   .over-btns { display: flex; gap: 14px; justify-content: center; }
+  #h-shells em { font-style: normal; color: var(--bright); letter-spacing: .1em; animation: hpPulse .4s infinite alternate; }
   .stats { display: flex; gap: 28px; margin: 10px 0; font: 22px VT323, monospace; }
   .stats span { display: block; font: 12px 'IBM Plex Mono', monospace; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
   .banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 2; }
@@ -78,10 +79,10 @@
 <div class="hud">
   <span class="t">HATTY-HUNT</span>
   <span class="hp">Health <span class="bar"><i id="h-hp"></i></span> <b id="h-hpn">20</b></span>
-  <span>Round <b id="h-round">–</b></span>
+  <span><span id="h-roundl">Round</span> <b id="h-round">–</b></span>
   <span>Score <b id="h-score">0</b></span>
   <span>Best <b id="h-best">0</b></span>
-  <span>Time <b id="h-time">0</b></span>
+  <span><span id="h-timel">Time</span> <b id="h-time">0</b></span>
   <span>Shells <span id="h-shells"></span></span>
   <button class="gear" id="gear" title="Settings (Esc)">⚙ Settings</button>
 </div>
@@ -94,7 +95,8 @@
     <p class="dim">Mouse: aim and click. They see the crosshair coming, so don't be obvious. Phone: tap to fire, and they scatter from every shot. Bushes stop bullets. Mid-air hits are worth more.</p>
     <p class="dim">Alone, a Hattian is prey. Three together stop being afraid: break up a pack before one comes for you. If one is screaming, shut it up before its friends arrive.</p>
     <p class="dim">Nobody knows why they're called Hattians.</p>
-    <button class="btn" id="play">START</button>
+    <div class="over-btns"><button class="btn" id="play">HUNT</button><button class="btn alt" id="endless">ENDLESS</button></div>
+    <p class="dim">Hunt: rounds with a quota. Endless: no quota, no clock, a new wave every 30 seconds; 8 shells, then reload (R or right-click).</p>
     <button class="link" id="gear2">Settings</button>
   </div>
   <div class="panel set" id="settings" hidden>
@@ -119,13 +121,14 @@
   <div class="panel" id="over" hidden>
     <h1>GAME OVER</h1>
     <p class="dim" id="o-why"></p>
-    <div class="stats"><div><span>Score</span><b id="o-score">0</b></div><div><span>Round</span><b id="o-round">0</b></div><div><span>Best</span><b id="o-best">0</b></div></div>
+    <div class="stats"><div><span>Score</span><b id="o-score">0</b></div><div><span id="o-roundl">Round</span><b id="o-round">0</b></div><div><span>Best</span><b id="o-best">0</b></div></div>
+    <p class="dim" id="o-extra"></p>
     <div class="over-btns"><button class="btn" id="again">AGAIN</button><button class="btn alt" id="menu">MENU</button></div>
   </div>
 </div>
 <div class="quota" id="h-quota" aria-label="Quota"></div>
 <div class="back"><a href="/games/">← Games</a></div>
-<script src="game.js?v=17"></script>
+<script src="game.js?v=19"></script>
 <script src="/rv.js" defer></script>
 </body>
 </html>

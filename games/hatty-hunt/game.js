@@ -115,7 +115,8 @@
   // ---------------------------------------------------------------- game state
   const S = { mode: 'title', round: 0, score: 0, best: 0, shells: 0, hits: 0, spawned: 0, quota: 0, total: 8, time: 0, streak: 0, spawnT: 0, endT: 0,
     hp: 20, maxHp: 20, hurtT: 0, chargeT: 0, callT: 0, calls: 0, why: '' };
-  try { S.best = +localStorage.getItem('hatty_best') || 0; } catch (e) {}
+  try { S.best = +localStorage.getItem('hatty_best') || 0; S.bestE = +localStorage.getItem('hatty_best_endless') || 0; } catch (e) { S.bestE = 0; }
+  const MAG = 8;   // Endless: shells in the gun, then a reload
   let hats = [], parts = [], pops = [], flash = 0, shake = 0;
   // ---------------------------------------------------------------- settings (kept in this browser)
   const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, music: 0.6, shake: true, flash: true, skin: '#ff0000', coat: '#290000', gun: '#2f00ff' };
@@ -175,7 +176,7 @@
   function params() {
     const r = S.round;
     return { react: Math.max(0.12, 0.5 - 0.04 * (r - 1)), lead: Math.min(0.3, 0.05 * (r - 1)), R: 200 + 12 * r,
-      field: Math.min(5, 2 + Math.floor(r / 2)), boost: Math.min(1.8, 1.45 + 0.03 * r),
+      field: Math.min(S.endless ? 8 : 5, 2 + Math.floor(r / 2)), boost: Math.min(1.8, 1.45 + 0.03 * r),
       // the pack: how long a charge takes to reach you, how many at once, how many calls a round
       charge: Math.max(1.0, 1.8 - 0.07 * r), chargers: 1 + Math.floor(r / 4), calls: Math.min(3, Math.floor(r / 2)) };
   }
@@ -369,8 +370,9 @@
     return BUSHES.find((b) => { const dx = (x - b.x) / (b.w / 2), dy = (y - b.y) / b.h; return dy >= 0 && dx * dx + dy * dy <= 1; });
   }
   function shoot(x, y) {
-    if (S.paused || S.mode !== 'play' || S.shells <= 0) return;
-    S.shells--; sfx.shot(); HUNTER.kick = 1; if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
+    if (S.paused || S.mode !== 'play' || S.shells <= 0 || S.reloadT > 0) return;
+    S.shells--; if (S.endless && S.shells === 0) setTimeout(reload, 250);
+    sfx.shot(); HUNTER.kick = 1; if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
     // the call scrambles your aim
     const caller = hats.find((o) => !o.dead && o.state === 'call');
     if (caller) { x += Math.sin(performance.now() / 90) * 30; y += Math.cos(performance.now() / 70) * 24; }
@@ -405,19 +407,24 @@
     blood(x, y, h.x >= x ? 1 : -1);
     if (h.hp > 0) { sfx.play('pop', 0.9, 0.7); pops.push({ x, y: y + 40, text: 'HIT', t: 0, c: '#ffe600' }); if (SET.shake) shake = 8; return; }
     const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
-    if (h.mode === 'latched') { S.shells += 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
+    if (h.mode === 'latched') { S.shells = S.endless ? Math.min(MAG, S.shells + 2) : S.shells + 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
     h.dead = true; h.deadT = 0; h.dieStep = 0; h.wall = 0;
     const pts = Math.round(what[1] * (1 + 0.25 * S.streak));
-    S.score += pts; S.hits++; S.streak++;
+    S.score += pts; S.hits++; S.streak++; blessing();
     pops.push({ x: h.x, y: h.y + 60 * h.sc, text: `${what[0]} +${pts}`, t: 0, c: '#ffe600' });
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 14;
     grimace(2, 0.5); speak('kill', 0.5);
+  }
+  // Endless: every fifth kill, Eternis gives a little back
+  function blessing() {
+    if (!S.endless || S.hits % 5 || S.hp >= S.maxHp) return;
+    S.hp++; pops.push({ x: 300, y: 420, text: '+1 HEALTH', t: 0, c: '#7dff4a' });
   }
   function kill(h, x, y) {
     const air = h.fall > 1;
     h.dead = true; h.deadT = 0; h.state = 'dead'; h.dieStep = 0; h.wall = 0;
     const pts = Math.round(100 * (1 + 0.25 * S.streak)) + (air ? 50 : 0);
-    S.score += pts; S.hits++; S.streak++;
+    S.score += pts; S.hits++; S.streak++; blessing();
     pops.push({ x: h.x, y: h.y + 60, text: (air ? 'AIR SHOT +' : '+') + pts, t: 0, c: air ? '#ffe600' : '#ffffff' });
     blood(x, y, h.x >= x ? 1 : -1);
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 12;
@@ -476,10 +483,30 @@
   }
 
   // ---------------------------------------------------------------- rounds
-  function newGame() {
-    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp;
+  function newGame(endless) {
+    S.endless = !!endless; S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
-    nextRound();
+    if (S.endless) startEndless(); else nextRound();
+  }
+  // ---------------------------------------------------------------- Endless: no quota, no clock; a new wave every 30 s
+  function startEndless() {
+    S.round = 1; P = params();
+    S.total = Infinity; S.quota = 0; S.shells = MAG; S.hits = 0; S.spawned = 0; S.time = 0; S.waveT = 30;
+    S.spawnT = 1.2; S.endT = 0; S.chargeT = 6; S.callT = 8; S.calls = 0; S.lowSaid = false;
+    S.mode = 'intro'; S.introT = 1.8;
+    setTimeout(() => speak('start', 1, true), 400);
+    banner('ENDLESS', 'Survive. It gets worse every 30 seconds.');
+    hud();
+  }
+  function nextWave() {
+    S.round++; P = params(); S.waveT = 30; S.calls = 0; S.lowSaid = false;
+    S.hp = Math.min(S.maxHp, S.hp + 3);
+    pops.push({ x: W / 2, y: 640, text: `WAVE ${S.round}  +3 HEALTH`, t: 0, c: '#ffe600' });
+    hud();
+  }
+  function reload() {
+    if (!S.endless || S.mode !== 'play' || S.reloadT > 0 || S.shells >= MAG) return;
+    S.reloadT = 1.3; sfx.reload(); hud();
   }
   function nextRound() {
     S.round++; P = params();
@@ -505,7 +532,8 @@
       banner('ROUND CLEAR', `+${bonus} bonus · ${S.shells} shells, ${Math.floor(S.time)}s left`);
     } else {
       S.mode = 'over'; music.rate(1); music.jingle('over', 'chapel');
-      if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('hatty_best', S.best); } catch (e) {} }
+      if (S.endless) { if (S.score > S.bestE) { S.bestE = S.score; try { localStorage.setItem('hatty_best_endless', S.bestE); } catch (e) {} } }
+      else if (S.score > S.best) { S.best = S.score; try { localStorage.setItem('hatty_best', S.best); } catch (e) {} }
       over();
     }
     hud();
@@ -518,7 +546,15 @@
     mouse.lx = mouse.x; mouse.ly = mouse.y;
     if (S.mode === 'intro') { S.introT -= DT; if (S.introT <= 0) { S.mode = 'play'; banner(); } }
     if (S.mode === 'clear') { S.clearT -= DT; if (S.clearT <= 0) nextRound(); }
-    if (S.mode === 'play') {
+    if (S.mode === 'play' && S.endless) {
+      S.time += DT; S.waveT -= DT;
+      if (S.waveT <= 0) nextWave();
+      if (S.reloadT > 0) { S.reloadT -= DT; if (S.reloadT <= 0) { S.shells = MAG; hud(); } }
+      const alive = hats.filter((h) => !h.dead).length;
+      S.spawnT -= DT;
+      if (alive < P.field && S.spawnT <= 0) { spawn(); S.spawnT = rnd(0.4, 1.0); }
+      if (Math.floor(S.time * 30) % 15 === 0) hud();
+    } else if (S.mode === 'play') {
       S.time -= DT;
       const alive = hats.filter((h) => !h.dead).length;
       S.spawnT -= DT;
@@ -751,16 +787,17 @@
 
   // ---------------------------------------------------------------- HUD and screens
   function hud() {
-    $('h-round').textContent = S.round || '–';
+    $('h-round').textContent = S.round || '–'; $('h-roundl').textContent = S.endless ? 'Wave' : 'Round';
+    $('h-timel').textContent = S.endless ? 'Survived' : 'Time';
     $('h-hp').style.width = (S.hp / S.maxHp * 100) + '%'; $('h-hpn').textContent = S.hp;
     $('h-hp').parentElement.classList.toggle('low', S.hp <= 6);
     $('h-score').textContent = S.score.toLocaleString();
-    $('h-best').textContent = S.best.toLocaleString();
-    $('h-time').textContent = Math.max(0, Math.ceil(S.time));
-    $('h-shells').innerHTML = '<i></i>'.repeat(Math.max(0, S.shells));
+    $('h-best').textContent = (S.endless ? S.bestE : S.best).toLocaleString();
+    $('h-time').textContent = S.endless ? `${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')}` : Math.max(0, Math.ceil(S.time));
+    $('h-shells').innerHTML = S.reloadT > 0 ? '<em>RELOADING</em>' : '<i></i>'.repeat(Math.max(0, S.shells));
     let q = '';
-    for (let i = 0; i < Math.max(S.total, S.hits); i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
-    $('h-quota').innerHTML = q;
+    if (!S.endless) for (let i = 0; i < Math.max(S.total, S.hits); i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
+    $('h-quota').innerHTML = S.endless ? '' : q;
   }
   function banner(big, small) {
     const b = $('banner');
@@ -772,15 +809,17 @@
     $('over').hidden = false;
     $('o-score').textContent = S.score.toLocaleString();
     $('o-why').textContent = S.why || '';
-    $('o-round').textContent = S.round;
-    $('o-best').textContent = S.best.toLocaleString();
+    $('o-round').textContent = S.round; $('o-roundl').textContent = S.endless ? 'Wave' : 'Round';
+    $('o-extra').textContent = S.endless ? `Survived ${Math.floor(S.time / 60)}:${String(Math.floor(S.time % 60)).padStart(2, '0')} · ${S.hits} Hattians` : '';
+    $('o-best').textContent = (S.endless ? S.bestE : S.best).toLocaleString();
   }
-  function start() { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(); }
-  $('play').onclick = start; $('again').onclick = start;
+  function start(endless) { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(endless); }
+  $('play').onclick = () => start(false); $('endless').onclick = () => start(true); $('again').onclick = () => start(S.endless);
+  addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && $('settings').hidden) reload(); });
   // back to the title: the chapel, a few Hattians wandering about, nothing counted
   $('menu').onclick = () => {
     $('over').hidden = true; $('title').hidden = false; banner();
-    S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0;
+    S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0; S.endless = false; S.reloadT = 0;
     hats = []; parts = []; pops = []; sx.clearRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) spawn();
     S.spawned = 0; HUNTER.say = null; music.play('chapel'); hud();
@@ -829,6 +868,7 @@
   cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') mouse.on = false; });
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (e.button === 2) { reload(); return; }   // right-click reloads (Endless)
     const [x, y] = toWorld(e);
     if (e.pointerType === 'mouse') { mouse.on = true; mouse.x = x; mouse.y = y; } else { mouse.on = false; mouse.x = x; mouse.y = y; mouse.lx = x; mouse.ly = y; }
     shoot(x, y);
@@ -862,6 +902,15 @@
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.3); g.gain.setValueAtTime(0.18, t + 2.7); g.gain.linearRampToValueAtTime(0, t + 3);
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
       o.connect(f).connect(g).connect(this.out); o.start(t); l.start(t); o.stop(t + 3.05); l.stop(t + 3.05);
+    },
+    reload() {   // two clicks: shells in, the action racks
+      const c = this.ctx; if (!c) return;
+      for (const [at, f] of [[0, 1800], [0.18, 1400], [1.05, 900], [1.15, 600]]) {
+        const n = Math.floor(c.sampleRate * 0.04), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+        const s2 = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); fl.type = 'bandpass'; fl.frequency.value = f; g.gain.value = 0.8;
+        s2.buffer = b; s2.connect(fl).connect(g).connect(this.out); s2.start(c.currentTime + at);
+      }
     },
     chomp() {
       const c = this.ctx; if (!c) return;
