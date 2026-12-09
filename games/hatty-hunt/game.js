@@ -118,7 +118,7 @@
   try { S.best = +localStorage.getItem('hatty_best') || 0; } catch (e) {}
   let hats = [], parts = [], pops = [], flash = 0, shake = 0;
   // ---------------------------------------------------------------- settings (kept in this browser)
-  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, music: 0.6, shake: true, flash: true };
+  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, music: 0.6, shake: true, flash: true, skin: '#ff0000', coat: '#290000', gun: '#2f00ff' };
   const SET = Object.assign({}, DEF);
   try { Object.assign(SET, JSON.parse(localStorage.getItem('hatty_settings')) || {}); } catch (e) {}
   const saveSet = () => { try { localStorage.setItem('hatty_settings', JSON.stringify(SET)); } catch (e) {} };
@@ -128,6 +128,22 @@
     return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
   const bloodColor = (i) => SET.blood === 'rainbow' ? `hsl(${Math.floor(Math.random() * 360)},85%,${45 + (i % 3) * 7}%)` : shade(SET.blood, [0.82, 1, 0.64, 1.15][i % 4]);
+  // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
+  // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
+  // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
+  const HUNTER = { body: new Image(), arm: new Image(), src: {}, rot: -0.3, kick: 0, fade: 1, K: 1.35, W: 317.5276, H: 215.78085,
+    pivot: [126.5, 75.3], muzzle: [313.5, 33.3], base: Math.atan2(33.3 - 75.3, 313.5 - 126.5) };
+  function hunterColours() {
+    const m = { '#ff0000': SET.skin, '#ff1a1a': shade(SET.skin, 1.08), '#d41515': shade(SET.skin, 0.83),
+      '#2f00ff': SET.gun, '#1f00a8': shade(SET.gun, 0.66), '#28006a': shade(SET.gun, 0.42), '#030051': shade(SET.gun, 0.28), '#290000': SET.coat };
+    for (const part of ['body', 'arm']) {
+      const txt = HUNTER.src[part]; if (!txt) continue;
+      const svg = txt.replace(/#[0-9a-f]{6}/gi, (h) => m[h.toLowerCase()] || h);
+      const old = HUNTER[part].src; HUNTER[part].src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
+    }
+  }
+  Promise.all(['body', 'arm'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text()).then((t) => { HUNTER.src[p2] = t; }))).then(hunterColours).catch(() => {});
   const mouse = { x: W / 2, y: H / 2, lx: W / 2, ly: H / 2, vx: 0, vy: 0, on: false, px: W / 2, py: H / 2 };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -326,7 +342,7 @@
   }
   function shoot(x, y) {
     if (S.paused || S.mode !== 'play' || S.shells <= 0) return;
-    S.shells--; sfx.shot(); if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
+    S.shells--; sfx.shot(); HUNTER.kick = 1; if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
     // the call scrambles your aim
     const caller = hats.find((o) => !o.dead && o.state === 'call');
     if (caller) { x += Math.sin(performance.now() / 90) * 30; y += Math.cos(performance.now() / 70) * 24; }
@@ -490,7 +506,7 @@
     for (const p of pops) p.t += DT;
     pops = pops.filter((p) => p.t < 1);
     for (const b of BUSHES) b.rustle = Math.max(0, (b.rustle || 0) - DT);
-    flash = Math.max(0, flash - DT); shake *= 0.8;
+    flash = Math.max(0, flash - DT); shake *= 0.8; HUNTER.kick *= 0.78;
   }
 
   // ---------------------------------------------------------------- drawing
@@ -596,6 +612,37 @@
     const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
     cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(DIE, -rx, -rc[1]); cx.restore();
   }
+  function drawHunter() {
+    const Hn = HUNTER, K = Hn.K, w = Hn.W * K, h = Hn.H * K;
+    if (!Hn.body.naturalWidth || !Hn.arm.naturalWidth) return;
+    const BX = -18, BY = H - h + 34, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
+    // aim at the crosshair (or the last tap), from the shoulder
+    const tx = mouse.x, ty = H - mouse.y;
+    const want = Math.max(-1.05, Math.min(0.32, Math.atan2(ty - py, tx - px) - Hn.base));
+    Hn.rot += (want - Hn.rot) * 0.3;
+    // see through him when you aim over him
+    const over = mouse.on && tx < BX + w * 0.8 && ty > BY;
+    Hn.fade += ((over ? 0.35 : 1) - Hn.fade) * 0.2;
+    const kick = Hn.kick, r = Hn.rot - kick * 0.24;
+    cx.save(); cx.globalAlpha = Hn.fade;
+    cx.save(); cx.translate(px - kick * 10 * Math.cos(r), py - kick * 10 * Math.sin(r)); cx.rotate(r); cx.translate(-px, -py);
+    cx.drawImage(Hn.arm, BX, BY, w, h);
+    if (kick > 0.55) {                                    // the muzzle flash
+      const mx = BX + Hn.muzzle[0] * K, my = BY + Hn.muzzle[1] * K;
+      cx.translate(mx, my); cx.rotate(Hn.base);
+      cx.fillStyle = '#fff3a0'; cx.strokeStyle = '#ff9d00'; cx.lineWidth = 3; cx.beginPath();
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, rr = i % 2 ? 12 : 34 * kick; cx.lineTo(Math.cos(a) * rr + 18, Math.sin(a) * rr * 0.75); }
+      cx.closePath(); cx.fill(); cx.stroke();
+    }
+    cx.restore();
+    cx.drawImage(Hn.body, BX, BY, w, h);
+    cx.restore();
+  }
+  // the frame from the mockup: a heavy corner the hunter stands in front of
+  function drawFrame() {
+    cx.save(); cx.strokeStyle = '#000'; cx.lineWidth = 12; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(30, 18); cx.lineTo(30, H - 30); cx.lineTo(W - 18, H - 30); cx.stroke(); cx.restore();
+  }
   function drawCross() {
     if (!mouse.on) return;
     const calling = hats.some((o) => !o.dead && o.state === 'call');
@@ -627,6 +674,7 @@
     for (const h of hats) if (!h.dead && h.mode === 'plane') drawHat(h, a);
     for (const b of BUSHES) drawBush(b);
     // the ones coming for you are in front of everything; the latched ones nearest of all
+    drawFrame(); drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
     for (const p of parts) {
@@ -689,6 +737,7 @@
     for (const b of document.querySelectorAll('[data-blood]')) b.classList.toggle('on', b.dataset.blood === SET.blood);
     for (const b of document.querySelectorAll('[data-cross]')) b.classList.toggle('on', b.dataset.cross === SET.cross);
     for (const b of document.querySelectorAll('[data-amount]')) b.classList.toggle('on', +b.dataset.amount === SET.amount);
+    for (const k of ['skin', 'coat', 'gun']) { for (const b of document.querySelectorAll(`[data-${k}]`)) b.classList.toggle('on', b.dataset[k] === SET[k]); $('s-' + k).value = SET[k]; }
     $('s-vol').value = Math.round(SET.vol * 100); $('s-music').value = Math.round(SET.music * 100); $('s-shake').checked = SET.shake; $('s-flash').checked = SET.flash;
     if (SET.blood !== 'rainbow') $('s-blood').value = SET.blood;
     $('s-cross').value = SET.cross;
@@ -701,13 +750,16 @@
   const set = (k, v) => { SET[k] = v; saveSet(); openSet(true); };
   $('gear').onclick = () => openSet(true); $('gear2').onclick = () => openSet(true);
   $('s-close').onclick = () => openSet(false);
-  $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); music.volume(SET.music); openSet(true); };
+  $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); music.volume(SET.music); hunterColours(); openSet(true); };
   document.addEventListener('click', (e) => {
+    const hc = e.target.closest('[data-skin],[data-coat],[data-gun]');
+    if (hc) { const k = ['skin', 'coat', 'gun'].find((q) => hc.dataset[q]); SET[k] = hc.dataset[k]; saveSet(); hunterColours(); openSet(true); return; }
     const t = e.target.closest('[data-blood],[data-cross],[data-amount]'); if (!t) return;
     if (t.dataset.blood) set('blood', t.dataset.blood); else if (t.dataset.cross) set('cross', t.dataset.cross); else set('amount', +t.dataset.amount);
   });
   $('s-blood').oninput = (e) => set('blood', e.target.value);
   $('s-cross').oninput = (e) => set('cross', e.target.value);
+  for (const k of ['skin', 'coat', 'gun']) $('s-' + k).oninput = (e) => { SET[k] = e.target.value; saveSet(); hunterColours(); openSet(true); };
   $('s-vol').oninput = (e) => { SET.vol = e.target.value / 100; saveSet(); sfx.init(); sfx.volume(SET.vol); };
   $('s-vol').onchange = () => sfx.shot();
   $('s-music').oninput = (e) => { SET.music = e.target.value / 100; saveSet(); sfx.init(); music.init(); music.volume(SET.music); };
