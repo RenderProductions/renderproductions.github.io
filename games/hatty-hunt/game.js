@@ -13,7 +13,7 @@
   const RC = { walk1: [43.24, 50.07], walk2: [45.93, 47.85], walk3: [47.47, 45.35], walk4: [43.24, 50.07], walk5: [45.93, 47.85], walk6: [47.47, 45.35],
     idle: [28.85, 44.07], wall: [61.51, 57.98], jump: [24.29, 70.49], fall: [32.64, 59.07],
     panic1: [48.31, 42.94], panic2: [49.28, 42.38], panic3: [49.54, 43.18], panic4: [48.31, 42.94], panic5: [49.28, 42.38], panic6: [49.54, 43.18],
-    jumpPanic: [49.65, 51.43], fallPanic: [36.61, 51.86], notice: [35.67, 43.02], taunt1: [35.67, 43.02], taunt2: [37.6, 41.13], die: [49.62, 42.52] };
+    jumpPanic: [49.65, 51.43], idlePanic: [33.34, 43.02], fallPanic: [36.61, 51.86], notice: [35.67, 43.02], taunt1: [35.67, 43.02], taunt2: [37.6, 41.13], die: [49.62, 42.52] };
   const IMG = {};
   for (const k in RC) { const i = new Image(); i.src = 'sprites/' + k + '.svg'; IMG[k] = i; }
   const FAR = new Image(); FAR.src = 'bg/far.svg';
@@ -173,6 +173,8 @@
     }
   }
 
+  const WALK = ['walk1', 'walk2', 'walk3', 'idle', 'walk4', 'walk5', 'walk6', 'idle'];
+  const PANIC = ['panic1', 'panic2', 'panic3', 'idlePanic', 'panic4', 'panic5', 'panic6', 'idlePanic'];
   function costume(h) {
     if (h.dead) return 'die';
     const panic = h.state === 'flee' || h.state === 'hide';
@@ -180,8 +182,9 @@
     if (h.fall > 1) return h.sy > 0 ? (panic ? 'jumpPanic' : 'jump') : (panic ? 'fallPanic' : 'fall');
     if (h.state === 'notice') return 'notice';
     if (h.state === 'taunt') return Math.floor(h.t * 6) % 2 ? 'taunt2' : 'taunt1';
-    if (h.frame > 0) return (panic ? 'panic' : 'walk') + (1 + Math.floor(h.frame) % 6);
-    return panic ? 'notice' : 'idle';
+    // the stride from the engine and the TODD fight: three frames, the feet-down Idle, three more, Idle again
+    if (h.frame > 0) return (panic ? PANIC : WALK)[Math.floor(h.frame) % 8];
+    return panic ? 'idlePanic' : 'idle';
   }
 
   // ---------------------------------------------------------------- shooting
@@ -370,10 +373,7 @@
     const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a, X = x, Y = H - y;
     cx.save();
     if (h.dead && h.deadT > 3) cx.globalAlpha = Math.max(0, 4 - h.deadT);
-    // standing poses: put the lowest point of the drawing on the floor (the walk frames' feet sit 4-5 px
-    // above the hitbox's bottom, so walking Hattians used to hover)
-    const foot = h.fall < 2 && !/^(jump|fall|wall)/.test(k) ? 41 - (img.naturalHeight - rc[1]) : 0;
-    cx.translate(X, Y + foot); if (h.dir < 0) cx.scale(-1, 1);
+    cx.translate(X, Y); if (h.dir < 0) cx.scale(-1, 1);
     cx.drawImage(img, -rc[0], -rc[1]);
     cx.restore();
     // fear particles: the "!" when it notices you, sweat while it runs
