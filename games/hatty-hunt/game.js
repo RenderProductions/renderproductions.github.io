@@ -131,7 +131,7 @@
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
-  const HUNTER = { body: new Image(), arm: new Image(), src: {}, rot: -0.3, kick: 0, fade: 1, K: 1.35, W: 317.5276, H: 215.78085,
+  const HUNTER = { body: new Image(), arm: new Image(), src: {}, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 317.5276, H: 215.78085,
     pivot: [126.5, 75.3], muzzle: [313.5, 33.3], base: Math.atan2(33.3 - 75.3, 313.5 - 126.5) };
   function hunterColours() {
     const m = { '#ff0000': SET.skin, '#ff1a1a': shade(SET.skin, 1.08), '#d41515': shade(SET.skin, 0.83),
@@ -615,7 +615,8 @@
   function drawHunter() {
     const Hn = HUNTER, K = Hn.K, w = Hn.W * K, h = Hn.H * K;
     if (!Hn.body.naturalWidth || !Hn.arm.naturalWidth) return;
-    const BX = -18, BY = H - h + 34, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
+    // as in the user's mockup: the left edge of the screen cuts him at x 29 of his drawing, the bottom at y 160
+    const BX = -29 * K, BY = H - 160.3 * K, px = BX + Hn.pivot[0] * K, py = BY + Hn.pivot[1] * K;
     // aim at the crosshair (or the last tap), from the shoulder
     const tx = mouse.x, ty = H - mouse.y;
     const want = Math.max(-1.05, Math.min(0.32, Math.atan2(ty - py, tx - px) - Hn.base));
@@ -637,11 +638,6 @@
     cx.restore();
     cx.drawImage(Hn.body, BX, BY, w, h);
     cx.restore();
-  }
-  // the frame from the mockup: a heavy corner the hunter stands in front of
-  function drawFrame() {
-    cx.save(); cx.strokeStyle = '#000'; cx.lineWidth = 12; cx.lineCap = 'round';
-    cx.beginPath(); cx.moveTo(30, 18); cx.lineTo(30, H - 30); cx.lineTo(W - 18, H - 30); cx.stroke(); cx.restore();
   }
   function drawCross() {
     if (!mouse.on) return;
@@ -674,7 +670,7 @@
     for (const h of hats) if (!h.dead && h.mode === 'plane') drawHat(h, a);
     for (const b of BUSHES) drawBush(b);
     // the ones coming for you are in front of everything; the latched ones nearest of all
-    drawFrame(); drawHunter();
+    drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
     for (const p of parts) {
