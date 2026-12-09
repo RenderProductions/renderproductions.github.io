@@ -370,7 +370,10 @@
     const x = h.px + (h.x - h.px) * a, y = h.py + (h.y - h.py) * a, X = x, Y = H - y;
     cx.save();
     if (h.dead && h.deadT > 3) cx.globalAlpha = Math.max(0, 4 - h.deadT);
-    cx.translate(X, Y); if (h.dir < 0) cx.scale(-1, 1);
+    // standing poses: put the lowest point of the drawing on the floor (the walk frames' feet sit 4-5 px
+    // above the hitbox's bottom, so walking Hattians used to hover)
+    const foot = h.fall < 2 && !/^(jump|fall|wall)/.test(k) ? 41 - (img.naturalHeight - rc[1]) : 0;
+    cx.translate(X, Y + foot); if (h.dir < 0) cx.scale(-1, 1);
     cx.drawImage(img, -rc[0], -rc[1]);
     cx.restore();
     // fear particles: the "!" when it notices you, sweat while it runs

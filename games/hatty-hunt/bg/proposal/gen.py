@@ -74,19 +74,17 @@ def forest():
             x += r.uniform(55, 95) * sc
     return svg(''.join(b))
 
-# 6. cliffs: rock faces behind the side ledges, so the scene steps up to them
+# 6. low rock banks behind the side steps; the floating ledges hang in open sky
 def cliffs():
     b = []
     def side(m):
         f = (lambda x: x) if m == 0 else (lambda x: W - x)
         ox = (W - 1600) / 2   # the 1600 view sits in the middle of the 2000 layer
-        pts = [(0, H), (0, 0), (ox + 360, 0), (ox + 360, 120), (ox + 330, 160), (ox + 380, 240), (ox + 350, 300), (ox + 420, 380), (ox + 400, 470), (ox + 470, 560), (ox + 450, 640), (ox + 520, 720), (ox + 500, H)]
-        b.append(poly([(f(x), y) for x, y in pts], '#4a3a1d', '#2a2010'))
-        # strata and cracks
-        for y0 in [150, 290, 430, 580, 720]:
-            b.append(f'<path d="M{f(0)},{y0} L{f(ox + 250)},{y0 + 14} L{f(ox + 330)},{y0 + 4}" fill="none" stroke="#33280f"/>')
-        # moss tufts down the face
-        for x, y in [(ox + 360, 120), (ox + 380, 240), (ox + 420, 380), (ox + 470, 560), (ox + 520, 720)]:
+        pts = [(0, H), (0, 500), (ox + 120, 480), (ox + 230, 520), (ox + 250, 560), (ox + 330, 600), (ox + 350, 650), (ox + 410, 700), (ox + 430, 760), (ox + 480, 810), (ox + 490, H)]
+        b.append(poly([(f(x), y) for x, y in pts], '#5a4620', '#33280f'))
+        for y0, x1 in [(580, 260), (690, 360)]:
+            b.append(f'<path d="M{f(0)},{y0} L{f(ox + x1 - 80)},{y0 + 10} L{f(ox + x1)},{y0 + 2}" fill="none" stroke="#3e3014"/>')
+        for x, y in [(ox + 120, 480), (ox + 250, 560), (ox + 350, 650), (ox + 430, 760)]:
             b.append(poly([(f(x - 40), y), (f(x - 30), y - 14), (f(x - 18), y - 6), (f(x - 6), y - 18), (f(x + 4), y)], '#1c5a2a', '#0f3318'))
     side(0); side(1)
     return svg(''.join(b))
