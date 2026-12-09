@@ -151,7 +151,13 @@
     const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f))));
     return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
-  const bloodColor = (i) => SET.blood === 'rainbow' ? `hsl(${Math.floor(Math.random() * 12) * 30},85%,${45 + (i % 3) * 7}%)` : shade(SET.blood, [0.82, 1, 0.64, 1.15][i % 4]);
+  // Outlines are never black (the user, Dec 9): a darker shade of the thing's own colour. `ink` takes #rgb or #rrggbb.
+  const ink = (c, f = 0.3) => shade(c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c, f);
+  function hslHex(h, s2, l) {
+    const k = (n) => (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  }
+  const bloodColor = (i) => SET.blood === 'rainbow' ? hslHex(Math.floor(Math.random() * 12) * 30, 0.85, (45 + (i % 3) * 7) / 100) : shade(SET.blood, [0.82, 1, 0.64, 1.15][i % 4]);
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
@@ -161,8 +167,12 @@
   function hunterColours() {
     // skin: the face, the hand (#ff1a1a) and the neck (#d41515); hair: hair, beard and brows (#ff8100 in the art,
     // #ff0000 on the faces sheet). The bandolier's colours aren't in this list, so they never change.
-    const m = { '#ff1a1a': SET.skin, '#d41515': shade(SET.skin, 0.83), '#ff8100': SET.hair, '#ff0000': SET.hair,
-      '#2f00ff': SET.gun, '#1f00a8': shade(SET.gun, 0.66), '#28006a': shade(SET.gun, 0.42), '#030051': shade(SET.gun, 0.28), '#290000': SET.coat, '#950000': SET.stole };
+    // Outlines are never black (the user, Dec 9): each is a darker shade of its own fill, so they follow the pick too.
+    const m = { '#ff1a1a': SET.skin, '#d41515': shade(SET.skin, 0.83), '#a61111': shade(SET.skin, 0.65),
+      '#ff8100': SET.hair, '#ff0000': SET.hair, '#a65300': shade(SET.hair, 0.65),
+      '#2f00ff': SET.gun, '#2200bc': shade(SET.gun, 0.73), '#1f00a8': shade(SET.gun, 0.66), '#16007a': shade(SET.gun, 0.475),
+      '#28006a': shade(SET.gun, 0.42), '#1c004a': shade(SET.gun, 0.294), '#030051': shade(SET.gun, 0.28), '#020037': shade(SET.gun, 0.19),
+      '#290000': SET.coat, '#160000': shade(SET.coat, 0.54), '#950000': SET.stole, '#5c0000': shade(SET.stole, 0.62) };
     for (const part of ['body', 'arm', 'faces']) {
       const txt = HUNTER.src[part]; if (!txt) continue;
       const svg = txt.replace(/#[0-9a-f]{6}/gi, (h) => m[h.toLowerCase()] || h);
@@ -459,6 +469,7 @@
     const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
     if (h.mode === 'latched') { S.shells = S.endless ? Math.min(MAG, S.shells + 2) : S.shells + 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
     h.dead = true; h.deadT = 0; h.dieStep = 0; h.wall = 0;
+    gibsAt(h.x, h.y, h.x >= x ? 1 : -1, Math.min(2.2, h.sc || 1));
     const pts = Math.round(what[1] * (1 + 0.25 * S.streak));
     S.score += pts; S.hits++; S.streak++; blessing(); faith(16);
     pops.push({ x: h.x, y: h.y + 60 * h.sc, text: `${what[0]} +${pts}`, t: 0, c: '#ffe600' });
@@ -548,7 +559,7 @@
     for (const f of flasks) {           // the flask arcs to where you aimed
       const k = Math.min(1, f.t), x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k + Math.sin(k * Math.PI) * 220;
       cx.save(); cx.translate(x, H - y); cx.rotate(k * 10);
-      cx.fillStyle = '#bfefff'; cx.strokeStyle = '#000'; cx.lineWidth = 3;
+      cx.fillStyle = '#bfefff'; cx.strokeStyle = '#7fa6b3'; cx.lineWidth = 3;
       cx.beginPath(); cx.ellipse(0, 6, 14, 16, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
       cx.fillStyle = '#7e6023'; cx.fillRect(-5, -18, 10, 10); cx.strokeRect(-5, -18, 10, 10);
       cx.fillStyle = '#fff'; cx.fillRect(-2, 0, 4, 12); cx.fillRect(-6, 4, 12, 4);
@@ -607,7 +618,7 @@
     S.score += pts; S.hits++; S.streak++; blessing(); faith((air ? 14 : 10) + (h.kind ? 20 : 0));
     const label = tag || (h.kind === 'gold' ? 'GOLDEN +' : air ? 'AIR SHOT +' : '+');
     pops.push({ x: h.x, y: h.y + 60, text: label + pts, t: 0, c: air || h.kind ? '#ffe600' : '#ffffff' });
-    blood(x, y, h.x >= x ? 1 : -1);
+    blood(x, y, h.x >= x ? 1 : -1); gibsAt(h.x, h.y, h.x >= x ? 1 : -1);
     if (tag) return;                       // the powers kill in bulk: one sound for all of them
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 12;
     grimace(2, 0.5); speak('kill', 0.3);
@@ -627,6 +638,67 @@
     }
     // a puff where it lands
     if (SET.amount > 0) parts.push({ x, y, vx: 0, vy: 0, r: 26, c: bloodColor(1), life: 0.12, puff: true });
+  }
+  // ---------------------------------------------------------------- gibs (the user's art: sprites/gibs/)
+  // Two legs, the torn body and the eye fly out of every kill, spin, land on the ledges and fade. Their flesh is
+  // the blood colour (the user: the guts copy the blood): #cb2a2a is the blood itself, #4d0000 its depths, and
+  // each is outlined in its own darker shade, as in the art. Each piece is drawn once per colour, then reused.
+  const GIB = { leg: [48, 46], leg2: [44.75, 42.25], body: [61.75, 62], eye: [34.75, 25] }, GIB_SRC = {}, gibArt = new Map();
+  let gibs = [];
+  for (const k of Object.keys(GIB)) fetch('sprites/gibs/gib-' + k + '.svg').then((r) => r.text()).then((t) => { GIB_SRC[k] = t; }).catch(() => {});
+  function gibImage(k, c) {
+    const key = k + c; let g = gibArt.get(key);
+    if (g) return g.ready ? g.c : null;
+    if (!GIB_SRC[k]) return null;
+    const m = { '#cb2a2a': c, '#911e1e': shade(c, 0.71), '#4d0000': shade(c, 0.38), '#2a0000': shade(c, 0.21) };
+    const svg = GIB_SRC[k].replace(/#[0-9a-f]{6}/gi, (h) => m[h.toLowerCase()] || h);
+    const [w, h] = GIB[k], img = new Image(), c2 = document.createElement('canvas');
+    c2.width = Math.ceil(w * 2); c2.height = Math.ceil(h * 2);
+    g = { ready: false, c: c2 }; gibArt.set(key, g);
+    img.onload = () => { c2.getContext('2d').drawImage(img, 0, 0, c2.width, c2.height); g.ready = true; URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    return null;
+  }
+  function gibsAt(x, y, away, big) {
+    if (!(SET.amount > 0)) return;
+    const c = SET.blood === 'rainbow' ? hslHex(Math.floor(Math.random() * 12) * 30, 0.85, 0.5) : SET.blood;
+    for (const k of Object.keys(GIB)) {
+      gibImage(k, c);
+      gibs.push({ k, c, x: x + rnd(-12, 12), y: y + rnd(-10, 14), vx: away * rnd(2, 7) + rnd(-4, 4), vy: rnd(5, 12), a: rnd(0, 6.28), va: rnd(-0.35, 0.35), life: 6, sc: big || 1 });
+    }
+    if (gibs.length > 48) gibs.splice(0, gibs.length - 48);
+  }
+  function stepGibs() {
+    for (let i = gibs.length - 1; i >= 0; i--) {
+      const g = gibs[i], hh = GIB[g.k][1] * g.sc * 0.35;
+      g.life -= DT;
+      if (!g.rest) {
+        g.vy -= 0.7; g.vx *= 0.99;
+        const nx = g.x + g.vx, ny = g.y + g.vy;
+        for (const r of SOLIDS) {
+          const top = r.y + r.h;
+          if (g.vy < 0 && nx >= r.x && nx <= r.x + r.w && g.y - hh >= top - 1 && ny - hh < top) {
+            g.vy = -g.vy * 0.35; g.vx *= 0.6; g.va *= 0.5; g.y = top + hh;
+            if (Math.abs(g.vy) < 2) { g.vy = 0; g.rest = r; }
+            break;
+          }
+        }
+        if (!g.rest || g.vy) { g.x = nx; g.y = g.vy ? ny : g.y; }
+        g.a += g.va;
+      } else {
+        g.vx *= 0.8; g.x += g.vx;
+        if (g.x < g.rest.x || g.x > g.rest.x + g.rest.w) g.rest = null;    // slid off the edge
+      }
+      if (g.life <= 0 || g.y < -80 || g.x < -80 || g.x > W + 80) gibs.splice(i, 1);
+    }
+  }
+  function drawGibs() {
+    for (const g of gibs) {
+      const c = gibImage(g.k, g.c); if (!c) continue;
+      const [w, h] = GIB[g.k];
+      cx.save(); cx.globalAlpha = Math.min(1, g.life); cx.translate(g.x, H - g.y); cx.rotate(-g.a); cx.scale(g.sc, g.sc);
+      cx.drawImage(c, -w / 2, -h / 2, w, h); cx.restore();
+    }
   }
   function leaves(x, y) {
     for (let i = 0; i < 12; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(2, 6); parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 3, r: rnd(2, 4), c: '#217632', life: 1.2, leaf: true }); }
@@ -750,7 +822,7 @@
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
     S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = []; rings2 = [];
-    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0; S.goliath = false; S.smites = []; S.newAch = [];
+    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; gibs = []; S.hp = S.maxHp; S.reloadT = 0; S.goliath = false; S.smites = []; S.newAch = [];
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
   }
@@ -850,7 +922,7 @@
       else if (on === 0 && S.goliath && S.hp > 0) { S.goliath = false; unlock('hatty_goliath'); }
     }
     stepPowers();
-    stepParts();
+    stepParts(); stepGibs();
     for (const p of pops) p.t += DT;
     pops = pops.filter((p) => p.t < 1);
     for (const b of BUSHES) b.rustle = Math.max(0, (b.rustle || 0) - DT);
@@ -886,7 +958,7 @@
     // let go of the other stages' backgrounds
     for (const L of PARA) { if (i !== 0) L.flat = drop(L.flat); if (i !== 1) L.dusk = drop(L.dusk); }
     for (const j of [2, 3]) if (j !== i && BACK[j]) BACK[j] = drop(BACK[j]);
-    if (fade) { S.fadeT = 0.9; setTimeout(() => sx.clearRect(0, 0, W, H), 450); }   // a new place: the old blood stays behind
+    if (fade) { S.fadeT = 0.9; setTimeout(() => { sx.clearRect(0, 0, W, H); gibs = []; }, 450); }   // a new place: the old blood and gibs stay behind
   }
   // the deep stages' backdrops, drawn once
   function backdrop(i) {
@@ -1095,14 +1167,14 @@
     if (!rosary) return;
     cx.save(); cx.lineCap = 'round'; cx.lineJoin = 'round';
     cx.beginPath(); rosary.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y));
-    cx.strokeStyle = '#000'; cx.lineWidth = 2.4 * K; cx.stroke(); cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.1 * K; cx.stroke();
+    cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.2 * K; cx.stroke();
     // the crucifix hangs along the last link
     const L = rosary[rosary.length - 1], P = rosary[rosary.length - 2];
     cx.save(); cx.translate(L.x, L.y); cx.rotate(Math.atan2(L.y - P.y, L.x - P.x) - Math.PI / 2); cx.scale(K, K); cx.translate(-449.33, -132.48);
-    cx.fillStyle = '#f5ff8c'; cx.fill(CRUCIFIX); cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX); cx.restore();
+    cx.fillStyle = '#a5ac5e'; cx.fill(CRUCIFIX); cx.lineWidth = 2; cx.strokeStyle = '#f5ff8c'; cx.stroke(CRUCIFIX); cx.restore();
     cx.beginPath();                      // all six beads in one path: one fill, one outline
     for (let i = 1; i < rosary.length - 1; i++) { const q = rosary[i]; cx.moveTo(q.x + 4.25 * K, q.y); cx.arc(q.x, q.y, 4.25 * K, 0, Math.PI * 2); }
-    cx.fillStyle = '#a08bff'; cx.fill(); cx.lineWidth = 2 * K * 0.9; cx.strokeStyle = '#000'; cx.stroke();
+    cx.fillStyle = '#a08bff'; cx.fill(); cx.lineWidth = 2 * K * 0.9; cx.strokeStyle = '#7263b4'; cx.stroke();
     cx.restore();
   }
   function drawHunter() {
@@ -1152,7 +1224,7 @@
       const t = Hn.say.t, a = Math.min(1, t * 8, (Hn.say.dur - t) * 5);
       cx.save(); cx.globalAlpha = Math.max(0, a); cx.font = '34px VT323, monospace'; cx.textAlign = 'left'; cx.textBaseline = 'middle';
       const tw = cx.measureText(Hn.say.text).width, bx = BX + 150 * K, by = BY - 36 + (1 - Math.min(1, t * 8)) * 10, bw = tw + 28, bh = 46;
-      cx.fillStyle = '#fff'; cx.strokeStyle = '#000'; cx.lineWidth = 3; cx.lineJoin = 'miter';
+      cx.fillStyle = '#fff'; cx.strokeStyle = '#bababa'; cx.lineWidth = 3; cx.lineJoin = 'miter';
       cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(bx + bw, by); cx.lineTo(bx + bw, by + bh); cx.lineTo(bx + 34, by + bh);
       cx.lineTo(bx + 6, by + bh + 22); cx.lineTo(bx + 16, by + bh); cx.lineTo(bx, by + bh); cx.closePath(); cx.fill(); cx.stroke();
       cx.fillStyle = '#000'; cx.fillText(Hn.say.text, bx + 14, by + bh / 2 + 1);
@@ -1163,7 +1235,7 @@
     if (!mouse.on) return;
     const calling = hats.some((o) => !o.dead && o.state === 'call');
     const X = mouse.x + (calling ? Math.sin(performance.now() / 90) * 30 : 0), Y = H - mouse.y - (calling ? Math.cos(performance.now() / 70) * 24 : 0);
-    cx.save(); cx.lineWidth = 6; cx.strokeStyle = 'rgba(0,0,0,.65)';
+    cx.save(); cx.lineWidth = 6; cx.strokeStyle = ink(S.blessed > 0 ? '#fff3b0' : SET.cross, 0.35);
     const ring = () => { cx.beginPath(); cx.arc(X, Y, 22, 0, Math.PI * 2); cx.moveTo(X - 36, Y); cx.lineTo(X - 10, Y); cx.moveTo(X + 10, Y); cx.lineTo(X + 36, Y); cx.moveTo(X, Y - 36); cx.lineTo(X, Y - 10); cx.moveTo(X, Y + 10); cx.lineTo(X, Y + 36); cx.stroke(); };
     ring(); cx.lineWidth = 2.5; cx.strokeStyle = S.blessed > 0 ? '#fff3b0' : SET.cross; ring();
     if (S.blessed > 0) { cx.lineWidth = 2; cx.setLineDash([10, 8]); cx.strokeStyle = 'rgba(255,236,140,.75)'; cx.beginPath(); cx.arc(X, Y, BUCK + Math.sin(performance.now() / 120) * 3, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]); }
@@ -1179,12 +1251,12 @@
   let hudChips = [];
   function txt(t, x, y, size, col, align) {
     cx.font = size + 'px VT323, monospace'; cx.textAlign = align || 'center'; cx.textBaseline = 'middle';
-    cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = '#000'; cx.lineJoin = 'round'; cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y);
+    cx.lineWidth = Math.max(3, size / 7); cx.strokeStyle = ink(col); cx.lineJoin = 'round'; cx.strokeText(t, x, y); cx.fillStyle = col; cx.fillText(t, x, y);
   }
-  function drawShell(x, y, s, gold, a) {
-    cx.save(); cx.globalAlpha *= a; cx.translate(x, y); cx.scale(s, s); cx.lineWidth = 2 / s * 1.2; cx.strokeStyle = '#000';
-    cx.fillStyle = gold ? '#f2c94c' : '#aa1919'; cx.fillRect(-3.6, -13.5, 7.2, 13.5); cx.strokeRect(-3.6, -13.5, 7.2, 13.5);
-    cx.fillStyle = gold ? '#fff3b0' : '#748930'; cx.fillRect(-3.6, -3.6, 7.2, 7.1); cx.strokeRect(-3.6, -3.6, 7.2, 7.1);
+  function drawShell(x, y, s, gold, a) {     // the user's shell: red body, green base, each outlined in its own shade
+    cx.save(); cx.globalAlpha *= a; cx.translate(x, y); cx.scale(s, s); cx.lineWidth = 2 / s * 1.2;
+    cx.fillStyle = gold ? '#f2c94c' : '#aa1919'; cx.strokeStyle = gold ? '#a8862a' : '#8a1515'; cx.fillRect(-3.6, -13.5, 7.2, 13.5); cx.strokeRect(-3.6, -13.5, 7.2, 13.5);
+    cx.fillStyle = gold ? '#fff3b0' : '#748930'; cx.strokeStyle = gold ? '#b8a75e' : '#4e5c20'; cx.fillRect(-3.6, -3.6, 7.2, 7.1); cx.strokeRect(-3.6, -3.6, 7.2, 7.1);
     cx.restore();
   }
   function drawHud() {
@@ -1200,30 +1272,30 @@
     cx.fillStyle = low ? `rgb(${200 + 55 * (0.5 + 0.5 * Math.sin(now / 110)) | 0},20,28)` : '#d0121b'; cx.fillRect(0, top, 150, 200);
     cx.fillStyle = 'rgba(255,255,255,.22)'; cx.fillRect(0, top, 150, 3);
     cx.restore();
-    cx.lineWidth = 7; cx.strokeStyle = '#000'; cx.lineJoin = 'miter'; cx.stroke(CROSS);
+    cx.lineWidth = 7; cx.strokeStyle = '#6e0a10'; cx.lineJoin = 'miter'; cx.stroke(CROSS);
     cx.lineWidth = 2.5; cx.strokeStyle = '#f5ff8c'; cx.stroke(CROSS);
-    if (low) { cx.lineWidth = 2.5; cx.strokeStyle = '#000'; for (const c of CRACKS) { cx.beginPath(); c.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke(); } }
+    if (low) { cx.lineWidth = 2.5; cx.strokeStyle = '#4a060a'; for (const c of CRACKS) { cx.beginPath(); c.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke(); } }
     cx.restore();
     txt(String(Math.max(0, Math.ceil(S.hp))), 20 + 68.7 * cs, 6 + 82 * cs, 46, '#fff');
     // Faith: ten beads (10 Faith each) draped from the cross's arm, ending in his crucifix; it shines when Smite is ready
     const faithN = Math.max(0, Math.min(100, S.faith || 0)), bx0 = 178, by0 = 52, gap = 31;
-    cx.save(); cx.strokeStyle = '#000'; cx.lineWidth = 5; cx.beginPath();
+    cx.save(); cx.strokeStyle = '#a5ac5e'; cx.lineWidth = 5; cx.beginPath();
     for (let i = -0.6; i <= 10; i += 0.2) { const x = bx0 + i * gap, y = by0 + Math.sin(Math.max(0, i) / 10 * Math.PI) * 16; i === -0.6 ? cx.moveTo(x - 14, y - 6) : cx.lineTo(x, y); }
     cx.stroke(); cx.strokeStyle = '#f5ff8c'; cx.lineWidth = 1.6; cx.stroke(); cx.restore();
     for (let i = 0; i < 10; i++) {
       const x = bx0 + i * gap, y = by0 + Math.sin((i + 0.5) / 10 * Math.PI) * 16, fill = Math.max(0, Math.min(1, (faithN - i * 10) / 10));
-      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.fillStyle = '#231b38'; cx.fill();
+      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.fillStyle = '#2e2448'; cx.fill();
       if (fill > 0) {
         cx.save(); cx.clip(); cx.fillStyle = fill >= 1 ? '#a08bff' : '#6a58b8'; cx.fillRect(x - 12, y + 11 - 22 * fill, 24, 22 * fill);
         if (fill >= 1) { cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(x - 3.5, y - 4, 3.2, 0, Math.PI * 2); cx.fill(); }
         cx.restore();
       }
-      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.lineWidth = 2.5; cx.strokeStyle = '#000'; cx.stroke();
+      cx.beginPath(); cx.arc(x, y, 11, 0, Math.PI * 2); cx.lineWidth = 2.5; cx.strokeStyle = fill >= 1 ? '#7263b4' : fill > 0 ? '#4a3d80' : '#1e1730'; cx.stroke();
     }
     const full = faithN >= 100, ex = bx0 + 10 * gap + 6, ey = by0;
     cx.save(); cx.translate(ex, ey); cx.rotate(Math.sin(now / 700) * 0.08); cx.scale(1.35, 1.35); cx.translate(-449.5, -133);
     if (full) { cx.shadowColor = '#fff3b0'; cx.shadowBlur = 18 + 8 * Math.sin(now / 150); }
-    cx.fillStyle = full ? '#fff7b8' : '#9a9c58'; cx.fill(CRUCIFIX); cx.shadowBlur = 0; cx.lineWidth = 2; cx.strokeStyle = '#000'; cx.stroke(CRUCIFIX);
+    cx.fillStyle = full ? '#f5ff8c' : '#a5ac5e'; cx.fill(CRUCIFIX); cx.shadowBlur = 0; cx.lineWidth = 2; cx.strokeStyle = full ? '#fffde6' : '#f5ff8c'; cx.stroke(CRUCIFIX);
     cx.restore();
     // the powers: key, name, and their cost in beads; lit when there's Faith enough. Click or tap them, or press 1-4
     let px2 = 170;
@@ -1247,7 +1319,7 @@
       const n = Math.max(S.total, S.hits), sz = 20, g2 = 6, x0 = W / 2 - (n * (sz + g2) - g2) / 2;
       for (let i = 0; i < n; i++) {
         const x = x0 + i * (sz + g2); cx.fillStyle = i < S.hits ? '#fff' : 'rgba(0,0,0,.45)'; cx.fillRect(x, 82, sz, sz);
-        cx.lineWidth = 2.5; cx.strokeStyle = '#000'; cx.strokeRect(x, 82, sz, sz);
+        cx.lineWidth = 2.5; cx.strokeStyle = i < S.hits ? '#bababa' : '#5e5e5e'; cx.strokeRect(x, 82, sz, sz);
         if (i === S.quota - 1) { cx.fillStyle = '#e8141c'; cx.fillRect(x + sz + 1, 76, 4, sz + 12); }
       }
     }
@@ -1279,21 +1351,23 @@
     drawHunter();
     const rank = { charge: 0, leap: 1, latched: 2 };
     for (const h of hats.filter((o) => o.mode !== 'plane').sort((p, q) => rank[p.mode] - rank[q.mode])) drawAttacker(h, a);
-    // blood, cartoon style: each drop is a teardrop pointing back the way it came, with an ink outline and a shine.
+    drawGibs();
+    // blood, cartoon style: each drop is a teardrop pointing back the way it came, outlined in a darker shade of its own colour, with a shine.
     // All drops go into a few paths (one per colour), so a burst is a handful of draw calls, not hundreds.
     {
-      const ink = new Path2D(), shine = new Path2D(), byCol = new Map();
+      const shine = new Path2D(), byCol = new Map();
       for (const p of parts) {
         if (!p.trail) continue;
         const X = p.x, Y = H - p.y, r = p.r, t = p.trail[p.trail.length - 1] || [p.x, p.y], tx = t[0], ty = H - t[1];
         const dx = tx - X, dy = ty - Y, d = Math.hypot(dx, dy), q = new Path2D();
         if (d > r) { const ang = Math.atan2(dy, dx); q.moveTo(tx, ty); q.arc(X, Y, r, ang + Math.PI / 2, ang + Math.PI * 1.5); q.closePath(); }
         else q.arc(X, Y, r, 0, Math.PI * 2);
-        ink.addPath(q); let c = byCol.get(p.c); if (!c) byCol.set(p.c, c = new Path2D()); c.addPath(q);
+        let c = byCol.get(p.c); if (!c) byCol.set(p.c, c = new Path2D()); c.addPath(q);
         shine.moveTo(X - r * 0.3 + r * 0.32, Y - r * 0.35); shine.arc(X - r * 0.3, Y - r * 0.35, r * 0.32, 0, Math.PI * 2);
       }
       if (byCol.size) {
-        cx.lineJoin = 'round'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.6)'; cx.stroke(ink);
+        cx.lineJoin = 'round'; cx.lineWidth = 3;
+        for (const [c, q] of byCol) { cx.strokeStyle = ink(c, 0.55); cx.stroke(q); }
         for (const [c, q] of byCol) { cx.fillStyle = c; cx.fill(q); }
         cx.fillStyle = 'rgba(255,255,255,.55)'; cx.fill(shine); cx.lineJoin = 'miter';
       }
@@ -1305,7 +1379,7 @@
     }
     cx.globalAlpha = 1;
     cx.font = '28px VT323, monospace'; cx.textAlign = 'center';
-    for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.fillStyle = '#000'; cx.fillText(p.text, p.x + 2, H - p.y - p.t * 40 + 2); cx.fillStyle = p.c; cx.fillText(p.text, p.x, H - p.y - p.t * 40); }
+    for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.fillStyle = ink(p.c); cx.fillText(p.text, p.x + 2, H - p.y - p.t * 40 + 2); cx.fillStyle = p.c; cx.fillText(p.text, p.x, H - p.y - p.t * 40); }
     cx.globalAlpha = 1;
     drawPowers();
     // the Call warps the air; the poison creeps in while something chews on you; getting hurt flashes red
@@ -1384,7 +1458,7 @@
     $('over').hidden = true; $('title').hidden = false; banner();
     enterStage(0, false);   // (lets go of the deep stages' backgrounds too)
     S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0; S.endless = false; S.reloadT = 0;
-    hats = []; parts = []; pops = []; sx.clearRect(0, 0, W, H);
+    hats = []; parts = []; pops = []; gibs = []; sx.clearRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) spawn();
     S.spawned = 0; HUNTER.say = null; music.play('chapel'); hud(); payStatus();
   };
@@ -1575,5 +1649,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { spawn, enterStage, STAGES, costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { spawn, enterStage, STAGES, costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, get gibs() { return gibs; }, gibsAt, params };
 })();
