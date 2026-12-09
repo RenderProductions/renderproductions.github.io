@@ -161,10 +161,10 @@
   // each face's place on the faces sheet, relative to the first one (the head in the body art)
   const FACE_AT = [[0, 0], [98, 1], [197, 4], [294, 13], [0, 97]];
   let sayNext = 0;
-  function speak(kind, chance = 1, force = false) {
+  function speak(kind, chance = 1, force = false, line) {
     const now = performance.now();
     if (!force && (now < sayNext || Math.random() > chance)) return;
-    const pool = LINES[kind], text = pool[Math.floor(Math.random() * pool.length)];
+    const pool = LINES[kind], text = line || pool[Math.floor(Math.random() * pool.length)];
     HUNTER.say = { text, t: 0, dur: 1.4 + text.length * 0.035 };
     HUNTER.face = kind === 'miss' ? (text === 'Forgive me.' ? 1 : 4) : FACE[kind]; HUNTER.faceT = HUNTER.say.dur;
     sayNext = now + (HUNTER.say.dur + 1.2) * 1000;
@@ -373,14 +373,15 @@
     if (S.paused || S.mode !== 'play' || S.shells <= 0 || S.reloadT > 0) return;
     S.shells--; if (S.endless && S.shells === 0) setTimeout(reload, 250);
     sfx.shot(); HUNTER.kick = 1; if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
+    const blessedShot = S.blessed > 0; if (blessedShot) { S.blessed--; pops.push({ x, y: y + 30, text: '✝', t: 0, c: '#ffe9a0' }); }
     // the call scrambles your aim
     const caller = hats.find((o) => !o.dead && o.state === 'call');
     if (caller) { x += Math.sin(performance.now() / 90) * 30; y += Math.cos(performance.now() / 70) * 24; }
     // attackers out of the scene are in front of everything: latched first, then leaping, then charging
     const order = { latched: 0, leap: 1, charge: 2 };
     const front = hats.filter((h) => !h.dead && h.mode !== 'plane').sort((a, b) => order[a.mode] - order[b.mode]).find((h) => hitsAttacker(h, x, y));
-    if (front) { hitAttacker(front, x, y); hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9; return; }
-    const bush = inBush(x, y);
+    if (front) { hitAttacker(front, x, y, blessedShot); hud(); if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9; return; }
+    const bush = blessedShot ? null : inBush(x, y);   // blessed shells go straight through the leaves
     let hit = null, best = 1e9;
     if (!bush) for (const h of hats) {
       if (h.mode !== 'plane') continue;
@@ -392,7 +393,7 @@
       S.streak = 0;
       if (bush) { bush.rustle = 0.4; leaves(x, y); }
       pops.push({ x, y, text: 'MISS', t: 0, c: '#ffffff' });
-      grimace(4, 0.6); speak('miss', 0.4);
+      grimace(4, 0.6); speak('miss', 0.4); faith(-4);
       // the ones that saw it laugh at you
       let laughed = false;
       for (const h of hats) if (!h.dead && h.mode === 'plane' && (h.state === 'wander' || h.state === 'stalk') && onGround(h) && Math.random() < 0.6) { if (h.state === 'wander') setState(h, 'taunt', 1.3); laughed = true; }
@@ -402,15 +403,15 @@
     hud();
     if (S.shells <= 0 && S.hits < S.quota) S.endT = 0.9;
   }
-  function hitAttacker(h, x, y) {
-    h.hp--;
+  function hitAttacker(h, x, y, blessedShot) {
+    h.hp = blessedShot ? 0 : h.hp - 1;
     blood(x, y, h.x >= x ? 1 : -1);
     if (h.hp > 0) { sfx.play('pop', 0.9, 0.7); pops.push({ x, y: y + 40, text: 'HIT', t: 0, c: '#ffe600' }); if (SET.shake) shake = 8; return; }
     const what = { charge: ['CLOSE CALL', 150], leap: ['MID-LEAP', 300], latched: ['PRIED OFF', 200] }[h.mode];
     if (h.mode === 'latched') { S.shells = S.endless ? Math.min(MAG, S.shells + 2) : S.shells + 2; pops.push({ x: h.x, y: h.y - 40, text: '+2 SHELLS', t: 0, c: '#ffffff' }); }   // what it was chewing on
     h.dead = true; h.deadT = 0; h.dieStep = 0; h.wall = 0;
     const pts = Math.round(what[1] * (1 + 0.25 * S.streak));
-    S.score += pts; S.hits++; S.streak++; blessing();
+    S.score += pts; S.hits++; S.streak++; blessing(); faith(16);
     pops.push({ x: h.x, y: h.y + 60 * h.sc, text: `${what[0]} +${pts}`, t: 0, c: '#ffe600' });
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 14;
     grimace(2, 0.5); speak('kill', 0.5);
@@ -420,13 +421,116 @@
     if (!S.endless || S.hits % 5 || S.hp >= S.maxHp) return;
     S.hp++; pops.push({ x: 300, y: 420, text: '+1 HEALTH', t: 0, c: '#7dff4a' });
   }
-  function kill(h, x, y) {
+  // ---------------------------------------------------------------- Father David's holy powers (Faith)
+  // Faith fills as he kills and drains a little when he misses. Each power costs some:
+  //   1 Holy Water (30): a flask to where you aim; the splash burns every Hattian near it and breaks a pack's nerve
+  //   2 Blessed Shells (25): the next 3 shots go through bushes, and one pries off a latched Hattian
+  //   3 Rebuke (20): every Hattian that's Calling goes quiet, every one coming at you is thrown back into the scene
+  //   4 Smite (100): Eternis stops time; when it starts again, light comes down on every Hattian there is
+  const POWERS = [{ id: 'water', key: '1', cost: 30, name: 'Holy Water' }, { id: 'bless', key: '2', cost: 25, name: 'Blessed Shells' },
+    { id: 'rebuke', key: '3', cost: 20, name: 'Rebuke' }, { id: 'smite', key: '4', cost: 100, name: 'Smite' }];
+  let flasks = [], beams = [], rings = [];
+  function faith(n) { S.faith = Math.max(0, Math.min(100, (S.faith || 0) + n)); }
+  function usePower(id) {
+    const P2 = POWERS.find((q) => q.id === id);
+    if (!P2 || S.mode !== 'play' || S.paused || S.timeStop > 0) return;
+    if ((S.faith || 0) < P2.cost) { sfx.deny(); pops.push({ x: 420, y: 330, text: 'NOT ENOUGH FAITH', t: 0, c: '#c9c9c9' }); return; }
+    faith(-P2.cost); hud();
+    if (id === 'water') {
+      speak('special', 1, true, 'Sprinkle some water on ya!');
+      flasks.push({ x0: 250, y0: 330, x1: mouse.x, y1: mouse.y, t: 0 });
+    } else if (id === 'bless') {
+      speak('special', 1, true, Math.random() < 0.5 ? 'Eat this!' : 'I cast gun; prepare to meet God!');
+      S.blessed = 3; sfx.bell(0.5);
+    } else if (id === 'rebuke') {
+      speak('special', 1, true, 'I rebuke you!');
+      rings.push({ t: 0 }); sfx.bell(0.7); if (SET.shake) shake = 10;
+      for (const h of hats) {
+        if (h.dead) continue;
+        if (h.state === 'call') { setState(h, 'flee', 2); h.courage = 0; pops.push({ x: h.x, y: h.y + 80, text: 'SILENCED', t: 0, c: '#ffe9a0' }); }
+        if (h.mode !== 'plane') {          // thrown back into the scene, from the top
+          h.mode = 'plane'; h.x = rnd(160, W - 160); h.y = H + 80; h.px = h.x; h.py = h.y; h.sx = 0; h.sy = 0; h.fall = 9; h.sc = 1; h.ang = 0;
+          h.courage = 0; setState(h, 'flee', 2);
+        } else h.courage = 0;
+      }
+      S.chargeT = Math.max(S.chargeT, 4);
+    } else if (id === 'smite') {
+      speak('special', 1, true, 'Smite!');
+      S.timeStop = 1.6; sfx.tick();
+    }
+  }
+  function splash(x, y) {
+    const R2 = 240; let n = 0;
+    for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(3, 12); parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 4, r: rnd(2, 5), c: i % 3 ? '#bfefff' : '#ffffff', life: 1, leaf: true }); }
+    parts.push({ x, y, vx: 0, vy: 0, r: 60, c: '#bfefff', life: 0.18, puff: true });
+    for (const h of hats) {
+      if (h.dead) continue;
+      const d = Math.hypot(h.x - x, h.y - y);
+      if (h.mode === 'plane' && d < R2) { kill(h, h.x, h.y, 'BURNED +'); n++; }
+      else if ((h.mode === 'charge' || h.mode === 'leap') && d < R2 * 1.4) { h.hp = 1; hitAttacker(h, h.x, h.y); n++; }
+      else if (d < R2 * 2) scare(h, x, y, true);
+    }
+    sfx.play('oops'); if (n) sfx.play('wah', 0.8, 0.8); if (SET.shake) shake = 14;
+  }
+  function stepPowers() {
+    for (const f of flasks) { f.t += DT / 0.45; if (f.t >= 1 && !f.done) { f.done = true; splash(f.x1, f.y1); } }
+    flasks = flasks.filter((f) => !f.done);
+    for (const b of beams) b.t += DT; beams = beams.filter((b) => b.t < 0.6);
+    for (const r of rings) r.t += DT; rings = rings.filter((r) => r.t < 0.7);
+    if (S.timeStop > 0) {
+      S.timeStop -= DT;
+      if (S.timeStop <= 0) {                // time starts again, and the light comes down
+        S.timeStop = 0; sfx.bell(1);
+        for (const h of hats) {
+          if (h.dead) continue;
+          beams.push({ x: h.x, y: h.y, t: 0 });
+          if (h.mode === 'plane') kill(h, h.x, h.y, 'SMITTEN +'); else { h.hp = 1; hitAttacker(h, h.x, h.y); }
+        }
+        sfx.play('wah'); flash = 0.15; if (SET.shake) shake = 20;
+      }
+    }
+  }
+  function drawPowers() {
+    for (const f of flasks) {           // the flask arcs to where you aimed
+      const k = Math.min(1, f.t), x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k + Math.sin(k * Math.PI) * 220;
+      cx.save(); cx.translate(x, H - y); cx.rotate(k * 10);
+      cx.fillStyle = '#bfefff'; cx.strokeStyle = '#000'; cx.lineWidth = 3;
+      cx.beginPath(); cx.ellipse(0, 6, 14, 16, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
+      cx.fillStyle = '#7e6023'; cx.fillRect(-5, -18, 10, 10); cx.strokeRect(-5, -18, 10, 10);
+      cx.fillStyle = '#fff'; cx.fillRect(-2, 0, 4, 12); cx.fillRect(-6, 4, 12, 4);
+      cx.restore();
+    }
+    for (const b of beams) {             // Smite: a column of light on each of them
+      const a = 1 - b.t / 0.6, g = cx.createLinearGradient(0, 0, 0, H - b.y);
+      g.addColorStop(0, `rgba(255,250,210,${a * 0.2})`); g.addColorStop(1, `rgba(255,236,140,${a})`);
+      cx.fillStyle = g; cx.fillRect(b.x - 34, 0, 68, H - b.y + 40);
+      cx.fillStyle = `rgba(255,255,255,${a})`; cx.fillRect(b.x - 8, 0, 16, H - b.y + 40);
+    }
+    for (const r of rings) {             // Rebuke: a ring of light out of Father David
+      const k = r.t / 0.7; cx.save(); cx.strokeStyle = `rgba(255,236,160,${1 - k})`; cx.lineWidth = 18 * (1 - k) + 2;
+      cx.beginPath(); cx.arc(150, H - 140, 80 + k * 1500, 0, Math.PI * 2); cx.stroke(); cx.restore();
+    }
+    if (S.timeStop > 0) {                // Eternis holds the world still: sepia, and a clock running backward
+      cx.save(); cx.fillStyle = 'rgba(150,110,40,0.28)'; cx.fillRect(0, 0, W, H);
+      const t = performance.now() / 1000;
+      cx.translate(W / 2, H / 2); cx.strokeStyle = 'rgba(255,240,200,0.5)'; cx.lineWidth = 8;
+      cx.beginPath(); cx.arc(0, 0, 220, 0, Math.PI * 2); cx.stroke();
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cx.beginPath(); cx.moveTo(Math.cos(a) * 190, Math.sin(a) * 190); cx.lineTo(Math.cos(a) * 215, Math.sin(a) * 215); cx.stroke(); }
+      cx.lineWidth = 10; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(-t * 6) * 170, Math.sin(-t * 6) * 170); cx.stroke();
+      cx.lineWidth = 14; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(-t * 1.5) * 110, Math.sin(-t * 1.5) * 110); cx.stroke();
+      cx.restore();
+    }
+  }
+  function kill(h, x, y, tag) {
     const air = h.fall > 1;
     h.dead = true; h.deadT = 0; h.state = 'dead'; h.dieStep = 0; h.wall = 0;
-    const pts = Math.round(100 * (1 + 0.25 * S.streak)) + (air ? 50 : 0);
-    S.score += pts; S.hits++; S.streak++; blessing();
-    pops.push({ x: h.x, y: h.y + 60, text: (air ? 'AIR SHOT +' : '+') + pts, t: 0, c: air ? '#ffe600' : '#ffffff' });
+    const worth = h.kind === 'hatted' ? 2500 : h.kind === 'gold' ? 1000 : 100;
+    const pts = Math.round(worth * (1 + 0.25 * S.streak)) + (air ? 50 : 0);
+    S.score += pts; S.hits++; S.streak++; blessing(); faith(air ? 14 : 10);
+    const label = tag || (h.kind === 'hatted' ? 'THE HAT! +' : h.kind === 'gold' ? 'GOLDEN +' : air ? 'AIR SHOT +' : '+');
+    pops.push({ x: h.x, y: h.y + 60, text: label + pts, t: 0, c: air || h.kind ? '#ffe600' : '#ffffff' });
     blood(x, y, h.x >= x ? 1 : -1);
+    if (tag) return;                       // the powers kill in bulk: one sound for all of them
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 12;
     grimace(2, 0.5); speak('kill', 0.3);
   }
@@ -484,7 +588,8 @@
 
   // ---------------------------------------------------------------- rounds
   function newGame(endless) {
-    S.endless = !!endless; S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
+    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; flasks = []; beams = []; rings = [];
+    S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
   }
@@ -546,6 +651,7 @@
     mouse.lx = mouse.x; mouse.ly = mouse.y;
     if (S.mode === 'intro') { S.introT -= DT; if (S.introT <= 0) { S.mode = 'play'; banner(); } }
     if (S.mode === 'clear') { S.clearT -= DT; if (S.clearT <= 0) nextRound(); }
+    if (S.timeStop > 0) { stepPowers(); for (const p of pops) p.t += DT; pops = pops.filter((p) => p.t < 1); stepParts(); HUNTER.kick *= 0.78; return; }
     if (S.mode === 'play' && S.endless) {
       S.time += DT; S.waveT -= DT;
       if (S.waveT <= 0) nextWave();
@@ -553,7 +659,7 @@
       const alive = hats.filter((h) => !h.dead).length;
       S.spawnT -= DT;
       if (alive < P.field && S.spawnT <= 0) { spawn(); S.spawnT = rnd(0.4, 1.0); }
-      if (Math.floor(S.time * 30) % 15 === 0) hud();
+      if (Math.floor(S.time * 30) % 6 === 0) hud();
     } else if (S.mode === 'play') {
       S.time -= DT;
       const alive = hats.filter((h) => !h.dead).length;
@@ -561,7 +667,7 @@
       if (S.spawned < S.total && alive < P.field && S.spawnT <= 0) { spawn(); S.spawnT = rnd(0.5, 1.1); }
       if (S.endT > 0) { S.endT -= DT; if (S.endT <= 0) endRound(); }
       else if (S.time <= 0 || (S.spawned >= S.total && alive === 0)) endRound();
-      if (Math.floor(S.time * 30) % 15 === 0) { hud(); music.rate(S.time < 10 ? 1.06 : 1); }
+      if (Math.floor(S.time * 30) % 6 === 0) { hud(); music.rate(S.time < 10 ? 1.06 : 1); }
     }
     if (S.mode === 'play') { S.chargeT -= DT; S.callT -= DT; }
     S.hurtT = Math.max(0, S.hurtT - DT);
@@ -571,6 +677,7 @@
       h.px = h.x; h.py = h.y; ai(h); physics(h);
     }
     hats = hats.filter((h) => !(h.dead && h.dieStep > 11));
+    stepPowers();
     stepParts();
     for (const p of pops) p.t += DT;
     pops = pops.filter((p) => p.t < 1);
@@ -733,7 +840,8 @@
     const X = mouse.x + (calling ? Math.sin(performance.now() / 90) * 30 : 0), Y = H - mouse.y - (calling ? Math.cos(performance.now() / 70) * 24 : 0);
     cx.save(); cx.lineWidth = 6; cx.strokeStyle = 'rgba(0,0,0,.65)';
     const ring = () => { cx.beginPath(); cx.arc(X, Y, 22, 0, Math.PI * 2); cx.moveTo(X - 36, Y); cx.lineTo(X - 10, Y); cx.moveTo(X + 10, Y); cx.lineTo(X + 36, Y); cx.moveTo(X, Y - 36); cx.lineTo(X, Y - 10); cx.moveTo(X, Y + 10); cx.lineTo(X, Y + 36); cx.stroke(); };
-    ring(); cx.lineWidth = 2.5; cx.strokeStyle = SET.cross; ring();
+    ring(); cx.lineWidth = 2.5; cx.strokeStyle = S.blessed > 0 ? '#fff3b0' : SET.cross; ring();
+    if (S.blessed > 0) { cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,236,140,.7)'; cx.beginPath(); cx.arc(X, Y, 30 + Math.sin(performance.now() / 120) * 3, 0, Math.PI * 2); cx.stroke(); }
     cx.fillStyle = SET.cross; cx.fillRect(X - 2, Y - 2, 4, 4);
     cx.restore();
   }
@@ -769,6 +877,7 @@
     cx.font = '28px VT323, monospace'; cx.textAlign = 'center';
     for (const p of pops) { cx.globalAlpha = 1 - p.t; cx.fillStyle = '#000'; cx.fillText(p.text, p.x + 2, H - p.y - p.t * 40 + 2); cx.fillStyle = p.c; cx.fillText(p.text, p.x, H - p.y - p.t * 40); }
     cx.globalAlpha = 1;
+    drawPowers();
     // the Call warps the air; the poison creeps in while something chews on you; getting hurt flashes red
     if (hats.some((o) => !o.dead && o.state === 'call')) { cx.fillStyle = `rgba(110,30,150,${0.1 + 0.06 * Math.sin(performance.now() / 120)})`; cx.fillRect(0, 0, W, H); }
     const chewing = hats.filter((o) => !o.dead && o.mode === 'latched');
@@ -798,6 +907,8 @@
     let q = '';
     if (!S.endless) for (let i = 0; i < Math.max(S.total, S.hits); i++) q += `<b class="${i < S.hits ? 'got' : ''}${i === S.quota - 1 ? ' line' : ''}"></b>`;
     $('h-quota').innerHTML = S.endless ? '' : q;
+    $('h-faith').style.width = (S.faith || 0) + '%';
+    for (const b of document.querySelectorAll('[data-power]')) b.classList.toggle('ready', (S.faith || 0) >= POWERS.find((q) => q.id === b.dataset.power).cost);
   }
   function banner(big, small) {
     const b = $('banner');
@@ -815,7 +926,13 @@
   }
   function start(endless) { $('title').hidden = true; $('over').hidden = true; sfx.init(); music.init(); music.play('hellborn'); newGame(endless); }
   $('play').onclick = () => start(false); $('endless').onclick = () => start(true); $('again').onclick = () => start(S.endless);
-  addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && $('settings').hidden) reload(); });
+  addEventListener('keydown', (e) => {
+    if (!$('settings').hidden) return;
+    if (e.key === 'r' || e.key === 'R') reload();
+    const pw = POWERS.find((q) => q.key === e.key); if (pw) usePower(pw.id);
+  });
+  $('powers').innerHTML = POWERS.map((q) => `<button data-power="${q.id}" title="${q.name} (${q.key})"><kbd>${q.key}</kbd><b>${q.name}</b><small>${q.cost}</small></button>`).join('');
+  $('powers').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-power]'); if (b) { e.stopPropagation(); e.preventDefault(); usePower(b.dataset.power); } });
   // back to the title: the chapel, a few Hattians wandering about, nothing counted
   $('menu').onclick = () => {
     $('over').hidden = true; $('title').hidden = false; banner();
@@ -903,6 +1020,18 @@
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
       o.connect(f).connect(g).connect(this.out); o.start(t); l.start(t); o.stop(t + 3.05); l.stop(t + 3.05);
     },
+    bell(v = 1) {   // a church bell: inharmonic partials, long tail
+      const c = this.ctx; if (!c) return; const t = c.currentTime;
+      for (const [k, a, d] of [[1, 0.5, 2.5], [2.76, 0.25, 1.4], [5.4, 0.15, 0.8], [0.5, 0.3, 3]]) {
+        const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 330 * k; g.gain.setValueAtTime(a * v * 0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g).connect(this.out); o.start(t); o.stop(t + d);
+      }
+    },
+    tick() {   // the clock, stopped and ticking backward
+      const c = this.ctx; if (!c) return;
+      for (let i = 0; i < 6; i++) { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.25; o.type = 'square'; o.frequency.value = i % 2 ? 1800 : 2200; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.05); }
+    },
+    deny() { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'triangle'; o.frequency.value = 140; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.2); },
     reload() {   // two clicks: shells in, the action racks
       const c = this.ctx; if (!c) return;
       for (const [at, f] of [[0, 1800], [0.18, 1400], [1.05, 900], [1.15, 600]]) {
