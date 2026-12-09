@@ -131,19 +131,42 @@
   // ---------------------------------------------------------------- the hunter (the user's player art), bottom left
   // Two layers from sprites/hunter.svg: the body, and the gun arm that turns at the shoulder toward the crosshair.
   // His red parts, coat and gun are recoloured from the settings: every shade in the art maps to a shade of the pick.
-  const HUNTER = { body: new Image(), arm: new Image(), src: {}, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 317.5276, H: 215.78085,
+  const HUNTER = { body: new Image(), arm: new Image(), faces: new Image(), src: {}, face: 0, faceT: 0, say: null, rot: -0.3, kick: 0, fade: 1, K: 1.6, W: 317.5276, H: 215.78085,
     pivot: [126.5, 75.3], muzzle: [313.5, 33.3], base: Math.atan2(33.3 - 75.3, 313.5 - 126.5) };
   function hunterColours() {
     const m = { '#ff0000': SET.skin, '#ff1a1a': shade(SET.skin, 1.08), '#d41515': shade(SET.skin, 0.83),
       '#2f00ff': SET.gun, '#1f00a8': shade(SET.gun, 0.66), '#28006a': shade(SET.gun, 0.42), '#030051': shade(SET.gun, 0.28), '#290000': SET.coat };
-    for (const part of ['body', 'arm']) {
+    for (const part of ['body', 'arm', 'faces']) {
       const txt = HUNTER.src[part]; if (!txt) continue;
       const svg = txt.replace(/#[0-9a-f]{6}/gi, (h) => m[h.toLowerCase()] || h);
       const old = HUNTER[part].src; HUNTER[part].src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 2000);
     }
   }
-  Promise.all(['body', 'arm'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text()).then((t) => { HUNTER.src[p2] = t; }))).then(hunterColours).catch(() => {});
+  Promise.all(['body', 'arm', 'faces'].map((p2) => fetch('sprites/hunter-' + p2 + '.svg').then((r) => r.text()).then((t) => { HUNTER.src[p2] = t; }))).then(hunterColours).catch(() => {});
+  // Father David, priest of Eternis, the God of Time (the user's lines). Faces from sprites/hunter-faces.svg:
+  // 0 grim (his usual), 1 worried, 2 yelling, 3 pained, 4 snarling.
+  const LINES = {
+    start: ['Let the hunt begin.', "The Vatican hasn't approved this exorcism method.", 'To Hell with rules.', 'Demons! Everywhere!'],
+    kill: ['Back to the abyss!', 'Die!', "By the Lord's name!", "Fockin' die!", 'Repent!'],
+    miss: ['Twitchy little buggar.', 'Damn thing!', 'Curse you!', 'Forgive me.'],
+    latched: ["It's on my face!", 'Get off!', 'Gah!', 'Demon on my face! Demon on my face!'],
+    low: ['May my soul find peace.', 'Turn back the clock, Eternis!', 'I repent! Spare my soul!'],
+    special: ['Eat this!', 'Sprinkle some water on ya!', 'I cast gun; prepare to meet God!', 'Smite!', 'I rebuke you!']   // for the holy powers, later
+  };
+  const FACE = { start: 4, kill: 2, latched: 2, low: 3, special: 2 };
+  // each face's place on the faces sheet, relative to the first one (the head in the body art)
+  const FACE_AT = [[0, 0], [98, 1], [197, 4], [294, 13], [0, 97]];
+  let sayNext = 0;
+  function speak(kind, chance = 1, force = false) {
+    const now = performance.now();
+    if (!force && (now < sayNext || Math.random() > chance)) return;
+    const pool = LINES[kind], text = pool[Math.floor(Math.random() * pool.length)];
+    HUNTER.say = { text, t: 0, dur: 1.4 + text.length * 0.035 };
+    HUNTER.face = kind === 'miss' ? (text === 'Forgive me.' ? 1 : 4) : FACE[kind]; HUNTER.faceT = HUNTER.say.dur;
+    sayNext = now + (HUNTER.say.dur + 1.2) * 1000;
+  }
+  function grimace(f, t) { if (!HUNTER.say) { HUNTER.face = f; HUNTER.faceT = t; } }
   const mouse = { x: W / 2, y: H / 2, lx: W / 2, ly: H / 2, vx: 0, vy: 0, on: false, px: W / 2, py: H / 2 };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -291,6 +314,7 @@
         h.mode = 'latched'; h.ct = 0; h.hp = 3; h.chew = 0; h.chewAt = 0; h.open = true;
         hurt(1 + Math.floor(Math.random() * 4), 'Eaten alive');            // Bite: 1d4 Piercing
         sfx.chomp(); if (SET.shake) shake = 18;
+        speak('latched', 1, true);
       }
     } else if (h.mode === 'latched') {
       h.chew += DT;
@@ -316,6 +340,8 @@
   function hurt(n, why) {
     if (S.mode !== 'play') return;
     S.hp = Math.max(0, S.hp - n); S.hurtT = 0.35; S.why = why;
+    grimace(3, 0.5);
+    if (S.hp > 0 && S.hp <= 6 && !S.lowSaid) { S.lowSaid = true; speak('low', 1, true); }
     pops.push({ x: W / 2, y: 120, text: '-' + n, t: 0, c: '#ff3b3b' });
     hud();
     if (S.hp <= 0) endRound(true);
@@ -362,6 +388,7 @@
       S.streak = 0;
       if (bush) { bush.rustle = 0.4; leaves(x, y); }
       pops.push({ x, y, text: 'MISS', t: 0, c: '#ffffff' });
+      grimace(4, 0.6); speak('miss', 0.4);
       // the ones that saw it laugh at you
       let laughed = false;
       for (const h of hats) if (!h.dead && h.mode === 'plane' && (h.state === 'wander' || h.state === 'stalk') && onGround(h) && Math.random() < 0.6) { if (h.state === 'wander') setState(h, 'taunt', 1.3); laughed = true; }
@@ -382,6 +409,7 @@
     S.score += pts; S.hits++; S.streak++;
     pops.push({ x: h.x, y: h.y + 60 * h.sc, text: `${what[0]} +${pts}`, t: 0, c: '#ffe600' });
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 14;
+    grimace(2, 0.5); speak('kill', 0.5);
   }
   function kill(h, x, y) {
     const air = h.fall > 1;
@@ -391,6 +419,7 @@
     pops.push({ x: h.x, y: h.y + 60, text: (air ? 'AIR SHOT +' : '+') + pts, t: 0, c: air ? '#ffe600' : '#ffffff' });
     blood(x, y, h.x >= x ? 1 : -1);
     sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 12;
+    grimace(2, 0.5); speak('kill', 0.3);
   }
 
   // ---------------------------------------------------------------- blood: each drop is a ray through the scene
@@ -457,6 +486,8 @@
     S.hp = Math.min(S.maxHp, S.hp + 5);   // a breather between rounds
     hats = hats.filter((h) => h.dead);
     S.mode = 'intro'; S.introT = 1.8;
+    if (S.round === 1) setTimeout(() => speak('start', 1, true), 400);
+    S.lowSaid = false;
     banner(`ROUND ${S.round}`, `Hit ${S.quota} of ${S.total}`);
     hud();
   }
@@ -507,6 +538,8 @@
     pops = pops.filter((p) => p.t < 1);
     for (const b of BUSHES) b.rustle = Math.max(0, (b.rustle || 0) - DT);
     flash = Math.max(0, flash - DT); shake *= 0.8; HUNTER.kick *= 0.78;
+    HUNTER.faceT -= DT; if (HUNTER.faceT <= 0) HUNTER.face = 0;
+    if (HUNTER.say) { HUNTER.say.t += DT; if (HUNTER.say.t > HUNTER.say.dur) HUNTER.say = null; }
   }
 
   // ---------------------------------------------------------------- drawing
@@ -637,7 +670,24 @@
     }
     cx.restore();
     cx.drawImage(Hn.body, BX, BY, w, h);
+    // his expression: the matching head from the faces sheet, laid exactly over the one in the body art
+    if (Hn.face && Hn.faces.naturalWidth) {
+      const [ox, oy] = FACE_AT[Hn.face], fw = 95, fh = 86;
+      const fs = Hn.faces.naturalWidth / 385.50028;        // the sheet's own units
+      cx.drawImage(Hn.faces, (2 + ox) * fs, (0 + oy) * fs, fw * fs, fh * fs, BX + (2 + 40.69) * K, BY + 0 * K, fw * K, fh * K);
+    }
     cx.restore();
+    // what he says: a bubble out to the right of his head
+    if (Hn.say) {
+      const t = Hn.say.t, a = Math.min(1, t * 8, (Hn.say.dur - t) * 5);
+      cx.save(); cx.globalAlpha = Math.max(0, a); cx.font = '34px VT323, monospace'; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+      const tw = cx.measureText(Hn.say.text).width, bx = BX + 150 * K, by = BY - 36 + (1 - Math.min(1, t * 8)) * 10, bw = tw + 28, bh = 46;
+      cx.fillStyle = '#fff'; cx.strokeStyle = '#000'; cx.lineWidth = 3; cx.lineJoin = 'miter';
+      cx.beginPath(); cx.moveTo(bx, by); cx.lineTo(bx + bw, by); cx.lineTo(bx + bw, by + bh); cx.lineTo(bx + 34, by + bh);
+      cx.lineTo(bx + 6, by + bh + 22); cx.lineTo(bx + 16, by + bh); cx.lineTo(bx, by + bh); cx.closePath(); cx.fill(); cx.stroke();
+      cx.fillStyle = '#000'; cx.fillText(Hn.say.text, bx + 14, by + bh / 2 + 1);
+      cx.restore();
+    }
   }
   function drawCross() {
     if (!mouse.on) return;
@@ -874,5 +924,5 @@
   for (let i = 0; i < 3; i++) spawn();
   S.spawned = 0;
   requestAnimationFrame(frame);
-  window.HATTY = { costume, ai, physics, startCharge, setState, music, S, get hats() { return hats; }, get parts() { return parts; }, params };
+  window.HATTY = { costume, ai, physics, startCharge, setState, music, speak, HUNTER, S, get hats() { return hats; }, get parts() { return parts; }, params };
 })();
