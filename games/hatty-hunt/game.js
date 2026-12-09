@@ -490,7 +490,7 @@
     if (S.timeStop > 0) {
       S.timeStop -= DT;
       if (S.timeStop <= 0) {                // time starts again, and the light comes down
-        S.timeStop = 0; sfx.bell(1);
+        S.timeStop = 0; sfx.bell(1); S.eternisOut = performance.now();
         for (const h of hats) {
           if (h.dead) continue;
           beams.push({ x: h.x, y: h.y, t: 0 });
@@ -520,16 +520,36 @@
       const k = r.t / 0.7; cx.save(); cx.strokeStyle = `rgba(255,236,160,${1 - k})`; cx.lineWidth = 18 * (1 - k) + 2;
       cx.beginPath(); cx.arc(150, H - 140, 80 + k * 1500, 0, Math.PI * 2); cx.stroke(); cx.restore();
     }
-    if (S.timeStop > 0) {                // Eternis holds the world still: sepia, and a clock running backward
-      cx.save(); cx.fillStyle = 'rgba(150,110,40,0.28)'; cx.fillRect(0, 0, W, H);
-      const t = performance.now() / 1000;
-      cx.translate(W / 2, H / 2); cx.strokeStyle = 'rgba(255,240,200,0.5)'; cx.lineWidth = 8;
-      cx.beginPath(); cx.arc(0, 0, 220, 0, Math.PI * 2); cx.stroke();
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cx.beginPath(); cx.moveTo(Math.cos(a) * 190, Math.sin(a) * 190); cx.lineTo(Math.cos(a) * 215, Math.sin(a) * 215); cx.stroke(); }
-      cx.lineWidth = 10; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(-t * 6) * 170, Math.sin(-t * 6) * 170); cx.stroke();
-      cx.lineWidth = 14; cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(Math.cos(-t * 1.5) * 110, Math.sin(-t * 1.5) * 110); cx.stroke();
-      cx.restore();
-    }
+    // Smite: Eternis, the God of Time (the user's art), looks in. The world goes still and sepia while his hands
+    // run backward; when time starts again he fades as the light comes down.
+    const out = S.eternisOut ? (performance.now() - S.eternisOut) / 600 : 1;
+    if (S.timeStop > 0 || out < 1) { cx.fillStyle = `rgba(150,110,40,${0.3 * (S.timeStop > 0 ? 1 : 1 - out)})`; cx.fillRect(0, 0, W, H); }
+  }
+  function eternisLayer() {             // in the sky, behind the Hattians
+    const out = S.eternisOut ? (performance.now() - S.eternisOut) / 600 : 1;
+    if (S.timeStop > 0 || out < 1) drawEternis(S.timeStop > 0 ? 1.6 - S.timeStop : 1.6, S.timeStop > 0 ? 0 : out);
+  }
+  const ETERNIS = new Image(); ETERNIS.src = 'sprites/eternis-head.svg';
+  const E_HANDS = { min: new Path2D('M196.78454,57.3977l26.66261,18.51006l-4.33247,1.90747l-23.42201,-17.67172z'),
+    hour: new Path2D('M194.65119,63.38825l10.87181,27.25222l-2.98216,3.67634l-10.82618,-30.5992z'),
+    hub: new Path2D('M191.71938,52.18466l6.62411,1.3291l2.69269,3.68664l-0.72287,4.63951l-8.28837,5.5398l-4.85801,-3.13299l-0.74587,-6.6504z') };
+  function drawEternis(el, out) {
+    const into = Math.min(1, el / 0.3), ease = 1 - Math.pow(1 - into, 3), a = into * (1 - out);
+    cx.save();
+    const cxx = W / 2, cyy = H * 0.4 - (1 - ease) * 120 - out * 60, k = 3.4 + ease * 0.8 + out * 0.6;
+    // his light behind him
+    const g = cx.createRadialGradient(cxx, cyy, 60, cxx, cyy, 420 + Math.sin(el * 9) * 14);
+    g.addColorStop(0, `rgba(255,243,176,${0.75 * a})`); g.addColorStop(1, 'rgba(255,236,140,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    cx.globalAlpha = a;
+    cx.translate(cxx, cyy); cx.scale(k, k); cx.rotate(Math.sin(el * 2.2) * 0.05);
+    cx.translate(-194.1, -59.1);
+    if (ETERNIS.naturalWidth) cx.drawImage(ETERNIS, 138, 1.4, 112.2, 111.4);
+    // the hands run backward, the long one fast, the short one slower
+    const hand = (path, ang) => { cx.save(); cx.translate(194.1, 59.1); cx.rotate(ang); cx.translate(-194.1, -59.1); cx.fillStyle = '#05002f'; cx.strokeStyle = '#020011'; cx.lineWidth = 2; cx.fill(path); cx.stroke(path); cx.restore(); };
+    hand(E_HANDS.hour, -el * 2.4); hand(E_HANDS.min, -el * 11);
+    cx.fillStyle = '#05002f'; cx.strokeStyle = '#020011'; cx.lineWidth = 2; cx.fill(E_HANDS.hub); cx.stroke(E_HANDS.hub);
+    cx.restore();
   }
   function kill(h, x, y, tag) {
     const air = h.fall > 1;
@@ -599,7 +619,7 @@
   // ---------------------------------------------------------------- rounds
   function newGame(endless) {
     S.stage = 0; ST = STAGES[0]; S.fadeT = 0;
-    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; flasks = []; beams = []; rings = [];
+    S.endless = !!endless; S.faith = 0; S.blessed = 0; S.timeStop = 0; S.eternisOut = 0; flasks = []; beams = []; rings = [];
     S.round = 0; S.score = 0; S.streak = 0; hats = []; parts = []; pops = []; S.hp = S.maxHp; S.reloadT = 0;
     sx.clearRect(0, 0, W, H);
     if (S.endless) startEndless(); else nextRound();
@@ -1066,6 +1086,7 @@
     }
     for (const r of SOLIDS) drawLedge(r);
     cx.drawImage(stain, 0, 0);
+    eternisLayer();
     for (const h of hats) if (h.dead && h.mode === 'plane') drawHat(h, a);
     for (const h of hats) if (!h.dead && h.mode === 'plane') drawHat(h, a);
     for (const b of BUSHES) drawBush(b);
