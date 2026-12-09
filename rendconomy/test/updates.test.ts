@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { setCustomEmojis, EMOJI_DIR } from '../src/discord/emoji';
-import { PATCH_NOTES_FILE, allUpdates, findUpdate, newestUpdate, pendingUpdates, readAllUpdates, readNewestUpdate, toMarkdown, updateEmbed } from '../src/site/updates';
+import { PATCH_NOTES_FILE, allUpdates, findUpdate, livePending, newestUpdate, pendingUpdates, readAllUpdates, readNewestUpdate, toMarkdown, updateEmbed } from '../src/site/updates';
 
 test('the real patch notes page parses into an update', () => {
   assert.ok(fs.existsSync(PATCH_NOTES_FILE), 'the bot finds patch-notes/index.html in the repo');
@@ -82,4 +82,14 @@ test('a Quick Add entry is flagged like a hotfix', () => {
   assert.equal(u.quick, true);
   assert.equal(u.hotfix, false);
   assert.match(updateEmbed(u).description!, /^(⚡|<:rc_quickadd:\d+>) \*\*Quick Add\*\*/);
+});
+
+test('the live check posts new entries, and nothing from a page that is behind', () => {
+  const e = (id: string) => ({ id, title: id, date: '', intro: '', sections: [], outro: '' });
+  const page = [e('c'), e('b'), e('a')];
+  assert.deepEqual(livePending(page, 'a').map((x) => x.id), ['b', 'c'], 'oldest first');
+  assert.deepEqual(livePending(page, 'c'), [], 'already posted');
+  assert.deepEqual(livePending(page, 'd'), [], 'the page is behind (still publishing): never re-post its newest');
+  assert.deepEqual(livePending([], 'a'), [], 'the site could not be reached');
+  assert.deepEqual(livePending(page, null).map((x) => x.id), ['c'], 'a fresh bot posts only the newest');
 });

@@ -28,7 +28,7 @@ import { setBirthdayAnnouncer } from './birthday/install';
 import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
 import { setAnnouncer } from './companies/companies';
-import { ROLE_BUTTON_ID, pendingUpdates, postUpdate, readAllUpdates, setUpdatePoster, updateEmbed } from './site/updates';
+import { ROLE_BUTTON_ID, fetchLiveUpdates, livePending, pendingUpdates, postUpdate, readAllUpdates, setUpdatePoster, updateEmbed, type UpdateEntry } from './site/updates';
 import { ButtonStyle, ComponentType, type SendableChannels } from 'discord.js';
 import { consoleFromDm, onRainButton, startConsole, startRain } from './discord/console';
 import { setCheatAnnouncer, setRainMaker } from './cheats/cheats';
@@ -243,13 +243,24 @@ async function main(): Promise<void> {
       return u.title;
     };
     startConsole({ db, client: c, config, rng, todd: (ch, g) => toddDrop(ch, g), postNext });
+    // posts every pending entry, oldest first; one run at a time, so startup and the live check never double-post
+    let posting = false;
+    const postAll = async (pick: (last: string | null) => UpdateEntry[] | Promise<UpdateEntry[]>) => {
+      if (posting) return;
+      posting = true;
+      try {
+        for (const u of await pick(db.meta('updates.last'))) {
+          const ok = await postUpdate(u).catch((e: unknown) => { console.error('[updates]', e); return false; });
+          if (!ok) break;
+          db.setMeta('updates.last', u.id);
+          console.log(`[updates] posted "${u.title}"`);
+        }
+      } finally { posting = false; }
+    };
     if (config.updatesChannelId) emojisReady.then(async () => {
-      for (const u of pendingUpdates(readAllUpdates(), db.meta('updates.last'))) {
-        const ok = await postUpdate(u).catch((e: unknown) => { console.error('[updates]', e); return false; });
-        if (!ok) break;
-        db.setMeta('updates.last', u.id);
-        console.log(`[updates] posted "${u.title}"`);
-      }
+      await postAll((last) => pendingUpdates(readAllUpdates(), last));
+      // site-only updates: check the live page every 10 minutes, so they post without a restart
+      setInterval(() => { void postAll(async (last) => livePending(await fetchLiveUpdates(), last)); }, 10 * 60_000).unref?.();
     });
     startReminders(db, c, config.prefix);
     startFarmReminders(db, c, config.prefix);

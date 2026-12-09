@@ -65,6 +65,24 @@ export function findUpdate(entries: UpdateEntry[], query: string): UpdateEntry |
   return entries.find((e) => e.id === q) ?? entries.find((e) => e.id.includes(q) || e.title.toLowerCase().includes(q)) ?? null;
 }
 
+/**
+ * What to post from the live page (checked every few minutes, so site-only updates post without a
+ * restart). Same as pendingUpdates, except a page that doesn't have the last posted entry yet (GitHub
+ * Pages still publishing, or a cached copy) posts nothing, instead of re-posting its newest entry.
+ */
+export function livePending(entries: UpdateEntry[], lastId: string | null): UpdateEntry[] {
+  if (!entries.length || (lastId && !entries.some((e) => e.id === lastId))) return [];
+  return pendingUpdates(entries, lastId);
+}
+
+/** Every update on the live patch notes page, newest first ([] if the site can't be reached). */
+export async function fetchLiveUpdates(url = PATCH_NOTES_URL): Promise<UpdateEntry[]> {
+  try {
+    const r = await fetch(`${url}?t=${Date.now()}`, { signal: AbortSignal.timeout(15_000), headers: { 'Cache-Control': 'no-cache' } });
+    return r.ok ? allUpdates(await r.text()) : [];
+  } catch { return []; }
+}
+
 export function readAllUpdates(file = PATCH_NOTES_FILE): UpdateEntry[] {
   try { return allUpdates(fs.readFileSync(file, 'utf8')); } catch { return []; }
 }
