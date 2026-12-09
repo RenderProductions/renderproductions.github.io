@@ -46,6 +46,24 @@
   .banner b { display: block; font: clamp(40px, 7vw, 84px)/.9 VT323, monospace; color: var(--bright); text-shadow: 4px 4px 0 #000; }
   .banner span { font: clamp(18px, 2.4vw, 28px) VT323, monospace; color: #fff; text-shadow: 2px 2px 0 #000; }
   .back { font-size: 12px; color: var(--dim); }
+  .gear, .link { font: inherit; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; background: none; border: 1px solid var(--line); color: var(--text); padding: 3px 10px; cursor: pointer; }
+  .gear:hover, .link:hover { border-color: var(--bright); color: var(--bright); }
+  .panel .link { margin-top: 10px; }
+  .set { z-index: 4; background: #070b15; }
+  .set .row.end .link { justify-self: start; margin: 0; }
+  .set h2 { font: 44px/1 VT323, monospace; color: var(--bright); margin: 0 0 14px; }
+  .set .row { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 14px; width: min(560px, 100%); margin: 5px 0; text-align: left; font-size: 13px; }
+  .set .row.end { grid-template-columns: 1fr auto; margin-top: 14px; }
+  .set .row.end .btn { margin: 0; }
+  .sw { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .sw button { width: 26px; height: 26px; background: var(--c); border: 2px solid rgba(255,255,255,.25); cursor: pointer; padding: 0; }
+  .sw button.on { outline: 2px solid var(--bright); outline-offset: 2px; }
+  .sw .rb { background: linear-gradient(135deg, #e8141c, #e0a91a, #2f9e2f, #1f4fd1, #7b2fbf); }
+  .sw input[type=color] { width: 30px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+  .seg { display: flex; } .seg button { font: inherit; font-size: 12px; background: none; color: var(--text); border: 1px solid var(--line); padding: 4px 12px; cursor: pointer; margin-right: -1px; }
+  .seg button.on { background: var(--bright); color: #000; border-color: var(--bright); }
+  .preview { display: flex; gap: 5px; align-items: center; min-height: 18px; } .preview i { display: block; border-radius: 50%; }
+  .set input[type=range] { width: 100%; accent-color: var(--bright); } .set input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--bright); justify-self: start; }
   .back a { color: var(--dim); }
 </style>
 </head>
@@ -57,6 +75,7 @@
   <span>Best <b id="h-best">0</b></span>
   <span>Time <b id="h-time">0</b></span>
   <span>Shells <span id="h-shells"></span></span>
+  <button class="gear" id="gear" title="Settings (Esc)">⚙ Settings</button>
 </div>
 <div class="stage">
   <canvas id="game" aria-label="Hatty-Hunt"></canvas>
@@ -67,6 +86,22 @@
     <p class="dim">Mouse: aim and click. They see the crosshair coming, so don't be obvious. Phone: tap to fire, and they scatter from every shot. Bushes stop bullets. Mid-air hits are worth more.</p>
     <p class="dim">Nobody knows why they're called Hattians.</p>
     <button class="btn" id="play">START</button>
+    <button class="link" id="gear2">Settings</button>
+  </div>
+  <div class="panel set" id="settings" hidden>
+    <h2>SETTINGS</h2>
+    <div class="row"><span>Hattian blood</span><div class="sw">
+      <button data-blood="#930d14" style="--c:#930d14" title="Red"></button><button data-blood="#1c1c1c" style="--c:#1c1c1c" title="Oil"></button><button data-blood="#1f4fd1" style="--c:#1f4fd1" title="Blue"></button><button data-blood="#2f9e2f" style="--c:#2f9e2f" title="Green"></button><button data-blood="#7b2fbf" style="--c:#7b2fbf" title="Purple"></button><button data-blood="#e0a91a" style="--c:#e0a91a" title="Gold"></button><button data-blood="rainbow" class="rb" title="Rainbow"></button>
+      <input type="color" id="s-blood" title="Any colour"></div></div>
+    <div class="row"><span></span><div class="preview" id="s-preview"></div></div>
+    <div class="row"><span>How much blood</span><div class="seg"><button data-amount="0">None</button><button data-amount="0.5">Less</button><button data-amount="1">Normal</button><button data-amount="2">Extra</button></div></div>
+    <div class="row"><span>Crosshair</span><div class="sw">
+      <button data-cross="#ffe600" style="--c:#ffe600"></button><button data-cross="#ffffff" style="--c:#ffffff"></button><button data-cross="#ff3b3b" style="--c:#ff3b3b"></button><button data-cross="#39e6ff" style="--c:#39e6ff"></button><button data-cross="#7dff4a" style="--c:#7dff4a"></button>
+      <input type="color" id="s-cross" title="Any colour"></div></div>
+    <div class="row"><span>Volume</span><input type="range" id="s-vol" min="0" max="100"></div>
+    <div class="row"><span>Screen shake</span><input type="checkbox" id="s-shake"></div>
+    <div class="row"><span>Flash on each shot</span><input type="checkbox" id="s-flash"></div>
+    <div class="row end"><button class="link" id="s-reset">Reset</button><button class="btn" id="s-close">DONE</button></div>
   </div>
   <div class="panel" id="over" hidden>
     <h1>GAME OVER</h1>
@@ -76,7 +111,7 @@
 </div>
 <div class="quota" id="h-quota" aria-label="Quota"></div>
 <div class="back"><a href="/games/">← Games</a></div>
-<script src="game.js?v=6"></script>
+<script src="game.js?v=7"></script>
 <script src="/rv.js" defer></script>
 </body>
 </html>

@@ -98,6 +98,17 @@
   const S = { mode: 'title', round: 0, score: 0, best: 0, shells: 0, hits: 0, spawned: 0, quota: 0, total: 8, time: 0, streak: 0, spawnT: 0, endT: 0 };
   try { S.best = +localStorage.getItem('hatty_best') || 0; } catch (e) {}
   let hats = [], parts = [], pops = [], flash = 0, shake = 0;
+  // ---------------------------------------------------------------- settings (kept in this browser)
+  const DEF = { blood: '#930d14', amount: 1, cross: '#ffe600', vol: 0.8, shake: true, flash: true };
+  const SET = Object.assign({}, DEF);
+  try { Object.assign(SET, JSON.parse(localStorage.getItem('hatty_settings')) || {}); } catch (e) {}
+  const saveSet = () => { try { localStorage.setItem('hatty_settings', JSON.stringify(SET)); } catch (e) {} };
+  // four shades of the chosen blood colour (or any hue at all, for Rainbow)
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f))));
+    return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  const bloodColor = (i) => SET.blood === 'rainbow' ? `hsl(${Math.floor(Math.random() * 360)},85%,${45 + (i % 3) * 7}%)` : shade(SET.blood, [0.82, 1, 0.64, 1.15][i % 4]);
   const mouse = { x: W / 2, y: H / 2, lx: W / 2, ly: H / 2, vx: 0, vy: 0, on: false, px: W / 2, py: H / 2 };
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -197,8 +208,8 @@
     return BUSHES.find((b) => { const dx = (x - b.x) / (b.w / 2), dy = (y - b.y) / b.h; return dy >= 0 && dx * dx + dy * dy <= 1; });
   }
   function shoot(x, y) {
-    if (S.mode !== 'play' || S.shells <= 0) return;
-    S.shells--; sfx.shot(); flash = 0.06; shake = 6;
+    if (S.paused || S.mode !== 'play' || S.shells <= 0) return;
+    S.shells--; sfx.shot(); if (SET.flash) flash = 0.06; if (SET.shake) shake = 6;
     const bush = inBush(x, y);
     let hit = null, best = 1e9;
     if (!bush) for (const h of hats) {
@@ -226,7 +237,7 @@
     S.score += pts; S.hits++; S.streak++;
     pops.push({ x: h.x, y: h.y + 60, text: (air ? 'AIR SHOT +' : '+') + pts, t: 0, c: air ? '#ffe600' : '#ffffff' });
     blood(x, y, h.x >= x ? 1 : -1);
-    sfx.play('oops'); sfx.play('wah'); shake = 12;
+    sfx.play('oops'); sfx.play('wah'); if (SET.shake) shake = 12;
   }
 
   // ---------------------------------------------------------------- blood: each drop is a ray through the scene
@@ -235,14 +246,13 @@
   // stays for the whole run.
   const stain = document.createElement('canvas'); stain.width = W; stain.height = H;
   const sx = stain.getContext('2d');
-  const REDS = ['#7a0a10', '#930d14', '#5e070b', '#a5121a'];
   function blood(x, y, away) {
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0, n = Math.round(70 * SET.amount); i < n; i++) {
       const a = rnd(0, Math.PI * 2), sp = rnd(3, 15);
-      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(1.5, 4.5), c: REDS[i % 4], life: 3, leaf: false });
+      parts.push({ x, y, vx: Math.cos(a) * sp + away * 2.5, vy: Math.sin(a) * sp + 4, r: rnd(1.5, 4.5), c: bloodColor(i), life: 3, leaf: false });
     }
     // a puff where it lands
-    parts.push({ x, y, vx: 0, vy: 0, r: 26, c: '#930d14', life: 0.12, puff: true });
+    if (SET.amount > 0) parts.push({ x, y, vx: 0, vy: 0, r: 26, c: bloodColor(1), life: 0.12, puff: true });
   }
   function leaves(x, y) {
     for (let i = 0; i < 12; i++) { const a = rnd(0, Math.PI * 2), sp = rnd(2, 6); parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp + 3, r: rnd(2, 4), c: '#217632', life: 1.2, leaf: true }); }
@@ -313,6 +323,7 @@
   }
 
   function tick() {
+    if (S.paused) return;
     // the crosshair's speed (the Hattians lead it)
     mouse.vx = mouse.vx * 0.5 + ((mouse.x - mouse.lx) / DT) * 0.5; mouse.vy = mouse.vy * 0.5 + ((mouse.y - mouse.ly) / DT) * 0.5;
     mouse.lx = mouse.x; mouse.ly = mouse.y;
@@ -429,8 +440,8 @@
     const X = mouse.x, Y = H - mouse.y;
     cx.save(); cx.lineWidth = 6; cx.strokeStyle = 'rgba(0,0,0,.65)';
     const ring = () => { cx.beginPath(); cx.arc(X, Y, 22, 0, Math.PI * 2); cx.moveTo(X - 36, Y); cx.lineTo(X - 10, Y); cx.moveTo(X + 10, Y); cx.lineTo(X + 36, Y); cx.moveTo(X, Y - 36); cx.lineTo(X, Y - 10); cx.moveTo(X, Y + 10); cx.lineTo(X, Y + 36); cx.stroke(); };
-    ring(); cx.lineWidth = 2.5; cx.strokeStyle = '#ffe600'; ring();
-    cx.fillStyle = '#ffe600'; cx.fillRect(X - 2, Y - 2, 4, 4);
+    ring(); cx.lineWidth = 2.5; cx.strokeStyle = SET.cross; ring();
+    cx.fillStyle = SET.cross; cx.fillRect(X - 2, Y - 2, 4, 4);
     cx.restore();
   }
   function draw(a) {
@@ -491,6 +502,38 @@
   function start() { $('title').hidden = true; $('over').hidden = true; sfx.init(); newGame(); }
   $('play').onclick = start; $('again').onclick = start;
 
+  // ---------------------------------------------------------------- the settings panel
+  function openSet(open) {
+    $('settings').hidden = !open; S.paused = open;
+    if (!open) return;
+    for (const b of document.querySelectorAll('[data-blood]')) b.classList.toggle('on', b.dataset.blood === SET.blood);
+    for (const b of document.querySelectorAll('[data-cross]')) b.classList.toggle('on', b.dataset.cross === SET.cross);
+    for (const b of document.querySelectorAll('[data-amount]')) b.classList.toggle('on', +b.dataset.amount === SET.amount);
+    $('s-vol').value = Math.round(SET.vol * 100); $('s-shake').checked = SET.shake; $('s-flash').checked = SET.flash;
+    if (SET.blood !== 'rainbow') $('s-blood').value = SET.blood;
+    $('s-cross').value = SET.cross;
+    swatch();
+  }
+  function swatch() {
+    const b = $('s-preview'); b.innerHTML = '';
+    for (let i = 0; i < 12; i++) { const d = document.createElement('i'); d.style.background = bloodColor(i); d.style.width = d.style.height = 6 + (i * 7) % 11 + 'px'; b.appendChild(d); }
+  }
+  const set = (k, v) => { SET[k] = v; saveSet(); openSet(true); };
+  $('gear').onclick = () => openSet(true); $('gear2').onclick = () => openSet(true);
+  $('s-close').onclick = () => openSet(false);
+  $('s-reset').onclick = () => { Object.assign(SET, DEF); saveSet(); sfx.volume(SET.vol); openSet(true); };
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-blood],[data-cross],[data-amount]'); if (!t) return;
+    if (t.dataset.blood) set('blood', t.dataset.blood); else if (t.dataset.cross) set('cross', t.dataset.cross); else set('amount', +t.dataset.amount);
+  });
+  $('s-blood').oninput = (e) => set('blood', e.target.value);
+  $('s-cross').oninput = (e) => set('cross', e.target.value);
+  $('s-vol').oninput = (e) => { SET.vol = e.target.value / 100; saveSet(); sfx.init(); sfx.volume(SET.vol); };
+  $('s-vol').onchange = () => sfx.shot();
+  $('s-shake').onchange = (e) => { SET.shake = e.target.checked; saveSet(); };
+  $('s-flash').onchange = (e) => { SET.flash = e.target.checked; saveSet(); };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') openSet($('settings').hidden); });
+
   // ---------------------------------------------------------------- input: mouse aims and shoots; a tap just shoots
   function toWorld(e) { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, H - ((e.clientY - r.top) / r.height) * H]; }
   cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; mouse.on = true; [mouse.x, mouse.y] = toWorld(e); });
@@ -505,30 +548,25 @@
 
   // ---------------------------------------------------------------- sound
   const sfx = {
-    ctx: null, buf: {}, laughUntil: 0,
+    ctx: null, buf: {}, laughUntil: 0, out: null,
     init() {
       if (this.ctx) return;
       try {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        for (const n of ['pop', 'oops', 'wah', 'laugh'])
+        this.out = this.ctx.createGain(); this.out.gain.value = SET.vol; this.out.connect(this.ctx.destination);
+        for (const n of ['pop', 'oops', 'wah', 'laugh', 'gunshot'])
           fetch(n + '.wav').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((b) => { this.buf[n] = b; }).catch(() => {});
       } catch (e) { this.ctx = null; }
     },
     play(n, vol = 0.8, rate = 1) {
       const c = this.ctx, b = this.buf[n]; if (!c || !b) return 0;
       const s = c.createBufferSource(), g = c.createGain(); g.gain.value = vol; s.buffer = b; s.playbackRate.value = rate;
-      s.connect(g).connect(c.destination); s.start(); return b.duration / rate;
+      s.connect(g).connect(this.out); s.start(); return b.duration / rate;
     },
     // one laugh at a time, a little higher or lower each time
     laugh() { const c = this.ctx; if (!c || c.currentTime < this.laughUntil) return; this.laughUntil = c.currentTime + this.play('laugh', 0.7, 0.92 + Math.random() * 0.2); },
-    shot() {
-      const c = this.ctx; if (!c) return;
-      const len = 0.18, buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-      const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
-      f.type = 'lowpass'; f.frequency.value = 1800; g.gain.value = 0.5;
-      s.buffer = buf; s.connect(f).connect(g).connect(c.destination); s.start();
-    }
+    shot() { this.play('gunshot', 0.6, 0.97 + Math.random() * 0.06); },
+    volume(v) { if (this.out) this.out.gain.value = v; }
   };
 
   // ---------------------------------------------------------------- loop: fixed 30 ticks a second, drawn smoothly
