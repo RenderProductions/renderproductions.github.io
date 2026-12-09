@@ -42,16 +42,21 @@
   // Each layer is rendered from its SVG once into a plain image, and that is what's drawn every frame: on a GPU,
   // drawing the SVGs themselves each frame cost the Forest more than half its frame rate (the user's ?fps test).
   // World resolution (2000 wide) is plenty for scenery behind the action and keeps the memory down.
+  // Chrome can wipe canvases when the GPU runs short of memory (the user's wave 14: the backgrounds went blank and
+  // everything smeared). So: few canvases, the old stage's ones let go, and any wiped one is rebuilt.
+  const lost = (c) => !c || (c._g && c._g.isContextLost && c._g.isContextLost());
+  const drop = (c) => { if (c) { c.width = 0; c.height = 0; } return null; };
+  function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c._g = c.getContext('2d'); return c; }
   function flat(L) {
-    if (L.flat) return L.flat;
-    const c = document.createElement('canvas'); c.width = 2000; c.height = L.tall ? 1200 : 900;
-    c.getContext('2d').drawImage(L.i, 0, 0, c.width, c.height);
+    if (!lost(L.flat)) return L.flat;
+    const c = canvas(2000, L.tall ? 1200 : 900);
+    c._g.drawImage(L.i, 0, 0, c.width, c.height);
     return (L.flat = c);
   }
   // dusk: the same layers washed purple, the farther ones more (cached once each)
   function duskOf(L) {
-    if (L.dusk) return L.dusk;
-    const c = document.createElement('canvas'); c.width = 2000; c.height = 900; const g = c.getContext('2d');
+    if (!lost(L.dusk)) return L.dusk;
+    const c = canvas(2000, 900), g = c._g;
     g.drawImage(L.i, 0, 0, 2000, 900);
     const t = L.d / 5;                                    // far: violet; near: a warmer, darker rose
     g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${150 + 40 * t | 0},${110 + 10 * t | 0},${190 - 50 * t | 0})`; g.fillRect(0, 0, 2000, 900);
@@ -797,11 +802,14 @@
   function enterStage(i, fade) {
     if (STAGES[i] === ST && !fade) return;
     ST = STAGES[i]; S.stage = i;
+    // let go of the other stages' backgrounds
+    for (const L of PARA) { if (i !== 0) L.flat = drop(L.flat); if (i !== 1) L.dusk = drop(L.dusk); }
+    for (const j of [2, 3]) if (j !== i && BACK[j]) BACK[j] = drop(BACK[j]);
     if (fade) { S.fadeT = 0.9; setTimeout(() => sx.clearRect(0, 0, W, H), 450); }   // a new place: the old blood stays behind
   }
   // the deep stages' backdrops, drawn once
   function backdrop(i) {
-    const c = document.createElement('canvas'); c.width = 2000; c.height = H; const g = c.getContext('2d');
+    const c = canvas(2000, H), g = c._g;
     g.lineWidth = 2; g.lineJoin = 'miter';
     const poly = (pts, f, st) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) g.lineTo(q[0], q[1]); g.closePath(); g.fillStyle = f; g.fill(); if (st) { g.strokeStyle = st; g.stroke(); } };
     if (i === 2) {                       // catacombs: a block wall, three great arches, niches of skulls
@@ -837,7 +845,7 @@
     const ax = (mouse.px - W / 2) / (W / 2), ay = (mouse.py - H / 2) / (H / 2);
     const sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, ST.sky[0]); sky.addColorStop(1, ST.sky[1]);
     const i = S.stage || 0;
-    if (i !== 0 || !PARA[0].flat) { cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40); }
+    cx.fillStyle = sky; cx.fillRect(-20, -20, W + 40, H + 40);   // always: a wiped layer then shows sky, not old frames
     if (i <= 1) {
       for (const L of PARA) {
         if (!L.i.complete || !L.i.naturalWidth) continue;
@@ -846,7 +854,7 @@
         else cx.drawImage(flat(L), -200 - ax * L.k, (L.tall ? -150 : 0) + ay * L.k * 0.3);
       }
     } else {
-      const c = BACK[i] || (BACK[i] = backdrop(i));
+      const c = !lost(BACK[i]) ? BACK[i] : (BACK[i] = backdrop(i));
       cx.drawImage(c, -200 - ax * 30, ay * 8);
       if (i === 2) for (const [x, y] of [[150, 260], [700, 260], [1500, 260], [1180, 260]]) {   // candles
         const f = 1 + Math.sin(performance.now() / 90 + x) * 0.15, X = x - ax * 30;
@@ -942,18 +950,18 @@
   }
   // Scratch's "Lol ur ded": each frame brightness -10, ghost +10, whirl +10, ten times, then gone
   const DIE = document.createElement('canvas'), dx = DIE.getContext('2d', { willReadFrequently: true });
-  // The same frame, facing and step always look the same, so each is worked out once and kept (it used to run the
-  // whole pixel loop, and read the pixels back, on every frame of every death).
+  // Each dying Hattian keeps one small canvas, worked out again only when its step changes (once a tick, not every
+  // frame), and it goes when the Hattian does. (A cache of every frame, facing and step filled the GPU's memory.)
   function drawDying(h, img, rc, X, Y, sc = 1, ang = 0) {
     const n = Math.min(10, h.dieStep), w = Math.ceil(img.naturalWidth), hh = Math.ceil(img.naturalHeight);
-    if (n >= 10) return;
-    const flip = h.dir < 0 && h.mode === 'plane' ? 1 : 0, cache = img._die || (img._die = [[], []]);
-    let step = cache[flip][n];
-    if (!step) step = cache[flip][n] = dieStep(img, n, w, hh, flip);
+    if (n >= 10) { h.dieC = null; return; }
+    const flip = h.dir < 0 && h.mode === 'plane' ? 1 : 0;
+    if (!h.dieC || h.dieN !== n || h.dieImg !== img || lost(h.dieC)) { h.dieC = dieStep(img, n, w, hh, flip, h.dieC); h.dieN = n; h.dieImg = img; }
+    const step = h.dieC;
     const rx = h.dir < 0 && sc === 1 ? w - rc[0] : rc[0];
     cx.save(); cx.translate(X, Y); cx.rotate(ang); cx.scale(sc, sc); cx.drawImage(step, -rx, -rc[1]); cx.restore();
   }
-  function dieStep(img, n, w, hh, flip) {
+  function dieStep(img, n, w, hh, flip, c) {
     DIE.width = w; DIE.height = hh;
     dx.save(); if (flip) { dx.translate(w, 0); dx.scale(-1, 1); } dx.drawImage(img, 0, 0); dx.restore();
     const src = dx.getImageData(0, 0, w, hh), out = dx.createImageData(w, hh), sd = src.data, od = out.data;
@@ -965,7 +973,8 @@
       const a = (sj * w + si) * 4, b = (j * w + i) * 4;
       od[b] = Math.max(0, sd[a] + bright * 255); od[b + 1] = Math.max(0, sd[a + 1] + bright * 255); od[b + 2] = Math.max(0, sd[a + 2] + bright * 255); od[b + 3] = sd[a + 3] * alpha;
     }
-    const c = document.createElement('canvas'); c.width = w; c.height = hh; c.getContext('2d').putImageData(out, 0, 0);
+    if (!c || c.width !== w || c.height !== hh) c = canvas(w, hh);
+    c._g.putImageData(out, 0, 0);
     return c;
   }
   // Father David's SVG parts are rendered once into images at the screen's resolution, and again only when he's
@@ -973,9 +982,10 @@
   function flatPart(img, w, h) {
     const b = img._flat;
     if (!img.complete || !img.naturalWidth) return b ? b.c : null;
-    if (b && b.s === scale && b.src === img.src) return b.c;
-    const c = document.createElement('canvas'); c.width = Math.ceil(w * scale); c.height = Math.ceil(h * scale);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    if (b && b.s === scale && b.src === img.src && !lost(b.c)) return b.c;
+    if (b) drop(b.c);
+    const c = canvas(Math.ceil(w * scale), Math.ceil(h * scale));
+    c._g.drawImage(img, 0, 0, c.width, c.height);
     img._flat = { s: scale, src: img.src, c }; return c;
   }
   // the art's bead centres, top to bottom, then the top of the crucifix (in the hunter drawing's units)
@@ -1289,7 +1299,7 @@
   // back to the title: the chapel, a few Hattians wandering about, nothing counted
   $('menu').onclick = () => {
     $('over').hidden = true; $('title').hidden = false; banner();
-    S.stage = 0; ST = STAGES[0];
+    enterStage(0, false);   // (lets go of the deep stages' backgrounds too)
     S.mode = 'title'; S.round = 0; S.score = 0; S.hp = S.maxHp; S.time = 0; S.shells = 0; S.hits = 0; S.endless = false; S.reloadT = 0;
     hats = []; parts = []; pops = []; sx.clearRect(0, 0, W, H);
     for (let i = 0; i < 3; i++) spawn();
