@@ -46,6 +46,7 @@ const HELP = `Console commands (type them in the host console as "rc <command>",
   removeitem <server> <player> <item>   e.g. additem 1234 @5678 3 golden pumpkin · additem 1234 nacho white whale
   backup                       save a copy of the database now
   post                         post the next waiting patch notes entry
+  memory                       how much memory the bot is using, and what's cached
 A <channel> is an id, a <#mention>, or #name (if only one server has it).`;
 
 // ---------------------------------------------------------------- rain (shared with the button handler)
@@ -203,6 +204,17 @@ async function run(d: ConsoleDeps, text: string): Promise<string | null> {
       if (w === 'bot' || w === 'dev') { forceParty(w); return `${w === 'bot' ? 'RendConomy Big Birthday Blowout!' : 'Render Vision\'s Big Birthday!'} is on (as its Birthday Bash day) until "birthday off" or a restart.`; }
       if (w === 'off') { forceParty(null); return 'Back to the calendar: no forced party.'; }
       return `Usage: birthday bot|dev|off. Forced now: ${forcedParty() ?? 'nothing'}.`;
+    }
+
+    case 'memory': case 'mem': {
+      const m = process.memoryUsage(), mb = (n: number) => `${Math.round(n / 1048576)} MB`;
+      let msgs = 0, members = 0;
+      for (const ch of c.channels.cache.values()) if ('messages' in ch && ch.messages) msgs += ch.messages.cache.size;
+      for (const g of c.guilds.cache.values()) members += g.members.cache.size;
+      const up = Math.round(process.uptime() / 3600 * 10) / 10;
+      return [`In use: ${mb(m.rss)} total (heap ${mb(m.heapUsed)} of ${mb(m.heapTotal)}), up ${up} h.`,
+        `Cached: ${msgs} messages, ${members} members, ${c.users.cache.size} users, ${c.channels.cache.size} channels, ${c.guilds.cache.size} servers.`,
+        'Run it again later: if "In use" levels off, all is well; if it keeps climbing, something is leaking.'].join('\n');
     }
 
     case 'status': {

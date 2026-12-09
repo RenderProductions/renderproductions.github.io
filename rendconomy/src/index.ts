@@ -6,7 +6,7 @@ import { postHook, publish, setPublisher } from './discord/publish';
 import { loadAppEmojis, syncAppEmojis } from './discord/emoji';
 import { COLORS } from './discord/style';
 import { receiptView, setReceiptSender } from './social/receipts';
-import { ChannelType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { ChannelType, Client, Events, GatewayIntentBits, Options, Partials } from 'discord.js';
 import type { Ctx } from './commands/types';
 import { welcome } from './discord/welcome';
 import { botConfig, economy, loadEnv } from './config';
@@ -130,7 +130,20 @@ async function main(): Promise<void> {
   });
   console.log(`[${config.name}] market running (${market.TICKERS.join(', ')})`);
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.DirectMessages], partials: [Partials.Channel] });
+  // Memory: discord.js keeps the last 200 messages of every channel forever by default. The bot never needs
+// old ones (it fetches what it uses by id), so keep 25 a channel, sweep out any older than 30 minutes every
+// hour, and keep a small member cache (members are fetched when needed). The user cache stays: site profiles
+// take names and avatars from it. "rc memory" in the console shows where it stands.
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.DirectMessages],
+    partials: [Partials.Channel],
+    makeCache: Options.cacheWithLimits({
+      ...Options.DefaultMakeCacheSettings,
+      MessageManager: 25,
+      GuildMemberManager: { maxSize: 200, keepOverLimit: (m) => m.id === m.client.user.id }
+    }),
+    sweepers: { ...Options.DefaultSweeperSettings, messages: { interval: 3600, lifetime: 1800 } }
+  });
   setPublisher(client);
   // TODD drops into a channel with a quick question (from chat, or from the console). Answered with buttons.
   const dropMessages = new Map<string, { edit: (o: { components: never[] }) => Promise<unknown> }>();

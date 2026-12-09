@@ -11,7 +11,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "tsc && node --no-warnings=ExperimentalWarning dist/src/index.js",
+    "start": "tsc && node --max-old-space-size=512 --no-warnings=ExperimentalWarning dist/src/index.js",
     "test": "tsc && node --no-warnings=ExperimentalWarning --test \"dist/test/**/*.test.js\"",
     "wiki": "tsc && node --no-warnings=ExperimentalWarning -e \"console.log('wrote', require('./dist/src/site/wiki.js').writeWikiData())\""
   },

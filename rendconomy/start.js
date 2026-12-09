@@ -5,6 +5,17 @@ const { execSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Memory: run the bot with Node told to keep its memory around 512 MB, so it cleans up sooner instead of
+// growing past 1 GB. Hosts start "node start.js" with no options, so this file starts itself again with
+// the option. The console (stdin) and the output pass straight through, and stopping it stops the bot.
+if (!process.execArgv.some((a) => a.startsWith('--max-old-space-size'))) {
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.execPath, ['--max-old-space-size=512', ...process.execArgv, __filename, ...process.argv.slice(2)], { stdio: 'inherit' });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
+  child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+  return;
+}
+
 const dir = __dirname;
 const run = (cmd) => execSync(cmd, { cwd: dir, stdio: 'inherit' });
 
