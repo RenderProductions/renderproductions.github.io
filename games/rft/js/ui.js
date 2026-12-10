@@ -31,11 +31,12 @@ function openHardwareQuiet(){const sc=document.querySelector('.tab-panel[data-pa
 })();
 // one tip at a time, in a corner of the board; closing it hides tips for good (they're in the Log too)
 const TIPS=[
-  '💡 Start here: WiFi Modem → Doc Downloader → Network Binder → Uploader → Basic Market. Drag them from Build, then wire output to input.',
+  '💡 Start here: WiFi Modem → Doc Downloader → Uploader (and the modem\'s upload into it too) → Basic Market. Drag them from Build, then wire output to input.',
+  '🔎 The search box in Build finds a module by name. Press Enter to drop the first match.',
   '📈 Each file type sells to one Rend-Conomy company. The top bar shows which ones are paying more right now.',
   '🖥️ The Hardware tab raises your CPU, RAM, storage and cooling. They\'re real bottlenecks: watch the meters in the top bar.',
   '📏 Speeds are real: time = size ÷ MB/s, and a link, a downloader and an uploader share their speed between everything using it.',
-  '⚠ A node turns amber when it has to wait: no CPU headroom, a full next node, no free RAM or disk, or overheating.',
+  '⚠ A module turns amber when it has to wait, and says why: CPU full, RAM full, disk full, too hot, or the next module is full.',
   '🪙 Log in from the Wallet tab to cash out what you earn here into the Rend-Conomy bot.'
 ];
 (function(){

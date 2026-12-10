@@ -87,6 +87,7 @@
    </div>
    <div class="tab-panel" data-panel="build" role="tabpanel">
     <div class="panel-hint">Drag a module onto the board, or tap it to drop it in the middle.</div>
+    <div id="mod-search-wrap"><i class="ti ti-search"></i><input id="mod-search" type="search" placeholder="Search modules" aria-label="Search modules" autocomplete="off"></div>
     <div id="module-list"></div>
    </div>
    <div class="tab-panel" data-panel="hw" role="tabpanel" hidden>
@@ -96,7 +97,7 @@
    <div class="tab-panel" data-panel="wallet" role="tabpanel" hidden>
     <!-- The bot: cash out and achievements (logged in with Discord) -->
     <div id="wal">
-     <div id="wal-head"><span>RendConomy wallet</span><span id="wal-status">⬡5 / ⬡1,000</span></div>
+     <div id="wal-head"><span>RendConomy wallet</span><span id="wal-status"></span></div>
      <div id="wal-body"></div>
      <div id="wal-ach"></div>
     </div>
@@ -166,7 +167,7 @@
  </div>
 </div>
 
-<script src="js/boot.js?v=5"></script>
+<script src="js/boot.js?v=6"></script>
 <script src="/face/popup.js" data-odds="20"></script>
 <script src="/rv.js" defer></script>
 </body>

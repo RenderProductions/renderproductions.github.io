@@ -10,12 +10,12 @@ if(restored){
   log('Save restored. Welcome back to Render\'s File Tycoon.','info');
 }else{
   log('Welcome to Render\'s File Tycoon!','info');
-  log('💡 Start: WiFi Modem → Doc Downloader → Network Binder → Uploader → Basic Market','info');
+  log('💡 Start: WiFi Modem → Doc Downloader → Uploader (with the modem\'s upload) → Basic Market','info');
 }
 log('📈 Each file type sells to one Rend-Conomy company. Check Market demand in the top bar.','info');
 log('🖥️ Open the Hardware tab to boost CPU, RAM, Storage & NIC — they affect real bottlenecks!');
 log('📏 Speeds are real: time = size ÷ MB/s, and a link, a downloader and an uploader share their speed between everything using it.');
-log('⚠ Limits are hard: no CPU headroom, a full next node, no free RAM/disk, or overheating makes a node wait (amber) until it clears.');
+log('⚠ Limits are real: a module that has to wait turns amber and says why.');
 applyFlags();
 toast.quiet=false;
 if(savedAt)comeBack(Date.now()-savedAt);   // the page was closed: catch up

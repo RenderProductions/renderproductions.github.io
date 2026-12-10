@@ -273,7 +273,7 @@ async function api(req, env, path, cors, ctx) {
     const u = await user(req);
     if (!u) return out({ error: 'not logged in' }, 401);
     const { guild_id: g, line } = await req.json().catch(() => ({}));
-    if (!/^\d{5,25}$/.test(String(g || '')) || !line || String(line).length > (/^(__(console|chess|rft|form) |company\s+(describe|about|bio)\b)/.test(String(line)) ? 1200 : 200)) return out({ error: 'bad request' }, 400);
+    if (!/^\d{5,25}$/.test(String(g || '')) || !line || String(line).length > (/^__rft /.test(String(line)) ? 12000 : /^(__(console|chess|form) |company\s+(describe|about|bio)\b)/.test(String(line)) ? 1200 : 200)) return out({ error: 'bad request' }, 400);
     // from the site, only the site's commands
     if (cors['Access-Control-Allow-Origin'] && !SITE_COMMANDS.test(String(line))) return out({ error: 'not allowed from the site' }, 403);
     const poll = String(line).startsWith('__poll ');

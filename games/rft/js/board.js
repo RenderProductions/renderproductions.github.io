@@ -1,9 +1,5 @@
 // Render's File Tycoon: the board: the canvas, panning and zooming, the module list, hardware, nodes, wires and
 // connecting them, and upgrades.
-let CLAIMED={};
-let G={money:PACE.startMoney,totalEarned:0,soldCount:0,nodes:{},wires:[],nextId:1,
-  draggingNode:null,draggingOffset:{x:0,y:0},connectingPort:null,incomeLog:[],clock:0,
-  incomePs:0,upgModal:null};
 
 const canvasWrap=document.getElementById('canvas-wrap');
 const nodeLayer=document.getElementById('node-layer');
@@ -54,60 +50,159 @@ canvasWrap.addEventListener('wheel',e=>{
   applyViewport();
 },{passive:false});
 
-window.addEventListener('keydown', e => {
-  // If the user is typing in an input field (e.g. rename box), don't trigger game actions
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+/* ── POINTER: moving around and picking modules (the logic recode, Dec 2026)
+   Drag the empty board to pan (mouse, pen or one finger); two fingers pinch to zoom. Shift+drag the empty board to
+   draw a selection box. Click a module to select it, Shift/Ctrl+click to add or remove it; dragging any selected
+   module moves the whole selection (hold Alt to snap to the grid). Double-click a module for its upgrades.
+   Keys: Delete removes the selection, Ctrl+A selects everything, Esc clears it, arrows nudge it, U upgrades and D
+   removes the module under the pointer. ── */
+const SEL=new Set();
+function select(ids,add){
+  if(!add)SEL.clear();
+  ids.forEach(id=>{if(G.nodes[id])SEL.add(id);});
+  paintSelection();
+}
+function paintSelection(){
+  [...SEL].forEach(id=>{if(!G.nodes[id])SEL.delete(id);});
+  document.querySelectorAll('#node-layer .node').forEach(el=>el.classList.toggle('selected',SEL.has(el.id.slice(5))));
+}
+const ptrs=new Map();   // pointers down on the board: id → {x,y}
+let gesture=null;       // {kind:'pan'|'box'|'move'|'pinch', ...}
+let lastClick={};
+const DRAG_START=4;     // px: less than this is a click, not a drag
+const boardXY=e=>{const r=canvasWrap.getBoundingClientRect();return screenToWorld(e.clientX-r.left,e.clientY-r.top);};
+function marquee(){let m=document.getElementById('marquee');if(!m){m=document.createElement('div');m.id='marquee';document.getElementById('viewport').appendChild(m);}return m;}
 
-  // Make it case-insensitive
-  const key = e.key.toLowerCase();
-
-  if (hoveredNodeId !== null) {
-    if (key === 'u') {
-      // Open the upgrades modal for the active module
-      if (typeof openUpgrade === 'function') {
-        openUpgrade(hoveredNodeId);
-      }
-    } 
-    else if (key === 'd') {
-      // Delete the active module immediately
-      if (typeof deleteNode === 'function') {
-        deleteNode(hoveredNodeId);
-        hoveredNodeId = null; // Clear hover tracking since node is destroyed
-      }
-    }
-  }
-});
-
-let isPanning=false,panStart={x:0,y:0},panOrigin={x:0,y:0};
-let spaceDown=false;
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target.matches('input,textarea')){spaceDown=true;canvasWrap.classList.add('panning');e.preventDefault();}});
-document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;canvasWrap.classList.remove('panning');}});
-canvasWrap.addEventListener('mousedown',e=>{
-  // CRITICAL FIX: If you click on a module node or any of its inner buttons, 
-  // do not let the canvas background handle or block the click!
-  if (e.target.closest('.node') || e.target.closest('.port')) {
+canvasWrap.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.port')||connectStart)return;   // ports make wires (their own handlers)
+  if(e.button===2)return;
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  canvasWrap.setPointerCapture(e.pointerId);
+  // a second finger: pinch to zoom (and pan with the middle of the two)
+  if(ptrs.size===2){
+    const [a,b]=[...ptrs.values()];
+    gesture={kind:'pinch',dist:Math.hypot(a.x-b.x,a.y-b.y)||1,mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},vp:{...vp}};
     return;
   }
-
-  if(e.button===1||(e.button===0&&spaceDown)){
-    isPanning=true;
-    panStart={x:e.clientX,y:e.clientY};
-    panOrigin={x:vp.x,y:vp.y};
+  if(ptrs.size>2)return;
+  const nodeEl=e.target.closest('.node');
+  const start={x:e.clientX,y:e.clientY};
+  if(nodeEl&&e.button===0){
+    const id=nodeEl.id.slice(5);
+    if(e.shiftKey||e.ctrlKey||e.metaKey){
+      if(SEL.has(id))SEL.delete(id);else SEL.add(id);
+      paintSelection();gesture={kind:'none'};return;
+    }
+    if(!SEL.has(id))select([id]);
+    const p=boardXY(e);
+    gesture={kind:'move',start,started:false,from:p,orig:[...SEL].map(k=>({id:k,x:G.nodes[k].x,y:G.nodes[k].y}))};
     e.preventDefault();
+    return;
+  }
+  if(e.button===0&&e.shiftKey){gesture={kind:'box',start,from:boardXY(e),add:true};e.preventDefault();return;}
+  gesture={kind:'pan',start,started:false,vp:{...vp}};
+  e.preventDefault();
+});
+canvasWrap.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)||!gesture)return;
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const g=gesture;
+  if(g.kind==='pinch'&&ptrs.size>=2){
+    const [a,b]=[...ptrs.values()],r=canvasWrap.getBoundingClientRect();
+    const dist=Math.hypot(a.x-b.x,a.y-b.y)||1,mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    const z=Math.min(3,Math.max(0.2,g.vp.zoom*dist/g.dist));
+    const mx=g.mid.x-r.left,my=g.mid.y-r.top;
+    vp.zoom=z;vp.x=mx-(mx-g.vp.x)*(z/g.vp.zoom)+(mid.x-g.mid.x);vp.y=my-(my-g.vp.y)*(z/g.vp.zoom)+(mid.y-g.mid.y);
+    applyViewport();return;
+  }
+  const moved=Math.hypot(e.clientX-g.start.x,e.clientY-g.start.y)>=DRAG_START;
+  if(g.kind==='pan'){
+    if(!g.started&&!moved)return;
+    g.started=true;canvasWrap.classList.add('panning');
+    vp.x=g.vp.x+(e.clientX-g.start.x);vp.y=g.vp.y+(e.clientY-g.start.y);applyViewport();
+  }else if(g.kind==='move'){
+    if(!g.started&&!moved)return;
+    g.started=true;arrangeUndo=null;
+    const p=boardXY(e),dx=p.x-g.from.x,dy=p.y-g.from.y;
+    const lead=g.orig[0],snap=e.altKey;
+    // snapping moves the first module onto the grid, and the rest keep their places around it
+    const sx=snap?Math.round((lead.x+dx)/CELL)*CELL-lead.x:dx,sy=snap?Math.round((lead.y+dy)/CELL)*CELL-lead.y:dy;
+    g.orig.forEach(o=>{const n=G.nodes[o.id];if(!n)return;n.x=Math.round(o.x+sx);n.y=Math.round(o.y+sy);renderNode(o.id);});
+    renderAllWires();
+  }else if(g.kind==='box'){
+    const p=boardXY(e),m=marquee();
+    const x=Math.min(p.x,g.from.x),y=Math.min(p.y,g.from.y),w=Math.abs(p.x-g.from.x),h=Math.abs(p.y-g.from.y);
+    Object.assign(m.style,{display:'block',left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+    g.rect={x,y,w,h};
   }
 });
+function endPointer(e){
+  if(!ptrs.has(e.pointerId))return;
+  ptrs.delete(e.pointerId);
+  const g=gesture;
+  if(ptrs.size){if(g&&g.kind==='pinch'){const [a]=[...ptrs.values()];gesture={kind:'pan',start:a,started:true,vp:{...vp}};}return;}
+  gesture=null;canvasWrap.classList.remove('panning');
+  if(!g)return;
+  if(g.kind==='pan'&&!g.started&&e.type==='pointerup')select([]);   // a click on the empty board clears the selection
+  if(g.kind==='move'&&g.started)saveGame();
+  // two clicks on the same module, close together: its upgrades (the module's insides are redrawn all the time, so
+  // the browser's own double-click can't be relied on)
+  if(g.kind==='move'&&!g.started&&e.type==='pointerup'){
+    const id=g.orig.length===1?g.orig[0].id:[...SEL].find(k=>{const el=document.getElementById('node_'+k);return el&&el.contains(document.elementFromPoint(e.clientX,e.clientY));});
+    const now=performance.now();
+    if(id&&lastClick.id===id&&now-lastClick.at<400){lastClick={};openUpgrade(id);}
+    else lastClick={id,at:now};
+  }
+  if(g.kind==='box'){
+    marquee().style.display='none';
+    const r=g.rect;
+    if(r)select(Object.keys(G.nodes).filter(id=>{const n=G.nodes[id],el=document.getElementById('node_'+id);const w=el?el.offsetWidth:170,h=el?el.offsetHeight:110;return n.x<r.x+r.w&&n.x+w>r.x&&n.y<r.y+r.h&&n.y+h>r.y;}),true);
+  }
+}
+canvasWrap.addEventListener('pointerup',endPointer);
+canvasWrap.addEventListener('pointercancel',endPointer);
+canvasWrap.addEventListener('contextmenu',e=>{if(e.target.closest('.node')||e.target===canvasWrap)e.preventDefault();});
+
+
+function removeSelected(){
+  const ids=[...SEL];if(!ids.length)return;
+  if(ids.length>3&&!confirm('Remove '+ids.length+' modules? Half of what they cost comes back.'))return;
+  ids.forEach(id=>deleteNode(id));SEL.clear();
+}
+window.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,select')||document.body.classList.contains('menu-open'))return;
+  if(document.getElementById('upg-modal').classList.contains('open')||document.getElementById('term-modal').classList.contains('open'))return;
+  const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey;
+  if(mod&&key==='a'){e.preventDefault();select(Object.keys(G.nodes));return;}
+  if(key==='delete'||key==='backspace'){if(SEL.size){e.preventDefault();removeSelected();}return;}
+  if(key==='escape'&&SEL.size&&!connectStart){select([]);e.stopImmediatePropagation();return;}
+  const arrows={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]};
+  if(arrows[key]&&SEL.size){
+    e.preventDefault();const step=e.shiftKey?CELL:4;
+    SEL.forEach(id=>{const n=G.nodes[id];if(n){n.x+=arrows[key][0]*step;n.y+=arrows[key][1]*step;renderNode(id);}});
+    renderAllWires();arrangeUndo=null;return;
+  }
+  if(mod)return;
+  if(hoveredNodeId!==null){
+    if(key==='u')openUpgrade(hoveredNodeId);
+    else if(key==='d'){const id=hoveredNodeId;hoveredNodeId=null;SEL.delete(id);deleteNode(id);}
+  }
+},true);
 
 /* ── SIDEBAR ── */
 function renderSidebar(){
   const ml=document.getElementById('module-list');
-  const cats=[...new Set(MODULE_DEFS.map(m=>m.cat))];
-  ml.innerHTML=cats.map(cat=>`
+  // the search box: every word has to match the module's name, description or category
+  const words=(document.getElementById('mod-search')?.value||'').toLowerCase().split(/\s+/).filter(Boolean);
+  const shown=m=>(!m.locked||hasFlag(m.locked))&&words.every(w=>(m.name+' '+m.desc+' '+m.cat+' '+(m.fileType||'')).toLowerCase().includes(w));
+  const cats=[...new Set(MODULE_DEFS.filter(shown).map(m=>m.cat))];
+  ml.innerHTML=(cats.length?'':'<div class="mod-empty">No module matches that.</div>')+cats.map(cat=>`
     <div class="cat-label">${cat}</div>
-    ${MODULE_DEFS.filter(m=>m.cat===cat&&(!m.locked||hasFlag(m.locked))).map(m=>`
+    ${MODULE_DEFS.filter(m=>m.cat===cat&&shown(m)).map(m=>`
       <div class="mod-card${m.locked?' is-secret':''}" draggable="true" data-def="${m.id}">
         <div class="mod-card-name"><i class="ti ${m.icon}" style="font-size:10px;margin-right:2px"></i>${m.name}</div>
         <div class="mod-card-desc">${m.desc}</div>
-        <div class="mod-card-cost">${m.cost===0?'Free':m.cost.toLocaleString()+' ⬡'}${m.upgrades&&m.upgrades.length?' · upgradable':''}</div>
+        <div class="mod-card-cost">${(p=>p===0?'Free':p.toLocaleString()+' ⬡')(priceNext(m.id))}${RFTE.countOf(G,m.id)?' · '+RFTE.countOf(G,m.id)+' placed':''}</div>
       </div>`).join('')}
   `).join('');
   ml.querySelectorAll('.mod-card').forEach(c=>{
@@ -121,11 +216,18 @@ function renderSidebar(){
   });
 }
 
+document.getElementById('mod-search').addEventListener('input',()=>renderSidebar());
+document.getElementById('mod-search').addEventListener('keydown',e=>{
+  // Enter drops the first match in the middle of the board; Esc clears the search
+  if(e.key==='Enter'){const c=document.querySelector('#module-list .mod-card');if(c)c.click();}
+  if(e.key==='Escape'){e.target.value='';renderSidebar();e.stopPropagation();}
+});
+
 /* ── HARDWARE PANEL ── */
 function openHardware(){
   const content=document.getElementById('hw-content');
   content.innerHTML=Object.entries(HW_SLOTS).map(([key,slot])=>{
-    const cur=HW[key];
+    const cur=G.hw[key];
     return`<div class="hw-slot">
       <div class="hw-slot-head">
         <i class="ti ${slot.icon} hw-slot-icon" style="color:var(--accent)"></i>
@@ -161,10 +263,11 @@ function buyHardware(key,tierIdx){
   const tier=HW_SLOTS[key].tiers[tierIdx];
   if(G.money<tier.cost){log('Not enough money for '+tier.name,'err');return;}
   G.money-=tier.cost;
-  HW[key]=tierIdx;
+  if(tierIdx!==G.hw[key]+1)return;
+  G.hw[key]=tierIdx;
   log('Installed: '+tier.name,'info');
   if(key==='cpu'&&tierIdx===HW_SLOTS.cpu.tiers.length-1)RFTBOT.unlock('rft_gregulator');
-  if(Object.keys(HW).every(k=>HW[k]>=1))RFTBOT.unlock('rft_fresh_install');
+  if(Object.keys(G.hw).every(k=>G.hw[k]>=1))RFTBOT.unlock('rft_fresh_install');
   updateStats();
   updateHUD();
   openHardware(); // refresh panel
@@ -172,54 +275,22 @@ function buyHardware(key,tierIdx){
 
 function closeHardware(){showTab('build');}
 
-/* ── Node stat helpers ── */
-function nodeStat(n,stat){
-  const def=MODULE_DEFS.find(d=>d.id===n.defId);
-  if(!def||!def.upgrades)return null;
-  const upg=def.upgrades.find(u=>u.stat===stat);
-  if(!upg)return null;
-  const lvl=n.upgLevels?.[stat]||0;
-  return lvl===0?upg.base:upg.levels[lvl-1];
-}
-
 function spawnNode(defId,x,y){
-  const def=MODULE_DEFS.find(d=>d.id===defId);
+  const def=RD.byId[defId];
   if(!def)return;
   if(def.locked&&!hasFlag(def.locked))return;
-  if(def.cost>0&&G.money<def.cost){log('Not enough money for '+def.name,'err');return;}
-  if(def.cost>0)G.money-=def.cost;
-  const id='n'+(G.nextId++);
-  const sx=Math.round(x),sy=Math.round(y);   // free placement (hold Shift while dragging to snap)
-  G.nodes[id]={id,defId,x:sx,y:sy,progress:0,queue:[],state:'idle',
-    upgLevels:{},_sellTimer:0,_slots:[],_bwOut:0};
-  renderNode(id);
-  log('Placed '+def.name+(def.cost>0?' (-'+def.cost.toLocaleString()+' ⬡)':''),'info');
+  const price=priceNext(defId);
+  if(G.money<price){log('Not enough money for '+def.name+' ('+fmtMoney(price)+')','err');return;}
+  G.money-=price;
+  const id=RFTE.addNode(G,defId,Math.round(x),Math.round(y));   // free placement (hold Shift while dragging to snap)
+  renderNode(id);renderSidebar();
+  log('Placed '+def.name+(price>0?' (-'+price.toLocaleString()+' ⬡)':''),'info');
   updateStats();
 }
 
-function getAggregatorPorts(n){
-  const ports=nodeStat(n,'aggPorts')||2;
-  const inputs=[];
-  for(let i=0;i<ports;i++)inputs.push('bandwidth');
-  return inputs;
-}
-
-function getBinderPorts(n){
-  const extra=Math.max(0,(nodeStat(n,'fileInputs')||1)-1);
-  const ports=['file','upload'];
-  for(let i=0;i<extra;i++)ports.push('file');
-  return ports;
-}
-function portLabelIn(n,def,i,p){
-  if(def.isAggregator)return p+' '+(i+1);
-  if(n.defId==='network_binder'&&p==='file'&&(nodeStat(n,'fileInputs')||1)>1)return 'file '+(i===0?1:i);
-  return p;
-}
-function getEffectiveInputs(n,def){
-  if(def.isAggregator)return getAggregatorPorts(n);
-  if(n.defId==='network_binder')return getBinderPorts(n);
-  return def.inputs||[];
-}
+/* ── Ports ── */
+function portLabelIn(n,def,i,p){return def.inLabels?def.inLabels[i]:p;}
+function getEffectiveInputs(n,def){return def.inputs||[];}
 function getEffectiveOutputs(n,def){return def.outputs||[];}
 
 // Where a wire meets a port: the middle of the port's own dot, measured on the page and turned back into board
@@ -289,7 +360,6 @@ function renderNode(id){
     el=document.createElement('div');
     el.id='node_'+id;
     nodeLayer.appendChild(el);
-    el.addEventListener('mousedown',e=>startDragNode(e,id));
 
     // ─── VISUAL INDICATOR STATE HOOKS ───
     el.addEventListener('mouseenter', () => { 
@@ -302,7 +372,8 @@ function renderNode(id){
     });
   }
   
-  const cls='node cat-'+def.cat.replace(/[^A-Za-z]/g,'').toLowerCase()+(n.state==='active'?' active':n.state==='error'?' error':n.state==='waiting'?' waiting':n.state==='uploading'?' uploading':'')+(hoveredNodeId===id?' hovered':'');
+  const st=n.st||'idle';
+  const cls='node cat-'+def.cat.replace(/[^A-Za-z]/g,'').toLowerCase()+(st==='active'?' active':st==='error'?' error':st==='waiting'?' waiting':st==='uploading'?' uploading':'')+(hoveredNodeId===id?' hovered':'')+(SEL.has(id)?' selected':'');
   if(el.className!==cls)el.className=cls;
   if(el._x!==n.x){el.style.left=n.x+'px';el._x=n.x;}
   if(el._y!==n.y){el.style.top=n.y+'px';el._y=n.y;}
@@ -322,97 +393,62 @@ function renderNode(id){
     </div>`).join('');
 
   let body='';
-  if(def.isLink){
-    const dl=nodeStat(n,'dlSpeed')||(def.upgrades.find(u=>u.stat==='dlSpeed')?.base||10);
-    const ul=nodeStat(n,'ulSpeed')||(def.upgrades.find(u=>u.stat==='ulSpeed')?.base||1);
-    const nicMax=hwGet('nic').maxBwMBs;
-    const effDl=Math.min(dl,nicMax);
-    body=`<div class="node-stat">DL: ${fmtSpeed(effDl)} · UL: ${fmtSpeed(ul)}</div>`;
-    const wiredDl=G.wires.filter(w=>w.fromNode===id&&w.fromPort===0).length;
-    if(wiredDl)body+=`<div class="node-stat hi">↗ feeding ${wiredDl} node${wiredDl>1?'s':''}</div>`;
-    if(dl>nicMax)body+=`<div class="node-stat warn">⚠ NIC cap: ${fmtSpeed(nicMax)}</div>`;
-  }
-  if(def.isAggregator){
-    const ports=nodeStat(n,'aggPorts')||2;
-    const eff=nodeStat(n,'aggEff')||90;
-    body=`<div class="node-stat">Ports: ${ports} · Eff: ${eff}%</div>`;
-    if(n._dlSpeed!=null)body+=`<div class="node-stat hi">Bonded DL: ${fmtSpeed(n._dlSpeed||0)}</div>`;
-  }
-  if(def.fileType){
-    const fd=FILE_DEFS[def.fileType];
-    const slots=nodeStat(n,'slots')||1;
-    const activeSlots=(n._slots||[]).filter(s=>s).length;
-    const ramPerSlot=fd.ramMB/1024;
-    body=`<div class="node-stat">${fd.sizeLabel}</div>`;
-    body+=`<div class="node-stat">Slots: ${activeSlots}/${slots} · ${(ramPerSlot*slots).toFixed(1)} GB RAM</div>`;
-    if(n._speeds&&n._speeds.length){
-      const spd=n._speeds.reduce((a,b)=>a+b,0);
-      body+=`<div class="node-stat hi">${fmtSpeed(spd)} · ~${fmtTime(fd.sizeMB/(spd/n._speeds.length))}/file</div>`;
+  const q=(n.queue||[]).length,cap=RFTE.capOf(RD,n);
+  const queueLine=()=>`<div class="node-stat">Queue: ${q}/${cap}</div>`;
+  switch(def.kind){
+    case 'link':{
+      const dl=nodeStat(n,'dlSpeed'),ul=nodeStat(n,'ulSpeed'),nic=hwGet('nic').maxBwMBs;
+      body=`<div class="node-stat">DL: ${fmtSpeed(Math.min(dl,nic))} · UL: ${fmtSpeed(Math.min(ul,nic))}</div>`;
+      const feeds=G.wires.filter(w=>w.fromNode===id).length;
+      if(feeds)body+=`<div class="node-stat hi">↗ feeding ${feeds} module${feeds>1?'s':''}</div>`;
+      if(dl>nic)body+=`<div class="node-stat warn">⚠ Network card caps it at ${fmtSpeed(nic)}</div>`;
+      break;}
+    case 'downloader':{
+      const fd=FILE_DEFS[def.fileType],slots=nodeStat(n,'slots')||1,s=n.slots||[],busy=s.filter(x=>x&&!x.done).length;
+      body=`<div class="node-stat">${fd.sizeLabel} · ${s.filter(Boolean).length}/${slots} slots · ${(fd.ramMB*slots/1024).toFixed(1)} GB RAM</div>`;
+      if(n.speed>0)body+=`<div class="node-stat hi">${fmtSpeed(n.speed)}${busy?' · ~'+fmtTime(fd.sizeMB/(n.speed/busy))+'/file':''}</div>`;
+      for(let i=0;i<Math.min(slots,4);i++){const x=s[i];body+=progBar(x?(x.done?1:x.mb/fd.sizeMB):0,def.color);}
+      break;}
+    case 'processor':{
+      const pt=nodeStat(n,'procTime'),vb=nodeStat(n,'valBonus');
+      body=`<div class="node-stat">${fmtTime(pt)}/file${vb?' · +'+vb+'%':''}${def.procType==='compressor'?' · −'+nodeStat(n,'compRatio')+'% size':''} · ${PROC_CPU[def.procType]||0}% CPU</div>`+queueLine();
+      body+=progBar(n.job?n.progress:0,def.color);
+      break;}
+    case 'uploader':{
+      const th=nodeStat(n,'threads')||1,t=n.threads||[];
+      body=`<div class="node-stat">${th} thread${th>1?'s':''} · up to ${fmtSpeed(PACE.threadCap)} each</div>`+queueLine();
+      if(n.speed>0)body+=`<div class="node-stat hi">${fmtSpeed(n.speed)} uploading</div>`;
+      for(let i=0;i<Math.min(th,4);i++){const x=t[i];body+=progBar(x?x.p:0,'var(--purple)');}
+      break;}
+    case 'seller':{
+      const comm=nodeStat(n,'commission')??20,sm=nodeStat(n,'sellMult')||1,delay=n.delay||nodeStat(n,'sellDelay')/RFTE.netFactor(RD,G);
+      body=`<div class="node-stat">${sm.toFixed(1)}× value · ${comm}% fee · 1 sale/${fmtTime(delay)}</div>`+queueLine();
+      if(n.lastSell)body+=`<div class="node-stat hi">Last: ${fmtMoney(n.lastSell)}</div>`;
+      body+=progBar(q?(n.timer||0)/delay:0,def.color);
+      break;}
+    case 'seeder':{
+      body=`<div class="node-stat">Seeding ${(n.seeds||[]).length}/${nodeStat(n,'seedSlots')} files · ${nodeStat(n,'seedRate')}%/min</div><div class="node-stat hi">+${(n.seedPs||0).toFixed((n.seedPs||0)<10?2:0)} ⬡/s</div>`;
+      break;}
+    case 'mirror':{
+      const mm=nodeStat(n,'mirrorMult');
+      body=`<div class="node-stat">${mm.toFixed(1)}× per copy · ${(mm*2).toFixed(1)}× total</div>`+queueLine();
+      break;}
+    case 'sorter':{
+      body=`<div class="node-stat">≥ ${nodeStat(n,'cutoffMB')} MB → large · ${fmtTime(nodeStat(n,'sortTime'))}/file</div>`+queueLine();
+      break;}
+    case 'honeypot':{
+      body=`<div class="node-stat">Bounty ${nodeStat(n,'bounty').toFixed(1)}× value</div><div class="node-stat hi">Trapped: ${n.trapped||0}${n.lastBounty?' · last '+fmtMoney(n.lastBounty):''}</div>`+queueLine();
+      break;}
+    case 'scheduler':{
+      body=`<div class="node-stat">Bypass while CPU ≥ ${nodeStat(n,'schedThresh')}%</div><div class="node-stat${n.bypass?' warn':''}">${n.bypass?'CPU busy: bypassing':'Sending to process'}</div>`+queueLine();
+      break;}
+    default:{   // buffer, priority, backup
+      body=queueLine();
+      if(def.kind==='backup')body=`<div class="node-stat">${fmtTime(nodeStat(n,'recoverTime'))}/file · repairs corrupt files</div>`+body;
+      body+=progBar(q/cap,fillColor(q/cap,'var(--accent)'));
     }
-    for(let si=0;si<Math.min(slots,4);si++){
-      const s=(n._slots||[])[si];
-      body+=progBar(s&&s.total?s.progress/s.total:0,def.color);
-    }
   }
-  if(def.procType){
-    const pt=nodeStat(n,'procTime')||def.procTime;
-    const vb=nodeStat(n,'valBonus')||def.valBonus||0;
-    const cpu=PROC_CPU[def.procType]||0;
-    body=`<div class="node-stat">Time: ${pt.toFixed(2)}s · +${vb}% · ${cpu}% CPU</div>`;
-    body+=`<div class="node-stat">Queue: ${(n.queue||[]).length}</div>`;
-    body+=progBar(n.progress,def.color);
-  }
-  if(n.defId==='network_binder'){
-    const qs=capOf(n);
-    const q=(n.queue||[]).length;
-    if(q>=qs*0.8)body=`<div class="node-stat warn">Queue: ${q}/${qs} ⚠</div>`;
-    else body=`<div class="node-stat">Queue: ${q}/${qs}</div>`;
-    const fi=nodeStat(n,'fileInputs')||1;
-    if(fi>1){
-      const wiredIn=G.wires.filter(w=>w.toNode===id&&w.toPort!==1).length;
-      body+=`<div class="node-stat">File inputs: ${wiredIn}/${fi}</div>`;
-    }
-    body+=progBar(q/qs,fillColor(q/qs,'var(--accent)'));
-  }
-  if(n.defId==='uploader'){
-    const thr=nodeStat(n,'threads')||1;
-    const diskRW=hwGet('storage').rwMBs;
-    const nicBW=hwGet('nic').maxBwMBs;
-    const effUL=Math.min(diskRW,nicBW);
-    body=`<div class="node-stat">Threads: ${thr} · ${fmtSpeed(PACE.threadCap)} each, shared line</div>`;
-    if(n._ulSpeed)body+=`<div class="node-stat hi">${fmtSpeed(n._ulSpeed)} uploading</div>`;
-    body+=progBar(n.progress,'var(--purple)');;
-  }
-  if(def.isSorter){
-    body=`<div class="node-stat">Large ≥ ${nodeStat(n,'cutoffMB')||5} MB → out 2</div><div class="node-stat">Queue: ${(n.queue||[]).length}</div>`;
-  }
-  if(def.isHoneypot){
-    body=`<div class="node-stat">Bounty ${(nodeStat(n,'bounty')||0.4).toFixed(1)}× value</div><div class="node-stat hi">Trapped: ${n._trapped||0}${n._lastBounty?' · last '+fmtMoney(n._lastBounty):''}</div>`;
-  }
-  if(def.isMirror){
-    const mm=nodeStat(n,'mirrorMult')||0.6;
-    body=`<div class="node-stat">${mm.toFixed(1)}× per copy · ${(mm*2).toFixed(1)}× total</div><div class="node-stat">Queue: ${(n.queue||[]).length}</div>`;
-  }
-  if(def.isSeeder){
-    const sl=nodeStat(n,'seedSlots')||10;
-    body=`<div class="node-stat">Seeding ${(n.seeds||[]).length}/${sl} files</div><div class="node-stat hi">+${fmtMoney(n._seedPs||0)}/s</div>`;
-  }
-  if(def.isSeller){
-    const comm=nodeStat(n,'commission')??def.commission??20;
-    const sm=nodeStat(n,'sellMult')||def.sellMult||1;
-    body=`<div class="node-stat">${sm.toFixed(1)}× value · ${comm}% fee</div>`;
-    if(n._lastSell)body+=`<div class="node-stat hi">Last: ${fmtMoney(n._lastSell)}</div>`;
-    const sDelay=(nodeStat(n,'sellDelay')||def.sellDelay||1.5)/sellNetFactor();
-    body+=`<div class="node-stat">1 sale / ${fmtTime(sDelay)}${sellNetFactor()>1?' · NIC ×'+sellNetFactor().toFixed(1):''}</div>`;
-    body+=progBar((n.queue||[]).length?(n._sellTimer||0)/sDelay:0,def.color);
-  }
-  if(def.isBuffer||def.isPriority||def.isSSDCache||def.isRAMDisk||def.isBackup||def.isScheduler){
-    const cap=nodeStat(n,'bufSize')||nodeStat(n,'cacheSize')||nodeStat(n,'rdSize')||8;
-    body=`<div class="node-stat">Queue: ${(n.queue||[]).length}${cap?'/'+cap:''}</div>`;
-    if(def.isRAMDisk)body+=`<div class="node-stat warn">8 GB RAM reserved</div>`;
-    const qf=(n.queue||[]).length/cap;
-    body+=progBar(qf,fillColor(qf,'var(--accent)'));
-  }
+  if(n.why&&(n.st==='waiting'||n.st==='idle'))body+=`<div class="node-stat warn">⚠ ${n.why}</div>`;
 
   // ─── UPDATED: CLEAN INNERHTML HEAD TEMPLATE (NO BUTTONS AT ALL) ───
   if(el._c!==def.color){el.style.setProperty('--c',def.color);el._c=def.color;}
@@ -420,7 +456,7 @@ function renderNode(id){
     <div class="node-head">
       <i class="ti ${def.icon} node-icon"></i>
       <span class="node-title">${def.name}</span>
-      <span class="node-led" title="${n.state==='active'?'Working':n.state==='waiting'?'Waiting':n.state==='error'?'Stuck':'Idle'}"></span>
+      <span class="node-led" title="${st==='active'||st==='uploading'?'Working':st==='waiting'?'Waiting'+(n.why?': '+n.why:''):'Idle'}"></span>
     </div>
     <div class="node-ports"><div class="port-section">${inPorts}</div><div class="port-section">${outPorts}</div></div>
     <div class="node-body">${body}</div>`;
@@ -509,39 +545,17 @@ function createBinaryExplosion(startX, startY) {
 function isPortConnected(nodeId,type,idx){
   return G.wires.some(w=>type==='out'?(w.fromNode===nodeId&&w.fromPort===idx):(w.toNode===nodeId&&w.toPort===idx));
 }
-function deleteNode(id) {
-  if (!G.nodes[id]) return;
-
-  const n = G.nodes[id];
-  if (n) {
-    // Spawns the coordinates near the structural center of the module
-    createBinaryExplosion(n.x + 85, n.y + 65);
-  }
-
-  G.wires = G.wires.filter(w => w.fromNode !== id && w.toNode !== id);
-  document.getElementById('node_' + id)?.remove();
+function deleteNode(id){
+  const n=G.nodes[id];if(!n)return;
+  createBinaryExplosion(n.x+85,n.y+65);
+  // half back: of what the last copy of this module cost, and of its upgrades
+  const back=Math.floor(PACE.refund*(RFTE.priceOf(RD,n.defId,RFTE.countOf(G,n.defId)-1)+RFTE.upgradesSpent(RD,n)));
+  G.money+=back;
+  G.wires=G.wires.filter(w=>w.fromNode!==id&&w.toNode!==id);
+  document.getElementById('node_'+id)?.remove();
   delete G.nodes[id];
-  
-  renderAllWires();
-  updateStats();
-  log('Module decoupled into raw matrix bits.', 'info');
-}
-
-function startDragNode(e,id){
-  if(spaceDown)return;
-  
-  // If we clicked a button or port, kill the event and DO NOT start dragging!
-  if (e.target.closest('.port') || e.target.closest('.node-del') || e.target.closest('.node-lvl')) {
-    e.stopPropagation();
-    return;
-  }
-  
-  G.draggingNode=id;
-  const n=G.nodes[id];
-  const r=canvasWrap.getBoundingClientRect();
-  const{x:wx,y:wy}=screenToWorld(e.clientX-r.left,e.clientY-r.top);
-  G.draggingOffset={x:wx-n.x,y:wy-n.y};
-  e.preventDefault();
+  renderAllWires();renderSidebar();updateStats();
+  log('Removed '+(defOf(n)||{}).name+(back?' (+'+fmtMoney(back)+' back)':''),'info');
 }
 
 let connectStart=null;
@@ -618,7 +632,7 @@ function endConnect(nodeId,type,idx){
     logCut(existing);
     finishConnectUI();return;
   }
-  G.wires=G.wires.filter(w=>!(w.toNode===toNode&&w.toPort===toPort));
+  // an input takes any number of wires (they merge), and an output can feed any number of modules
   G.wires.push({fromNode,fromPort,toNode,toPort,_active:false});
   log((det?'Moved: ':'')+def.name+' → '+tdef.name,'info');
   finishConnectUI();
@@ -627,18 +641,6 @@ function endConnect(nodeId,type,idx){
 document.addEventListener('mousemove',e=>{
   const r=canvasWrap.getBoundingClientRect();
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
-  if(isPanning){
-    vp.x=panOrigin.x+(e.clientX-panStart.x);vp.y=panOrigin.y+(e.clientY-panStart.y);
-    applyViewport();return;
-  }
-  const{x:wx,y:wy}=screenToWorld(sx,sy);
-  if(G.draggingNode){
-    const n=G.nodes[G.draggingNode];
-    const gx=wx-G.draggingOffset.x,gy=wy-G.draggingOffset.y;
-    n.x=Math.round(e.shiftKey?Math.round(gx/CELL)*CELL:gx);   // free by default, Shift snaps to the grid
-    n.y=Math.round(e.shiftKey?Math.round(gy/CELL)*CELL:gy);
-    renderNode(G.draggingNode);renderAllWires();
-  }
   if(connectStart){
     const p1=getPortPos(connectStart.nodeId,'out',connectStart.idx);
     const{x:wmx,y:wmy}=screenToWorld(sx,sy);
@@ -648,8 +650,6 @@ document.addEventListener('mousemove',e=>{
 });
 document.addEventListener('mouseup',e=>{
   document.body.classList.remove('connecting');
-  if(isPanning){isPanning=false;return;}
-  if(G.draggingNode){G.draggingNode=null;renderAllWires();}
   if(connectStart){
     if(connectStart.detached)logCut(connectStart.detached);
     finishConnectUI();
@@ -697,7 +697,7 @@ function openUpgrade(id, event) {
         <div>
           ${isMaxed ? 
             `<span class="upg-maxed">MAX</span>` : 
-            `<button class="upg-btn" ${G.money < cost ? 'disabled' : ''} onclick="buyNodeUpgrade('${id}', '${upg.stat}', ${cost})">
+            `<button class="upg-btn" ${G.money < cost ? 'disabled' : ''} onclick="buyNodeUpgrade('${id}', '${upg.stat}')">
               ${cost.toLocaleString()} ⬡
              </button>`
           }
@@ -710,42 +710,18 @@ function openUpgrade(id, event) {
   document.getElementById('upg-modal').classList.add('open');
 }
 
-function buyNodeUpgrade(nodeId, statKey, cost) {
-  if (G.money < cost) return;
-  
-  const n = G.nodes[nodeId];
-  if (!n) return;
-
-  G.money -= cost;
-  if (!n.upgLevels) n.upgLevels = {};
-  n.upgLevels[statKey] = (n.upgLevels[statKey] || 0) + 1;
-
-  log(`Upgraded module stat: ${statKey}`, 'info');
-  
-  updateStats();
-  renderNode(nodeId);
-  openUpgrade(nodeId); 
-}
-
-function closeUpgrade() {
-  document.getElementById('upg-modal').classList.remove('open');
-  window.currentUpgradeNodeId = null;
-}
-
-function doUpgrade(id,stat){
-  const n=G.nodes[id];
-  const def=MODULE_DEFS.find(d=>d.id===n.defId);
-  const upg=def.upgrades.find(u=>u.stat===stat);
-  if(!upg)return;
-  const lvl=n.upgLevels?.[stat]||0;
-  if(lvl>=upg.levels.length)return;
-  const cost=upg.costs[lvl];
+function buyNodeUpgrade(nodeId,statKey){
+  const n=G.nodes[nodeId];if(!n)return;
+  const u=(defOf(n).upgrades||[]).find(x=>x.stat===statKey);if(!u)return;
+  const lvl=n.upgLevels[statKey]|0;
+  if(lvl>=u.levels.length)return;
+  const cost=u.costs[lvl];
   if(G.money<cost){log('Not enough money','err');return;}
   G.money-=cost;
-  if(!n.upgLevels)n.upgLevels={};
-  n.upgLevels[stat]=(n.upgLevels[stat]||0)+1;
-  log(def.name+' — '+upg.label+' upgraded to level '+(lvl+1),'info');
-  openUpgrade(id,{stopPropagation:()=>{}});
-  updateStats();
+  n.upgLevels[statKey]=lvl+1;
+  log(defOf(n).name+': '+u.label+' → level '+(lvl+1),'info');
+  updateStats();renderNode(nodeId);openUpgrade(nodeId);
 }
+
+
 function closeUpgrade(){document.getElementById('upg-modal').classList.remove('open');G.upgModal=null;}
