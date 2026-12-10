@@ -10,24 +10,113 @@ function log(msg,cls='',pop=true){
   if(pop)toast(msg,cls);   // sales happen all the time: they only go to the Log
 }
 
+/* ── ARRANGE: lays the board out along its wires. Each pipeline (modules wired together) gets its own band, left to
+   right in the order files flow; inside a column, modules sit next to what feeds them, so wires cross less.
+   Modules wired to nothing go in a row underneath. Ctrl+Z puts everything back. ── */
+let arrangeUndo=null;
 function autoLayout(){
-  const cats=['Network','Downloads','Processing','Storage','Upload & Sell','Utilities'];
-  const byId={};
-  Object.entries(G.nodes).forEach(([id,n])=>{
-    const def=MODULE_DEFS.find(d=>d.id===n.defId);
-    const cat=def?def.cat:'Utilities';
-    if(!byId[cat])byId[cat]=[];
-    byId[cat].push(id);
+  const ids=Object.keys(G.nodes);if(!ids.length)return;
+  arrangeUndo={};ids.forEach(id=>{arrangeUndo[id]={x:G.nodes[id].x,y:G.nodes[id].y};});
+  const ins={},outs={};ids.forEach(id=>{ins[id]=[];outs[id]=[];});
+  G.wires.forEach(w=>{if(G.nodes[w.fromNode]&&G.nodes[w.toNode]&&w.fromNode!==w.toNode){outs[w.fromNode].push(w.toNode);ins[w.toNode].push(w.fromNode);}});
+  const size=id=>{const el=document.getElementById('node_'+id);return{w:el?el.offsetWidth:170,h:el?el.offsetHeight:110};};
+  // pipelines: modules joined by wires
+  const group={},groups=[];
+  ids.forEach(id=>{
+    if(group[id]!=null)return;
+    const g=[],st=[id];group[id]=groups.length;
+    while(st.length){const x=st.pop();g.push(x);ins[x].concat(outs[x]).forEach(y=>{if(group[y]==null){group[y]=groups.length;st.push(y);}});}
+    groups.push(g);
   });
-  let cx=40;
-  cats.forEach(cat=>{
-    const ids=byId[cat]||[];
-    ids.forEach((id,i)=>{G.nodes[id].x=cx;G.nodes[id].y=40+i*180;renderNode(id);});
-    if(ids.length)cx+=190;
+  const lone=groups.filter(g=>g.length===1).map(g=>g[0]);
+  const bands=groups.filter(g=>g.length>1).sort((a,b)=>b.length-a.length);
+  // column: the longest run of wires leading into a module (a loop is cut where it closes)
+  const col={};
+  function depth(id,path){
+    if(col[id]!=null)return col[id];
+    if(path.has(id))return 0;
+    path.add(id);let d=0;ins[id].forEach(p=>{d=Math.max(d,depth(p,path)+1);});path.delete(id);
+    return col[id]=d;
+  }
+  ids.forEach(id=>depth(id,new Set()));
+  // a module with nothing wired in (a modem) sits just left of the first thing it feeds
+  ids.forEach(id=>{if(!ins[id].length&&outs[id].length)col[id]=Math.max(0,Math.min(...outs[id].map(o=>col[o]))-1);});
+  const minX=Math.min(...ids.map(id=>G.nodes[id].x)),minY=Math.min(...ids.map(id=>G.nodes[id].y));
+  const GAPX=90,GAPY=28,BAND=70;
+  let y0=minY;
+  bands.forEach(g=>{
+    // a wire that skips columns gets a lane in each column it crosses (a hidden stop), so it doesn't run through
+    // the modules in between
+    const P={},S={},H={},W={},C={};let dn=0;
+    g.forEach(id=>{P[id]=[];S[id]=[];const z=size(id);H[id]=z.h;W[id]=z.w;C[id]=col[id];});
+    g.forEach(a=>outs[a].forEach(b=>{
+      if(C[b]<=C[a]){S[a].push(b);P[b].push(a);return;}   // a loop or a same-column wire: no lanes
+      let prev=a;
+      for(let c=C[a]+1;c<C[b];c++){const d='~'+(dn++);P[d]=[prev];S[d]=[];H[d]=14;W[d]=0;C[d]=c;S[prev].push(d);prev=d;}
+      S[prev].push(b);P[b].push(prev);
+    }));
+    const all=Object.keys(C),cols=[];
+    all.forEach(id=>{(cols[C[id]]=cols[C[id]]||[]).push(id);});
+    for(let c=0;c<cols.length;c++)cols[c]=cols[c]||[];
+    // order inside each column by where the neighbours sit (a few sweeps each way)
+    const pos={};cols.forEach(c=>c.forEach((id,i)=>{pos[id]=i;}));
+    const bary=(id,nb)=>nb[id].length?nb[id].reduce((a,x)=>a+pos[x],0)/nb[id].length:pos[id];
+    for(let it=0;it<6;it++){
+      for(let c=1;c<cols.length;c++){cols[c].sort((a,b)=>bary(a,P)-bary(b,P));cols[c].forEach((id,i)=>{pos[id]=i;});}
+      for(let c=cols.length-2;c>=0;c--){cols[c].sort((a,b)=>bary(a,S)-bary(b,S));cols[c].forEach((id,i)=>{pos[id]=i;});}
+    }
+    // heights: each module level with the middle of what it's wired to, without overlapping its column
+    const Y={},mid=id=>Y[id]+H[id]/2;
+    cols.forEach(c=>{let y=0;c.forEach(id=>{Y[id]=y;y+=H[id]+GAPY;});});
+    const place=(c,nb,only)=>{
+      const want={};c.forEach(id=>{if(nb[id].length&&(!only||only(id)))want[id]=nb[id].reduce((a,x)=>a+mid(x),0)/nb[id].length-H[id]/2;});
+      let bottom=-Infinity;
+      c.forEach(id=>{Y[id]=Math.max(want[id]!=null?want[id]:Y[id],bottom);bottom=Y[id]+H[id]+GAPY;});
+      // pull the column back up as far as it was pushed down on average
+      const ks=Object.keys(want);if(!ks.length)return;
+      const off=ks.reduce((a,id)=>a+(Y[id]-want[id]),0)/ks.length;
+      c.forEach(id=>{Y[id]-=off;});
+    };
+    for(let it=0;it<3;it++){
+      for(let c=1;c<cols.length;c++)place(cols[c],P);
+      for(let c=cols.length-2;c>=0;c--)place(cols[c],S,id=>!P[id].length);   // modems line up with what they feed
+    }
+    const top=Math.min(...all.map(id=>Y[id])),bot=Math.max(...all.map(id=>Y[id]+H[id]));
+    let x=minX;
+    cols.forEach(c=>{
+      c.forEach(id=>{const n=G.nodes[id];if(n){n.x=Math.round(x);n.y=Math.round(y0+Y[id]-top);}});
+      const w=Math.max(0,...c.map(id=>W[id]));if(w)x+=w+GAPX;
+    });
+    y0+=bot-top+BAND;
   });
-  renderAllWires();
-  vp={x:20,y:20,zoom:1};applyViewport();
+  // loose modules: a row underneath, in the Build tab's order
+  const order=id=>MODULE_DEFS.findIndex(d=>d.id===G.nodes[id].defId);
+  let lx=minX,rowH=0;
+  lone.sort((a,b)=>order(a)-order(b)).forEach((id,i)=>{
+    if(i&&i%8===0){lx=minX;y0+=rowH+GAPY;rowH=0;}
+    const n=G.nodes[id],sz=size(id);n.x=Math.round(lx);n.y=Math.round(y0);lx+=sz.w+GAPY;rowH=Math.max(rowH,sz.h);
+  });
+  ids.forEach(renderNode);renderAllWires();
+  fitView();
+  log('Arranged along the wires. Ctrl+Z puts it back.','info');
+  saveGame();
 }
+/** Zooms and pans so the whole board fits on screen. */
+function fitView(){
+  const ids=Object.keys(G.nodes);if(!ids.length)return;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  ids.forEach(id=>{const n=G.nodes[id],el=document.getElementById('node_'+id);x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+(el?el.offsetWidth:170));y1=Math.max(y1,n.y+(el?el.offsetHeight:110));});
+  const r=canvasWrap.getBoundingClientRect(),pad=40;
+  const z=Math.max(0.25,Math.min(1,(r.width-pad*2)/(x1-x0),(r.height-pad*2)/(y1-y0)));
+  vp={zoom:z,x:(r.width-(x1-x0)*z)/2-x0*z,y:(r.height-(y1-y0)*z)/2-y0*z};
+  applyViewport();forgetPorts();renderAllWires();
+}
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='z'||!arrangeUndo||e.target.matches('input,textarea'))return;
+  e.preventDefault();
+  Object.keys(arrangeUndo).forEach(id=>{const n=G.nodes[id];if(n){n.x=arrangeUndo[id].x;n.y=arrangeUndo[id].y;renderNode(id);}});
+  arrangeUndo=null;renderAllWires();log('Arrange undone.','info');saveGame();
+});
 
 function clearAll(){
   if(!confirm('Remove all nodes and wires?'))return;
@@ -37,70 +126,30 @@ function clearAll(){
   saveGame();
 }
 
-// ─── PLACE STEP 3 KEYBOARD LISTENER HERE ───
-window.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-
-  const key = e.key.toLowerCase();
-
-  if (hoveredNodeId !== null) {
-    if (key === 'u') {
-      if (typeof openUpgrade === 'function') openUpgrade(hoveredNodeId);
-    } 
-    else if (key === 'd') {
-      if (typeof deleteNode === 'function') {
-        const targetId = hoveredNodeId;
-        hoveredNodeId = null; // Clear tracking state immediately
-        deleteNode(targetId);
-      }
-    }
-  }
-});
-
 /* ── RENDER PRODUCTIONS: MARKET LINK ──
-   Reads /prices.json (updated by the GitHub Action). Each file type is bought
-   by one company; payouts scale with that company's price vs. its starting price.
-   Keep `base` in sync with the `start` values in .github/scripts/tick.js. */
+   Each file type sells to one RendConomy company (data/rft.json: market). A sale pays more when that company's
+   price is above where it started, on a soft curve (the square root of price ÷ start, between ×0.5 and ×2). The
+   Backstage Market pays at Backstage's price, whatever the file. */
 const MARKET_URL='https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/prices.json';   // the bot publishes the market here
 const MARKET_REFRESH_MS=60*1000;
-const TICKERS={
-  BNW: {base:12.80, types:['Document','Database']},
-  BLU: {base:78.25, types:['Software','Archive']},
-  RRM: {base:120.00,types:['Video','Audio']},
-  NACH:{base:45.50, types:['Image','Ebook']}
-};
-const TYPE_TICKER={};
-Object.keys(TICKERS).forEach(t=>TICKERS[t].types.forEach(ty=>{TYPE_TICKER[ty]=t;}));
 const MARKET={prices:null,online:false};
-
-function tickerMult(tk){
-  if(!MARKET.prices||!MARKET.prices[tk])return 1;
-  return Math.min(1.75,Math.max(0.5,MARKET.prices[tk]/TICKERS[tk].base));
+function tickerRow(tk,types,mult){
+  const cls=mult>1.005?'up':mult<0.995?'down':'';
+  const arrow=mult>1.005?' ▲':mult<0.995?' ▼':'';
+  return `<div class="mkt-row" title="${types} sell to ${tk}"><span class="tk">${tk}</span><span class="ty">${types}</span><span class="mx ${cls}">×${mult.toFixed(2)}${arrow}</span></div>`;
 }
-function marketMult(type){return tickerMult(TYPE_TICKER[type]);}
-
 function renderMarket(){
-  const rows=document.getElementById('mkt-rows');
-  const st=document.getElementById('mkt-status');
+  const rows=document.getElementById('mkt-rows'),st=document.getElementById('mkt-status');
   if(!rows||!st)return;
   st.textContent=MARKET.online?'LIVE':'OFFLINE ×1.00';
   st.className=MARKET.online?'':'off';
-  rows.innerHTML=Object.keys(TICKERS).map(tk=>{
-    const m=tickerMult(tk);
-    const cls=m>1.005?'up':m<0.995?'down':'';
-    const arrow=m>1.005?' ▲':m<0.995?' ▼':'';
-    return `<div class="mkt-row" title="${TICKERS[tk].types.join(', ')} sell to ${tk}"><span class="tk">${tk}</span><span class="ty">${TICKERS[tk].types.join(', ')}</span><span class="mx ${cls}">×${m.toFixed(2)}${arrow}</span></div>`;
-  }).join('');
+  const M=RD.market;
+  rows.innerHTML=Object.keys(M.tickers).map(tk=>tickerRow(tk,M.tickers[tk].types.join(', '),marketMult(M.tickers[tk].types[0])) ).join('')+
+    (M.backstage&&hasFlag(RD.byId[M.backstage.module].locked)?tickerRow(M.backstage.ticker,'Backstage Market',marketMult('',M.backstage.module)):'');
 }
 function loadMarket(){
-  // newest of the site's copy and the bot's copy (the bot may be running the market)
-  Promise.all([MARKET_URL,'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data/prices.json']
-    .map(u=>fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)))
-    .then(([a,b])=>{const d=!b?a:!a?b:Date.parse(b.updated)>Date.parse(a.updated)?b:a;if(!d)throw new Error('no prices');return d;})
-    .then(d=>{
-      if(!d||!d.prices)throw new Error('bad data');
-      MARKET.prices=d.prices;MARKET.online=true;renderMarket();
-    })
+  fetch(MARKET_URL+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null)
+    .then(d=>{if(!d||!d.prices)throw new Error('no prices');MARKET.prices=d.prices;MARKET.online=true;renderMarket();})
     .catch(()=>{MARKET.online=false;renderMarket();})
     .then(()=>setTimeout(loadMarket,MARKET_REFRESH_MS));
 }
@@ -250,9 +299,10 @@ async function termSubmit(raw){
 })();
 
 /* ── RENDCONOMY: CASH OUT AND ACHIEVEMENTS ──
-   Logged in with Discord (the site's login, /rv.js), what you earn here cashes out into your RendConomy wallet:
-   ⬡5 for every ⬡1,000, from an allowance that refills ⬡1,000 a day (up to ⬡2,000). The bot checks and remembers what it already paid. These achievements
-   unlock in the bot too (sent once each). */
+   Logged in with Discord (the site's login, /rv.js), what you earn here cashes out into your RendConomy wallet. A
+   cash-out sends your real board (engine.js: pack); the bot runs that board with the same engine to see what it
+   earns a second, and pays at most that rate for the time since your last cash-out. These achievements unlock in
+   the bot too (sent once each). */
 const RFTBOT=(function(){
   const KEY='rft_bot';
   const ACH=[
@@ -290,7 +340,7 @@ const RFTBOT=(function(){
     send();draw();
   }
   function check(){
-    if(G.soldCount>0||G.totalEarned>0)unlock('rft_first_byte');
+    if(G.soldCount>0)unlock('rft_first_byte');
     if(G.totalEarned>=100000)unlock('rft_six_figures');
     if(Object.keys(G.nodes).length>=50)unlock('rft_contractor');
   }
@@ -298,12 +348,9 @@ const RFTBOT=(function(){
     if(!loggedIn())return;
     guild().then(()=>RV.run('__rft status')).then(r=>{bot=r&&r.rft;draw();}).catch(()=>{});
   }
-  // what the bot needs to check the claim: the total earned, the hardware, and how many of each module are on the
-  // board (it works out the most that board could have earned since the last cash-out)
+  // what the bot needs to check the claim: the total earned and the board itself, packed short
   function cashoutReport(){
-    // compact, so it fits the site's request limit: hardware as five digits, the board as "module index.count"
-    const count={};Object.values(G.nodes).forEach(n=>{const i=MODULE_DEFS.findIndex(d=>d.id===n.defId);if(i>=0)count[i]=(count[i]||0)+1;});
-    return {e:Math.floor(G.totalEarned),h:['cpu','ram','storage','nic','cooler'].map(k=>HW[k]).join(''),b:Object.keys(count).map(i=>i+'.'+count[i]).join(',')};
+    return {e:Math.floor(G.totalEarned),p:RFTE.pack(RD,G)};
   }
   function cashOut(){
     if(!loggedIn()){RV.login();return;}
@@ -315,7 +362,7 @@ const RFTBOT=(function(){
     const body=document.getElementById('wal-body'),ach=document.getElementById('wal-ach');
     if(!body)return;
     if(!loggedIn()){
-      body.innerHTML='Log in with Discord to cash out what you earn here (⬡5 for every ⬡1,000) and unlock these in the bot. There\'s no cap: RendConomy checks what your setup could have earned.<br><button id="wal-login">Log in</button>';
+      body.innerHTML='Log in with Discord to cash out what you earn here into your RendConomy wallet and unlock these in the bot. There\'s no cap: RendConomy runs your board to check what it could have earned.<br><button id="wal-login">Log in</button>';
     }else{
       const ready=bot?Math.floor(Math.max(0,Math.floor(G.totalEarned)-bot.credited)/1000)*bot.perThousand:null;
       body.innerHTML=(bot?'Ready to cash out: about <b>⬡'+Math.max(0,ready).toLocaleString()+'</b> (⬡'+bot.perThousand+' for every ⬡1,000 earned here)':'Earned here: <b>'+fmtMoney(G.totalEarned)+'</b>')+

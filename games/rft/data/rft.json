@@ -1,45 +1,53 @@
 {
  "pace": {
   "startMoney": 150,
-  "proc": 2.5,
-  "sell": 3,
+  "step": 0.05,
   "threadCap": 4,
   "queueCap": 10,
-  "thermalResume": 3
+  "corrupt": 0.07,
+  "corruptValue": 0.1,
+  "ambientC": 30,
+  "throttleC": 80,
+  "maxC": 100,
+  "heatTau": 8,
+  "seedLife": 600,
+  "growth": 1.12,
+  "refund": 0.5,
+  "awayCapH": 12
  },
  "hardware": {
   "cpu": {
    "label": "CPU",
    "icon": "ti-cpu",
-   "desc": "Raises the total CPU % cap. Processors over the limit throttle all processing nodes.",
+   "desc": "Every running processor takes CPU. A job only starts when there is room for it.",
    "tiers": [
     {
      "name": "Intel i3-12100",
      "cores": 4,
      "cpuCap": 100,
      "cost": 0,
-     "sub": "4C · Starter"
+     "sub": "4C \u00b7 Starter"
     },
     {
      "name": "Intel i5-13600K",
      "cores": 10,
      "cpuCap": 220,
      "cost": 1200,
-     "sub": "10C · Mid-range"
+     "sub": "10C \u00b7 Mid-range"
     },
     {
      "name": "Intel i7-14700K",
      "cores": 20,
      "cpuCap": 500,
      "cost": 3500,
-     "sub": "20C · Workstation"
+     "sub": "20C \u00b7 Workstation"
     },
     {
      "name": "AMD Threadripper",
      "cores": 64,
      "cpuCap": 1500,
      "cost": 12000,
-     "sub": "64C · Server-grade"
+     "sub": "64C \u00b7 Server-grade"
     },
     {
      "name": "The Gregulator",
@@ -53,31 +61,31 @@
   "ram": {
    "label": "RAM",
    "icon": "ti-device-desktop",
-   "desc": "More RAM increases buffer capacity and allows more parallel downloads.",
+   "desc": "Every download slot holds RAM while it downloads or waits to hand its file on.",
    "tiers": [
     {
      "name": "8 GB DDR4-3200",
      "ramGB": 8,
      "cost": 0,
-     "sub": "DDR4 · Starter"
+     "sub": "DDR4 \u00b7 Starter"
     },
     {
      "name": "16 GB DDR4-3600",
      "ramGB": 16,
      "cost": 400,
-     "sub": "DDR4 · Gaming"
+     "sub": "DDR4 \u00b7 Gaming"
     },
     {
      "name": "32 GB DDR5-5600",
      "ramGB": 32,
      "cost": 1100,
-     "sub": "DDR5 · Creator"
+     "sub": "DDR5 \u00b7 Creator"
     },
     {
      "name": "128 GB DDR5-6400",
      "ramGB": 128,
      "cost": 6000,
-     "sub": "DDR5 · Workstation"
+     "sub": "DDR5 \u00b7 Workstation"
     },
     {
      "name": "264 GB MOTHERLOAD",
@@ -90,7 +98,7 @@
   "storage": {
    "label": "Storage",
    "icon": "ti-database",
-   "desc": "Sets your disk capacity and read/write speed. Large video/database pipelines fill your disk fast.",
+   "desc": "Files on the board take disk space, and downloads and uploads share its read/write speed.",
    "tiers": [
     {
      "name": "240 GB SATA SSD",
@@ -104,7 +112,7 @@
      "capGB": 1000,
      "rwMBs": 120,
      "cost": 300,
-     "sub": "120 MB/s · cheap capacity"
+     "sub": "120 MB/s \u00b7 cheap capacity"
     },
     {
      "name": "2 TB NVMe M.2",
@@ -118,7 +126,7 @@
      "capGB": 16000,
      "rwMBs": 1000,
      "cost": 9000,
-     "sub": "1 GB/s · massive"
+     "sub": "1 GB/s \u00b7 massive"
     },
     {
      "name": "400 TB KICKER",
@@ -132,7 +140,7 @@
   "nic": {
    "label": "Network Card",
    "icon": "ti-network",
-   "desc": "Sets the maximum bandwidth your network connections can deliver.",
+   "desc": "Caps all your downloading together and all your uploading together. A faster card also sells faster.",
    "tiers": [
     {
      "name": "WiFi 5 (onboard)",
@@ -169,42 +177,37 @@
   "cooler": {
    "label": "CPU Cooler",
    "icon": "ti-wind",
-   "desc": "Controls thermal capacity. High temps throttle all processing nodes.",
+   "desc": "Keeps processors cool. Above 80\u00b0C they slow down, and the hotter they get the slower they run.",
    "tiers": [
     {
      "name": "Stock Cooler",
-     "maxTempC": 85,
-     "throttleC": 75,
      "cost": 0,
-     "sub": "Included · runs hot"
+     "sub": "Stock cooling",
+     "cool": 1
     },
     {
      "name": "Tower Air Cooler",
-     "maxTempC": 80,
-     "throttleC": 70,
      "cost": 350,
-     "sub": "be quiet! Pure Rock"
+     "sub": "Tower air \u00b7 heat \u00d70.7",
+     "cool": 0.7
     },
     {
      "name": "240mm AIO Liquid",
-     "maxTempC": 70,
-     "throttleC": 60,
      "cost": 900,
-     "sub": "Corsair H100"
+     "sub": "240mm liquid \u00b7 heat \u00d70.45",
+     "cool": 0.45
     },
     {
      "name": "Custom Loop",
-     "maxTempC": 55,
-     "throttleC": 45,
      "cost": 4000,
-     "sub": "Hardline · silent"
+     "sub": "Custom loop \u00b7 heat \u00d70.25",
+     "cool": 0.25
     },
     {
      "name": "Icepack",
-     "maxTempC": 10,
-     "throttleC": 5,
      "cost": 999999999,
-     "sub": "Ice cube cold."
+     "sub": "Absolute zero \u00b7 heat \u00d70.01",
+     "cool": 0.01
     }
    ]
   }
@@ -297,10 +300,9 @@
    "id": "wifi_onboard",
    "name": "WiFi Modem",
    "icon": "ti-wifi",
-   "desc": "Basic WiFi — good starter, shared airtime",
-   "cost": 0,
+   "desc": "Basic WiFi \u2014 good starter, shared airtime",
+   "cost": 60,
    "color": "#185FA5",
-   "isLink": true,
    "inputs": [],
    "outputs": [
     "bandwidth",
@@ -339,17 +341,18 @@
       2400
      ]
     }
-   ]
+   ],
+   "kind": "link",
+   "free": 1
   },
   {
    "cat": "Network",
    "id": "eth_1gbe",
    "name": "1GbE Router",
    "icon": "ti-router",
-   "desc": "Wired Gigabit — stable, fast",
+   "desc": "Wired Gigabit \u2014 stable, fast",
    "cost": 120,
    "color": "#185FA5",
-   "isLink": true,
    "inputs": [],
    "outputs": [
     "bandwidth",
@@ -388,17 +391,17 @@
       3000
      ]
     }
-   ]
+   ],
+   "kind": "link"
   },
   {
    "cat": "Network",
    "id": "eth_25gbe",
    "name": "2.5GbE Router",
    "icon": "ti-router",
-   "desc": "2.5G wired — mid-range throughput",
+   "desc": "2.5G wired \u2014 mid-range throughput",
    "cost": 450,
    "color": "#0F6E56",
-   "isLink": true,
    "inputs": [],
    "outputs": [
     "bandwidth",
@@ -437,17 +440,17 @@
       5000
      ]
     }
-   ]
+   ],
+   "kind": "link"
   },
   {
    "cat": "Network",
    "id": "fiber_modem",
    "name": "Fiber Modem",
    "icon": "ti-line",
-   "desc": "ISP fiber — high DL/UL symmetry",
+   "desc": "ISP fiber \u2014 high DL/UL symmetry",
    "cost": 900,
    "color": "#854F0B",
-   "isLink": true,
    "inputs": [],
    "outputs": [
     "bandwidth",
@@ -486,130 +489,15 @@
       10000
      ]
     }
-   ]
-  },
-  {
-   "cat": "Network",
-   "id": "link_aggregator",
-   "name": "Link Aggregator",
-   "icon": "ti-network",
-   "desc": "Bonds multiple connections for combined bandwidth",
-   "cost": 350,
-   "color": "#185FA5",
-   "isAggregator": true,
-   "inputs": [
-    "bandwidth",
-    "bandwidth",
-    "bandwidth",
-    "bandwidth"
    ],
-   "outputs": [
-    "bandwidth",
-    "upload"
-   ],
-   "upgrades": [
-    {
-     "label": "Input ports",
-     "stat": "aggPorts",
-     "unit": "",
-     "base": 2,
-     "levels": [
-      3,
-      4,
-      5,
-      6
-     ],
-     "costs": [
-      200,
-      500,
-      1200,
-      3000
-     ]
-    },
-    {
-     "label": "Efficiency",
-     "stat": "aggEff",
-     "unit": "%",
-     "base": 90,
-     "levels": [
-      95,
-      98,
-      100,
-      100
-     ],
-     "costs": [
-      300,
-      800,
-      2000,
-      6000
-     ]
-    }
-   ]
-  },
-  {
-   "cat": "Network",
-   "id": "network_binder",
-   "name": "Network Binder",
-   "icon": "ti-plug-connected",
-   "desc": "Binds files to your upload pipeline · upgrade for more file inputs",
-   "cost": 0,
-   "color": "#185FA5",
-   "inputs": [
-    "file",
-    "upload"
-   ],
-   "outputs": [
-    "upload_queue"
-   ],
-   "upgrades": [
-    {
-     "label": "Queue size",
-     "stat": "queueSize",
-     "unit": "files",
-     "base": 5,
-     "levels": [
-      10,
-      20,
-      40,
-      80,
-      160
-     ],
-     "costs": [
-      100,
-      300,
-      700,
-      1800,
-      5000
-     ]
-    },
-    {
-     "label": "File inputs",
-     "stat": "fileInputs",
-     "unit": "",
-     "base": 1,
-     "levels": [
-      2,
-      3,
-      4,
-      6,
-      8
-     ],
-     "costs": [
-      150,
-      400,
-      1000,
-      2500,
-      6000
-     ]
-    }
-   ]
+   "kind": "link"
   },
   {
    "cat": "Downloads",
    "id": "dl_document",
    "name": "Doc Downloader",
    "icon": "ti-file-text",
-   "desc": "Documents (~50 KB) · 32 MB RAM",
+   "desc": "Documents (~50 KB) \u00b7 32 MB RAM",
    "cost": 100,
    "color": "#0F6E56",
    "fileType": "Document",
@@ -638,14 +526,15 @@
       2500
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_image",
    "name": "Image Downloader",
    "icon": "ti-photo",
-   "desc": "Images (~3 MB) · 3 MB/s · 64 MB RAM",
+   "desc": "Images (~3 MB) \u00b7 3 MB/s \u00b7 64 MB RAM",
    "cost": 120,
    "color": "#0F6E56",
    "fileType": "Image",
@@ -674,14 +563,15 @@
       2500
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_audio",
    "name": "Audio Downloader",
    "icon": "ti-music",
-   "desc": "Audio (~8 MB) · 8 MB/s · 128 MB RAM",
+   "desc": "Audio (~8 MB) \u00b7 8 MB/s \u00b7 128 MB RAM",
    "cost": 200,
    "color": "#0F6E56",
    "fileType": "Audio",
@@ -710,14 +600,15 @@
       3000
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_video",
    "name": "Video Downloader",
    "icon": "ti-video",
-   "desc": "Videos (~700 MB) · 50 MB/s · 512 MB RAM",
+   "desc": "Videos (~700 MB) \u00b7 50 MB/s \u00b7 512 MB RAM",
    "cost": 650,
    "color": "#0F6E56",
    "fileType": "Video",
@@ -746,14 +637,15 @@
       10000
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_software",
    "name": "Software Downloader",
    "icon": "ti-cpu",
-   "desc": "Software (~250 MB) · 25 MB/s · 256 MB RAM",
+   "desc": "Software (~250 MB) \u00b7 25 MB/s \u00b7 256 MB RAM",
    "cost": 400,
    "color": "#0F6E56",
    "fileType": "Software",
@@ -782,14 +674,15 @@
       7000
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_archive",
    "name": "Archive Downloader",
    "icon": "ti-archive",
-   "desc": "Archives (~150 MB) · 15 MB/s · 192 MB RAM",
+   "desc": "Archives (~150 MB) \u00b7 15 MB/s \u00b7 192 MB RAM",
    "cost": 300,
    "color": "#0F6E56",
    "fileType": "Archive",
@@ -818,14 +711,15 @@
       5500
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_database",
    "name": "DB Downloader",
    "icon": "ti-database",
-   "desc": "Databases (~500 MB) · 80 MB/s · 1 GB RAM",
+   "desc": "Databases (~500 MB) \u00b7 80 MB/s \u00b7 1 GB RAM",
    "cost": 1500,
    "color": "#A32D2D",
    "fileType": "Database",
@@ -852,14 +746,15 @@
       6000
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Downloads",
    "id": "dl_ebook",
    "name": "Ebook Downloader",
    "icon": "ti-book",
-   "desc": "Ebooks (~2 MB) · 2 MB/s · 48 MB RAM",
+   "desc": "Ebooks (~2 MB) \u00b7 2 MB/s \u00b7 48 MB RAM",
    "cost": 80,
    "color": "#0C447C",
    "fileType": "Ebook",
@@ -888,14 +783,15 @@
       1600
      ]
     }
-   ]
+   ],
+   "kind": "downloader"
   },
   {
    "cat": "Processing",
    "id": "scanner",
    "name": "File Scanner",
    "icon": "ti-scan",
-   "desc": "Inspects files · +15% value · 5% CPU · +2°C",
+   "desc": "Inspects files \u00b7 +15% value \u00b7 5% CPU \u00b7 +2\u00b0C",
    "cost": 250,
    "color": "#854F0B",
    "inputs": [
@@ -905,18 +801,18 @@
     "file"
    ],
    "procType": "scanner",
-   "procTime": 0.8,
+   "procTime": 2.0,
    "upgrades": [
     {
      "label": "Speed",
      "stat": "procTime",
      "unit": "s",
-     "base": 0.8,
+     "base": 2.0,
      "levels": [
-      0.5,
-      0.3,
-      0.15,
-      0.08
+      1.25,
+      0.75,
+      0.375,
+      0.2
      ],
      "costs": [
       200,
@@ -944,14 +840,15 @@
       5000
      ]
     }
-   ]
+   ],
+   "kind": "processor"
   },
   {
    "cat": "Processing",
    "id": "antivirus",
    "name": "Antivirus",
    "icon": "ti-shield-check",
-   "desc": "Repairs corrupt files · 8% CPU · +3°C",
+   "desc": "Repairs corrupt files \u00b7 8% CPU \u00b7 +3\u00b0C",
    "cost": 300,
    "color": "#854F0B",
    "inputs": [
@@ -961,17 +858,17 @@
     "file"
    ],
    "procType": "antivirus",
-   "procTime": 0.6,
+   "procTime": 1.5,
    "upgrades": [
     {
      "label": "Speed",
      "stat": "procTime",
      "unit": "s",
-     "base": 0.6,
+     "base": 1.5,
      "levels": [
-      0.4,
-      0.25,
-      0.12
+      1.0,
+      0.625,
+      0.3
      ],
      "costs": [
       250,
@@ -980,14 +877,15 @@
      ],
      "invert": true
     }
-   ]
+   ],
+   "kind": "processor"
   },
   {
    "cat": "Processing",
    "id": "compressor",
    "name": "Compressor",
    "icon": "ti-file-zip",
-   "desc": "Shrinks file size · faster uploads · 15% CPU · +5°C",
+   "desc": "Shrinks file size \u00b7 faster uploads \u00b7 15% CPU \u00b7 +5\u00b0C",
    "cost": 350,
    "color": "#854F0B",
    "inputs": [
@@ -997,17 +895,17 @@
     "file"
    ],
    "procType": "compressor",
-   "procTime": 0.5,
+   "procTime": 1.25,
    "upgrades": [
     {
      "label": "Speed",
      "stat": "procTime",
      "unit": "s",
-     "base": 0.5,
+     "base": 1.25,
      "levels": [
-      0.3,
-      0.15,
-      0.08
+      0.75,
+      0.375,
+      0.2
      ],
      "costs": [
       200,
@@ -1034,14 +932,15 @@
       4500
      ]
     }
-   ]
+   ],
+   "kind": "processor"
   },
   {
    "cat": "Processing",
    "id": "decoder",
    "name": "File Decoder",
    "icon": "ti-lock-open",
-   "desc": "Decodes encrypted files · +30% · 25% CPU · +8°C",
+   "desc": "Decodes encrypted files \u00b7 +30% \u00b7 25% CPU \u00b7 +8\u00b0C",
    "cost": 600,
    "color": "#854F0B",
    "inputs": [
@@ -1051,18 +950,18 @@
     "file"
    ],
    "procType": "decoder",
-   "procTime": 2,
+   "procTime": 5.0,
    "upgrades": [
     {
      "label": "Speed",
      "stat": "procTime",
      "unit": "s",
-     "base": 2,
+     "base": 5.0,
      "levels": [
-      1.2,
-      0.7,
-      0.35,
-      0.15
+      3.0,
+      1.75,
+      0.875,
+      0.375
      ],
      "costs": [
       300,
@@ -1090,14 +989,15 @@
       8000
      ]
     }
-   ]
+   ],
+   "kind": "processor"
   },
   {
    "cat": "Processing",
    "id": "metadata",
    "name": "Metadata Tagger",
    "icon": "ti-tag",
-   "desc": "Adds tags · +20% value · 6% CPU · +2°C",
+   "desc": "Adds tags \u00b7 +20% value \u00b7 6% CPU \u00b7 +2\u00b0C",
    "cost": 220,
    "color": "#854F0B",
    "inputs": [
@@ -1107,17 +1007,17 @@
     "file"
    ],
    "procType": "metadata",
-   "procTime": 0.4,
+   "procTime": 1.0,
    "upgrades": [
     {
      "label": "Speed",
      "stat": "procTime",
      "unit": "s",
-     "base": 0.4,
+     "base": 1.0,
      "levels": [
-      0.25,
-      0.12,
-      0.06
+      0.625,
+      0.3,
+      0.15
      ],
      "costs": [
       150,
@@ -1144,14 +1044,15 @@
       4500
      ]
     }
-   ]
+   ],
+   "kind": "processor"
   },
   {
    "cat": "Processing",
    "id": "encryptor",
    "name": "Encryptor",
    "icon": "ti-lock",
-   "desc": "Premium re-encrypt · +50% · 35% CPU · +10°C",
+   "desc": "Premium re-encrypt \u00b7 +50% \u00b7 35% CPU \u00b7 +10\u00b0C",
    "cost": 1200,
    "color": "#A32D2D",
    "inputs": [
@@ -1161,18 +1062,18 @@
     "file"
    ],
    "procType": "encryptor",
-   "procTime": 3,
+   "procTime": 7.5,
    "upgrades": [
     {
      "label": "Speed",
      "stat": "procTime",
      "unit": "s",
-     "base": 3,
+     "base": 7.5,
      "levels": [
-      2,
-      1.2,
-      0.6,
-      0.25
+      5.0,
+      3.0,
+      1.5,
+      0.625
      ],
      "costs": [
       600,
@@ -1200,18 +1101,20 @@
       15000
      ]
     }
-   ]
+   ],
+   "kind": "processor"
   },
   {
    "cat": "Upload & Sell",
    "id": "uploader",
    "name": "File Uploader",
    "icon": "ti-upload",
-   "desc": "Uploads queued files to market. Speed = min(NIC, disk write)",
-   "cost": 0,
+   "desc": "Uploads files over your connection. Speed: the upload wired in, shared by its threads",
+   "cost": 150,
    "color": "#533AB7",
    "inputs": [
-    "upload_queue"
+    "file",
+    "upload"
    ],
    "outputs": [
     "sold"
@@ -1235,33 +1138,34 @@
       3500
      ]
     }
-   ]
+   ],
+   "kind": "uploader",
+   "free": 1
   },
   {
    "cat": "Upload & Sell",
    "id": "market_basic",
    "name": "Basic Market",
    "icon": "ti-shopping-cart",
-   "desc": "Sells uploaded files at 1× value",
-   "cost": 0,
+   "desc": "Sells uploaded files at 1\u00d7 value",
+   "cost": 100,
    "color": "#3B6D11",
    "inputs": [
     "sold"
    ],
    "outputs": [],
-   "isSeller": true,
    "sellMult": 1,
    "upgrades": [
     {
      "label": "Sales speed",
      "stat": "sellDelay",
      "unit": "s",
-     "base": 0.5,
+     "base": 1.5,
      "levels": [
-      0.4,
-      0.3,
-      0.2,
-      0.12
+      1.2,
+      0.9,
+      0.6,
+      0.36
      ],
      "costs": [
       250,
@@ -1290,33 +1194,35 @@
      ],
      "invert": true
     }
-   ]
+   ],
+   "sellDelay": 1.5,
+   "kind": "seller",
+   "free": 1
   },
   {
    "cat": "Upload & Sell",
    "id": "market_premium",
    "name": "Premium Market",
    "icon": "ti-building-store",
-   "desc": "Sells at 1.4× value",
+   "desc": "Sells at 1.4\u00d7 value",
    "cost": 1000,
    "color": "#3B6D11",
    "inputs": [
     "sold"
    ],
    "outputs": [],
-   "isSeller": true,
    "sellMult": 1.4,
    "upgrades": [
     {
      "label": "Sales speed",
      "stat": "sellDelay",
      "unit": "s",
-     "base": 0.5,
+     "base": 1.5,
      "levels": [
-      0.4,
-      0.3,
-      0.2,
-      0.12
+      1.2,
+      0.9,
+      0.6,
+      0.36
      ],
      "costs": [
       500,
@@ -1345,34 +1251,35 @@
      ],
      "invert": true
     }
-   ]
+   ],
+   "sellDelay": 1.5,
+   "kind": "seller"
   },
   {
    "cat": "Upload & Sell",
    "id": "auction",
    "name": "Auction House",
    "icon": "ti-gavel",
-   "desc": "Highest bidder · 1.8× · slow but lucrative",
+   "desc": "Highest bidder \u00b7 1.8\u00d7 \u00b7 slow but lucrative",
    "cost": 2000,
    "color": "#3B6D11",
    "inputs": [
     "sold"
    ],
    "outputs": [],
-   "isSeller": true,
    "sellMult": 1.8,
-   "sellDelay": 5,
+   "sellDelay": 15.0,
    "upgrades": [
     {
      "label": "Auction speed",
      "stat": "sellDelay",
      "unit": "s",
-     "base": 5,
+     "base": 15.0,
      "levels": [
-      3.5,
-      2.5,
-      1.5,
-      0.8
+      10.5,
+      7.5,
+      4.5,
+      2.4
      ],
      "costs": [
       800,
@@ -1385,7 +1292,7 @@
     {
      "label": "Sell multiplier",
      "stat": "sellMult",
-     "unit": "×",
+     "unit": "\u00d7",
      "base": 1.8,
      "levels": [
       2,
@@ -1400,14 +1307,15 @@
       20000
      ]
     }
-   ]
+   ],
+   "kind": "seller"
   },
   {
    "cat": "Upload & Sell",
    "id": "seeder",
    "name": "Seeder",
    "icon": "ti-seeding",
-   "desc": "Keeps sold files seeding · passive income per second · files pass on to a market",
+   "desc": "Keeps a copy of each file it passes and earns a share of its value every minute, for 10 minutes",
    "cost": 1200,
    "color": "#3B6D11",
    "inputs": [
@@ -1416,7 +1324,6 @@
    "outputs": [
     "sold"
    ],
-   "isSeeder": true,
    "upgrades": [
     {
      "label": "Seed slots",
@@ -1437,9 +1344,9 @@
      ]
     },
     {
-     "label": "Seed rate",
+     "label": "Earnings per minute",
      "stat": "seedRate",
-     "unit": "%/s",
+     "unit": "%/min",
      "base": 1,
      "levels": [
       1.5,
@@ -1454,14 +1361,15 @@
       10000
      ]
     }
-   ]
+   ],
+   "kind": "seeder"
   },
   {
    "cat": "Upload & Sell",
    "id": "mirror",
    "name": "Mirror Server",
    "icon": "ti-copy",
-   "desc": "Sells one file to two markets · each pays a share of its value",
+   "desc": "Sells one file to two markets \u00b7 each pays a share of its value",
    "cost": 1500,
    "color": "#3B6D11",
    "inputs": [
@@ -1471,12 +1379,11 @@
     "sold",
     "sold"
    ],
-   "isMirror": true,
    "upgrades": [
     {
      "label": "Value per copy",
      "stat": "mirrorMult",
-     "unit": "×",
+     "unit": "\u00d7",
      "base": 0.6,
      "levels": [
       0.7,
@@ -1491,7 +1398,8 @@
       15000
      ]
     }
-   ]
+   ],
+   "kind": "mirror"
   },
   {
    "cat": "Upload & Sell",
@@ -1499,26 +1407,25 @@
    "name": "Backstage Market",
    "icon": "ti-antenna",
    "locked": "rft_backstage_market",
-   "desc": "Off-the-books buyer · 2.2× · no questions asked",
+   "desc": "Off-the-books buyer \u00b7 2.2\u00d7 \u00b7 no questions asked",
    "cost": 1500,
    "color": "#ff6b6b",
    "inputs": [
     "sold"
    ],
    "outputs": [],
-   "isSeller": true,
    "sellMult": 2.2,
    "upgrades": [
     {
      "label": "Sales speed",
      "stat": "sellDelay",
      "unit": "s",
-     "base": 0.5,
+     "base": 1.5,
      "levels": [
-      0.4,
-      0.3,
-      0.2,
-      0.12
+      1.2,
+      0.9,
+      0.6,
+      0.36
      ],
      "costs": [
       600,
@@ -1547,82 +1454,16 @@
      ],
      "invert": true
     }
-   ]
-  },
-  {
-   "cat": "Storage",
-   "id": "ssd_cache",
-   "name": "SSD Cache",
-   "icon": "ti-bolt",
-   "desc": "Hot-file cache · +200% read speed on repeat files · uses 16 GB disk",
-   "cost": 600,
-   "color": "#533AB7",
-   "inputs": [
-    "file"
    ],
-   "outputs": [
-    "file"
-   ],
-   "isSSDCache": true,
-   "upgrades": [
-    {
-     "label": "Cache size",
-     "stat": "cacheSize",
-     "unit": "files",
-     "base": 20,
-     "levels": [
-      40,
-      80,
-      160
-     ],
-     "costs": [
-      400,
-      1000,
-      3000
-     ]
-    }
-   ]
-  },
-  {
-   "cat": "Storage",
-   "id": "ram_disk",
-   "name": "RAM Disk",
-   "icon": "ti-stack-2",
-   "desc": "Ultra-fast temp storage · 8 GB RAM · 0 disk I/O",
-   "cost": 800,
-   "color": "#993556",
-   "inputs": [
-    "file"
-   ],
-   "outputs": [
-    "file"
-   ],
-   "isRAMDisk": true,
-   "upgrades": [
-    {
-     "label": "Size",
-     "stat": "rdSize",
-     "unit": "GB",
-     "base": 8,
-     "levels": [
-      16,
-      32,
-      64
-     ],
-     "costs": [
-      500,
-      1400,
-      4000
-     ]
-    }
-   ]
+   "sellDelay": 1.5,
+   "kind": "seller"
   },
   {
    "cat": "Storage",
    "id": "backup_drive",
    "name": "Backup Drive",
    "icon": "ti-device-floppy",
-   "desc": "Prevents corrupt file loss · re-queues crashed files",
+   "desc": "Repairs corrupt files without using the CPU (slow)",
    "cost": 500,
    "color": "#3B6D11",
    "inputs": [
@@ -1631,7 +1472,6 @@
    "outputs": [
     "file"
    ],
-   "isBackup": true,
    "upgrades": [
     {
      "label": "Recovery speed",
@@ -1650,32 +1490,15 @@
      ],
      "invert": true
     }
-   ]
-  },
-  {
-   "cat": "Utilities",
-   "id": "splitter",
-   "name": "Splitter",
-   "icon": "ti-git-fork",
-   "desc": "Clones file to 2 outputs",
-   "cost": 250,
-   "color": "#993556",
-   "inputs": [
-    "file"
    ],
-   "outputs": [
-    "file",
-    "file"
-   ],
-   "isSplit": true,
-   "upgrades": []
+   "kind": "backup"
   },
   {
    "cat": "Utilities",
    "id": "file_sorter",
    "name": "File Sorter",
    "icon": "ti-arrows-split-2",
-   "desc": "Routes by size · small files out 1, large files out 2",
+   "desc": "Routes by size \u00b7 small files out 1, large files out 2",
    "cost": 350,
    "color": "#993556",
    "inputs": [
@@ -1689,7 +1512,6 @@
     "small",
     "large"
    ],
-   "isSorter": true,
    "upgrades": [
     {
      "label": "Large-file cutoff",
@@ -1728,7 +1550,8 @@
      ],
      "invert": true
     }
-   ]
+   ],
+   "kind": "sorter"
   },
   {
    "cat": "Utilities",
@@ -1736,7 +1559,7 @@
    "name": "Honeypot",
    "icon": "ti-bug",
    "locked": "rft_honeypot",
-   "desc": "Traps corrupt files for a bounty · clean files pass through",
+   "desc": "Traps corrupt files for a bounty \u00b7 clean files pass through",
    "cost": 900,
    "color": "#ff6b6b",
    "inputs": [
@@ -1745,12 +1568,11 @@
    "outputs": [
     "file"
    ],
-   "isHoneypot": true,
    "upgrades": [
     {
      "label": "Bounty",
      "stat": "bounty",
-     "unit": "×",
+     "unit": "\u00d7",
      "base": 0.4,
      "levels": [
       0.6,
@@ -1782,49 +1604,15 @@
      ],
      "invert": true
     }
-   ]
-  },
-  {
-   "cat": "Utilities",
-   "id": "bandwidth_amp",
-   "name": "BW Amplifier",
-   "icon": "ti-bolt",
-   "desc": "Multiplies bandwidth signal",
-   "cost": 400,
-   "color": "#993556",
-   "inputs": [
-    "bandwidth"
    ],
-   "outputs": [
-    "bandwidth"
-   ],
-   "upgrades": [
-    {
-     "label": "Multiply factor",
-     "stat": "bwMult",
-     "unit": "×",
-     "base": 1.5,
-     "levels": [
-      2,
-      2.5,
-      3,
-      4
-     ],
-     "costs": [
-      300,
-      700,
-      1800,
-      5000
-     ]
-    }
-   ]
+   "kind": "honeypot"
   },
   {
    "cat": "Utilities",
    "id": "priority",
    "name": "Priority Queue",
    "icon": "ti-arrows-sort",
-   "desc": "Sends highest-value files first",
+   "desc": "Holds files and sends the most valuable first",
    "cost": 320,
    "color": "#993556",
    "inputs": [
@@ -1833,24 +1621,24 @@
    "outputs": [
     "file"
    ],
-   "isPriority": true,
-   "upgrades": []
+   "upgrades": [],
+   "kind": "priority"
   },
   {
    "cat": "Utilities",
    "id": "task_scheduler",
    "name": "Task Scheduler",
    "icon": "ti-list-check",
-   "desc": "Pauses low-value jobs when CPU > 90% · saves headroom",
+   "desc": "Sends files to bypass while the CPU is busier than its threshold",
    "cost": 450,
    "color": "#533AB7",
    "inputs": [
     "file"
    ],
    "outputs": [
+    "file",
     "file"
    ],
-   "isScheduler": true,
    "upgrades": [
     {
      "label": "CPU threshold",
@@ -1869,6 +1657,11 @@
      ],
      "invert": true
     }
+   ],
+   "kind": "scheduler",
+   "outLabels": [
+    "process",
+    "bypass"
    ]
   },
   {
@@ -1876,7 +1669,7 @@
    "id": "buffer",
    "name": "File Buffer",
    "icon": "ti-layers-intersect",
-   "desc": "Decouples pipeline stages",
+   "desc": "Holds files until the next module has room",
    "cost": 150,
    "color": "#533AB7",
    "inputs": [
@@ -1885,7 +1678,6 @@
    "outputs": [
     "file"
    ],
-   "isBuffer": true,
    "upgrades": [
     {
      "label": "Buffer size",
@@ -1905,7 +1697,126 @@
       3000
      ]
     }
-   ]
+   ],
+   "kind": "buffer"
   }
- ]
+ ],
+ "retired": {
+  "link_aggregator": {
+   "cost": 350,
+   "upgrades": {
+    "aggPorts": [
+     200,
+     500,
+     1200,
+     3000
+    ],
+    "aggEff": [
+     300,
+     800,
+     2000,
+     6000
+    ]
+   },
+   "name": "Link Aggregator"
+  },
+  "network_binder": {
+   "cost": 0,
+   "upgrades": {
+    "queueSize": [
+     100,
+     300,
+     700,
+     1800,
+     5000
+    ],
+    "fileInputs": [
+     150,
+     400,
+     1000,
+     2500,
+     6000
+    ]
+   },
+   "name": "Network Binder"
+  },
+  "ssd_cache": {
+   "cost": 600,
+   "upgrades": {
+    "cacheSize": [
+     400,
+     1000,
+     3000
+    ]
+   },
+   "name": "SSD Cache"
+  },
+  "ram_disk": {
+   "cost": 800,
+   "upgrades": {
+    "rdSize": [
+     500,
+     1400,
+     4000
+    ]
+   },
+   "name": "RAM Disk"
+  },
+  "splitter": {
+   "cost": 250,
+   "upgrades": {},
+   "name": "Splitter"
+  },
+  "bandwidth_amp": {
+   "cost": 400,
+   "upgrades": {
+    "bwMult": [
+     300,
+     700,
+     1800,
+     5000
+    ]
+   },
+   "name": "BW Amplifier"
+  }
+ },
+ "market": {
+  "min": 0.5,
+  "max": 2,
+  "tickers": {
+   "BNW": {
+    "base": 80,
+    "types": [
+     "Document",
+     "Database"
+    ]
+   },
+   "BLU": {
+    "base": 47,
+    "types": [
+     "Software",
+     "Archive"
+    ]
+   },
+   "RRM": {
+    "base": 167,
+    "types": [
+     "Video",
+     "Audio"
+    ]
+   },
+   "NACH": {
+    "base": 120,
+    "types": [
+     "Image",
+     "Ebook"
+    ]
+   }
+  },
+  "backstage": {
+   "ticker": "BSTG",
+   "base": 75,
+   "module": "backstage_market"
+  }
+ }
 }

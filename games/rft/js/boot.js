@@ -1,8 +1,8 @@
 // Render's File Tycoon: loads the game's numbers (data/rft.json, the same file the bot reads to check cash-outs),
 // then the game's parts in order. Each part is a plain script; they share one global scope.
 (function () {
-  var PARTS = ['core', 'board', 'sim', 'world', 'save', 'ui', 'menu', 'main'];
-  var V = '?v=5';
+  var PARTS = ['engine', 'core', 'board', 'sim', 'world', 'save', 'ui', 'menu', 'main'];
+  var V = '?v=6';
   function load(i) {
     if (i >= PARTS.length) return;
     var s = document.createElement('script');

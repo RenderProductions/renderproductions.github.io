@@ -55,8 +55,8 @@ const MENU=(function(){
       wire({resume:close,continue:()=>{started=true;close();},new:()=>VIEWS.newgame(),load:()=>VIEWS.load(),save:()=>VIEWS.save(),settings:()=>VIEWS.settings(),how:()=>VIEWS.how()});
     },
     newgame(){
-      frame('New game',`<p>${hasSave()?'This replaces the game in this browser. Save it to a slot or a file first if you want to keep it.':'A fresh board, ⬡'+PACE.startMoney+' and a WiFi modem.'}</p>
-        <label class="mcheck"><input type="checkbox" id="m-starter" ${SETTINGS.starter?'checked':''}> Start with the starter pipeline already wired (WiFi Modem → Doc Downloader → Network Binder → Uploader → Basic Market)</label>
+      frame('New game',`<p>${hasSave()?'This replaces the game in this browser. Save it to a slot or a file first if you want to keep it.':'A fresh board and ⬡'+PACE.startMoney+'.'}</p>
+        <label class="mcheck"><input type="checkbox" id="m-starter" ${SETTINGS.starter?'checked':''}> Start with the starter pipeline already wired (WiFi Modem → Doc Downloader → Uploader → Basic Market)</label>
         <div class="mrow">${btn('go','Start','','primary')}${hasSave()?btn('savefirst','Save first'):''}</div>`,true);
       wire({back:VIEWS.home,savefirst:()=>VIEWS.save(),go:()=>{
         SETTINGS.starter=document.getElementById('m-starter').checked;keepSettings();
@@ -96,13 +96,15 @@ const MENU=(function(){
     },
     how(){
       frame('How to play',`<ol class="mhow">
-        <li><b>Wire a pipeline.</b> Drag modules onto the board from the Build tab, then drag from an output port (right) to an input port (left). Ports only take their own kind: <span class="pt bandwidth">bandwidth</span> <span class="pt upload">upload</span> <span class="pt file">files</span> <span class="pt upload_queue">upload queue</span> <span class="pt sold">sales</span>.</li>
-        <li><b>The basic line:</b> a modem's bandwidth feeds a downloader, files go to a Network Binder (with the modem's upload), then an Uploader, then a market.</li>
-        <li><b>Make files worth more</b> with processors (each kind adds its bonus once per file), and sell them where they pay best. Each file type sells to one Rend-Conomy company, at its live price.</li>
-        <li><b>Your PC is the limit.</b> CPU, RAM, disk and heat are shared by everything on the board. Upgrade them in the Hardware tab.</li>
-        <li><b>Upgrade a module:</b> click it (or point at it and press U). Delete: point and press D.</li>
-        <li><b>Cash out</b> in the Wallet tab: ⬡5 in your RendConomy wallet for every ⬡1,000 you earn here, with no cap. RendConomy checks what your setup could have earned.</li>
-        <li>Your setup keeps earning while you're away, for up to 12 hours.</li>
+        <li><b>Wire a pipeline.</b> Drag modules onto the board from the Build tab (or search for one), then drag from an output port (right) to an input port (left). Ports only take their own kind: <span class="pt bandwidth">bandwidth</span> <span class="pt upload">upload</span> <span class="pt file">files</span> <span class="pt sold">sales</span>. An input can take several wires, and an output can feed several modules (they take turns).</li>
+        <li><b>The basic line:</b> a modem's bandwidth feeds a downloader, the files and the modem's upload go into an Uploader, and the Uploader feeds a market.</li>
+        <li><b>Make files worth more</b> with processors (each kind adds its bonus once per file), and sell them where they pay best. Each file type sells to one RendConomy company, at its live price.</li>
+        <li><b>Your PC is the limit.</b> CPU, RAM, disk and heat are shared by everything on the board, and the network card caps all your downloading and uploading. Upgrade them in the Hardware tab. A module that has to wait says why.</li>
+        <li><b>Move around:</b> drag the empty board to pan, scroll (or pinch) to zoom. Click a module to select it, Shift or Ctrl+click to select more, or Shift+drag a box around them; drag any selected module to move them all (hold Alt to snap to the grid). Ctrl+A selects everything, arrow keys nudge.</li>
+        <li><b>Upgrade a module:</b> double-click it (or point at it and press U). <b>Remove:</b> Delete removes what's selected, D the module under the pointer; half its price comes back. Each extra copy of a module costs a little more.</li>
+        <li><b>Arrange</b> lays the board out along its wires; Ctrl+Z puts it back.</li>
+        <li><b>Cash out</b> in the Wallet tab into your RendConomy wallet, with no cap: RendConomy runs your board to check what it could have earned.</li>
+        <li>Your board keeps earning while you're away, for up to 12 hours.</li>
       </ol>`,true);
       wire({back:VIEWS.home});
     }
@@ -117,12 +119,13 @@ const MENU=(function(){
 
 /** A fresh board. With the starter pipeline, the five starter modules are placed and wired, free. */
 function newGame(starter){
-  applySave({v:1,money:PACE.startMoney,totalEarned:0,soldCount:0,nextId:1,rate:0,at:Date.now(),HW:{},claimed:CLAIMED,nodes:[],wires:[],vp:{x:0,y:0,zoom:1}});
+  applySave(Object.assign(RFTE.save(RFTE.world(RD,(Date.now()&0x7fffffff))),{claimed:CLAIMED,at:Date.now(),vp:{x:0,y:0,zoom:1}}));
   if(starter){
-    const at=(defId,x,y)=>{const id='n'+(G.nextId++);G.nodes[id]={id,defId,x,y,progress:0,queue:[],state:'idle',upgLevels:{},_sellTimer:0,_slots:[],_bwOut:0};return id;};
-    const m=at('wifi_onboard',120,200),d=at('dl_document',360,120),b=at('network_binder',600,200),u=at('uploader',840,200),k=at('market_basic',1080,200);
-    G.wires=[[m,0,d,0],[d,0,b,0],[m,1,b,1],[b,0,u,0],[u,0,k,0]].map(([f,fp,t,tp])=>({fromNode:f,fromPort:fp,toNode:t,toPort:tp,_active:false}));
-    Object.keys(G.nodes).forEach(renderNode);renderAllWires();
+    // the starter pipeline is a gift
+    const at=(defId,x,y)=>RFTE.addNode(G,defId,x,y);
+    const m=at('wifi_onboard',120,200),d=at('dl_document',380,110),u=at('uploader',660,200),k=at('market_basic',940,200);
+    G.wires=[[m,0,d,0],[d,0,u,0],[m,1,u,1],[u,0,k,0]].map(([f,fp,t,tp])=>({fromNode:f,fromPort:fp,toNode:t,toPort:tp}));
+    Object.keys(G.nodes).forEach(renderNode);renderAllWires();renderSidebar();
     log('The starter pipeline is wired up. Watch the files flow, then add to it from the Build tab.','info');
   }else log('A fresh board. Start with a modem from the Build tab.','info');
   updateStats();saveGame();
