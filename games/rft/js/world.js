@@ -293,7 +293,7 @@ async function termSubmit(raw){
     termSubmit(v);
   });
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&termEls().modal.classList.contains('open'))closeTerminal();
+    if(e.key==='Escape'&&termEls().modal.classList.contains('open')){closeTerminal();e.stopImmediatePropagation();}
   });
   termEls().modal.addEventListener('mousedown',e=>{if(e.target===termEls().modal)closeTerminal();});
 })();

@@ -75,6 +75,8 @@ function marquee(){let m=document.getElementById('marquee');if(!m){m=document.cr
 
 canvasWrap.addEventListener('pointerdown',e=>{
   if(e.target.closest('.port')||connectStart)return;   // ports make wires (their own handlers)
+  // only the board itself: the toolbar, the tips and anything else floating over it keep their own clicks
+  if(e.target!==canvasWrap&&!e.target.closest('#viewport'))return;
   if(e.button===2)return;
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   canvasWrap.setPointerCapture(e.pointerId);

@@ -2,7 +2,7 @@
 // then the game's parts in order. Each part is a plain script; they share one global scope.
 (function () {
   var PARTS = ['engine', 'core', 'board', 'sim', 'world', 'save', 'ui', 'menu', 'main'];
-  var V = '?v=6';
+  var V = '?v=7';
   function load(i) {
     if (i >= PARTS.length) return;
     var s = document.createElement('script');
