@@ -67,6 +67,54 @@
   .release .unfold { font: inherit; font-size: 12px; background: none; border: 1px solid var(--line); color: var(--bright); padding: 0.25rem 0.7rem; cursor: pointer; margin-top: 0.3rem; }
   .release .unfold:hover { border-color: var(--bright); }
   @media (max-width: 900px) { .logshell { grid-template-columns: 1fr; } .timeline { display: none; } }
+  /* ---- the field manual look (Dec 2026): every entry a rounded card, the latest one glowing on top,
+     a sliding switch for updates and patches, chips to show only what was added, changed, fixed or removed,
+     the months as big dividers, and the timeline as a lit line that follows you ---- */
+  .release.log { border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.3rem 1rem; background: var(--panel); transition: border-color .25s, box-shadow .25s; }
+  .release.log:hover { border-color: var(--line-strong); box-shadow: 0 0 26px -12px var(--bright); }
+  .release.is-update { background: linear-gradient(160deg, rgba(var(--accent-rgb), .07), transparent 50%), var(--panel); }
+  .release.latest { border-color: var(--bright); box-shadow: 0 0 46px -14px var(--bright); background: radial-gradient(ellipse at 0% 0%, rgba(var(--accent-rgb), .16), transparent 60%), var(--panel); padding: 1.4rem 1.6rem 1.2rem; }
+  .release.latest:hover { box-shadow: 0 0 52px -12px var(--bright); }
+  .release.latest h2 { font: 400 clamp(34px, 5vw, 48px)/1 var(--display); letter-spacing: 1px; color: #fff; text-shadow: 0 0 16px rgba(var(--accent-rgb), .45); }
+  .release .ago { font-size: 12px; color: var(--grey); }
+  .release.folded { padding-bottom: 1rem; }
+  .release .unfold { border-radius: 999px; padding: .3rem .9rem; }
+  .release h3 { display: flex; align-items: center; gap: .5rem; }
+  .release h3::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--k, var(--grey)); box-shadow: 0 0 8px var(--k, transparent); }
+  .release h3[data-k="added"] { --k: var(--bright); } .release h3[data-k="changed"] { --k: #b48cff; } .release h3[data-k="fixed"] { --k: #ff6b6b; } .release h3[data-k="removed"] { --k: #ff9b3d; }
+  .release .tag, .counts span { border-radius: 999px; }
+  .counts .cnt.changed { color: #b48cff; }
+  .mhead { display: flex; align-items: baseline; gap: .8rem; margin: 2.4rem 0 1rem; scroll-margin-top: 5rem; }
+  .mhead b { font: 400 34px/1 var(--display); color: var(--bright); letter-spacing: 1px; }
+  .mhead span { font-size: 12px; color: var(--grey); }
+  .mhead::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
+  .logcol > .mhead:first-of-type { margin-top: .4rem; }
+  .logbar { border: 1px solid var(--line); border-radius: 14px; padding: .55rem .7rem; top: 8px; background: rgba(7, 19, 24, .92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .logbar .tabs { position: relative; background: var(--bg, #030a0e); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .logbar .tabs button, .logbar .tabs button + button { position: relative; z-index: 2; border: 0; border-radius: 8px; padding: .4rem .9rem; transition: color .3s; }
+  .logbar .tabs button[aria-pressed="true"] { background: none; color: var(--on-accent); }
+  .logbar .tabs .tpill { position: absolute; z-index: 1; top: 3px; bottom: 3px; left: 3px; width: 0; border-radius: 8px; background: var(--bright); box-shadow: 0 0 14px rgba(var(--accent-rgb), .5); transition: left .35s cubic-bezier(.5, 1.4, .5, 1), width .35s; }
+  .logbar input { border-radius: 10px; }
+  .logbar input:focus { outline: none; border-color: var(--bright); box-shadow: 0 0 16px -4px var(--bright); }
+  .kinds { display: flex; flex-wrap: wrap; gap: .4rem; flex-basis: 100%; }
+  .kinds button { font: inherit; font-size: 12px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--grey); padding: .25rem .8rem; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; transition: border-color .2s, color .2s, box-shadow .2s; }
+  .kinds button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--k); opacity: .35; }
+  .kinds button[aria-pressed="true"] { color: #fff; border-color: var(--k); box-shadow: 0 0 12px -4px var(--k); }
+  .kinds button[aria-pressed="true"]::before { opacity: 1; box-shadow: 0 0 8px var(--k); }
+  .kinds button[data-k="added"] { --k: var(--bright); } .kinds button[data-k="changed"] { --k: #b48cff; } .kinds button[data-k="fixed"] { --k: #ff6b6b; } .kinds button[data-k="removed"] { --k: #ff9b3d; }
+  .kinds .kclear { --k: var(--grey); }
+  .kinds .kclear::before { content: none; }
+  .timeline { border-left: 0; padding-left: 1.2rem; position: sticky; }
+  .timeline::before { content: ''; position: absolute; left: 4px; top: 1.6rem; bottom: .5rem; width: 2px; background: linear-gradient(var(--line-strong), var(--line)); border-radius: 2px; }
+  .timeline a { position: relative; border-radius: 6px; padding: 2px 6px; margin-left: -6px; transition: background .2s, color .2s; }
+  .timeline a::before { content: ''; position: absolute; left: calc(-1.2rem + 1px); top: .55em; width: 8px; height: 8px; border-radius: 50%; background: var(--bg, #030a0e); border: 1px solid var(--dim); }
+  .timeline a.tl-update::before { border-color: var(--bright); }
+  .timeline a.on { color: var(--on-accent); background: var(--bright); }
+  .timeline a.on::before { background: var(--bright); border-color: var(--bright); box-shadow: 0 0 10px var(--bright); }
+  .timeline .tl-m { position: relative; }
+  [hidden] { display: none !important; }
+  @media (max-width: 640px) { .release.log { padding: 1rem; } .release.latest { padding: 1.1rem; } .logbar .tabs button { padding: .4rem .7rem; } }
+  @media (prefers-reduced-motion: reduce) { .logbar .tabs .tpill, .release.log { transition: none; } }
 </style>
 </head>
 <body>
