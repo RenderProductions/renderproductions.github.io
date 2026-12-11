@@ -69,8 +69,10 @@ export function rftRate(W: World): number {
   return r;
 }
 
-/** Game ⬡ that has already been turned into wallet Polygons. */
+/** Game ⬡ from the player's current save that has already been turned into wallet Polygons. */
 const credited = (db: Db, u: string) => getProgress(db, u, 'rft_credited');
+/** Game ⬡ cashed out from saves the player has since started over from (a new board, another browser). */
+const banked = (db: Db, u: string) => getProgress(db, u, 'rft_banked');
 
 export function rftStatus(db: Db, userId: string, _now = Date.now()) {
   return {
@@ -91,6 +93,14 @@ export function rftCashout(db: Db, guildId: string, userId: string, raw: string,
   earned = Math.floor(earned);
   const board = rftBoard(r.p);
   if (!board) return no;
+  // A game's total never goes down, so a lower one is a new save: what the old save cashed out is banked and the new
+  // save counts from zero (December 11th, 2026: before this, a fresh board never had anything to cash out until it
+  // passed everything the old one had). Paying twice is still impossible: a cash-out is capped by what the board
+  // could earn since the last cash-out, whichever save it comes from.
+  if (earned < credited(db, userId)) {
+    setProgress(db, userId, 'rft_banked', banked(db, userId) + credited(db, userId));
+    setProgress(db, userId, 'rft_credited', 0);
+  }
   const fresh = earned - credited(db, userId);
   if (fresh < 1000) return `Nothing new to cash out yet: every ⬡1,000 you earn in the game is worth ${format(RFT.perThousand)}.`;
   // the time this cash-out counts: since the last one (the first time: since the last cash-out before the check, or
@@ -101,7 +111,7 @@ export function rftCashout(db: Db, guildId: string, userId: string, raw: string,
   // board it believed could have earned since (the very first time, out of what the game says it earned)
   const known = getProgress(db, userId, 'rft_rate');   // ⬡ a second × 1000, of the last board it believed
   const before = known / 1000;
-  const budget = RFT.giftAllowance + credited(db, userId) + (known ? before * RFT.slack * window / 1000 : fresh);
+  const budget = RFT.giftAllowance + banked(db, userId) + credited(db, userId) + (known ? before * RFT.slack * window / 1000 : fresh);
   const fits = rftCost(board) <= budget;
   if (!fits && !known) return no;
   const boardRate = fits ? rftRate(board) : 0;

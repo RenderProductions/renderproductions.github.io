@@ -74,6 +74,22 @@ test('File Tycoon: a cash-out runs the real board, and pays no more than it coul
   assert.ok(audit(db).ok);
 });
 
+test('File Tycoon: a new save starts counting from zero, without paying anything twice', () => {
+  const db = freshDb();
+  const t0 = Date.UTC(2026, 11, 10, 17), MIN = 60_000;
+  player(db, G, A, polygons(500), t0);
+  const req = (e: number) => JSON.stringify({ e, p: E.pack(D, starter()) });
+  assert.match(rftCashout(db, G, A, req(50_000), t0), /paid/);
+  assert.equal(rftStatus(db, A).credited, 50_000);
+  // a fresh board (another browser, or starting over) has earned 3,000 in its first half hour
+  const before = balance(db, wallet(G, A));
+  assert.match(rftCashout(db, G, A, req(3_000), t0 + 30 * MIN), /paid/, 'a lower total is a new save, not nothing');
+  assert.ok(balance(db, wallet(G, A)) > before, 'and the wallet goes up');
+  assert.equal(rftStatus(db, A).credited, 3_000);
+  assert.match(rftCashout(db, G, A, req(3_000), t0 + 31 * MIN), /Nothing new/, 'the new save never pays twice either');
+  assert.ok(audit(db).ok);
+});
+
 test('File Tycoon: someone new who claims a fortune with a board they could never have bought gets nothing', () => {
   const db = freshDb();
   player(db, G, A, polygons(500), 0);

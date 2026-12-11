@@ -364,7 +364,8 @@ const RFTBOT=(function(){
     if(!loggedIn()){
       body.innerHTML='Log in with Discord to cash out what you earn here into your RendConomy wallet and unlock these in the bot. There\'s no cap: RendConomy runs your board to check what it could have earned.<br><button id="wal-login">Log in</button>';
     }else{
-      const ready=bot?Math.floor(Math.max(0,Math.floor(G.totalEarned)-bot.credited)/1000)*bot.perThousand:null;
+      const base=bot&&Math.floor(G.totalEarned)>=bot.credited?bot.credited:0;   // a total below what was cashed out is a new save: the bot counts it from zero
+      const ready=bot?Math.floor(Math.max(0,Math.floor(G.totalEarned)-base)/1000)*bot.perThousand:null;
       body.innerHTML=(bot?'Ready to cash out: about <b>⬡'+Math.max(0,ready).toLocaleString()+'</b> (⬡'+bot.perThousand+' for every ⬡1,000 earned here)':'Earned here: <b>'+fmtMoney(G.totalEarned)+'</b>')+
         '<br><button id="wal-cash">Cash out</button><span id="wal-msg">'+esc(msg)+'</span>';
     }
