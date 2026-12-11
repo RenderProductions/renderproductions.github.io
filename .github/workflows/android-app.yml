@@ -1,8 +1,14 @@
 name: Build the Android app
 
-# Builds the unsigned Android app (android/) on GitHub's servers, where the Android SDK is installed, and
-# checks the signature of the published app/render-productions.apk. Results go to the android-build branch:
-#   app-release-unsigned.apk  the new build, to be signed with the app's key (the key is never in this repo)
+# Builds the Android app (android/) on GitHub's servers, where the Android SDK is installed.
+# Signing: if the repository has these two Actions secrets (Settings > Secrets and variables > Actions),
+#   ANDROID_KEYSTORE_BASE64    the app's key file (render-app.p12), as base64 text
+#   ANDROID_KEYSTORE_PASSWORD  its password (the key alias is "render", same password)
+# the build is signed and committed back to the branch it came from as app/render-productions.apk, with
+# .well-known/assetlinks.json written from the key (that file lets the app open the site full screen).
+# The key is never in this repo. Without the secrets the APK stays unsigned.
+# Every run also pushes its results to the android-build branch:
+#   app-release-unsigned.apk  the new build
 #   build.log                 the end of the Gradle output
 #   verify.txt                apksigner's check of app/render-productions.apk
 on:
@@ -23,6 +29,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -37,6 +46,26 @@ jobs:
           set -o pipefail
           gradle assembleRelease --no-daemon 2>&1 | tee ../build.full.log || echo "failed=yes" >> "$GITHUB_OUTPUT"
           tail -n 120 ../build.full.log > ../build.log
+
+      - name: Sign with the app's key and publish to the branch
+        if: env.KS_B64 != '' && steps.build.outputs.failed != 'yes' && github.ref_type == 'branch'
+        env:
+          SRC: ${{ github.ref_name }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          umask 077
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/app.p12"
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/app.p12" --ks-pass env:KS_PASS --ks-key-alias render --key-pass env:KS_PASS \
+            --out app/render-productions.apk "$RUNNER_TEMP/aligned.apk"
+          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/app.p12" -storepass "$KS_PASS" -alias render | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
+          rm -f "$RUNNER_TEMP/app.p12"
+          mkdir -p .well-known
+          printf '[{\n  "relation": ["delegate_permission/common.handle_all_urls"],\n  "target": { "namespace": "android_app", "package_name": "io.github.renderproductions.app", "sha256_cert_fingerprints": ["%s"] }\n}]\n' "$FP" > .well-known/assetlinks.json
+          git config user.name "rend-conomy-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add app/render-productions.apk .well-known/assetlinks.json
+          git commit -qm "Signed Android app build" && git push origin "HEAD:$SRC" || echo "Nothing new to publish."
 
       - name: Check the published APK's signature
         run: |
@@ -53,12 +82,12 @@ jobs:
           SRC: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
         run: |
-          mkdir -p /tmp/out && cp build.log verify.txt /tmp/out/
+          mkdir -p /tmp/out && cp build.log verify.txt /tmp/out/ && rm -f build.full.log
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/out/ 2>/dev/null || true
           git config user.name "rend-conomy-bot"
           git config user.email "actions@users.noreply.github.com"
           git checkout --orphan android-build
-          git rm -rfq .
+          git rm -rfq . && git clean -ffdxq
           cp /tmp/out/* .
           echo "Built from $SRC at $SHA" > SOURCE.txt
           git add -A && git commit -qm "Android build from $SRC ($SHA)"
