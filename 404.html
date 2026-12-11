@@ -18,6 +18,74 @@
 <!-- A 404 page is shown at many different addresses, so every link here starts with "/" -->
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="stylesheet" href="/style.css">
+<style>
+  /* ---------- Swinging lamp (404 only) ---------- */
+  .lamp-stage {
+    position: relative;
+    height: clamp(270px, 46vw, 380px);
+    margin: -2.5rem -2rem 0;           /* spans the hero edge to edge, hangs from its top edge */
+    overflow: hidden;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .lamp-stage .scene {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding: 0 1.25rem 1.6rem; text-align: center; pointer-events: none;
+  }
+  .lamp-stage .scene h1 { margin: 0; }
+  .lamp-stage .secret {
+    position: absolute; left: 6%; bottom: 0.7rem;
+    font-family: var(--display); font-size: 22px; letter-spacing: 2px;
+  }
+  /* In the dark: barely there */
+  .scene.dark h1, .scene.dark .secret { color: rgba(var(--accent-rgb), 0.045); text-shadow: none; }
+  /* In the beam: full glow */
+  .scene.lit h1 { color: var(--bright); text-shadow: 0 0 18px rgba(var(--accent-rgb), 0.7), 0 0 2px #fff7b0; }
+  .scene.lit .secret { color: var(--bright); text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6); }
+
+  .lamp-stage .beam {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at var(--bx, 50%) var(--by, 60px),
+      rgba(var(--accent-rgb), 0.34) 0,
+      rgba(var(--accent-rgb), 0.16) 35%,
+      rgba(var(--accent-rgb), 0.05) 70%,
+      transparent 95%);
+    mix-blend-mode: screen;
+  }
+  .lamp-stage .mount {
+    position: absolute; top: 0; left: 50%; width: 22px; height: 6px; margin-left: -11px;
+    background: var(--panel-2); border: 1px solid var(--line-strong); border-top: 0;
+  }
+  .lamp-stage .rig {
+    position: absolute; top: 0; left: 50%; width: 0; height: 0;
+    transform-origin: 0 0; will-change: transform;
+  }
+  .rig .cord {
+    position: absolute; left: -1px; top: 0; width: 2px; height: var(--cord, 46px);
+    background: linear-gradient(var(--dim), var(--grey));
+  }
+  .rig .shade {
+    position: absolute; top: var(--cord, 46px); left: -17px; width: 34px; height: 20px;
+    background: linear-gradient(180deg, #2a2f3d, #141824);
+    clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
+    border-bottom: 2px solid var(--dim);
+  }
+  .rig .bulb {
+    position: absolute; top: calc(var(--cord, 46px) + 16px); left: -7px; width: 14px; height: 8px;
+    border-radius: 0 0 8px 8px; background: #fff7b0;
+    box-shadow: 0 0 10px 3px rgba(var(--accent-rgb), 0.85), 0 0 26px 8px rgba(var(--accent-rgb), 0.35);
+  }
+  /* Flicker: the whole light dies for a moment */
+  .lamp-stage.off .beam, .lamp-stage.off .scene.lit { opacity: 0; }
+  .lamp-stage.off .bulb { background: #3a3d2a; box-shadow: none; }
+
+  @media (max-width: 640px) {
+    .lamp-stage { margin: -2.5rem -1.25rem 0; }
+    .lamp-stage .secret { font-size: 18px; }
+  }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -35,7 +103,22 @@
   </nav>
 
   <header class="hero">
-    <h1>404<br>NO SIGNAL</h1>
+    <!-- The swinging lamp. The "404" sits in the dark; only the beam lights it.
+         .scene.dark is the real (readable to screen readers) copy; JS clones it into .scene.lit,
+         which is clipped to the beam's shape every frame. -->
+    <div class="lamp-stage" id="lampStage">
+      <div class="scene dark">
+        <h1>404<br>NO SIGNAL</h1>
+        <p class="secret">It's watching.</p>
+      </div>
+      <div class="beam" aria-hidden="true"></div>
+      <div class="mount" aria-hidden="true"></div>
+      <div class="rig" aria-hidden="true">
+        <div class="cord"></div>
+        <div class="shade"></div>
+        <div class="bulb"></div>
+      </div>
+    </div>
     <p class="tagline">Nothing is broadcasting on this frequency. The page may have moved, or it never existed.</p>
 
     <div class="boot" aria-live="polite">
@@ -67,6 +150,96 @@
 <script>
   // Show which address was requested (textContent keeps it safe from injected markup).
   document.getElementById('path').textContent = location.pathname + location.search;
+</script>
+<script>
+  // Swinging lamp. A real pendulum (so a tap can shove it) that keeps itself swinging.
+  (function () {
+    var stage = document.getElementById('lampStage');
+    if (!stage) return;
+    var dark = stage.querySelector('.scene.dark');
+    var lit = dark.cloneNode(true);
+    lit.className = 'scene lit';
+    lit.setAttribute('aria-hidden', 'true');
+    stage.insertBefore(lit, dark.nextSibling);
+    var beam = stage.querySelector('.beam');
+    var rig = stage.querySelector('.rig');
+
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var DEG = Math.PI / 180;
+    var HALF = (reduce ? 30 : 21) * DEG;  // half the beam's spread
+    var REST = 30 * DEG;                  // how far it normally swings each way
+    var K = 3.4;                          // gravity / length: sets the swing speed
+    var theta = reduce ? 0 : -REST, vel = 0;
+    var targetE = K * (1 - Math.cos(REST));
+    var W = 0, H = 0, CORD = 46, MOUTH = 26;
+
+    function size() {
+      W = stage.clientWidth; H = stage.clientHeight;
+      CORD = Math.round(Math.max(36, H * 0.15));
+      stage.style.setProperty('--cord', CORD + 'px');
+    }
+
+    function draw() {
+      var s = Math.sin(theta), c = Math.cos(theta);
+      var len = CORD + 18;                       // pivot to the shade's mouth
+      var bx = W / 2 - s * len, by = c * len;    // positive theta swings to the left
+      var D = Math.max(W, H) * 2;                // far end of the cone, well off-stage
+      var ux = -s, uy = c;                       // beam direction (straight down at rest)
+      var px = c * MOUTH / 2, py = s * MOUTH / 2; // across the mouth
+      function ray(a) { return [bx + D * Math.sin(a), by + D * Math.cos(a)]; }
+      var l = ray(-theta - HALF), r = ray(-theta + HALF);
+      var poly = 'polygon(' +
+        (bx - px).toFixed(1) + 'px ' + (by - py).toFixed(1) + 'px,' +
+        (bx + px).toFixed(1) + 'px ' + (by + py).toFixed(1) + 'px,' +
+        r[0].toFixed(1) + 'px ' + r[1].toFixed(1) + 'px,' +
+        l[0].toFixed(1) + 'px ' + l[1].toFixed(1) + 'px)';
+      beam.style.clipPath = lit.style.clipPath = poly;
+      beam.style.webkitClipPath = lit.style.webkitClipPath = poly;
+      beam.style.setProperty('--bx', bx.toFixed(1) + 'px');
+      beam.style.setProperty('--by', by.toFixed(1) + 'px');
+      rig.style.transform = 'rotate(' + theta + 'rad)';
+    }
+
+    var last = performance.now();
+    function tick(now) {
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      // Gravity, a little air drag, and a gentle hand that brings the swing back to normal
+      var acc = -K * Math.sin(theta) - 0.12 * vel;
+      var E = 0.5 * vel * vel + K * (1 - Math.cos(theta));
+      var dir = vel === 0 ? -1 : Math.sign(vel);
+      acc += (targetE - E) * 1.6 * dir;
+      vel += acc * dt;
+      vel = Math.max(-11, Math.min(11, vel));
+      theta += vel * dt;
+      if (theta > Math.PI) theta -= 2 * Math.PI;   // big shoves can loop it all the way round
+      if (theta < -Math.PI) theta += 2 * Math.PI;
+      draw();
+      requestAnimationFrame(tick);
+    }
+
+    // Tap or click: shove the lamp away from where you poked.
+    stage.addEventListener('pointerdown', function (e) {
+      if (reduce) return;
+      var rect = stage.getBoundingClientRect();
+      var x = e.clientX - rect.left;
+      vel += (x < W / 2 ? -1 : 1) * 3;
+    });
+
+    // Now and then the bulb gives out for a second.
+    function flicker() {
+      var n = 0, blinks = 2 + Math.floor(Math.random() * 4);
+      (function step() {
+        stage.classList.toggle('off');
+        if (++n < blinks * 2) setTimeout(step, 50 + Math.random() * 140);
+        else { stage.classList.remove('off'); schedule(); }
+      })();
+    }
+    function schedule() { setTimeout(flicker, 7000 + Math.random() * 11000); }
+
+    size(); draw();
+    window.addEventListener('resize', function () { size(); draw(); });
+    if (!reduce) { requestAnimationFrame(function (t) { last = t; tick(t); }); schedule(); }
+  })();
 </script>
 <script src="/face/popup.js" data-odds="10" data-page="404"></script>
 <script src="/rv.js" defer></script>
