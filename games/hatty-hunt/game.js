@@ -1501,6 +1501,8 @@
     const [x, y] = toWorld(e);
     const chip = hudChips.find((c) => x >= c.x && x <= c.x + c.w && H - y >= c.y && H - y <= c.y + c.h);
     if (chip) { usePower(chip.id); return; }
+    // touch: tapping the shells in the top-right corner reloads (Endless), since a phone has no R key or right-click
+    if (e.pointerType !== 'mouse' && S.endless && S.shells < MAG && x > W - 92 - MAG * 22 - 30 && x < W - 50 && H - y < 115) { reload(); return; }
     if (e.pointerType === 'mouse') { mouse.on = true; mouse.x = x; mouse.y = y; } else { mouse.on = false; mouse.x = x; mouse.y = y; mouse.lx = x; mouse.ly = y; }
     shoot(x, y);
   });

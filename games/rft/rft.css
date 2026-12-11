@@ -506,3 +506,11 @@ body::after{will-change:transform;transform:translateZ(0)}
 @keyframes rp-vt-out { to { opacity: 0; transform: translateY(-8px) scale(.995); filter: blur(2px); } }
 @keyframes rp-vt-in { from { opacity: 0; transform: translateY(10px) scale(1.005); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
+/* touch screens: bigger targets for wiring, and the Remove button (there's no Delete key) */
+@media (pointer:coarse){
+  .port::after{inset:-8px -12px}
+  .tbtn{min-height:36px}
+}
+@media (pointer:fine){#rm-btn{display:none!important}}
+#rm-btn[hidden]{display:none}

@@ -274,3 +274,24 @@ body.in-check .prompt { border-color: var(--red); }
 @keyframes rp-vt-out { to { opacity: 0; transform: translateY(-8px) scale(.995); filter: blur(2px); } }
 @keyframes rp-vt-in { from { opacity: 0; transform: translateY(10px) scale(1.005); } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
+/* ---------- touch screens and phones ---------- */
+.help-touch { display: none; }
+@media (pointer: coarse) {
+  .help:not(.help-touch) { display: none; }
+  .help-touch { display: block; }
+}
+@media (hover: none) {
+  .card:hover:not(.active), .cards .card:hover { transform: none; }
+}
+@media (max-width: 700px) {
+  .hud-top { padding-right: 64px; }   /* room for the site menu button in the top-right corner */
+}
+@media (max-width: 560px) {
+  .help-touch { display: none; }
+  .hand-bar { justify-content: flex-start; gap: 10px; padding: 0 8px calc(12px + env(safe-area-inset-bottom)); }
+  .hand { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 34px 4px 4px; gap: 8px; scrollbar-width: none; }
+  .hand::-webkit-scrollbar { display: none; }
+  .card { flex: 0 0 auto; }
+  .btn { min-height: 36px; }
+}

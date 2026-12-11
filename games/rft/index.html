@@ -119,6 +119,7 @@
     <button class="tbtn menu-btn" onclick="MENU.open()" title="Menu (Esc)"><i class="ti ti-menu-2"></i><span> Menu</span></button>
     <button class="tbtn" onclick="autoLayout()" title="Auto-arrange"><i class="ti ti-layout-grid"></i><span> Arrange</span></button>
     <button class="tbtn" onclick="resetView()" title="Reset view"><i class="ti ti-focus-centered"></i><span> Reset view</span></button>
+    <button class="tbtn danger" id="rm-btn" type="button" onclick="removeSelected()" title="Remove the selected modules" hidden><i class="ti ti-trash"></i><span> Remove</span></button>
     <button class="tbtn" onclick="openTerminal()" title="Terminal"><i class="ti ti-terminal-2"></i><span> Terminal</span></button>
     <div class="tmenu">
      <button class="tbtn" type="button" id="more-btn" aria-haspopup="true" aria-expanded="false" title="More"><i class="ti ti-dots"></i></button>
@@ -167,7 +168,7 @@
  </div>
 </div>
 
-<script src="js/boot.js?v=8"></script>
+<script src="js/boot.js?v=9"></script>
 <script src="/face/popup.js" data-odds="20"></script>
 <script src="/rv.js" defer></script>
 </body>

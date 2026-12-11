@@ -682,7 +682,7 @@
   function inspect() {
     const p = (hoverCell && at(hoverCell.x, hoverCell.y)) || (S.selected && byId(S.selected));
     const img = $('inspect-card'), info = $('inspect-info');
-    if (!p) { img.hidden = true; info.innerHTML = '<span class="quiet">Hover a piece to see its card.</span>'; return; }
+    if (!p) { img.hidden = true; info.innerHTML = '<span class="quiet">Hover over or tap a piece to see its card.</span>'; return; }
     img.hidden = false;
     const base = { A: 'Bishop', X: 'Pawn', M: 'Queen' }[p.type] || NAME[p.type];
     img.src = `cards/pieces/${base}.svg`;

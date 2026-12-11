@@ -169,7 +169,8 @@
     .composer { position: sticky; bottom: 0; background: var(--main); padding-top: 8px; }
     .rail, .members { display: none; }
     .channels { max-height: none; }
-    .chan-scroll { display: flex; gap: 6px; overflow-x: auto; padding: 8px; }
+    .chan-scroll { display: flex; gap: 6px; overflow-x: auto; padding: 8px; scrollbar-width: none; }
+    .chan-scroll::-webkit-scrollbar { display: none; }   /* swipe the channels sideways; no light scrollbar under them */
     .cat, .voice-users, .you { display: none; }
     .chan { white-space: nowrap; background: var(--main); }
     .guild-head { height: 44px; }

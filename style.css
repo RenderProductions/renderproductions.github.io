@@ -231,6 +231,7 @@ a.project:hover { background: rgba(var(--accent-rgb), 0.07); }
   .hero { padding: 1.75rem 1.25rem 1.5rem; }
   .project { grid-template-columns: 1fr auto; }
   .project p { grid-column: 1 / -1; grid-row: 2; }
+  .section-head { flex-wrap: wrap; gap: 0.3rem 1rem; }   /* a long note or a picker drops under the heading instead of squeezing it */
 }
 
 @media (prefers-reduced-motion: reduce) {

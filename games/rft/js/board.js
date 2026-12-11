@@ -64,6 +64,7 @@ function select(ids,add){
 }
 function paintSelection(){
   [...SEL].forEach(id=>{if(!G.nodes[id])SEL.delete(id);});
+  const rm=document.getElementById('rm-btn');if(rm)rm.hidden=!SEL.size;   // touch screens: a button to remove what's selected
   document.querySelectorAll('#node-layer .node').forEach(el=>el.classList.toggle('selected',SEL.has(el.id.slice(5))));
 }
 const ptrs=new Map();   // pointers down on the board: id → {x,y}
@@ -475,8 +476,23 @@ function renderNode(id){
   if(el._pk!==pk){el._pk=pk;el._ports=null;}   // port positions are measured again when next needed
   setBars(el,html);
   el.querySelectorAll('.port').forEach(p=>{
-    p.addEventListener('mousedown',e=>{e.stopPropagation();startConnect(e,id,p.dataset.type,+p.dataset.idx);});
-    p.addEventListener('mouseup',e=>{e.stopPropagation();endConnect(id,p.dataset.type,+p.dataset.idx);});
+    // pointer events, so wires work with a finger as well as a mouse
+    p.addEventListener('pointerdown',e=>{
+      e.stopPropagation();
+      if(e.pointerType==='mouse'&&e.button!==0)return;
+      if(connectStart&&connectStart.tap){endConnect(id,p.dataset.type,+p.dataset.idx);connectStart=null;return;}   // second tap of tap-to-wire
+      if(p.hasPointerCapture&&p.hasPointerCapture(e.pointerId))p.releasePointerCapture(e.pointerId);   // a finger lifts over the port it ends on
+      startConnect(e,id,p.dataset.type,+p.dataset.idx);
+      if(connectStart)connectStart.from={id,type:p.dataset.type,idx:+p.dataset.idx,x:e.clientX,y:e.clientY};
+    });
+    p.addEventListener('pointerup',e=>{
+      e.stopPropagation();
+      const cs=connectStart;if(!cs)return;
+      // a tap (not a drag) on a port with a finger: the wire waits for a second tap on the port it should go to
+      const f=cs.from;
+      if(e.pointerType!=='mouse'&&f&&f.id===id&&f.type===p.dataset.type&&f.idx===+p.dataset.idx&&Math.hypot(e.clientX-f.x,e.clientY-f.y)<10){cs.tap=true;return;}
+      endConnect(id,p.dataset.type,+p.dataset.idx);
+    });
   });
 }
 
@@ -640,7 +656,8 @@ function endConnect(nodeId,type,idx){
   finishConnectUI();
 }
 
-document.addEventListener('mousemove',e=>{
+document.addEventListener('pointermove',e=>{
+  if(connectStart&&connectStart.tap)return;   // tap-to-wire: nothing follows the finger
   const r=canvasWrap.getBoundingClientRect();
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(connectStart){
@@ -650,7 +667,8 @@ document.addEventListener('mousemove',e=>{
     tempWireSvg.innerHTML=`<path d="M${p1.x},${p1.y} C${cx},${p1.y} ${cx},${wmy} ${wmx},${wmy}" stroke="${WIRE_COLOR[document.body.dataset.wire]||"#4f9eff"}" stroke-width="${2/vp.zoom}" fill="none" stroke-dasharray="${5/vp.zoom},${3/vp.zoom}"/>`;
   }
 });
-document.addEventListener('mouseup',e=>{
+document.addEventListener('pointerup',e=>{
+  if(!connectStart)return;
   document.body.classList.remove('connecting');
   if(connectStart){
     if(connectStart.detached)logCut(connectStart.detached);

@@ -17,6 +17,9 @@
 <style>
   .map-tools { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; align-items: center; margin: 0 0 1.2rem; color: var(--grey); font-size: 14px; }
   .map-tools select { font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .35rem .5rem; margin-left: .3rem; }
+  /* the server picker sits in the section head: same box as the map's other controls, and it stays inside the screen */
+  #pick label { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; color: var(--grey); font-size: 14px; }
+  #pick select { font: inherit; color: var(--bright); background: var(--bg); border: 1px solid var(--line-strong); padding: .35rem .5rem; max-width: min(60vw, 260px); min-height: 36px; }
   .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1abc9c; box-shadow: 0 0 8px #1abc9c; margin-right: .4rem; animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
   .city { display: grid; grid-template-columns: 22px repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 1000px; }
@@ -117,7 +120,7 @@
   <div id="skyline" class="skyline"></div>
   <p id="ugnote" class="ugnote" hidden></p>
   <div id="city" class="city" aria-label="The city map"></div>
-  <div id="tip" class="tip">Point at a tile to see what's there.</div>
+  <div id="tip" class="tip">Point at or tap a tile to see what's there.</div>
   <div id="plaque" class="plaque" hidden></div>
   <div id="districts" class="districts"></div>
   <div id="maptip" hidden aria-hidden="true"></div>

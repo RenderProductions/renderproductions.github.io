@@ -377,12 +377,25 @@
   function attachInput() {
     const el = renderer.domElement;
     let down = null;
+    const pts = new Map();   // fingers on the board: two of them pinch to zoom
+    let pinch = null;
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: view.zoom };
+        down = null;   // a pinch is never a tap or a pan
+        return;
+      }
+      if (pts.size > 2) return;
       down = { x: e.clientX, y: e.clientY, b: e.button, px: view.px, pz: view.pz, panning: false };
       el.setPointerCapture && el.setPointerCapture(e.pointerId);
     });
+    const lift = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+    el.addEventListener('pointercancel', (e) => { lift(e); down = null; });
     el.addEventListener('pointerup', (e) => {
+      lift(e);
       if (!down) return;
       const moved = down.panning || Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 8;
       const b = down.b; down = null;
@@ -391,10 +404,19 @@
       if (b === 2) { handlers.cancel(); return; }
       if (b !== 0) return;
       const c = pickCell(e);
+      if (e.pointerType !== 'mouse') handlers.hover(c ? c.x : -1, c ? c.y : -1);   // no hovering on a touch screen: a tap inspects
       if (c) handlers.cell(c.x, c.y); else handlers.cell(-1, -1);
     });
     let lastHover = '';
     el.addEventListener('pointermove', (e) => {
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        view.zoom = Math.min(4, Math.max(0.6, pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) || 1) / pinch.d));
+        resize();
+        return;
+      }
+      if (e.pointerType !== 'mouse' && !down) return;   // a finger only hovers while it's down
       // dragging pans the view (big arenas don't fit on screen when zoomed in)
       if (down && (down.b === 0 || down.b === 1)) {
         const dx = e.clientX - down.x, dy = e.clientY - down.y;

@@ -27,6 +27,7 @@
   };
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var small = window.innerWidth < 700;
+  var phone = function () { return window.innerWidth < 700; };   // folded, the hub is just a small square button here
   // full-screen games (<body data-hub="corner">): folded to start with, in the bottom-right corner, out of the way
   var corner = /^corner/.test(document.body.getAttribute('data-hub') || '');
   var leftCorner = document.body.getAttribute('data-hub') === 'corner-left';   // the Play Hub: its command line is bottom-right
@@ -56,6 +57,11 @@
     '#rpHub.closed .hub-head{border-bottom-color:transparent}' +
     '#rpHub.closed .hub-fold{transform:rotate(-90deg)}' +
     '#rpHub.closed .hub-body{display:none}' +
+    // on a phone the folded hub is a small square button with the bracket corners, so it doesn't sit on headings and controls
+    '#rpHub.mini{width:auto}' +
+    '#rpHub.mini .hub-label,#rpHub.mini .hub-fold,#rpHub.mini .hub-shine{display:none}' +
+    '#rpHub.mini .hub-head{justify-content:center;min-width:44px;min-height:44px;padding:0 12px;font-size:22px;letter-spacing:0}' +
+    '@media (pointer:coarse){#rpHub nav a{padding:7px 6px}#rpHub nav .sub a{padding:5px 8px}#rpHub .hub-head{min-height:40px}}' +
     '#rpHub .hub-acct{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin:0;padding:0;list-style:none}' +
     '#rpHub .hub-acct li{position:relative;list-style:none;margin:0;padding:0}' +
     '#rpHub .hub-acct li:before{content:none}' +
@@ -109,8 +115,8 @@
   hub.id = 'rpHub';
   hub.setAttribute('aria-label', 'Community Hub');
   hub.innerHTML =
-    '<button type="button" class="hub-head" aria-expanded="true" aria-controls="rpHubBody">' +
-      '<div class="hub-shine"></div><span>&#9776; COMMUNITY HUB</span><span class="hub-fold" aria-hidden="true">&#9662;</span></button>' +
+    '<button type="button" class="hub-head" aria-label="Community Hub" aria-expanded="true" aria-controls="rpHubBody">' +
+      '<div class="hub-shine"></div><span>&#9776;<span class="hub-label"> COMMUNITY HUB</span></span><span class="hub-fold" aria-hidden="true">&#9662;</span></button>' +
     '<div class="hub-body" id="rpHubBody">' +
       '<div class="hub-content">' +
         '<nav aria-label="Main">' + navHtml + '</nav>' +
@@ -199,9 +205,17 @@
 
   // ---- folding ----
   function fold(closed, keep) {
+    var r0 = hub.style.left ? hub.getBoundingClientRect() : null;
     hub.classList.toggle('closed', closed);
+    hub.classList.toggle('mini', closed && phone());
     head.setAttribute('aria-expanded', String(!closed));
     if (keep) { saved.closed = closed; store.set(saved); }
+    if (r0) {   // grow and shrink from the side of the screen it sits on, so it stays in view
+      var x = r0.left + r0.width / 2 > window.innerWidth / 2 ? r0.right - hub.offsetWidth : r0.left;
+      var y = r0.top + r0.height / 2 > window.innerHeight / 2 ? r0.bottom - hub.offsetHeight : r0.top;
+      place(x, y);
+      if (saved.x != null) { var r = hub.getBoundingClientRect(); saved.x = r.left; saved.y = r.top; store.set(saved); }
+    }
   }
   fold(saved.closed != null ? saved.closed : small || corner, false);
   settle();
@@ -241,7 +255,10 @@
   head.addEventListener('dblclick', function () { delete saved.x; delete saved.y; store.set(saved); home(); });
   head.addEventListener('mouseenter', function () { hub.classList.add('hot'); });
   head.addEventListener('mouseleave', function () { hub.classList.remove('hot'); });
-  window.addEventListener('resize', settle);
+  window.addEventListener('resize', function () {
+    hub.classList.toggle('mini', hub.classList.contains('closed') && phone());
+    settle();
+  });
 
   // ---- for other scripts ----
   window.RPHub = {

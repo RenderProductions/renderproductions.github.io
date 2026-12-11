@@ -164,3 +164,9 @@ h2 {
   .tools { flex-direction: row; flex-wrap: wrap; }
   .tools h2 { width: 100%; }
 }
+
+/* phones: room for the site menu button in the top-right corner, and a narrower name box */
+@media (max-width: 700px) {
+  .bar { padding-right: 64px; }
+  .field input { width: 140px; }
+}
