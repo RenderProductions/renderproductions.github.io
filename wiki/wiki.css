@@ -315,3 +315,104 @@ dialog.dpage h4 { margin: 14px 0 6px; color: var(--head); font-size: 13px; lette
 .steps4 span { display: block; font-family: var(--display); font-size: 40px; color: var(--accent); line-height: 1; }
 .steps4 b { color: var(--head); display: block; margin: 4px 0; }
 .steps4 small { color: var(--grey); font-size: 13px; line-height: 1.5; display: block; }
+
+/* ==========================================================
+   The field manual look (Dec 2026): rounded panels, a soft glow in each thing's own colour on hover,
+   the typing search, the tab bar whose lit pill follows you, and flip cards for the Rend-Conomy systems.
+   Article pages get the rounded panels, the glow, and their contents as a tab bar on phones; no flip cards.
+   ========================================================== */
+.hero, .ahead, .feat { border-radius: 16px; }
+.hero::before, .hero::after, .ahead::before, .feat::before { content: none; }
+.hero { background: radial-gradient(ellipse at 15% 0%, rgba(var(--accent-rgb), 0.10), transparent 55%), var(--card); }
+.hero-sub { color: var(--grey); font-size: 14px; }
+.card, .feat-card, .glance, .note, .tbl, .wk-chart, .wk-code, .wk-quote, .play3 a, .steps4, .dcard, .gloss, .emojigrid figure, dialog.dpage, .results, #wkEd { border-radius: 12px; }
+.tbl { overflow: auto; }
+.play3 a, .steps4, .gloss { overflow: hidden; }
+.card, .play3 a, .dcard { transition: border-color .25s, box-shadow .25s, transform .25s, background .25s; }
+a.card:hover, .play3 a:hover, .dcard:hover, .dcard:focus-visible { box-shadow: 0 0 24px -8px var(--c, var(--accent)); }
+a.card:hover { border-color: var(--c, var(--accent)); transform: translateY(-2px); }
+.card.sys { border-top-width: 1px; border-top-color: var(--line); box-shadow: inset 0 3px 0 var(--c, var(--accent)); }
+a.card.sys:hover { box-shadow: inset 0 3px 0 var(--c, var(--accent)), 0 0 24px -8px var(--c, var(--accent)); }
+.card .step { display: inline-block; font-size: 10px; color: var(--bg); background: var(--accent); border-radius: 4px; padding: 0 6px; letter-spacing: .08em; }
+input[type="search"], .field, .pill, .wk-btn, .wk-field, #wkBar input, .wk-panes textarea { border-radius: 10px; }
+.pill { border-radius: 999px; }
+.bigsearch input { height: 52px; border-radius: 14px; transition: border-color .2s, box-shadow .2s; }
+.bigsearch input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 20px -4px rgba(var(--accent-rgb), .7); }
+.bigsearch .typer { position: absolute; left: 17px; top: 14px; color: var(--grey); font-size: 16px; pointer-events: none; white-space: nowrap; }
+.bigsearch.typing .typer:not(:empty)::after { content: '▍'; color: var(--accent); animation: wkblink 1s steps(1) infinite; }
+@keyframes wkblink { 50% { opacity: 0; } }
+.chips a { border-radius: 999px; padding: 3px 12px; transition: border-color .2s, box-shadow .2s; }
+.chips a:hover { box-shadow: 0 0 14px -4px var(--accent); background: none; }
+code, kbd { border-radius: 4px; }
+
+/* the tab bar: stays at the top as you scroll; the lit pill slides to the section you're reading */
+.mtabs { position: sticky; top: 8px; z-index: 7; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: -12px 0 26px; padding: 5px;
+  background: rgba(12, 18, 34, 0.92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.mtabs::-webkit-scrollbar { display: none; }
+.mtabs a { position: relative; z-index: 2; flex: none; padding: 8px 14px; border-radius: 10px; color: var(--grey); font-size: 13px; font-weight: 500; white-space: nowrap; transition: color .3s; }
+.mtabs a:hover { background: none; color: var(--head); }
+.mtabs a[aria-current] { color: var(--bg); }
+.mpill { position: absolute; z-index: 1; top: 5px; bottom: 5px; left: 5px; width: 0; border-radius: 10px; background: var(--accent); box-shadow: 0 0 16px rgba(var(--accent-rgb), .45); transition: left .35s cubic-bezier(.5, 1.4, .5, 1), width .35s; }
+#featured, #start, #rend-conomy, #reference, #on-the-site, #render-productions, #community { scroll-margin-top: 80px; }
+
+/* the featured page: a big glowing card */
+.feat { background: radial-gradient(ellipse at 0% 0%, rgba(var(--accent-rgb), 0.16), transparent 60%), var(--card); border-color: rgba(var(--accent-rgb), .5); box-shadow: 0 0 44px -16px var(--accent); }
+.feat-card { border-radius: 12px; transition: border-color .25s, box-shadow .25s; }
+.feat-card:hover { box-shadow: 0 0 26px -6px var(--accent); }
+.feat-card img { filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), .45)); }
+.feat-race ol { list-style: none; padding: 0; display: grid; gap: 4px; counter-reset: r; }
+.feat-race li { counter-increment: r; display: flex; gap: 8px; padding: 4px 10px; border-radius: 8px; background: rgba(var(--accent-rgb), .05); }
+.feat-race li::before { content: counter(r); color: var(--accent); font-family: var(--display); font-size: 18px; line-height: 1.2; }
+.feat-race li:first-child { background: rgba(var(--accent-rgb), .12); }
+
+/* the Rend-Conomy systems: tap a card and it turns round to the command to start with and three quick facts */
+.cg { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.cc { perspective: 900px; height: 196px; }
+.cc .fr, .cc .bk { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 14px; padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 55%), var(--card);
+  transition: transform .55s, box-shadow .25s; color: var(--text); }
+.cc .fr { display: grid; align-content: end; gap: 3px; transform: rotateY(0); }
+.cc .bk { transform: rotateY(-180deg); display: grid; align-content: space-between; font-size: 13px; box-shadow: 0 0 26px -8px var(--c); }
+.cc.flip .fr { transform: rotateY(180deg); }
+.cc.flip .bk { transform: rotateY(0); }
+.cc { position: relative; }
+.cc .fr:hover, .cc .fr:focus-visible { background: linear-gradient(160deg, color-mix(in srgb, var(--c) 24%, transparent), transparent 55%), var(--card); box-shadow: 0 0 26px -6px var(--c); color: var(--text); }
+.cc .fr:focus-visible, .cc .bk a:focus-visible, .cc .back:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.cc .fr img { position: absolute; top: 14px; left: 16px; width: 48px; height: 48px; image-rendering: pixelated; transition: transform .3s; }
+.cc .fr:hover img { transform: translateY(-3px) scale(1.06); }
+.cc .fl { position: absolute; top: 14px; right: 14px; font-size: 11px; color: var(--grey); }
+.cc .fr b { font: 400 28px/1 var(--display); letter-spacing: 1px; color: var(--head); }
+.cc .fr small { color: var(--grey); font-size: 12px; line-height: 1.45; }
+.cc .bk code { color: var(--c); background: rgba(0,0,0,.35); border-color: color-mix(in srgb, var(--c) 35%, transparent); }
+.cc .bk ul { margin: 0; padding: 0 0 0 16px; line-height: 1.5; }
+.cc .bk li::marker { color: var(--c); }
+.cc .bkrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cc .bk a { color: var(--c); font-weight: 600; }
+.cc .bk a:hover { background: none; color: #fff; }
+.cc .back { font: 12px var(--mono); color: var(--grey); background: none; border: 0; cursor: pointer; padding: 6px 2px; min-height: 32px; }
+.cc .back:hover { color: var(--head); }
+
+/* articles: the contents list lights the section you're in, and becomes a tab bar along the top on phones */
+.toc a { border-radius: 8px; padding: 2px 8px; margin-left: -8px; transition: background .2s, color .2s; }
+.toc a.on { color: var(--bg); background: var(--accent); box-shadow: 0 0 14px -4px var(--accent); }
+.toc a.on:hover { color: var(--bg); background: var(--accent); }
+@media (max-width: 720px) {
+  .toc { position: sticky; top: 8px; z-index: 7; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 5px; border: 1px solid var(--line); border-radius: 14px;
+    background: rgba(12, 18, 34, 0.94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .toc::-webkit-scrollbar { display: none; }
+  .toc .lbl, .toc hr { display: none; }
+  .toc a { flex: none; margin: 0; padding: 7px 12px; white-space: nowrap; font-size: 13px; }
+  article h2, article h3 { scroll-margin-top: 70px; }
+  .mtabs { margin-top: -16px; }
+  .cg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cc { height: 212px; }
+  .cc .fr, .cc .bk { padding: 12px; }
+  .cc .fr b { font-size: 24px; }
+  .cc .bk { font-size: 12px; }
+}
+@media (max-width: 380px) { .cg { grid-template-columns: 1fr; } .cc { height: 184px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cc .fr, .cc .bk, .mpill, .mtabs a, .card, .play3 a, .dcard { transition: none; }
+  .bigsearch.typing .typer::after { animation: none; }
+}
+.cc:not(.flip) .bk, .cc.flip .fr { pointer-events: none; }

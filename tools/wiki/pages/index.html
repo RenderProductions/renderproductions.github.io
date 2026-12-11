@@ -1,9 +1,12 @@
 <!--{"title": "The Render Productions Wiki", "summary": "Everything Render Productions makes, in one place: how every Rend-Conomy system works, every command, item and achievement, the games and tools on the site, and the people you'll meet.", "icon": "reference"}-->
 <section class="hero">
   <h1>The Wiki</h1>
-  <div class="bigsearch" role="search"><label class="sr" for="bs">Search the wiki</label><input id="bs" type="search" data-search placeholder="Search: freight, Prime crops, File Tycoon, Marquez…" autocomplete="off"></div>
+  <p class="hero-sub">Everything Render Productions makes, in one place.</p>
+  <div class="bigsearch" role="search"><label class="sr" for="bs">Search the wiki</label><input id="bs" type="search" data-search placeholder="Search: freight, Prime crops, File Tycoon, Marquez…" autocomplete="off"><span class="typer" id="typer" aria-hidden="true"></span></div>
   <div class="chips"><span>Popular:</span><a href="/wiki/main-street/">Main Street</a><a href="/wiki/city/#building">Your first building</a><a href="/wiki/odds/">The odds</a><a href="/wiki/file-tycoon/">File Tycoon</a><a href="/wiki/commands/">Every command</a></div>
 </section>
+
+<nav class="mtabs" id="mtabs" aria-label="Jump to a section"><span class="mpill" aria-hidden="true"></span><a href="#featured">Featured</a><a href="#start">Start here</a><a href="#rend-conomy">Rend-Conomy</a><a href="#reference">Reference</a><a href="#on-the-site">On the site</a><a href="#render-productions">Render Productions</a><a href="#community">Community</a></nav>
 
 <div class="toprow">
   <section class="feat" id="featured" aria-labelledby="ft">
@@ -16,12 +19,12 @@
     <p class="feat-how">Vote for next week's in Discord: <code>r!wiki vote &lt;page&gt;</code>. <code>r!wiki</code> shows the race.</p>
   </section>
 
-  <section class="sec start">
+  <section class="sec start" id="start">
     <div class="sechead"><h2>Start here</h2><span>New? Read these in order</span></div>
     <div class="grid one">
-      <a class="card" href="/wiki/first-day/"><span><span class="step">STEP 1</span><b>Your first day</b><small>Join, claim a daily, work a shift, and what Polygons are.</small></span></a>
-      <a class="card" href="/wiki/reserve/"><span><span class="step">STEP 2</span><b>The Bank of Render Vision</b><small>Where every Polygon earned passes through, and the slice it keeps.</small></span></a>
-      <a class="card" href="/wiki/paths/"><span><span class="step">STEP 3</span><b>Picking a path</b><small>Trader, farmer, landlord, gambler, crook. What each one plays like.</small></span></a>
+      <a class="card" href="/wiki/first-day/"><img src="/bot/emojis/rc_start.png" alt=""><span><span class="step">STEP 1</span><b>Your first day</b><small>Join, claim a daily, work a shift, and what Polygons are.</small></span></a>
+      <a class="card" href="/wiki/reserve/"><img src="/bot/emojis/rc_savings.png" alt=""><span><span class="step">STEP 2</span><b>The Bank of Render Vision</b><small>Where every Polygon earned passes through, and the slice it keeps.</small></span></a>
+      <a class="card" href="/wiki/paths/"><img src="/bot/emojis/rc_resume.png" alt=""><span><span class="step">STEP 3</span><b>Picking a path</b><small>Trader, farmer, landlord, gambler, crook. What each one plays like.</small></span></a>
     </div>
   </section>
 </div>
@@ -51,27 +54,66 @@
   </div>
 </section>
 
-<div class="area"><span>01</span><h2>The Rend-Conomy</h2><p>The economy bot in The Render Room: one page per system.</p></div>
+<div class="area" id="rend-conomy"><span>01</span><h2>The Rend-Conomy</h2><p>The economy bot in The Render Room: one page per system. Tap a card for the quick version.</p></div>
 <section class="sec">
-  <div class="grid">
-    <a class="card sys" style="--c:#ffe600" href="/wiki/work/"><img src="/bot/emojis/rc_work.png" alt=""><span><b>Work</b><small>Jobs, shifts, rushes, gigs, odd jobs and promotions.</small></span></a>
-    <a class="card sys" style="--c:#3ddc84" href="/wiki/market/"><img src="/bot/emojis/rc_stonks.png" alt=""><span><b>The Market</b><small>Five companies, orders, brokers and shorts.</small></span></a>
-    <a class="card sys" style="--c:#2ee6c5" href="/wiki/companies/"><img src="/bot/emojis/rc_company.png" alt=""><span><b>Player companies</b><small>Found one, grow it, take it public, fight takeovers.</small></span></a>
-    <a class="card sys" style="--c:#eb459e" href="/wiki/rend-sino/"><img src="/bot/emojis/rc_slots.png" alt=""><span><b>The Rend-Sino</b><small>Every game, the jackpot, VIP and the table.</small></span></a>
-    <a class="card sys" style="--c:#ff5c61" href="/wiki/heists/"><img src="/bot/emojis/rc_heist.png" alt=""><span><b>Heists</b><small>Crews of three to five, roles, and robbing trains.</small></span></a>
-    <a class="card sys" style="--c:#4da3ff" href="/wiki/fishing/"><img src="/bot/emojis/rc_fishing.png" alt=""><span><b>Fishing</b><small>Bait, lures, fish as bait, and the White Whale.</small></span></a>
-    <a class="card sys" style="--c:#7cb342" href="/wiki/farming/"><img src="/bot/emojis/rc_farm.png" alt=""><span><b>Farming</b><small>Crops, grades, mutations, the Barn and the farmhand.</small></span></a>
-    <a class="card sys" style="--c:#1abc9c" href="/wiki/city/"><img src="/bot/emojis/rc_property.png" alt=""><span><b>The City</b><small>Build on the 8×8 map. Neighbors matter.</small></span></a>
-    <a class="card sys" style="--c:#1abc9c" href="/wiki/city-hall/"><img src="/bot/emojis/rc_city_hall.png" alt=""><span><b>City Hall</b><small>Elect a mayor: taxes, public works, and stopping takeovers.</small></span></a>
-    <a class="card sys" style="--c:#2ecc71" href="/wiki/main-street/"><img src="/bot/emojis/rc_main_street.png" alt=""><span><b>Main Street</b><small>Marquez's truck, sales, loyalty and player stores.</small></span></a>
-    <a class="card sys" style="--c:#8e44ad" href="/wiki/underground/"><img src="/bot/emojis/rc_underground.png" alt=""><span><b>The Underground</b><small>Contraband, hot loot, smuggling and Heat.</small></span></a>
-    <a class="card sys" style="--c:#ff9ecb" href="/wiki/pets/"><img src="/bot/emojis/rc_paw.png" alt=""><span><b>Pets</b><small>One at a time. Feed it, love it, level it up.</small></span></a>
-    <a class="card sys" style="--c:#8c9bff" href="/wiki/everyday/"><img src="/bot/emojis/rc_daily.png" alt=""><span><b>Everyday money</b><small>Dailies, chat pay, savings, loans, gifts and trades.</small></span></a>
+  <div class="cg">
+    <div class="cc" style="--c:#ffe600">
+      <a class="fr" href="/wiki/work/" aria-label="Work: Jobs, shifts, rushes, gigs, odd jobs and promotions. Tap for the quick version"><img src="/bot/emojis/rc_work.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Work</b><small>Jobs, shifts, rushes, gigs, odd jobs and promotions.</small></a>
+      <div class="bk"><span>Start with <code>r!work</code></span><ul><li>A shift every 15 minutes</li><li>Base pay ⬡35</li><li>4 ranks at each company</li></ul><span class="bkrow"><a href="/wiki/work/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#3ddc84">
+      <a class="fr" href="/wiki/market/" aria-label="The Market: Five companies, orders, brokers and shorts. Tap for the quick version"><img src="/bot/emojis/rc_stonks.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>The Market</b><small>Five companies, orders, brokers and shorts.</small></a>
+      <div class="bk"><span>Start with <code>r!market</code></span><ul><li>Five house companies to trade</li><li>Render Room started at ⬡167 a share</li><li>Limit and stop orders, brokers and shorts</li></ul><span class="bkrow"><a href="/wiki/market/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#2ee6c5">
+      <a class="fr" href="/wiki/companies/" aria-label="Player companies: Found one, grow it, take it public, fight takeovers. Tap for the quick version"><img src="/bot/emojis/rc_company.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Player companies</b><small>Found one, grow it, take it public, fight takeovers.</small></a>
+      <div class="bk"><span>Start with <code>r!found</code></span><ul><li>⬡2,500 to found, approved by mods</li><li>Go public at level 3</li><li>1,000 shares, 400 of them for sale</li></ul><span class="bkrow"><a href="/wiki/companies/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#eb459e">
+      <a class="fr" href="/wiki/rend-sino/" aria-label="The Rend-Sino: Every game, the jackpot, VIP and the table. Tap for the quick version"><img src="/bot/emojis/rc_slots.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>The Rend-Sino</b><small>Every game, the jackpot, VIP and the table.</small></a>
+      <div class="bk"><span>Start with <code>r!slots</code></span><ul><li>Bets from ⬡10</li><li>The jackpot starts at ⬡10,000</li><li>5 VIP levels</li></ul><span class="bkrow"><a href="/wiki/rend-sino/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#ff5c61">
+      <a class="fr" href="/wiki/heists/" aria-label="Heists: Crews of three to five, roles, and robbing trains. Tap for the quick version"><img src="/bot/emojis/rc_heist.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Heists</b><small>Crews of three to five, roles, and robbing trains.</small></a>
+      <div class="bk"><span>Start with <code>r!heist</code></span><ul><li>A crew of 3 to 5</li><li>One heist every 6 hours each</li><li>One an hour per server</li></ul><span class="bkrow"><a href="/wiki/heists/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#4da3ff">
+      <a class="fr" href="/wiki/fishing/" aria-label="Fishing: Bait, lures, fish as bait, and the White Whale. Tap for the quick version"><img src="/bot/emojis/rc_fishing.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Fishing</b><small>Bait, lures, fish as bait, and the White Whale.</small></a>
+      <div class="bk"><span>Start with <code>r!fish</code></span><ul><li>Cast every 3 minutes</li><li>Bait costs ⬡5</li><li>34 kinds of fish in 6 places</li></ul><span class="bkrow"><a href="/wiki/fishing/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#7cb342">
+      <a class="fr" href="/wiki/farming/" aria-label="Farming: Crops, grades, mutations, the Barn and the farmhand. Tap for the quick version"><img src="/bot/emojis/rc_farm.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Farming</b><small>Crops, grades, mutations, the Barn and the farmhand.</small></a>
+      <div class="bk"><span>Start with <code>r!farm</code></span><ul><li>3 plots to start, up to 15</li><li>Crops wilt after 12 thirsty hours</li><li>A farmhand costs ⬡150 a day</li></ul><span class="bkrow"><a href="/wiki/farming/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#1abc9c">
+      <a class="fr" href="/wiki/city/" aria-label="The City: Build on the 8×8 map. Neighbors matter. Tap for the quick version"><img src="/bot/emojis/rc_property.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>The City</b><small>Build on the 8×8 map. Neighbors matter.</small></a>
+      <div class="bk"><span>Start with <code>r!property</code></span><ul><li>An 8×8 map in every server</li><li>Land is ⬡1,000 a tile</li><li>A Shack, the cheapest building, is ⬡2,500</li></ul><span class="bkrow"><a href="/wiki/city/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#1abc9c">
+      <a class="fr" href="/wiki/city-hall/" aria-label="City Hall: Elect a mayor: taxes, public works, and stopping takeovers. Tap for the quick version"><img src="/bot/emojis/rc_city_hall.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>City Hall</b><small>Elect a mayor: taxes, public works, and stopping takeovers.</small></a>
+      <div class="bk"><span>Start with <code>r!mayor</code></span><ul><li>Elections every week</li><li>Nominations Monday to Thursday</li><li>Voting Friday to Sunday, until 9 PM ET</li></ul><span class="bkrow"><a href="/wiki/city-hall/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#2ecc71">
+      <a class="fr" href="/wiki/main-street/" aria-label="Main Street: Marquez&#x27;s truck, sales, loyalty and player stores. Tap for the quick version"><img src="/bot/emojis/rc_main_street.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Main Street</b><small>Marquez&#x27;s truck, sales, loyalty and player stores.</small></a>
+      <div class="bk"><span>Start with <code>r!shop</code></span><ul><li>Deliveries at 8 AM, 2 PM and 8 PM ET</li><li>A daily deal at 30% off</li><li>Black Friday every Friday</li></ul><span class="bkrow"><a href="/wiki/main-street/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#8e44ad">
+      <a class="fr" href="/wiki/underground/" aria-label="The Underground: Contraband, hot loot, smuggling and Heat. Tap for the quick version"><img src="/bot/emojis/rc_underground.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>The Underground</b><small>Contraband, hot loot, smuggling and Heat.</small></a>
+      <div class="bk"><span>Start with <code>r!ug</code></span><ul><li>Open 10 PM to 4 AM Eastern</li><li>Heat runs from 0 to 100, five stars</li><li>Contraband, hot loot and smuggling</li></ul><span class="bkrow"><a href="/wiki/underground/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#ff9ecb">
+      <a class="fr" href="/wiki/pets/" aria-label="Pets: One at a time. Feed it, love it, level it up. Tap for the quick version"><img src="/bot/emojis/rc_paw.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Pets</b><small>One at a time. Feed it, love it, level it up.</small></a>
+      <div class="bk"><span>Start with <code>r!pet</code></span><ul><li>8 pets, one at a time</li><li>Up to level 10, +20% boost a level</li><li>It runs off after 3 days hungry</li></ul><span class="bkrow"><a href="/wiki/pets/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
+    <div class="cc" style="--c:#8c9bff">
+      <a class="fr" href="/wiki/everyday/" aria-label="Everyday money: Dailies, chat pay, savings, loans, gifts and trades. Tap for the quick version"><img src="/bot/emojis/rc_daily.png" alt=""><span class="fl" aria-hidden="true">↻ quick look</span><b>Everyday money</b><small>Dailies, chat pay, savings, loans, gifts and trades.</small></a>
+      <div class="bk"><span>Start with <code>r!daily</code></span><ul><li>Claim a daily allowance</li><li>Get paid for chatting</li><li>Savings, loans, gifts and trades</li></ul><span class="bkrow"><a href="/wiki/everyday/">Open the page →</a><button type="button" class="back">↺ Back</button></span></div>
+    </div>
   </div>
 </section>
 <div class="cols">
   <section class="sec">
-    <div class="sechead"><h2>Reference</h2><span>Built from the bot</span></div>
+    <div class="sechead" id="reference"><h2>Reference</h2><span>Built from the bot</span></div>
     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
       <a class="card" href="/wiki/commands/"><span><b>Commands</b><small>Every one, with its aliases</small></span></a>
       <a class="card" href="/wiki/items/"><span><b>Items</b><small>Marquez's shelves and prices</small></span></a>
@@ -94,7 +136,7 @@
 </div>
 
 
-<div class="area"><span>02</span><h2>On the site</h2><p>Games to play in your browser, and the Rend-Conomy outside Discord.</p></div>
+<div class="area" id="on-the-site"><span>02</span><h2>On the site</h2><p>Games to play in your browser, and the Rend-Conomy outside Discord.</p></div>
 <section class="sec">
   <div class="sechead"><h2>Games</h2><a href="/games/">The library</a></div>
   <div class="grid">
@@ -113,7 +155,7 @@
   </div>
 </section>
 
-<div class="area"><span>03</span><h2>Render Productions</h2><p>Who makes all this, and where to find them.</p></div>
+<div class="area" id="render-productions"><span>03</span><h2>Render Productions</h2><p>Who makes all this, and where to find them.</p></div>
 <section class="sec">
   <div class="grid">
     <a class="card" href="/wiki/render-productions/"><img src="/bot/emojis/rc_polygon.png" alt=""><span><b>About Render Productions</b><small>The team, The Render Room, updates, bug reports.</small></span></a>
@@ -122,7 +164,7 @@
   </div>
 </section>
 
-<div class="area"><span>04</span><h2>Community</h2><p>Pages written by the players. Got the Wiki Contributor role? Write one, or rewrite any page.</p></div>
+<div class="area" id="community"><span>04</span><h2>Community</h2><p>Pages written by the players. Got the Wiki Contributor role? Write one, or rewrite any page.</p></div>
 <section class="sec">
   <div class="grid" id="wk-community"><a class="card" href="/wiki/community/"><span><b>Community pages</b><small>Everything the players have written.</small></span></a></div>
 </section>
@@ -140,3 +182,70 @@
     <li><time>Nov 24</time><a href="/wiki/fishing/">Fishing</a><span>Chuck Alfrey's ranks</span></li>
   </ul>
 </section>
+
+<script>
+// The home page's moving parts: the search box types out ideas, the tab bar's lit pill follows you down the page,
+// and a system card turns round for the quick version (a second tap, or "Open the page", goes to it).
+(function () {
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // the typing search
+  var bs = document.getElementById('bs'), ty = document.getElementById('typer');
+  if (bs && ty && !calm) {
+    var words = ['freight', 'Prime crops', 'File Tycoon', 'Marquez', 'the White Whale', 'heists', 'the jackpot'], wi = 0, ci = 8, del = false, ph = bs.placeholder;
+    bs.placeholder = ''; bs.parentNode.classList.add('typing');
+    setInterval(function () {
+      if (bs.value || document.activeElement === bs) { ty.textContent = ''; bs.placeholder = ph; return; }
+      bs.placeholder = '';
+      var w = 'Search: ' + words[wi];
+      if (!del) { ci++; if (ci > w.length + 14) del = true; } else { ci -= 2; if (ci <= 8) { del = false; ci = 8; wi = (wi + 1) % words.length; } }
+      ty.textContent = w.slice(0, Math.min(ci, w.length));
+    }, 90);
+  }
+
+  // the tab bar
+  var bar = document.getElementById('mtabs');
+  if (bar) {
+    var pill = bar.querySelector('.mpill'), links = [].slice.call(bar.querySelectorAll('a'));
+    var place = function (a) {
+      links.forEach(function (x) { if (x === a) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+      if (!a) return;
+      pill.style.left = a.offsetLeft + 'px'; pill.style.width = a.offsetWidth + 'px';
+      if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: a.offsetLeft - bar.clientWidth / 2 + a.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' });
+    };
+    var at = links[0];
+    addEventListener('resize', function () { place(at); });
+    if ('IntersectionObserver' in window) {
+      var seen = {};
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { seen[e.target.id] = e.isIntersecting || e.boundingClientRect.top < 0; });
+        var cur = links[0];
+        links.forEach(function (a) { if (seen[a.getAttribute('href').slice(1)]) cur = a; });
+        if (cur !== at) { at = cur; place(at); }
+      }, { rootMargin: '0px 0px -65% 0px' });
+      links.forEach(function (a) { var t = document.getElementById(a.getAttribute('href').slice(1)); if (t) io.observe(t); });
+    }
+    requestAnimationFrame(function () { place(at); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { place(at); });
+  }
+
+  // the flip cards: the back is out of reach until the card is turned
+  [].forEach.call(document.querySelectorAll('.cc'), function (c) {
+    var fr = c.querySelector('.fr'), bk = c.querySelector('.bk');
+    bk.inert = true; bk.setAttribute('aria-hidden', 'true');
+    var turn = function (on) {
+      c.classList.toggle('flip', on);
+      bk.inert = !on; fr.inert = on;
+      if (on) bk.removeAttribute('aria-hidden'); else bk.setAttribute('aria-hidden', 'true');
+      if (on) fr.setAttribute('aria-hidden', 'true'); else fr.removeAttribute('aria-hidden');
+      (on ? bk.querySelector('a') : fr).focus({ preventScroll: true });
+    };
+    fr.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // a new tab still opens the page
+      e.preventDefault(); turn(true);
+    });
+    bk.querySelector('.back').addEventListener('click', function () { turn(false); });
+    c.addEventListener('keydown', function (e) { if (e.key === 'Escape' && c.classList.contains('flip')) turn(false); });
+  });
+})();
+</script>

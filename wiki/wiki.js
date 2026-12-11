@@ -84,6 +84,9 @@
       es.forEach(function (e) { seen[e.target.id] = e.isIntersecting; });
       var first = toc.find(function (a) { return seen[a.getAttribute('href').slice(1)]; });
       if (first) toc.forEach(function (a) { a.classList.toggle('on', a === first); });
+      // on phones the contents list is a tab bar along the top: keep the lit tab in view
+      var bar = first && first.parentNode;
+      if (bar && bar.scrollWidth > bar.clientWidth + 4) bar.scrollTo({ left: first.offsetLeft - bar.clientWidth / 2 + first.offsetWidth / 2, behavior: 'smooth' });
     }, { rootMargin: '0px 0px -70% 0px' });
     toc.forEach(function (a) { var t = document.getElementById(a.getAttribute('href').slice(1)); if (t) io.observe(t); });
   }
