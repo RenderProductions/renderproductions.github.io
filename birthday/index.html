@@ -18,17 +18,95 @@
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
 <link rel="stylesheet" href="../style.css">
 <style>
-  .bd-now { border: 1px solid var(--line-strong); background: var(--panel); padding: 1.4rem 1.5rem; margin: 1.4rem 0; }
-  .bd-now h2 { margin: 0 0 .4rem; font-family: var(--display); font-size: 2.2rem; color: var(--bright); letter-spacing: .03em; }
-  .bd-cake { margin: 1rem 0 .4rem; }
-  .bd-bar { height: 22px; border: 1px solid var(--line-strong); background: var(--panel-2); padding: 3px; }
-  .bd-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #ff7eb6 0 10px, #b07cff 10px 12px); transition: width 1s steps(20); }
-  .bd-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 14px; color: var(--grey); margin-top: .35rem; }
-  .bd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 1rem 0; }
-  .bd-grid .panel h3 { margin-top: 0; }
-  table.bd { width: 100%; border-collapse: collapse; font-size: 14px; }
-  table.bd th, table.bd td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  table.bd th { color: var(--grey); font-weight: 500; }
+  /* Birthdays: a countdown to the next party and a cake that fills as it gets closer. While a party is on,
+     the cake is your server's: every shift, gig, catch and harvest adds a piece, and the candles light when it's full. */
+  :root { --pink: #ff7eb6; --violet: #b07cff; --cream: #ffe9c7; }
+  .party { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1.6rem; align-items: center; margin: 1.2rem 0 1.6rem; padding: 1.6rem 1.8rem;
+    border-radius: 18px; border: 1px solid rgba(255, 126, 182, .45); overflow: hidden;
+    background: radial-gradient(ellipse at 100% 0%, rgba(176, 124, 255, .22), transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(255, 126, 182, .16), transparent 55%), var(--panel);
+    box-shadow: 0 0 50px -18px var(--pink); }
+  .party small.k { display: block; font-size: 11px; letter-spacing: .16em; color: var(--pink); }
+  .party h2 { margin: .3rem 0 .4rem; font: 400 clamp(34px, 5.4vw, 52px)/1 var(--display); color: #fff; letter-spacing: 1px; text-shadow: 0 0 18px rgba(255, 126, 182, .45); }
+  .party p { margin: 0 0 1rem; color: #d9d3f5; font-size: 14px; line-height: 1.6; max-width: 52ch; }
+  .clock { display: flex; gap: 10px; flex-wrap: wrap; }
+  .clock div { min-width: 74px; padding: .5rem .6rem .4rem; border-radius: 12px; background: rgba(5, 6, 15, .7); border: 1px solid rgba(255, 126, 182, .3); text-align: center; }
+  .clock b { display: block; font: 400 44px/1 var(--display); color: #fff; font-variant-numeric: tabular-nums; }
+  .clock span { font-size: 11px; color: var(--grey); letter-spacing: .1em; }
+  .clock b.tick { animation: tick .35s ease-out; }
+  @keyframes tick { from { transform: translateY(-6px); opacity: .3; } }
+
+  /* the cake: three layers that fill from the bottom, frosting, and candles that light when it's full */
+  .cake { position: relative; width: 220px; height: 230px; margin: 0 auto; }
+  .cake .plate { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; border-radius: 50%; background: linear-gradient(#cfd3ff, #8c9bff); box-shadow: 0 6px 18px rgba(140, 155, 255, .35); }
+  .cake .tier { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 10px 10px 6px 6px; overflow: hidden; background: rgba(255, 233, 199, .07); border: 1px dashed rgba(255, 233, 199, .35); }
+  .cake .t1 { bottom: 8px; width: 200px; height: 62px; }
+  .cake .t2 { bottom: 68px; width: 154px; height: 52px; }
+  .cake .t3 { bottom: 118px; width: 108px; height: 44px; }
+  .cake .tier i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; transition: height 1.2s cubic-bezier(.3, .7, .3, 1);
+    background: repeating-linear-gradient(180deg, #ffb3d4 0 14px, #ff7eb6 14px 18px, #fff0f7 18px 22px); }
+  .cake .tier.full { border-style: solid; border-color: #ff9ecb; }
+  .cake .tier.full::before { content: ''; position: absolute; z-index: 2; left: -2px; right: -2px; top: -2px; height: 14px;
+    background: radial-gradient(circle at 10px 0, #fff 9px, transparent 10px) 0 0 / 22px 14px repeat-x; }
+  .cake .candles { position: absolute; bottom: 160px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
+  .cake .candle { position: relative; width: 8px; height: 34px; border-radius: 2px; background: repeating-linear-gradient(135deg, #fff 0 5px, var(--violet) 5px 10px); }
+  .cake .candle::after { content: ''; position: absolute; left: 50%; top: -16px; width: 10px; height: 14px; margin-left: -5px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: radial-gradient(circle at 50% 70%, #fff6b0, #ffb648 55%, transparent 70%); opacity: 0; transform-origin: 50% 100%; }
+  .cake.lit .candle::after { opacity: 1; animation: flick 1.1s ease-in-out infinite alternate; box-shadow: 0 0 18px 6px rgba(255, 182, 72, .35); }
+  @keyframes flick { 0% { transform: scale(1, 1) rotate(-3deg); } 50% { transform: scale(.9, 1.12) rotate(2deg); } 100% { transform: scale(1.05, .95) rotate(-1deg); } }
+  .cake-cap { text-align: center; margin-top: .6rem; font-size: 12px; color: var(--grey); }
+  .cake-cap b { color: #fff; font-weight: 500; }
+
+  /* your servers' cakes, while a party is on */
+  .cakes { display: grid; gap: 10px; margin-top: 1rem; }
+  .bd-cake { padding: .7rem .9rem; border-radius: 12px; background: rgba(5, 6, 15, .55); border: 1px solid rgba(255, 126, 182, .25); }
+  .bd-cake strong { color: #fff; }
+  .bd-bar { height: 14px; border-radius: 999px; background: rgba(255, 233, 199, .08); overflow: hidden; margin: .4rem 0 .3rem; }
+  .bd-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--pink), var(--violet)); box-shadow: 0 0 12px var(--pink); transition: width 1s; }
+  .bd-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 13px; color: var(--grey); }
+
+  /* the two parties */
+  .twins { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 2rem; }
+  .pcard { position: relative; border-radius: 16px; padding: 1.2rem 1.3rem; border: 1px solid var(--line); background: var(--panel); transition: border-color .25s, box-shadow .25s, transform .25s; }
+  .pcard:hover { border-color: var(--c); box-shadow: 0 0 28px -10px var(--c); transform: translateY(-2px); }
+  .pcard.on { border-color: var(--c); box-shadow: 0 0 34px -10px var(--c); }
+  .pcard img { width: 48px; height: 48px; image-rendering: pixelated; float: right; margin: 0 0 .4rem .8rem; }
+  .pcard h3 { margin: 0 0 .3rem; font: 400 26px/1.05 var(--display); color: #fff; letter-spacing: .5px; }
+  .pcard .when { font-size: 13px; color: var(--c); font-weight: 600; }
+  .pcard p { margin: .5rem 0 0; font-size: 13px; color: var(--lime); line-height: 1.6; }
+  .pcard .in { display: inline-block; margin-top: .7rem; font-size: 12px; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--c); color: #fff; }
+
+  /* what's at the party: one card each, with which party has it */
+  .secth { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .3rem 1rem; margin: 2rem 0 .9rem; padding-bottom: .4rem; border-bottom: 1px solid var(--line); }
+  .secth h2 { margin: 0; font-size: 28px; }
+  .secth span { font-size: 12px; color: var(--grey); }
+  .perks { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .perk { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; padding: 1rem; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); transition: border-color .25s, box-shadow .25s; }
+  .perk:hover { border-color: rgba(255, 126, 182, .6); box-shadow: 0 0 24px -10px var(--pink); }
+  .perk img { width: 40px; height: 40px; image-rendering: pixelated; }
+  .perk b { display: block; color: #fff; font-weight: 600; font-size: 14px; }
+  .perk p { margin: .2rem 0 .5rem; font-size: 13px; color: var(--lime); line-height: 1.55; }
+  .who { display: flex; flex-wrap: wrap; gap: 5px; }
+  .who span { font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid; }
+  .who .bot { color: var(--pink); border-color: rgba(255, 126, 182, .5); }
+  .who .dev { color: var(--violet); border-color: rgba(176, 124, 255, .5); }
+  .startcmd { font-size: 13px; color: var(--grey); margin-top: .9rem; }
+
+  /* achievements */
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .badge { position: relative; padding: .9rem 1rem .9rem 3.4rem; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--lime); line-height: 1.5; }
+  .badge::before { content: ''; position: absolute; left: 1rem; top: 1rem; width: 28px; height: 28px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff 0 3px, transparent 4px), conic-gradient(var(--pink), var(--violet), #ffe600, var(--pink)); box-shadow: 0 0 12px -2px var(--pink); }
+  .badge b { display: block; color: #fff; font-size: 14px; }
+  .badge.gone::before { background: conic-gradient(#555a7a, #8c9bff, #555a7a); box-shadow: none; }
+
+  @media (max-width: 760px) {
+    .party { grid-template-columns: 1fr; padding: 1.2rem; }
+    .party .cakebox { order: -1; }
+    .twins { grid-template-columns: 1fr; }
+    .clock div { min-width: 64px; flex: 1; } .clock b { font-size: 36px; }
+    .cake { transform: scale(.85); margin: -14px auto -18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cake .tier i, .bd-bar i, .pcard { transition: none; } .cake.lit .candle::after, .clock b.tick { animation: none; } }
 </style>
 </head>
 <body>
@@ -49,50 +127,65 @@
 
   <h1 class="page-title">BIRTHDAYS</h1>
 
-  <section class="bd-now" id="now" aria-live="polite">
-    <h2 id="nowTitle">NO PARTY RIGHT NOW</h2>
-    <p id="nowText">The next one is coming up. Everything below switches on by itself when it starts.</p>
-    <div id="cakes"></div>
+  <section class="party" id="now" aria-live="polite">
+    <div>
+      <small class="k" id="nowKicker">THE NEXT PARTY</small>
+      <h2 id="nowTitle">NO PARTY RIGHT NOW</h2>
+      <p id="nowText">The next one is coming up. Everything below switches on by itself when it starts.</p>
+      <div class="clock" id="clock" aria-label="Countdown" hidden>
+        <div><b id="cd-d">0</b><span>DAYS</span></div><div><b id="cd-h">00</b><span>HOURS</span></div><div><b id="cd-m">00</b><span>MINUTES</span></div><div><b id="cd-s">00</b><span>SECONDS</span></div>
+      </div>
+      <div class="cakes" id="cakes"></div>
+    </div>
+    <div class="cakebox">
+      <div class="cake" id="cake" aria-hidden="true">
+        <div class="candles" id="candles"></div>
+        <div class="tier t3"><i></i></div><div class="tier t2"><i></i></div><div class="tier t1"><i></i></div>
+        <div class="plate"></div>
+      </div>
+      <div class="cake-cap" id="cakeCap"></div>
+    </div>
   </section>
 
-  <div class="prose">
-    <div class="bd-grid">
-      <div class="panel">
-        <h3>🎂 RendConomy Big Birthday Blowout!</h3>
-        <p><strong>November 9 to 15</strong>, every year. RendConomy came to The Render Room on November 9, 2026. The first party is in 2027.</p>
-      </div>
-      <div class="panel">
-        <h3>🎈 Render Vision's Big Birthday!</h3>
-        <p><strong>August 17 to 19</strong>, every year. The developer's birthday (the 18th), and everyone's invited.</p>
-      </div>
+  <div class="twins">
+    <div class="pcard" id="p-bot" style="--c: #ff7eb6">
+      <img src="/bot/emojis/rc_cake.png" alt="">
+      <h3>RendConomy Big Birthday Blowout!</h3>
+      <span class="when">November 9 to 15, every year</span>
+      <p>RendConomy came to The Render Room on November 9, 2026. The first party is in 2027.</p>
+      <span class="in" id="in-bot" hidden></span>
     </div>
+    <div class="pcard" id="p-dev" style="--c: #b07cff">
+      <img src="/bot/emojis/rc_balloon.png" alt="">
+      <h3>Render Vision's Big Birthday!</h3>
+      <span class="when">August 17 to 19, every year</span>
+      <p>The developer's birthday (the 18th), and everyone's invited.</p>
+      <span class="in" id="in-dev" hidden></span>
+    </div>
+  </div>
 
-    <h2>What's at the party</h2>
-    <table class="bd">
-      <thead><tr><th></th><th>RendConomy's birthday</th><th>Render Vision's birthday</th></tr></thead>
-      <tbody>
-        <tr><td><strong>🎉 Birthday Bash</strong> (Nov 9 · Aug 18): chat pay x1.5 all day, and a ⬡250 bonus on every daily</td><td>✓</td><td>✓</td></tr>
-        <tr><td><strong>🎂 The cake:</strong> every shift, gig, catch and harvest in your server adds a piece. Fill it, and everyone who helped gets paid</td><td>✓ ⬡1,000 each</td><td>✓ ⬡500 each</td></tr>
-        <tr><td><strong>🎉 Marquez's Party shelf:</strong> Cake Slices (eat one for a little gift) and a Party Hat, one per party</td><td>✓</td><td>✓</td></tr>
-        <tr><td><strong>🕯️ The numbered Candle</strong> for the age RendConomy is turning: Candle No. 1, No. 2, and on. Only that week</td><td>✓</td><td></td></tr>
-        <tr><td><strong>🎰 Cake on the Slots reels</strong>, and more in every progressive jackpot</td><td>✓ +⬡10,000</td><td>✓ +⬡5,000</td></tr>
-        <tr><td><strong>🐟 Chuck's Party Fish</strong>, now and then, in any water</td><td>✓</td><td>✓</td></tr>
-        <tr><td><strong>📟 TODD's birthday questions</strong> in his drop-ins</td><td>✓ about RendConomy</td><td>✓ about birthdays</td></tr>
-        <tr><td><strong>🕰️ The time capsule:</strong> seal one line (<code>r!birthday capsule</code>). It opens, with your name, at the next birthday</td><td>✓</td><td></td></tr>
-        <tr><td><strong>📖 <code>r!yearbook</code>:</strong> your RendConomy so far</td><td>✓</td><td></td></tr>
-      </tbody>
-    </table>
-    <p class="meta" style="margin-top:.6rem">Everything starts with <code>r!birthday</code> in your server.</p>
+  <div class="secth"><h2>What's at the party</h2><span><span style="color:var(--pink)">●</span> RendConomy's birthday &nbsp; <span style="color:var(--violet)">●</span> Render Vision's birthday</span></div>
+  <div class="perks">
+    <div class="perk"><img src="/bot/emojis/rc_daily.png" alt=""><div><b>🎉 Birthday Bash</b><p>Nov 9 · Aug 18: chat pay x1.5 all day, and a ⬡250 bonus on every daily.</p><div class="who"><span class="bot">RendConomy</span><span class="dev">Render Vision</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_cake.png" alt=""><div><b>🎂 The cake</b><p>Every shift, gig, catch and harvest in your server adds a piece. Fill it, and everyone who helped gets paid.</p><div class="who"><span class="bot">RendConomy: ⬡1,000 each</span><span class="dev">Render Vision: ⬡500 each</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_col_partyhat.png" alt=""><div><b>🎉 Marquez's Party shelf</b><p>Cake Slices (eat one for a little gift) and a Party Hat, one per party.</p><div class="who"><span class="bot">RendConomy</span><span class="dev">Render Vision</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_col_candle1.png" alt=""><div><b>🕯️ The numbered Candle</b><p>For the age RendConomy is turning: Candle No. 1, No. 2, and on. Only that week.</p><div class="who"><span class="bot">RendConomy</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_slots.png" alt=""><div><b>🎰 Cake on the Slots reels</b><p>And more in every progressive jackpot.</p><div class="who"><span class="bot">RendConomy: +⬡10,000</span><span class="dev">Render Vision: +⬡5,000</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_fish_partyfish.png" alt=""><div><b>🐟 Chuck's Party Fish</b><p>Now and then, in any water.</p><div class="who"><span class="bot">RendConomy</span><span class="dev">Render Vision</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_todd.png" alt=""><div><b>📟 TODD's birthday questions</b><p>In his drop-ins.</p><div class="who"><span class="bot">RendConomy: about RendConomy</span><span class="dev">Render Vision: about birthdays</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_time.png" alt=""><div><b>🕰️ The time capsule</b><p>Seal one line (<code>r!birthday capsule</code>). It opens, with your name, at the next birthday.</p><div class="who"><span class="bot">RendConomy</span></div></div></div>
+    <div class="perk"><img src="/bot/emojis/rc_book.png" alt=""><div><b>📖 <code>r!yearbook</code></b><p>Your RendConomy so far.</p><div class="who"><span class="bot">RendConomy</span></div></div></div>
+  </div>
+  <p class="startcmd">Everything starts with <code>r!birthday</code> in your server.</p>
 
-    <h2>Achievements</h2>
-    <ul>
-      <li><strong>Party Guest</strong>: show up for a birthday party.</li>
-      <li><strong>Blow Out the Candles</strong>: help your server finish its cake.</li>
-      <li><strong>Party Animal</strong>: eat a Cake Slice, win a TODD drop-in and land a Party Fish in the same party.</li>
-      <li><strong>Sealed with Care</strong>: write a line for the time capsule.</li>
-      <li><strong>Year One, Year Two…</strong>: be there for each of RendConomy's birthdays.</li>
-      <li><strong>Founding Player</strong>: play in RendConomy's very first week, November 9 to 15, 2026. Nobody can earn it now; it went to everyone who was there.</li>
-    </ul>
+  <div class="secth"><h2>Achievements</h2><span>Six to collect</span></div>
+  <div class="badges">
+    <div class="badge"><b>Party Guest</b>Show up for a birthday party.</div>
+    <div class="badge"><b>Blow Out the Candles</b>Help your server finish its cake.</div>
+    <div class="badge"><b>Party Animal</b>Eat a Cake Slice, win a TODD drop-in and land a Party Fish in the same party.</div>
+    <div class="badge"><b>Sealed with Care</b>Write a line for the time capsule.</div>
+    <div class="badge"><b>Year One, Year Two…</b>Be there for each of RendConomy's birthdays.</div>
+    <div class="badge gone"><b>Founding Player</b>Play in RendConomy's very first week, November 9 to 15, 2026. Nobody can earn it now; it went to everyone who was there.</div>
   </div>
 
   <footer class="footer">
@@ -103,24 +196,96 @@
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
+  var $ = function (id) { return document.getElementById(id); };
   var B = window.RP_BIRTHDAY;
-  var fmt = function (n) { return n.toLocaleString('en-US'); };
+  var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var DAY = 864e5;
+
+  // the parties run on Eastern time, like the bot: the instant a day starts in New York
+  var etMidnight = function (y, m, d) {
+    var t = Date.UTC(y, m - 1, d, 5);   // midnight EST
+    var h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
+    return h === 1 ? t - 36e5 : t;      // EDT is an hour earlier
+  };
+  var PARTIES = { bot: { m: 11, d: 9, days: 7, name: 'RendConomy Big Birthday Blowout!' }, dev: { m: 8, d: 17, days: 3, name: 'Render Vision\'s Big Birthday!' } };
+  // the next start (and end) of each party; both start in 2027
+  var next = function (k, now) {
+    var p = PARTIES[k], y = Math.max(2027, new Date(now).getUTCFullYear() - 1);
+    for (; y < 2100; y++) { var s = etMidnight(y, p.m, p.d), e = etMidnight(y, p.m, p.d + p.days); if (e > now) return { k: k, start: s, end: e, year: y }; }
+  };
+
+  // the cake: fills to a fraction, with as many candles as the age
+  var tiers = [].slice.call(document.querySelectorAll('#cake .tier'));   // top first
+  var fill = function (f, age) {
+    var parts = [tiers[2], tiers[1], tiers[0]];   // bottom layer fills first
+    parts.forEach(function (t, i) { var x = Math.max(0, Math.min(1, f * 3 - i)); t.firstChild.style.height = Math.round(x * 100) + '%'; t.classList.toggle('full', x >= 1); });
+    $('cake').classList.toggle('lit', f >= 1);
+    var n = Math.max(1, Math.min(9, age || 1));
+    if ($('candles').children.length !== n) $('candles').innerHTML = new Array(n + 1).join('<span class="candle"></span>');
+  };
+
+  // the countdown
+  var target = 0, last = {};
+  var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+  var put = function (id, v) { var el = $(id); if (last[id] === v) return; last[id] = v; el.textContent = v; if (!calm) { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); } };
+  var tick = function () {
+    var ms = Math.max(0, target - Date.now());
+    put('cd-d', String(Math.floor(ms / DAY))); put('cd-h', pad(Math.floor(ms / 36e5) % 24)); put('cd-m', pad(Math.floor(ms / 6e4) % 60)); put('cd-s', pad(Math.floor(ms / 1e3) % 60));
+    if (ms === 0) location.reload();
+  };
+
+  var now = Date.now();
+  var nb = next('bot', now), nd = next('dev', now);
+  // how far off each party is, on its card
+  [nb, nd].forEach(function (n) {
+    var el = $('in-' + n.k), on = n.start <= now;
+    el.hidden = false;
+    el.textContent = on ? 'On now!' : 'In ' + Math.ceil((n.start - now) / DAY) + ' days, ' + new Date(n.start).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });
+    $('p-' + n.k).classList.toggle('on', on);
+  });
+
+  var on = B && B.kind;
+  if (!on) {
+    // no party: count down to the next one, and the cake fills over the last 100 days before it
+    var up = nb.start < nd.start ? nb : nd;
+    $('nowKicker').textContent = 'THE NEXT PARTY';
+    $('nowTitle').textContent = PARTIES[up.k].name.toUpperCase();
+    $('nowText').textContent = 'Starts ' + new Date(up.start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) + '. The cake fills up as it gets closer, and everything on this page switches on by itself when it starts.';
+    target = up.start;
+    var f = Math.max(0, Math.min(1, 1 - (up.start - now) / (100 * DAY)));
+    fill(f, up.year - 2026);
+    $('cakeCap').innerHTML = f > 0 ? '<b>' + Math.round(f * 100) + '%</b> of the way there' : 'Fills up in the last <b>100 days</b>';
+  } else {
+    var cur = on === 'bot' ? nb : nd;
+    if (location.search.indexOf('birthday=') >= 0 && cur.start > now) cur = { start: now, end: now + PARTIES[on].days * DAY };   // ?birthday= preview
+    target = cur.end;
+    $('nowKicker').textContent = 'THE PARTY ENDS IN';
+    fill(0, B.age);
+    $('cakeCap').innerHTML = 'Your server\'s cake. Type <code>r!birthday</code> to see it.';
+  }
+  $('clock').hidden = false;
+  tick(); setInterval(tick, 1000);
+
   function show(feed) {
     var b = (feed && feed.birthday) || null;
     var kind = b ? b.kind : B && B.kind, age = b ? b.age : B && B.age;
     if (!kind) return;
-    document.getElementById('nowTitle').textContent = kind === 'bot' ? 'RENDCONOMY IS ' + age + '!' : 'RENDER VISION\'S BIG BIRTHDAY!';
-    document.getElementById('nowText').textContent = (kind === 'bot' ? 'Happy Birthday Week! It runs until November 15.' : 'The party runs until August 19.') + (b && b.bash ? ' Today is the Birthday Bash.' : '') + ' Type r!birthday in your server to see your cake.';
+    $('nowTitle').textContent = kind === 'bot' ? 'RENDCONOMY IS ' + age + '!' : 'RENDER VISION\'S BIG BIRTHDAY!';
+    $('nowText').textContent = (kind === 'bot' ? 'Happy Birthday Week! It runs until November 15.' : 'The party runs until August 19.') + (b && b.bash ? ' Today is the Birthday Bash.' : '') + ' Type r!birthday in your server to see your cake.';
     if (!b || !window.RV) return;
     RV.servers().then(function (list) {
       var cakes = b.cakes || {}, rows = (list || []).filter(function (s) { return cakes[s.id]; });
       var all = Object.keys(cakes).length, done = Object.keys(cakes).filter(function (k) { return cakes[k].done; }).length;
+      var best = 0;
       var html = rows.map(function (s) {
         var c = cakes[s.id], pct = Math.min(100, Math.round(100 * c.have / Math.max(1, c.target)));
+        best = Math.max(best, c.done ? 100 : pct);
         return '<div class="bd-cake"><strong>' + String(s.server || 'Your server').replace(/[<&]/g, '') + '</strong><div class="bd-bar"><i style="width:' + pct + '%"></i></div>' +
           '<div class="bd-row"><span>' + (c.done ? 'Done! The candles are out.' : fmt(c.have) + ' of ' + fmt(c.target) + ' pieces') + '</span><span>' + c.helpers + ' helping</span></div></div>';
       }).join('');
-      document.getElementById('cakes').innerHTML = html + (all ? '<p class="meta" style="margin:.8rem 0 0">' + done + ' of ' + all + ' servers have finished their cake.</p>' : '');
+      $('cakes').innerHTML = html + (all ? '<p class="meta" style="margin:.4rem 0 0">' + done + ' of ' + all + ' servers have finished their cake.</p>' : '');
+      if (rows.length) { fill(best / 100, age); $('cakeCap').innerHTML = best >= 100 ? '<b>Done!</b> Blow out the candles.' : '<b>' + best + '%</b> of your server\'s cake'; }
     }).catch(function () {});
   }
   show(null);
