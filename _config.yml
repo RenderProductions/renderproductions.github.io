@@ -1,6 +1,9 @@
 title: Render Productions Headquarters
 description: The Home of File Tycoon, Varandia, & More!
+include:
+  - .well-known
 exclude:
+  - android
   - engine
   - package.json
   - package-lock.json

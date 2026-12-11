@@ -1,0 +1,69 @@
+name: Build the Android app
+
+# Builds the unsigned Android app (android/) on GitHub's servers, where the Android SDK is installed, and
+# checks the signature of the published app/render-productions.apk. Results go to the android-build branch:
+#   app-release-unsigned.apk  the new build, to be signed with the app's key (the key is never in this repo)
+#   build.log                 the end of the Gradle output
+#   verify.txt                apksigner's check of app/render-productions.apk
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'app/render-productions.apk'
+      - '.github/workflows/android-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the results to the android-build branch
+
+concurrency:
+  group: android-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+
+      - name: Build
+        id: build
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon 2>&1 | tee ../build.full.log || echo "failed=yes" >> "$GITHUB_OUTPUT"
+          tail -n 120 ../build.full.log > ../build.log
+
+      - name: Check the published APK's signature
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          if [ -f app/render-productions.apk ]; then
+            "$BT/apksigner" verify --verbose --print-certs app/render-productions.apk > verify.txt 2>&1 || echo "NOT VERIFIED" >> verify.txt
+          else
+            echo "No app/render-productions.apk yet." > verify.txt
+          fi
+          cat verify.txt
+
+      - name: Push the results to the android-build branch
+        env:
+          SRC: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          mkdir -p /tmp/out && cp build.log verify.txt /tmp/out/
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/out/ 2>/dev/null || true
+          git config user.name "rend-conomy-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan android-build
+          git rm -rfq .
+          cp /tmp/out/* .
+          echo "Built from $SRC at $SHA" > SOURCE.txt
+          git add -A && git commit -qm "Android build from $SRC ($SHA)"
+          git push -f origin android-build
+
+      - name: Fail if the build failed
+        if: steps.build.outputs.failed == 'yes'
+        run: exit 1

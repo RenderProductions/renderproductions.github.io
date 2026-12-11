@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get the app | Render Productions</title>
+<meta name="description" content="Put Render Productions on your phone: the Android app, or Add to Home screen on any phone.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Render Productions">
+<meta property="og:title" content="Get the app | Render Productions">
+<meta property="og:description" content="Put Render Productions on your phone: the Android app, or Add to Home screen on any phone.">
+<meta property="og:url" content="https://renderproductions.github.io/app/">
+<meta property="og:image" content="https://renderproductions.github.io/og/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-bottom: 2.5rem; }
+  .app .panel { position: relative; }
+  .app .panel::before, .app .panel::after { content: ''; position: absolute; width: 14px; height: 14px; border: 0 solid var(--bright); }
+  .app .panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .app .panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+  .app h2 { font-size: 15px; color: var(--bright); font-weight: 600; margin-bottom: .9rem; }
+  .app h2::before { content: '> '; color: var(--dim); }
+  .app ol { margin: .2rem 0 1.2rem 1.2rem; color: var(--lime); font-size: 14px; line-height: 1.7; }
+  .app p { color: var(--lime); font-size: 14px; line-height: 1.6; margin-bottom: 1rem; }
+  .app .note { color: var(--grey); font-size: 13px; }
+  .get { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.2rem; }
+  .get img { width: 72px; height: 72px; image-rendering: pixelated; border: 1px solid var(--line-strong); }
+  .get b { display: block; color: var(--bright); font-size: 16px; }
+  .get span { color: var(--grey); font-size: 13px; }
+  #install[hidden] { display: none; }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="/">RENDER PRODUCTIONS</a>
+    <ul>
+      <li><a href="/activity/">Play</a></li>
+      <li class="menu"><a href="/rend-conomy/" aria-haspopup="true">Rend-Conomy</a><div class="menu-list" role="menu"><a href="/rend-conomy/">Market</a><a href="/rend-conomy/exchange/">Exchange</a><a href="/rend-conomy/map/">City map</a><a href="/museum/">Museum</a><a href="/bot/">The bot</a><a href="/profile/">Players</a></div></li>
+      <li><a href="/varandia/">Varandia</a></li>
+      <li><a href="/games/">Games</a></li>
+      <li><a href="/wiki/">Wiki</a></li>
+      <li><a href="/patch-notes/">Updates</a></li>
+    </ul>
+  </nav>
+  <header class="hero">
+    <h1>GET THE APP</h1>
+  </header>
+  <section class="app" aria-label="Install">
+    <div class="panel">
+      <h2>Android</h2>
+      <div class="get">
+        <img src="/app/icons/icon-192.png" alt="">
+        <div><b>Render Productions</b><span>Android 7 or newer · needs Chrome</span></div>
+      </div>
+      <div class="btns" style="margin-bottom:1.2rem"><a class="btn primary" href="/app/render-productions.apk" download>[ Download the APK ]</a></div>
+      <ol>
+        <li>Tap <b>Download the APK</b>, then open the file.</li>
+        <li>If your phone asks, allow your browser to install apps.</li>
+        <li>Tap <b>Install</b>. The app opens the site full screen.</li>
+      </ol>
+      <p class="note">The app always shows the live site, so updates arrive on their own. You'll only need a new APK if the app itself changes, and it installs over the old one.</p>
+    </div>
+    <div class="panel">
+      <h2>Any phone</h2>
+      <div class="btns" style="margin-bottom:1.2rem"><button class="btn" id="install" type="button" hidden>[ Install from Chrome ]</button></div>
+      <ol>
+        <li><b>iPhone:</b> open this site in Safari, tap Share, then <b>Add to Home Screen</b>.</li>
+        <li><b>Android:</b> in Chrome, open the menu and tap <b>Add to Home screen</b> or <b>Install app</b>.</li>
+      </ol>
+      <p class="note">Pages you've opened keep working without a connection.</p>
+    </div>
+  </section>
+  <footer class="footer">
+    <span>Render Productions</span>
+    <span>All rights reserved</span>
+  </footer>
+</div>
+<script>
+  (function () {
+    var btn = document.getElementById('install'), ask = null;
+    addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; btn.hidden = false; });
+    btn.addEventListener('click', function () { if (!ask) return; ask.prompt(); ask = null; btn.hidden = true; });
+  })();
+</script>
+<script src="/holiday.js" defer></script>
+<script src="/birthday.js" defer></script>
+<script src="/rv.js" defer></script>
+</body>
+</html>

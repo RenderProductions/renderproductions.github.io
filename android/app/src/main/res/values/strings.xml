@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Render Productions</string>
+  <string name="launch_url">https://renderproductions.github.io/?app=1</string>
+  <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://renderproductions.github.io\" } }]</string>
+</resources>

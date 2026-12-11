@@ -12,6 +12,12 @@
   'use strict';
   // the site comes alive (life.js): live flashes, achievement pop-ups, your pet, light under the pointer, previews
   (function () { if (document.querySelector('script[src^="/life.js"]')) return; var s = document.createElement('script'); s.src = '/life.js?v=3'; s.defer = true; document.head.appendChild(s); })();
+  // the site as an app: the manifest lets phones install it (Add to Home screen, or the Android app on /app/), sw.js keeps visited pages for offline
+  (function () {
+    if (!document.querySelector('link[rel="manifest"]')) { var m = document.createElement('link'); m.rel = 'manifest'; m.href = '/manifest.webmanifest'; document.head.appendChild(m); }
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) { var a = document.createElement('link'); a.rel = 'apple-touch-icon'; a.href = '/app/icons/apple-touch-icon.png'; document.head.appendChild(a); }
+    if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  })();
   // Settings on the profile page: "Top bar" brings back the old bar in place of the Community Hub (hub.js)
   function topBar() { try { return (JSON.parse(localStorage.getItem('rp_prefs') || '{}')).nav === 'bar'; } catch (e) { return false; } }
   document.documentElement.classList.toggle('rp-topbar', topBar());
