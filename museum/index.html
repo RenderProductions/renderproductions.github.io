@@ -18,58 +18,130 @@
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
 <link rel="stylesheet" href="../style.css">
 <style>
+  /* The museum: you open the vault (once a visit), the ticker and the most prized piece sit up top, and the collection
+     is a dark gallery lit by your pointer, each wing a shelf of glass cases you can turn round. */
   .up { color: #3ddc84; } .down { color: #ff5c61; }
-  .lede { max-width: 70ch; color: var(--lime); font-size: 15px; line-height: 1.7; margin: -.4rem 0 1.6rem; }
-  .sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .4rem; margin: 2.2rem 0 1rem; }
-  .sechead h2 { margin: 0; } .sechead span { font-size: 12px; color: var(--grey); }
-  /* the collection: one display case per collectible, lit from above */
-  /* laid like bricks: rows of three, then two set halfway between them */
-  .cases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
-  .cases > .lf-rv { grid-column: 1 / -1; }
-  .cases > * { grid-column: span 2; }
-  .cases > :nth-child(5n+1) { grid-column: 1 / span 2; } .cases > :nth-child(5n+2) { grid-column: 3 / span 2; } .cases > :nth-child(5n+3) { grid-column: 5 / span 2; }
-  .cases > :nth-child(5n+4) { grid-column: 2 / span 2; } .cases > :nth-child(5n+5) { grid-column: 4 / span 2; }
-  @media (max-width: 820px) {
-    .cases { grid-template-columns: repeat(4, 1fr); }
-    .cases > :nth-child(n) { grid-column: span 2; }
-    .cases > :nth-child(3n+1) { grid-column: 1 / span 2; } .cases > :nth-child(3n+2) { grid-column: 3 / span 2; } .cases > :nth-child(3n+3) { grid-column: 2 / span 2; }
-  }
-  @media (max-width: 480px) { .cases { grid-template-columns: 1fr; } .cases > :nth-child(n) { grid-column: 1; } }
-  .case { position: relative; display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; text-align: center; gap: 4px; padding: 0 12px 14px;
-    background: linear-gradient(180deg, rgba(var(--accent-rgb), .06), transparent 45%), var(--panel); border: 1px solid var(--line); transition: transform .18s, border-color .18s, box-shadow .18s; }
-  .case:hover { transform: translateY(-3px); border-color: var(--line-strong); box-shadow: 0 10px 26px rgba(0,0,0,.45); }
-  .case .lit { width: 100%; height: 160px; display: grid; place-items: center; position: relative;
-    background: radial-gradient(ellipse 55% 70% at 50% 0%, rgba(255,240,180,.20), transparent 70%); }
-  .case .lit::after { content: ''; position: absolute; bottom: 8px; width: 64%; height: 10px; border-radius: 50%; background: radial-gradient(rgba(0,0,0,.55), transparent 70%); }
-  .case img { width: 104px; height: 104px; image-rendering: pixelated; position: relative; z-index: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); transition: transform .3s; }
-  .case:hover img { transform: translateY(-4px) scale(1.06); }
-  .case .em { font-size: 52px; position: relative; z-index: 1; }
-  .case b { color: var(--bright); font-size: 15px; font-weight: 600; }
-  .case .val { font-family: var(--display); font-size: 38px; line-height: 1; color: #fff; }
-  .case .chg { font-size: 12px; }
-  .case .scar { width: 80%; align-self: end; display: grid; gap: 3px; margin-top: 6px; font-size: 11px; color: var(--grey); }
-  .case .bar { height: 4px; background: rgba(255,255,255,.08); }
-  .case .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--dim), var(--bright)); }
-  .case.top { border-color: #e0b56a; background: linear-gradient(180deg, rgba(224,181,106,.14), transparent 50%), var(--panel); }
-  .case.top::before { content: 'MOST PRIZED'; position: absolute; top: 8px; left: 8px; font-size: 10px; letter-spacing: .12em; color: #1a1205; background: #e0b56a; padding: 1px 6px; z-index: 2; }
-  .case.top .val { color: #ffe3a6; }
-  .skel { height: 300px; background: linear-gradient(90deg, var(--panel) 0, var(--panel-2) 50%, var(--panel) 100%); background-size: 200% 100%; animation: msk 1.4s linear infinite; border: 1px solid var(--line); }
+  .lede { max-width: 70ch; color: var(--lime); font-size: 15px; line-height: 1.7; margin: -.4rem 0 1.4rem; }
+  .fine { font-size: 12px; color: var(--grey); margin-top: 1rem; }
+
+  /* ---- the vault door (drawn by the script, so no script means no door) ---- */
+  .vault-door { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 1rem;
+    background: radial-gradient(circle at 50% 45%, #10132b, #05060f 70%); transition: opacity .7s, visibility .7s; }
+  .vault-door.gone { opacity: 0; visibility: hidden; }
+  .vault-door .wheel { width: min(300px, 72vw); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; transition: transform .8s cubic-bezier(.5,0,.3,1);
+    background: radial-gradient(circle, #10132b 0 54%, #1a1f45 55% 60%, #0b0d1f 61% 70%, #252b5c 71% 73%, #0b0d1f 74%);
+    border: 3px solid #2c3470; box-shadow: 0 0 60px -10px rgba(var(--accent-rgb), .5), inset 0 0 40px #000; }
+  .vault-door.gone .wheel { transform: rotate(140deg) scale(1.08); }
+  .scanner { width: 110px; height: 130px; border-radius: 50% 50% 46% 46%; border: 1px solid rgba(var(--accent-rgb), .5); background: #05060f; color: var(--bright);
+    position: relative; overflow: hidden; display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .scanner:hover { background: #05060f; box-shadow: 0 0 18px rgba(var(--accent-rgb), .4); }
+  .scanner svg { width: 70px; height: 90px; position: relative; z-index: 2; }
+  .scanner .fill { position: absolute; inset: auto 0 0 0; height: 0; background: rgba(var(--accent-rgb), .28); }
+  .scanner .beam { position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 3; background: var(--bright); box-shadow: 0 0 14px var(--bright); opacity: 0; }
+  .scanner.hold .beam { opacity: 1; animation: scan 1.2s linear infinite; }
+  @keyframes scan { 50% { top: calc(100% - 3px); } }
+  .vault-door .say { text-align: center; margin-top: 1rem; font-size: 13px; color: var(--grey); }
+  .vault-door .say b { display: block; font: 400 30px/1 var(--display); color: var(--bright); letter-spacing: 2px; margin-bottom: .3rem; }
+  .vault-door .skip { margin-top: .6rem; font: 13px var(--mono); background: none; border: 0; color: var(--grey); text-decoration: underline; cursor: pointer; min-height: 40px; padding: 0 .6rem; }
+  .vault-door .skip:hover { color: var(--bright); background: none; }
+
+  /* ---- the ticker ---- */
+  .tape { overflow: hidden; white-space: nowrap; border-block: 1px solid var(--line-strong); background: var(--panel); font-size: 13px; margin: -1rem 0 1.6rem; min-height: 30px; }
+  .tape > div { display: inline-block; padding: 6px 0; animation: tape 40s linear infinite; }
+  .tape:hover > div { animation-play-state: paused; }
+  .tape span { margin-right: 2rem; color: #c3c9f5; }
+  .tape span b { color: #fff; font-weight: 500; }
+  @keyframes tape { to { transform: translateX(-50%); } }
+
+  /* ---- the most prized piece ---- */
+  .prized { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 1.2rem; align-items: center; padding: 1rem 1.2rem; margin-bottom: .4rem;
+    border: 1px solid #e0b56a; background: linear-gradient(90deg, rgba(224,181,106,.14), transparent 60%), var(--panel); box-shadow: 0 0 34px -14px #e0b56a; }
+  .prized img, .prized .em { width: 88px; height: 88px; font-size: 64px; line-height: 88px; text-align: center; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(224,181,106,.5)); }
+  .prized small { display: block; font-size: 10px; letter-spacing: .12em; color: #e0b56a; }
+  .prized b { color: #fff; font-size: 16px; font-weight: 600; }
+  .prized .val { display: block; font: 400 clamp(46px, 7vw, 64px)/1 var(--display); color: #ffe3a6; }
+  .prized .facts { display: grid; gap: 6px; font-size: 13px; color: #c3c9f5; }
+  .prized.skel, .case-skel { min-height: 120px; border: 1px solid var(--line); background: linear-gradient(90deg, var(--panel) 0, var(--panel-2) 50%, var(--panel) 100%); background-size: 200% 100%; animation: msk 1.4s linear infinite; box-shadow: none; }
+  .case-skel { height: 250px; border-radius: 6px; }
   @keyframes msk { to { background-position: -200% 0; } }
-  /* your servers' halls: brass plaques */
-  .hall { border: 1px solid var(--line-strong); background: var(--panel); padding: 1.2rem 1.4rem; margin: 1rem 0; }
-  .hall h3 { margin: 0 0 .5rem; }
-  .plaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: .8rem 0; }
+  @media (max-width: 720px) { .prized { grid-template-columns: auto minmax(0, 1fr); } .prized .facts { grid-column: 1 / -1; } }
+
+  /* ---- rarity battery: the fewer there are, the fuller ---- */
+  .bat { display: inline-flex; gap: 2px; width: 74px; height: 14px; padding: 2px; border: 1px solid rgba(var(--accent-rgb), .5); position: relative; margin-right: 9px; vertical-align: middle; flex: none; }
+  .bat::after { content: ''; position: absolute; right: -5px; top: 3px; width: 3px; height: 6px; background: rgba(var(--accent-rgb), .5); }
+  .bat i { flex: 1; background: rgba(var(--accent-rgb), .12); }
+  .bat i.f { background: var(--n, var(--bright)); }
+
+  /* ---- the menu bar: the lit circle slides to the section you're in ---- */
+  .mag { position: sticky; top: 10px; z-index: 6; display: flex; max-width: 460px; height: 62px; margin: 2.6rem auto 1.6rem; background: var(--bright); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .mag button { position: relative; z-index: 2; flex: 1; background: none; border: 0; font: 600 12px var(--mono); color: #10132b; cursor: pointer; display: grid; place-items: end center; padding: 0 0 9px; border-radius: 12px; }
+  .mag button:hover { background: none; color: #10132b; }
+  .mag button svg { position: absolute; top: 12px; left: 50%; margin-left: -12px; width: 24px; height: 24px; transition: transform .4s; }
+  .mag button[aria-selected="true"], .mag button[aria-selected="true"]:hover { color: #fff; }
+  .mag button[aria-selected="true"] svg { transform: translateY(-28px); color: #c3c9f5; }
+  .mag button:focus-visible { outline-offset: -4px; }
+  .mag .ind { position: absolute; z-index: 1; top: -28px; width: 60px; height: 60px; border-radius: 50%; background: #10132b; border: 6px solid var(--bg);
+    left: calc(var(--i, 0) * 33.333% + 16.666% - 30px); transition: left .4s; box-shadow: 0 0 18px rgba(var(--accent-rgb), .6); }
+  .tab[hidden] { display: none; }
+
+  /* ---- the gallery: lights low, your pointer is the torch ---- */
+  .room { position: relative; }
+  .room::after { content: ''; position: absolute; inset: -40px -24px; pointer-events: none; z-index: 4; transition: opacity .4s;
+    background: radial-gradient(circle 230px at var(--x, 50%) var(--y, 160px), transparent 0, transparent 45%, rgba(2,3,9,.82) 100%); }
+  @media (hover: none) { .room::after { background: radial-gradient(circle 260px at var(--x, 50%) var(--y, 160px), transparent 0, transparent 45%, rgba(2,3,9,.5) 100%); } }
+  .room.bright::after { opacity: 0; }
+  .lights { float: right; font: 12px var(--mono); background: none; border: 1px solid var(--line); color: var(--grey); padding: 4px 10px; cursor: pointer; min-height: 34px; position: relative; z-index: 5; }
+  .lights:hover { color: var(--bright); border-color: var(--line-strong); background: none; }
+  .wingh { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 1rem; margin: 1.8rem 0 .8rem; border-bottom: 1px solid var(--line); padding-bottom: .35rem; }
+  .wingh h2 { margin: 0; font-size: 28px; }
+  .wingh span { font-size: 12px; color: var(--grey); }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+
+  /* a glass case: rim in the piece's own colour, light from above, turns round to show its card */
+  .fc { display: block; perspective: 900px; height: 250px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: center; cursor: pointer; }
+  .fc:hover { background: none; }
+  .fc .in { display: block; position: relative; width: 100%; height: 100%; transition: transform .6s; transform-style: preserve-3d; }
+  .fc[aria-pressed="true"] .in { transform: rotateY(180deg); }
+  .fc .fr, .fc .bk { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px; border: 1px solid var(--n);
+    background: linear-gradient(160deg, rgba(255,255,255,.06), transparent 40%), var(--panel); box-shadow: 0 0 8px -2px var(--n), inset 0 0 18px -10px var(--n); transition: box-shadow .25s; }
+  .fc .fr { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 12px; }
+  .fc .fr::before { content: ''; position: absolute; top: 0; left: 12%; right: 12%; height: 62%; pointer-events: none; background: radial-gradient(ellipse at 50% 0, rgba(255,240,180,.17), transparent 70%); }
+  .fc:hover .fr, .fc:focus-visible .fr { box-shadow: 0 0 28px -2px var(--n), inset 0 0 26px -6px var(--n); }
+  .fc:focus-visible { outline: none; }
+  .fc:focus-visible .fr, .fc:focus-visible .bk { outline: 2px solid var(--n); outline-offset: 3px; }
+  .fc img, .fc .em { width: 88px; height: 88px; font-size: 56px; line-height: 88px; image-rendering: pixelated; position: relative; filter: drop-shadow(0 8px 10px rgba(0,0,0,.7)); transition: transform .3s; }
+  .fc:hover img { transform: translateY(-4px) scale(1.06); }
+  .fc .nm { color: #fff; font-weight: 600; font-size: 14px; line-height: 1.3; }
+  .fc .v { font: 400 36px/1 var(--display); color: #fff; }
+  .fc .chg { font-size: 12px; }
+  .fc .bk { transform: rotateY(180deg); display: grid; align-content: center; gap: 7px; padding: 16px; text-align: left; font-size: 12px; color: #c3c9f5; }
+  .fc .bk b { color: #fff; font-size: 14px; }
+  .fc .bk .row { display: flex; align-items: center; }
+  .fc .bk em { font-style: normal; color: #fff; }
+  .fc.top .fr::after { content: 'MOST PRIZED'; position: absolute; top: 8px; left: 8px; font-size: 10px; letter-spacing: .1em; color: #1a1205; background: #e0b56a; padding: 1px 6px; }
+  .hint { font-size: 12px; color: var(--grey); margin: 1rem 0 0; clear: both; }
+
+  /* ---- your servers' halls ---- */
+  .hall { border: 1px solid var(--line-strong); background: var(--panel); padding: 1.2rem 1.4rem; margin: 0 0 1rem; position: relative; }
+  .hall::before { content: ''; position: absolute; top: -1px; left: -1px; width: 12px; height: 12px; border: 2px solid var(--bright); border-width: 2px 0 0 2px; }
+  .hall h3 { margin: 0 0 .3rem; }
+  .wings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .6rem 1.4rem; margin: .9rem 0; }
+  .wing { font-size: 12px; color: var(--grey); }
+  .wing div { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: 4px; }
+  .wing b { color: var(--bright); font-weight: 500; }
+  .wing.done b::before { content: '✓ '; }
+  .meter { display: block; height: 6px; background: rgba(var(--accent-rgb), .12); }
+  .meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--dim), var(--bright)); }
+  .plaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: .8rem 0 0; }
   .plaque { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; padding: .6rem .75rem; font-size: 12px; color: #3a2a10;
     background: linear-gradient(135deg, #d9b56b, #b48a3c 55%, #e3c47e); border: 1px solid #7a5a22; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 3px 8px rgba(0,0,0,.4); }
-  .plaque img { width: 40px; height: 40px; image-rendering: pixelated; }
+  .plaque img, .plaque .em { width: 40px; height: 40px; font-size: 28px; line-height: 40px; image-rendering: pixelated; }
   .plaque b { display: block; color: #241703; font-weight: 700; font-size: 13px; }
-  .wings { display: flex; flex-wrap: wrap; gap: 8px; margin-top: .4rem; font-size: 13px; }
-  .wing { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); padding: .3rem .6rem; color: var(--grey); }
-  .wing img { width: 20px; height: 20px; image-rendering: pixelated; opacity: .5; }
-  .wing.done { border-color: var(--line-strong); color: var(--bright); } .wing.done img { opacity: 1; }
-  /* how it works: four tiles */
+
+  /* ---- how it works ---- */
   .how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .how > div { background: var(--panel); border: 1px solid var(--line); padding: 1rem 1.1rem 1.1rem; display: grid; gap: .35rem; align-content: start; }
+  .how > div { background: var(--panel); border: 1px solid var(--line); padding: 1rem 1.1rem 1.1rem; display: grid; gap: .35rem; align-content: start; transition: border-color .2s, box-shadow .2s; }
+  .how > div:hover { border-color: var(--line-strong); box-shadow: 0 0 22px -8px var(--bright); }
   .how img { width: 44px; height: 44px; image-rendering: pixelated; }
   .how .big { font-family: var(--display); font-size: 40px; line-height: .9; color: #fff; }
   .how h3 { margin: 0; font-size: 15px; color: var(--bright); }
@@ -79,9 +151,13 @@
   .wl div { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: 12px; color: var(--lime); }
   .wl img { width: 26px; height: 26px; }
   .wl b { color: var(--bright); display: block; }
-  .fine { font-size: 12px; color: var(--grey); margin-top: 1rem; }
   @media (max-width: 900px) { .how { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .how { grid-template-columns: 1fr; } .how .wide { grid-column: auto; } .wl { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .how { grid-template-columns: 1fr; } .how .wide { grid-column: auto; } .wl { grid-template-columns: 1fr; } .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .fc, .case-skel { height: 236px; } .fc img, .fc .em { width: 72px; height: 72px; line-height: 72px; } .fc .v { font-size: 30px; } .fc .bk { padding: 12px; gap: 5px; } .bat { width: 56px; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tape > div, .scanner.hold .beam, .prized.skel, .case-skel { animation: none; }
+    .fc .in, .vault-door, .vault-door .wheel, .mag .ind, .mag button svg { transition: none; }
+  }
 </style>
 </head>
 <body>
@@ -100,32 +176,47 @@
     <div class="navrow" aria-label="Rend-Conomy"><a href="/rend-conomy/">Market</a><a href="/rend-conomy/exchange/">Exchange</a><a href="/rend-conomy/map/">City map</a><a href="/museum/" aria-current="page">Museum</a><a href="/bot/">The bot</a><a href="/profile/">Players</a></div>
   </nav>
 
+  <div class="tape" aria-hidden="true"><div id="tape"></div></div>
+
   <h1 class="page-title">THE MUSEUM</h1>
 
   <p class="lede">A collectible's <strong>collector value</strong> follows how many exist across every server: rarer than average, it's worth up to 5× Marquez's price; more common, as little as half. It's worked out once a day and counts toward your net worth. <code>r!collection</code> shows yours.</p>
 
-  <div class="sechead"><h2>The collection</h2><span id="board-note">Today's collector values</span></div>
-  <div class="cases" id="board"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <div class="prized skel" id="prized"></div>
 
-  <div class="sechead"><h2>Your servers' museums</h2></div>
-  <div id="halls"><p class="meta">Log in on your <a href="/profile/">profile</a> to see the museums in your servers.</p></div>
+  <nav class="mag" id="mag" role="tablist" aria-label="Museum sections"><span class="ind" aria-hidden="true"></span>
+    <button role="tab" id="tb-collection" aria-controls="collection" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v9h14v-9M9 19v-5h6v5"/></svg>Collection</button>
+    <button role="tab" id="tb-halls" aria-controls="halls" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h16M6 20v-9M10 20v-9M14 20v-9M18 20v-9M3 10l9-6 9 6"/></svg>Your halls</button>
+    <button role="tab" id="tb-how" aria-controls="how" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg>How it works</button>
+  </nav>
 
-  <div class="sechead"><h2>How the museum works</h2></div>
-  <div class="how">
-    <div><img src="/bot/emojis/rc_museum.png" alt=""><span class="big">75%</span><h3>Donate</h3><p><code>r!museum donate &lt;collectible&gt;</code>: it's gone for good, and the museum pays you 75% of its value. The first of each kind puts your name on the plaque.</p></div>
-    <div><img src="/bot/emojis/rc_people.png" alt=""><span class="big">+0.5%</span><h3>On display</h3><p>Every kind on display gives everyone in that server +0.5% chat pay and shift pay.</p></div>
-    <div class="wide"><h3>The wings</h3>
-      <div class="wl">
-        <div><img src="/bot/emojis/rc_shelf_rare.png" alt=""><span><b>Founders' Wing</b>every weekly special: +5% property rent</span></div>
-        <div><img src="/bot/emojis/rc_snowflake.png" alt=""><span><b>Winter Wing</b>the holiday collectibles: double Polygons behind advent doors</span></div>
-        <div><img src="/bot/emojis/rc_cake.png" alt=""><span><b>Birthday Wing</b>the Party Hat and every Candle: a 20% smaller birthday cake</span></div>
-        <div><img src="/bot/emojis/rc_city_hall.png" alt=""><span><b>The Full Collection</b>+2% on every achievement reward</span></div>
+  <section class="tab" id="collection" role="tabpanel" aria-labelledby="tb-collection">
+    <button class="lights" id="lights" type="button" aria-pressed="false">Lights on</button>
+    <div class="room" id="room"><div id="board"><div class="shelf"><div class="case-skel"></div><div class="case-skel"></div><div class="case-skel"></div><div class="case-skel"></div></div></div></div>
+    <p class="hint">The lights are low: move your pointer or drag a finger to look around. Tap a case to turn it round.</p>
+  </section>
+
+  <section class="tab" id="halls" role="tabpanel" aria-labelledby="tb-halls" hidden>
+    <div id="hall-list"><p class="meta">Log in on your <a href="/profile/">profile</a> to see the museums in your servers.</p></div>
+  </section>
+
+  <section class="tab" id="how" role="tabpanel" aria-labelledby="tb-how" hidden>
+    <div class="how">
+      <div><img src="/bot/emojis/rc_museum.png" alt=""><span class="big">75%</span><h3>Donate</h3><p><code>r!museum donate &lt;collectible&gt;</code>: it's gone for good, and the museum pays you 75% of its value. The first of each kind puts your name on the plaque.</p></div>
+      <div><img src="/bot/emojis/rc_people.png" alt=""><span class="big">+0.5%</span><h3>On display</h3><p>Every kind on display gives everyone in that server +0.5% chat pay and shift pay.</p></div>
+      <div class="wide"><h3>The wings</h3>
+        <div class="wl">
+          <div><img src="/bot/emojis/rc_shelf_rare.png" alt=""><span><b>Founders' Wing</b>every weekly special: +5% property rent</span></div>
+          <div><img src="/bot/emojis/rc_snowflake.png" alt=""><span><b>Winter Wing</b>the holiday collectibles: double Polygons behind advent doors</span></div>
+          <div><img src="/bot/emojis/rc_cake.png" alt=""><span><b>Birthday Wing</b>the Party Hat and every Candle: a 20% smaller birthday cake</span></div>
+          <div><img src="/bot/emojis/rc_city_hall.png" alt=""><span><b>The Full Collection</b>+2% on every achievement reward</span></div>
+        </div>
       </div>
+      <div class="wide"><img src="/bot/emojis/rc_moon.png" alt=""><span class="big">125%</span><h3>Mr. Glaz, at night</h3><p>He buys collectibles for 125% of their value (<code>r!ug sell &lt;collectible&gt;</code>): one a night, only ones you've had for a week, and it adds Heat. Whatever he buys is never seen again.</p></div>
+      <div class="wide"><img src="/bot/emojis/rc_shelf_rare.png" alt=""><h3>Achievements</h3><p><strong>Museum Donor</strong> (rare): surrender your most prized possession. <strong>The Curator</strong> (mythic): surrender all of your most valued items.</p></div>
     </div>
-    <div class="wide"><img src="/bot/emojis/rc_moon.png" alt=""><span class="big">125%</span><h3>Mr. Glaz, at night</h3><p>He buys collectibles for 125% of their value (<code>r!ug sell &lt;collectible&gt;</code>): one a night, only ones you've had for a week, and it adds Heat. Whatever he buys is never seen again.</p></div>
-    <div class="wide"><img src="/bot/emojis/rc_shelf_rare.png" alt=""><h3>Achievements</h3><p><strong>Museum Donor</strong> (rare): surrender your most prized possession. <strong>The Curator</strong> (mythic): surrender all of your most valued items.</p></div>
-  </div>
-  <p class="fine">Collectibles are never loan collateral.</p>
+    <p class="fine">Collectibles are never loan collateral.</p>
+  </section>
 
   <footer class="footer">
     <span>Render Productions</span>
@@ -135,38 +226,168 @@
 </div>
 <script>
 addEventListener('DOMContentLoaded', function () {
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var money = function (c) { return '⬡' + (c / 100).toLocaleString('en-US', { maximumFractionDigits: 0 }); };
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // the wings, and each piece's rim colour
+  var ROT = ['col_nacho', 'col_todd', 'col_cart', 'col_polygon', 'col_gavel', 'col_brick', 'col_abacus', 'col_coin'];
+  var WIN = ['col_ornament', 'col_gingerbread', 'col_snowglobe', 'col_nutcracker', 'col_startopper'];
+  var isBday = function (id) { return id === 'col_partyhat' || String(id).indexOf('col_candle') === 0; };
+  var RIM = { col_nacho: '#ffd166', col_todd: '#8c9bff', col_cart: '#b46cff', col_polygon: '#ff9f1c', col_gavel: '#ff5c61', col_brick: '#4da3ff', col_abacus: '#2ee6c5', col_coin: '#ffe600',
+    col_ornament: '#ff5c61', col_gingerbread: '#d4a373', col_snowglobe: '#38e1ff', col_nutcracker: '#e04f54', col_startopper: '#fff27a', col_partyhat: '#ff9ecb' };
+  var rim = function (id) { return RIM[id] || (String(id).indexOf('col_candle') === 0 ? '#ffb648' : '#8c9bff'); };
+  var WINGS = [
+    { id: 'founders', name: "Founders' Wing", note: 'The weekly specials', has: function (id) { return ROT.indexOf(id) >= 0; } },
+    { id: 'winter', name: 'Winter Wing', note: 'The holiday collectibles', has: function (id) { return WIN.indexOf(id) >= 0; } },
+    { id: 'birthday', name: 'Birthday Wing', note: 'The Party Hat and every Candle', has: isBday }
+  ];
+  var art = function (id, em) { return '<img src="/bot/emojis/rc_' + esc(String(id).replace(/[^a-z0-9_]/gi, '')) + '.png" alt="" data-em="' + esc(em || '🗃️') + '">'; };
+  var chg = function (c, short) { var p = Math.round((c || 0) * 100); return '<span class="chg ' + (p > 0 ? 'up' : p < 0 ? 'down' : '') + '">' + (p ? (p > 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%' + (short ? '' : ' this week') : (short ? 'steady' : 'steady this week')) + '</span>'; };
+  var battery = function (copies, most, col) {
+    var f = Math.max(1, Math.round((1 - (copies || 0) / most) * 10));
+    var s = '<span class="bat" style="--n:' + col + '" aria-hidden="true">';
+    for (var i = 0; i < 10; i++) s += '<i' + (i < f ? ' class="f"' : '') + '></i>';
+    return s + '</span>';
+  };
+  // a picture that won't load shows the item's emoji instead
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t.tagName === 'IMG' && t.dataset && t.dataset.em) { var s = document.createElement('span'); s.className = 'em'; s.textContent = t.dataset.em; t.replaceWith(s); }
+  }, true);
+
+  // ---- the vault door: once a visit, hold the scanner (or Skip) ----
+  (function () {
+    var seen = false; try { seen = sessionStorage.getItem('rp_vault') === '1'; } catch (e) {}
+    if (seen) return;
+    var d = document.createElement('div');
+    d.className = 'vault-door'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'The vault');
+    d.innerHTML = '<div><div class="wheel"><button class="scanner" type="button" aria-label="Press and hold to open the vault"><span class="fill"></span><span class="beam"></span>' +
+      '<svg viewBox="0 0 70 90" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M35 8c-15 0-26 11-26 26v10"/><path d="M61 44V34c0-14-11-26-26-26"/><path d="M17 50V35a18 18 0 0 1 36 0v18"/><path d="M25 70V36a10 10 0 0 1 20 0v24c0 6 2 10 6 14"/><path d="M35 36v30c0 8 3 14 8 19"/><path d="M17 58c0 10 3 18 9 25"/><path d="M53 62c0 6 1 10 4 14"/></svg></button></div>' +
+      '<div class="say"><b>THE VAULT</b>Press and hold the scanner to open<br><button class="skip" type="button">Skip</button></div></div>';
+    document.body.appendChild(d);
+    var sc = d.querySelector('.scanner'), fill = d.querySelector('.fill'), h = 0, t = null;
+    var open = function () {
+      if (d.classList.contains('gone')) return;
+      clearInterval(t); d.classList.add('gone');
+      try { sessionStorage.setItem('rp_vault', '1'); } catch (e) {}
+      document.removeEventListener('keydown', esc1);
+      setTimeout(function () { d.remove(); }, calm ? 0 : 900);
+    };
+    var esc1 = function (e) { if (e.key === 'Escape') open(); };
+    var stop = function () { clearInterval(t); t = null; sc.classList.remove('hold'); if (h < 100) { h = 0; fill.style.height = '0'; } };
+    sc.addEventListener('pointerdown', function (e) { e.preventDefault(); if (t) return; sc.classList.add('hold');
+      t = setInterval(function () { h += calm ? 25 : 5; fill.style.height = Math.min(h, 100) + '%'; if (h >= 100) { stop(); open(); } }, 55); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { sc.addEventListener(ev, stop); });
+    sc.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    sc.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    d.querySelector('.skip').addEventListener('click', open);
+    document.addEventListener('keydown', esc1);
+    sc.focus({ preventScroll: true });
+  })();
+
+  // ---- the menu bar ----
+  var tabs = [].slice.call(document.querySelectorAll('#mag [role=tab]'));
+  function pick(i, focus) {
+    $('mag').style.setProperty('--i', i);
+    tabs.forEach(function (b, j) {
+      b.setAttribute('aria-selected', j === i); b.tabIndex = j === i ? 0 : -1;
+      $(b.getAttribute('aria-controls')).hidden = j !== i;
+    });
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach(function (b, i) {
+    b.addEventListener('click', function () { pick(i); });
+    b.addEventListener('keydown', function (e) {
+      var k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (k) { e.preventDefault(); pick((i + k + tabs.length) % tabs.length, true); }
+    });
+  });
+  var start = { '#halls': 1, '#how': 2 }[location.hash];
+  if (start) pick(start);
+
+  // ---- the gallery's torch ----
+  var room = $('room');
+  var aim = function (x, y) { var r = room.getBoundingClientRect(); room.style.setProperty('--x', (x - r.left) + 'px'); room.style.setProperty('--y', (y - r.top) + 'px'); };
+  room.addEventListener('pointermove', function (e) { aim(e.clientX, e.clientY); }, { passive: true });
+  room.addEventListener('pointerdown', function (e) { aim(e.clientX, e.clientY); }, { passive: true });
+  room.addEventListener('focusin', function (e) { var r = e.target.getBoundingClientRect(); aim(r.left + r.width / 2, r.top + r.height / 2); });
+  var lit = false; try { lit = localStorage.getItem('rp_museum_lights') === 'on'; } catch (e) {}
+  var lights = function (on) { lit = on; room.classList.toggle('bright', on); $('lights').setAttribute('aria-pressed', on); $('lights').textContent = on ? 'Lights low' : 'Lights on'; try { localStorage.setItem('rp_museum_lights', on ? 'on' : 'off'); } catch (e) {} };
+  lights(lit);
+  $('lights').addEventListener('click', function () { lights(!lit); });
+  $('board').addEventListener('click', function (e) {
+    var c = e.target.closest('.fc'); if (!c) return;
+    c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true');
+  });
+
+  // ---- drawing it from the live feed ----
+  var drawn = '';
   function show(feed) {
     var m = feed && feed.museum;
     if (!m) return;
-    var names = {}; (m.prices || []).forEach(function (p) { names[p.id] = p; });
-    var list = m.prices || [], most = Math.max.apply(null, list.map(function (p) { return p.copies || 0; }).concat([1]));
-    var art = function (id, em, cls) { return '<img src="/bot/emojis/rc_' + esc(id) + '.png" alt="" class="' + (cls || '') + '" onerror="this.outerHTML=\'<span class=em>' + esc(em) + '</span>\'">'; };
-    document.getElementById('board').innerHTML = list.map(function (p, i) {
-      var ch = Math.round((p.change || 0) * 100);
-      var rare = 1 - (p.copies || 0) / most;   // the fewer there are, the fuller the bar
-      return '<div class="case' + (i === 0 ? ' top' : '') + '"><div class="lit">' + art(p.id, p.emoji) + '</div><b>' + esc(p.name) + '</b><span class="val">' + money(p.cents) + '</span>' +
-        '<span class="chg ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : '') + '">' + (ch ? (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch) + '% this week' : 'steady this week') + '</span>' +
-        '<span class="scar"><span>' + (p.copies || 0) + ' in existence</span><span class="bar"><i style="width:' + Math.round(8 + rare * 92) + '%"></i></span></span></div>';
+    var key = JSON.stringify(m); if (key === drawn) return; drawn = key;   // the feed comes every 20 seconds; redraw only when it changed
+    var list = (m.prices || []).slice().sort(function (a, b) { return b.cents - a.cents; });
+    var names = {}; list.forEach(function (p) { names[p.id] = p; });
+    var most = Math.max.apply(null, list.map(function (p) { return p.copies || 0; }).concat([1]));
+    var top = list[0];
+    var turned = {}; [].forEach.call(document.querySelectorAll('#board .fc[aria-pressed="true"]'), function (c) { turned[c.dataset.id] = 1; });
+
+    // the ticker
+    var tape = list.map(function (p) { return '<span><b>' + esc(p.name) + '</b> ' + money(p.cents) + ' ' + chg(p.change, true) + '</span>'; }).join('');
+    $('tape').innerHTML = tape + tape;
+
+    // the most prized piece
+    var pz = $('prized');
+    if (pz && top) {
+      pz.className = 'prized';
+      pz.innerHTML = art(top.id, top.emoji) + '<div><small>MOST PRIZED</small><b>' + esc(top.name) + '</b><span class="val">' + money(top.cents) + '</span>' + chg(top.change) + '</div>' +
+        '<div class="facts"><span>' + battery(top.copies, most, '#e0b56a') + (top.copies || 0) + ' in existence</span><span>Donating pays ' + money(top.cents * 0.75) + '</span><span>Mr. Glaz pays ' + money(top.cents * 1.25) + '</span></div>';
+    } else if (pz) pz.remove();
+
+    // the shelves
+    var left = list.slice();
+    var shelves = WINGS.map(function (w) {
+      var mine = left.filter(function (p) { return w.has(p.id); });
+      left = left.filter(function (p) { return !w.has(p.id); });
+      return { w: w, items: mine };
+    });
+    if (left.length) shelves.push({ w: { name: 'Elsewhere in the hall', note: '' }, items: left });
+    $('board').innerHTML = shelves.filter(function (s) { return s.items.length; }).map(function (s) {
+      return '<div class="wingh"><h2>' + esc(s.w.name) + '</h2><span>' + esc(s.w.note) + (s.w.note ? ' · ' : '') + s.items.length + ' on the shelf</span></div><div class="shelf">' + s.items.map(function (p) {
+        var col = p === top ? '#e0b56a' : rim(p.id);
+        return '<button type="button" class="fc' + (p === top ? ' top' : '') + '" data-id="' + esc(p.id) + '" style="--n:' + col + '" aria-pressed="' + (turned[p.id] ? 'true' : 'false') + '" aria-label="' + esc(p.name) + ', ' + money(p.cents) + '. Turn round for details">' +
+          '<span class="in"><span class="fr">' + art(p.id, p.emoji) + '<span class="nm">' + esc(p.name) + '</span><span class="v">' + money(p.cents) + '</span>' + chg(p.change) + '</span>' +
+          '<span class="bk"><b>' + esc(p.name) + '</b><span class="row">' + battery(p.copies, most, col) + (p.copies || 0) + ' in existence</span>' +
+          '<span>Donating pays <em>' + money(p.cents * 0.75) + '</em></span><span>Mr. Glaz pays <em>' + money(p.cents * 1.25) + '</em></span>' + chg(p.change) + '</span></span></button>';
+      }).join('') + '</div>';
     }).join('') || '<p class="meta">No collectibles yet.</p>';
+
+    // your servers' halls
     if (!window.RV || !RV.servers) return;
-    RV.servers().then(function (list) {
-      if (!list || !list.length) return;
-      var W = { founders: ["Founders' Wing", 'shelf_rare'], winter: ['Winter Wing', 'snowflake'], birthday: ['Birthday Wing', 'cake'], full: ['The Full Collection', 'city_hall'] };
-      document.getElementById('halls').innerHTML = list.map(function (s) {
-        var h = (m.museums || {})[s.id] || { exhibits: [], wings: [] };
+    RV.servers().then(function (servers) {
+      if (!servers || !servers.length) return;
+      var ALL = WINGS.concat([{ id: 'full', name: 'The Full Collection', has: function () { return true; } }]);
+      $('hall-list').innerHTML = servers.map(function (s) {
+        var h = (m.museums || {})[s.id] || {};
+        var ex = h.exhibits || [], wg = h.wings || [];
+        var shown = ex.map(function (e) { return e.item; });
         return '<div class="hall"><h3>🏛️ ' + esc(s.server || 'Your server') + '</h3>' +
-          (h.exhibits.length ? '<p class="meta" style="margin:0">' + h.exhibits.length + ' on display: +' + (Math.round(h.exhibits.length * 5) / 10) + '% chat and shift pay.</p><div class="plaques">' +
-            h.exhibits.map(function (e) { var p = names[e.item] || {}; return '<div class="plaque">' + art(e.item, p.emoji || '🗃️') + '<span><b>' + esc(p.name || e.item) + '</b>Donated by ' + esc(e.donor || 'a player') + '</span></div>'; }).join('') + '</div>'
-            : '<p class="meta" style="margin:0">The halls are empty. Be the first: your name goes on the plaque.</p>') +
-          '<div class="wings">' + Object.keys(W).map(function (k) { return '<span class="wing' + (h.wings.indexOf(k) >= 0 ? ' done' : '') + '"><img src="/bot/emojis/rc_' + W[k][1] + '.png" alt="">' + (h.wings.indexOf(k) >= 0 ? '✓ ' : '') + W[k][0] + '</span>'; }).join('') + '</div></div>';
+          '<p class="meta" style="margin:0">' + (ex.length ? ex.length + ' on display: +' + (Math.round(ex.length * 5) / 10) + '% chat and shift pay for everyone here.' : 'The halls are empty. Be the first: your name goes on the plaque.') + '</p>' +
+          '<div class="wings">' + ALL.map(function (w) {
+            var all = list.filter(function (p) { return w.has(p.id); }).length, got = shown.filter(function (id) { return w.has(id); }).length, done = wg.indexOf(w.id) >= 0;
+            if (done) got = Math.max(got, all);
+            return '<div class="wing' + (done ? ' done' : '') + '"><div><b>' + esc(w.name) + '</b><span>' + got + ' / ' + all + '</span></div><span class="meter"><i style="width:' + (all ? Math.min(100, Math.round(got / all * 100)) : 0) + '%"></i></span></div>';
+          }).join('') + '</div>' +
+          (ex.length ? '<div class="plaques">' + ex.map(function (e) { var p = names[e.item] || {}; return '<div class="plaque">' + art(e.item, p.emoji) + '<span><b>' + esc(p.name || e.item) + '</b>Donated by ' + esc(e.donor || 'a player') + '</span></div>'; }).join('') + '</div>' : '') +
+          '</div>';
       }).join('');
     }).catch(function () {});
   }
   if (window.RV && RV.live) RV.live(show);
   // no feed after a while: Render Vision is asleep, and says so
-  setTimeout(function () { if (document.querySelector('#board .skel') && window.LF) LF.state(document.getElementById('board'), 'offline', 'The bot\'s asleep, so today\'s values aren\'t here yet. Try again in a bit.'); }, 12000);
+  setTimeout(function () { if (!drawn && window.LF) { if ($('prized')) $('prized').remove(); LF.state($('board'), 'offline', 'The bot\'s asleep, so today\'s values aren\'t here yet. Try again in a bit.'); } }, 12000);
 });
 </script>
 <script src="/rv.js" defer></script>
