@@ -258,7 +258,7 @@ addEventListener('DOMContentLoaded', function () {
     $('cakeCap').innerHTML = f > 0 ? '<b>' + Math.round(f * 100) + '%</b> of the way there' : 'Fills up in the last <b>100 days</b>';
   } else {
     var cur = on === 'bot' ? nb : nd;
-    if (location.search.indexOf('birthday=') >= 0 && cur.start > now) cur = { start: now, end: now + PARTIES[on].days * DAY };   // ?birthday= preview
+    if (cur.start > now) cur = { start: now, end: now + PARTIES[on].days * DAY };   // the ?birthday= preview, outside the real dates
     target = cur.end;
     $('nowKicker').textContent = 'THE PARTY ENDS IN';
     fill(0, B.age);
