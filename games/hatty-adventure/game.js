@@ -32,30 +32,31 @@
     return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
 
-  // ---------------------------------------------------------------- the room (x, y = bottom-left, y up)
-  const ROOM = { w: 3400, h: 1400 };
-  const B = (x, y, w, h) => ({ x, y, w, h });
-  const SOLIDS = [
-    B(-60, -200, 60, 1700), B(ROOM.w, -200, 60, 1700),       // the room's side walls
-    B(0, -200, 1000, 200),                                    // start floor
-    B(420, 0, 120, 50), B(540, 0, 120, 100),                  // two steps
-    B(0, 430, 240, 30),                                       // the high shelf (one-way platforms lead up to it)
-    B(1000, -340, 160, 40),                                   // the pit's floor, under the spikes
-    B(1160, -200, 740, 200),                                  // the machines' floor
-    B(1450, 0, 140, 80),                                      // a block the machines turn at
-    B(1700, 160, 60, 600),                                    // the shaft's left wall (walk under it)
-    B(1900, -200, 60, 900),                                   // the shaft's right wall, its top is the walkway
-    B(1960, 640, 640, 60),                                    // the walkway
-    B(1960, -200, 640, 200),                                  // under the walkway
-    B(2540, 0, 60, 640),                                      // the long wall to slide down
-    B(2600, -200, 800, 200),                                  // the far floor
-    B(3000, 0, 60, 300),                                      // a lone wall
-    B(2800, 190, 140, 30), B(3180, 160, 140, 30)              // two ledges
+  // ---------------------------------------------------------------- the scenes (x, y = bottom-left, y up)
+  // The user's Scratch Level costumes, 480 × 360 each like the stage: Scratch's x = costume x - 240 and y = 180 - costume y,
+  // so here a scene's own x runs 0 to 480 and y runs -180 (stage bottom) to 180 (stage top).
+  // A room is one or more scenes side by side that the camera scrolls across; walking off a room's open side is a
+  // scene switch to the next room. Collision is the scenes' filled shapes only: the outlines drawn over their edges
+  // don't count, as in the original engine, so Hatty's feet sit inside the outline.
+  const B = (x, y, w, h, paint) => ({ x, y, w, h, paint });
+  const GROUND = -28;                                         // costume y 208, the top of the grass in every scene
+  const ROOMS = [
+    { name: 'Scene 1 to 1.2', w: 1440, h: 360,
+      art: [['scene1', 0, 208], ['scene1-1', 480, 208], ['scene1-2', 960, 208]],   // [file, room x, costume top of the file]
+      solids: [B(-200, -193, 1840, GROUND + 193, 'ground'), B(-60, -400, 60, 900)],
+      exitR: 1 },
+    { name: 'Scene 2', w: 480, h: 360,
+      art: [['scene2', 0, -7]],
+      solids: [B(-200, -193, 880, GROUND + 193, 'ground'),
+        B(419.5, 87, 80, 100, 'metal'),                          // the block hanging from the top right (costume y -7 to 93)
+        B(480, -400, 300, 900, 'metal')],                        // the stage's right edge: no scene past it yet
+      exitL: 0 }
   ];
-  const ONEWAY = [B(200, 80, 150, 14), B(330, 175, 150, 14), B(200, 270, 150, 14), B(310, 365, 150, 14), B(2640, 95, 140, 14)];
-  const SPIKES = [B(1000, -300, 160, 34), B(3070, 0, 100, 28)];
-  const FLAGS = [{ x: 110, y: 0 }, { x: 2040, y: 700 }, { x: 3300, y: 0 }];
-  const REDS = [{ x: 1400, y: 25 }, { x: 1720, y: 25, dir: -1 }, { x: 2700, y: 25 }];
+  const SCN = {};
+  for (const r of ROOMS) for (const [k] of r.art) { const i = new Image(); i.src = 'scenes/' + k + '.svg'; SCN[k] = i; }
+  // the room in play: these are swapped on a scene switch
+  let ROOM = ROOMS[0], SOLIDS = [], ONEWAY = [], SPIKES = [], REDS = [];
+  const FLAGS = [{ room: 0, x: 30, y: GROUND }];
 
   const overlaps = (x0, x1, y0, y1, r) => x1 > r.x && x0 < r.x + r.w && y1 > r.y && y0 < r.y + r.h;
   // A one-way platform only counts as solid when the feet started this step on or above its top.
@@ -164,22 +165,28 @@
   }
 
   // ---------------------------------------------------------------- state
-  const S = { mode: 'title', paused: false, debug: false, boxes: false, t: 0, fadeT: 0, flag: 0, pops: [] };
+  const S = { room: 0, mode: 'title', paused: false, debug: false, boxes: false, t: 0, fadeT: 0, flag: 0, pops: [] };
   let P, reds, cam = { x: 0, y: 0 };
   const flagSpot = (i) => ({ x: FLAGS[i].x + 30, y: FLAGS[i].y + FOOT + 1 });
+  function loadRoom(i) {
+    S.room = i; ROOM = ROOMS[i];
+    SOLIDS = ROOM.solids; ONEWAY = ROOM.oneway || []; SPIKES = ROOM.spikes || []; REDS = ROOM.reds || [];
+    reds = REDS.map((r) => ({ x: r.x, y: r.y, dir: r.dir || 1, hx: r.x, hy: r.y, hdir: r.dir || 1, sy: 0, frame: 0, dead: false, deadT: 0 }));
+  }
   function newHatty(at) {
     return { x: at.x, y: at.y, px: at.x, py: at.y, sx: 0, sy: 0, dir: 1, fall: 0, wall: 0, jumping: 0, longjump: 0, frame: 0,
       keyX: 0, jump: false, hp: 3, hurtT: 0, dead: false, foot: at.y - FOOT };
   }
   function reset() {
     S.flag = 0; S.t = 0; S.fadeT = 0; S.pops = [];
+    loadRoom(FLAGS[0].room);
     P = newHatty(flagSpot(0));
-    reds = REDS.map((r) => ({ x: r.x, y: r.y, dir: r.dir || 1, hx: r.x, hy: r.y, hdir: r.dir || 1, sy: 0, frame: 0, dead: false, deadT: 0 }));
     cam.x = P.x - VW / 2; cam.y = P.y - VH / 2; clampCam();
   }
   function respawn() {
     const at = flagSpot(S.flag), keep = P.dir;
-    P = newHatty(at); P.dir = keep;
+    if (FLAGS[S.flag].room !== S.room) loadRoom(FLAGS[S.flag].room);
+    P = newHatty(at); P.dir = keep; snapCam();
   }
   function die() { if (P.dead) return; P.dead = true; P.sx = 0; P.sy = 8; S.fadeT = 0; }
   function hurt(from) {
@@ -263,18 +270,23 @@
     }
     for (let i = 0; i < FLAGS.length; i++) {
       const f = FLAGS[i];
-      if (i !== S.flag && Math.abs(P.x - f.x) < 30 && P.y - FOOT < f.y + 50 && P.y + HEAD > f.y) {
+      if (f.room === S.room && i !== S.flag && Math.abs(P.x - f.x) < 30 && P.y - FOOT < f.y + 50 && P.y + HEAD > f.y) {
         S.flag = i; P.hp = 3; pop(f.x, f.y + 64, 'SAVED');
       }
     }
-    if (S.flag === 0 && Math.abs(P.x - FLAGS[0].x) < 30 && P.hp < 3) P.hp = 3;
+    if (S.flag === 0 && S.room === FLAGS[0].room && Math.abs(P.x - FLAGS[0].x) < 30 && P.hp < 3) P.hp = 3;
+    // the scene switch: past the room's open side, into the next room's matching side (speed and height kept)
+    if (ROOM.exitR !== undefined && P.x > ROOM.w) { const dx = -ROOM.w; loadRoom(ROOM.exitR); P.x += dx; P.px += dx; snapCam(); }
+    else if (ROOM.exitL !== undefined && P.x < 0) { loadRoom(ROOM.exitL); P.x += ROOM.w; P.px += ROOM.w; snapCam(); }
   }
 
   // ---------------------------------------------------------------- camera
+  // a room narrower than the view is centred; the rooms so far are one stage tall, so the camera shows the whole stage height
   function clampCam() {
-    cam.x = Math.max(0, Math.min(ROOM.w - VW, cam.x));
-    cam.y = Math.max(-360, Math.min(ROOM.h - VH, cam.y));
+    cam.x = ROOM.w <= VW ? (ROOM.w - VW) / 2 : Math.max(0, Math.min(ROOM.w - VW, cam.x));
+    cam.y = Math.max(-180, Math.min(-180 + ROOM.h - VH, cam.y));
   }
+  function snapCam() { cam.x = P.x - VW / 2 + P.dir * 60; cam.y = P.y - VH * 0.42; clampCam(); }
   function moveCam(x, y) {
     const tx = x - VW / 2 + P.dir * 60, ty = y - VH * 0.42;
     cam.x += (tx - cam.x) * 0.12; cam.y += (ty - cam.y) * 0.12; clampCam();
@@ -289,9 +301,6 @@
     if (h.frame > 0) return WALK[Math.floor(h.frame) % 8];
     return 'idle';
   }
-  // How far each standing costume's lowest point sits below its rotation centre, in costume pixels (from the SVGs).
-  // The hitbox's point is 40.3 below, so a standing costume is drawn shifted by the difference: its feet on the ground.
-  const ART_FEET = { idle: 41.97, walk1: 35.8, walk2: 36.29, walk3: 40.39, walk4: 35.8, walk5: 36.29, walk6: 40.39 };
   const SX = (x) => x - cam.x, SY = (y) => VH - (y - cam.y);
   const STONE = '#7d7062', MOSS = '#6f9a3e', PLANK = '#b07a3c', SPIKE = '#e8141c';
   function drawBack() {
@@ -323,6 +332,24 @@
     cx.fillStyle = MOSS; cx.fillRect(x, y, r.w, Math.min(8, r.h));
     cx.strokeStyle = shade(fill, 0.55); cx.lineWidth = 3; cx.strokeRect(x + 1.5, y + 1.5, r.w - 3, r.h - 3);
   }
+  // a room: its solids painted in the scenes' colours (this shows past the edges of the art), the user's scene art
+  // over them, then the outlines along every solid's edge, half outside it
+  const PAINT = { ground: ['#1fe52a', '#be5e1b'], metal: ['#6e86bf'] };
+  const LINE = { ground: shade('#1fe52a', 0.42), metal: shade('#6e86bf', 0.45) };
+  function drawRoom() {
+    for (const r of SOLIDS) {
+      if (!r.paint) continue;
+      const x = SX(r.x), y = SY(r.y + r.h), p = PAINT[r.paint];
+      cx.fillStyle = p[0]; cx.fillRect(x, y, r.w, r.h);
+      if (p[1]) { cx.fillStyle = p[1]; cx.fillRect(x, y + 95, r.w, r.h - 95); }   // the dirt under the grass
+    }
+    for (const [k, rx, top] of ROOM.art) {
+      const img = SCN[k];
+      if (img.complete && img.naturalWidth) cx.drawImage(img, SX(rx - 12.5), SY(180 - top));
+    }
+    cx.lineWidth = 7; cx.lineJoin = 'round';
+    for (const r of SOLIDS) if (r.paint) { cx.strokeStyle = LINE[r.paint]; cx.strokeRect(SX(r.x), SY(r.y + r.h), r.w, r.h); }
+  }
   function plank(r) {
     const x = SX(r.x), y = SY(r.y + r.h);
     cx.fillStyle = PLANK; cx.fillRect(x, y, r.w, r.h);
@@ -344,9 +371,10 @@
     if (!P.dead) moveCam(x, y);
     drawBack();
     for (const s of SPIKES) spikes(s);
-    for (const r of SOLIDS) block(r, STONE);
+    drawRoom();
     for (const r of ONEWAY) plank(r);
     FLAGS.forEach((f, i) => {
+      if (f.room !== S.room) return;
       const lit = i === S.flag;
       sprite('checkpoint', SX(f.x), SY(f.y + 26), false, lit ? 1 : 0.55);
       if (lit) { cx.fillStyle = 'rgba(255,230,0,.25)'; cx.beginPath(); cx.arc(SX(f.x), SY(f.y + 26), 34 + Math.sin(S.t * 4) * 3, 0, Math.PI * 2); cx.fill(); }
@@ -364,10 +392,7 @@
         // and the pose's hands sit 2.5 short of it, so the art is nudged over)
         const side = solidBox(P.x, P.x + 31.06 * HS, P.y - 3.21 * HS, P.y + 3.21 * HS) ? 1 : -1;
         sprite(k, SX(x + side * 2.5), SY(y), side < 0, 1, HS);
-      } else {
-        const snap = P.fall < 2 && ART_FEET[k] ? (40.3 - ART_FEET[k]) * HS : 0;
-        sprite(k, SX(x), SY(y) + snap, P.dir < 0, 1, HS);
-      }
+      } else sprite(k, SX(x), SY(y), P.dir < 0, 1, HS);
     }
     cx.font = '20px VT323, monospace'; cx.textAlign = 'center';
     for (const p of S.pops) {
@@ -415,7 +440,7 @@
     if (S.debug) {
       cx.textAlign = 'left'; cx.font = '15px "IBM Plex Mono", monospace';
       const lines = [`x ${P.x.toFixed(1)}  y ${P.y.toFixed(1)}`, `SpeedX ${P.sx.toFixed(2)}  SpeedY ${P.sy.toFixed(2)}`,
-        `_Fall ${P.fall}  _Wall ${P.wall}`, `_Jumping ${P.jumping}  _Longjump ${P.longjump}`, `KeyX ${P.keyX}  ${costume(P)}`];
+        `_Fall ${P.fall}  _Wall ${P.wall}  ${ROOM.name}`, `_Jumping ${P.jumping}  _Longjump ${P.longjump}`, `KeyX ${P.keyX}  ${costume(P)}`];
       cx.fillStyle = 'rgba(7,11,21,.75)'; cx.fillRect(14, 62, 300, lines.length * 20 + 12);
       cx.fillStyle = '#e8ecff'; lines.forEach((l, i) => cx.fillText(l, 24, 84 + i * 20));
     }
