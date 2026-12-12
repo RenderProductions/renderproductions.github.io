@@ -1,0 +1,388 @@
+// Hatty's Grand Adventure: the movement test room.
+// Hatty moves with the user's Scratch engine (Hattys Grand Engine Remake), ported 1:1 the same way Hatty-Hunt's
+// Hattians are: same numbers, same 30 ticks a second, same quirks (sub-stepped moves, step-ups, slips, wall slides,
+// wall jumps). The red machine is the Open Beta's "Enemy" sprite. World units are Scratch pixels and y points up.
+'use strict';
+(() => {
+  const DT = 1 / 30, G = -0.9;
+  const VW = 960, VH = 540;                 // the camera's view, in world units
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), cv = $('game'), cx = cv.getContext('2d');
+
+  // ---------------------------------------------------------------- art
+  // [rotation centre x, y] from the Scratch costumes: the sprite's position is this point
+  const RC = { walk1: [43.24, 50.07], walk2: [45.93, 47.85], walk3: [47.47, 45.35], walk4: [43.24, 50.07], walk5: [45.93, 47.85], walk6: [47.47, 45.35],
+    idle: [28.85, 44.07], wall: [61.51, 57.98], jump: [24.29, 70.49], fall: [32.64, 59.07], die: [49.62, 42.52],
+    red1: [20.59, 17.5], red2: [20.59, 17.8], red3: [20.59, 17.88], red4: [20.59, 18.12], red5: [20.59, 17.85], red6: [20.59, 17.17], redDead: [30.7, 7.74],
+    checkpoint: [23.4, 26] };
+  const IMG = {};
+  for (const k in RC) { const i = new Image(); i.src = 'sprites/' + k + '.svg'; IMG[k] = i; }
+  function sprite(k, X, Y, flip, alpha = 1) {
+    const img = IMG[k], rc = RC[k];
+    if (!img.complete || !img.naturalWidth) return;
+    cx.save(); cx.globalAlpha = alpha; cx.translate(X, Y); if (flip) cx.scale(-1, 1);
+    cx.drawImage(img, -rc[0], -rc[1]); cx.restore();
+  }
+  // outlines are never black: a darker shade of the thing's own colour (the Hatty-Hunt rule)
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f))));
+    return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  // ---------------------------------------------------------------- the room (x, y = bottom-left, y up)
+  const ROOM = { w: 3400, h: 1400 };
+  const B = (x, y, w, h) => ({ x, y, w, h });
+  const SOLIDS = [
+    B(-60, -200, 60, 1700), B(ROOM.w, -200, 60, 1700),       // the room's side walls
+    B(0, -200, 1000, 200),                                    // start floor
+    B(420, 0, 120, 50), B(540, 0, 120, 100),                  // two steps
+    B(0, 430, 240, 30),                                       // the high shelf (one-way platforms lead up to it)
+    B(1000, -340, 160, 40),                                   // the pit's floor, under the spikes
+    B(1160, -200, 740, 200),                                  // the machines' floor
+    B(1450, 0, 140, 80),                                      // a block the machines turn at
+    B(1700, 160, 60, 600),                                    // the shaft's left wall (walk under it)
+    B(1900, -200, 60, 900),                                   // the shaft's right wall, its top is the walkway
+    B(1960, 640, 640, 60),                                    // the walkway
+    B(1960, -200, 640, 200),                                  // under the walkway
+    B(2540, 0, 60, 640),                                      // the long wall to slide down
+    B(2600, -200, 800, 200),                                  // the far floor
+    B(3000, 0, 60, 300),                                      // a lone wall
+    B(2800, 190, 140, 30), B(3180, 160, 140, 30)              // two ledges
+  ];
+  const ONEWAY = [B(200, 80, 150, 14), B(330, 175, 150, 14), B(200, 270, 150, 14), B(310, 365, 150, 14), B(2640, 95, 140, 14)];
+  const SPIKES = [B(1000, -300, 160, 34), B(3070, 0, 100, 28)];
+  const FLAGS = [{ x: 110, y: 0 }, { x: 2040, y: 700 }, { x: 3300, y: 0 }];
+  const REDS = [{ x: 1400, y: 31 }, { x: 1720, y: 31, dir: -1 }, { x: 2700, y: 31 }];
+
+  const overlaps = (x0, x1, y0, y1, r) => x1 > r.x && x0 < r.x + r.w && y1 > r.y && y0 < r.y + r.h;
+  // A one-way platform only counts as solid when the feet started this step on or above its top.
+  function solidBox(x0, x1, y0, y1, foot) {
+    for (const r of SOLIDS) if (overlaps(x0, x1, y0, y1, r)) return r;
+    if (foot !== undefined) for (const r of ONEWAY) if (r.y + r.h <= foot + 0.001 && overlaps(x0, x1, y0, y1, r)) return r;
+    return null;
+  }
+  // the engine's "Hitbox" costume: 47.4 × 83.1, centre at (23.7, 42.8) from its top-left
+  const solid = (h) => solidBox(h.x - 23.7, h.x + 23.7, h.y - 40.3, h.y + 42.8, h.foot);
+
+  // ---------------------------------------------------------------- the engine (Player sprite, 1:1)
+  function checkWall(h) {
+    if (h.fall < 2) { h.wall = 0; return; }
+    h.wall = solidBox(h.x - 31.06, h.x + 31.06, h.y - 3.2, h.y + 3.2) ? 1 : 0;   // "Hitbox Wallslide"
+  }
+  function slip(h) {
+    h.foot = h.y - 40.3;
+    h.y -= 2; h.x += 1;
+    if (!solid(h)) { h.fall = 9; h.sx += 1; return; }
+    h.x -= 2;
+    if (!solid(h)) { h.fall = 9; h.sx -= 1; return; }
+    h.y += 2; h.x += 1;
+  }
+  function collideX(h, last) {
+    checkWall(h);
+    h.y += 1;
+    if (solid(h)) {
+      h.y += 1;
+      if (solid(h)) { h.y -= 2; h.x = last; h.sx = 0; return; }
+      h.sx *= 0.7;
+    }
+    h.sx *= 0.9;
+    slip(h);
+  }
+  function collideY(h, last) {
+    h.y = last;
+    if (h.sy > 0) { h.sy = 0; return; }
+    if (h.fall > 0) { h.fall = 0; slip(h); }
+    h.sy *= 0.5;
+  }
+  function physics(h) {
+    // _ControlUpDown
+    if (h.jump) {
+      if (h.wall > 0 && h.jumping === 0) { h.jumping = 1; h.fall = 3; h.wall = 0; h.dir = -h.dir; h.sx = h.dir * 7; h.longjump = 12; }
+      if (h.fall < 5 && h.jumping === 0) { h.jumping = 1; h.fall = 3; }
+      if (h.jumping > 0 && h.jumping < 6) { h.jumping++; h.sy = 12; }
+    } else h.jumping = 0;
+    h.sy += G;
+    if (h.wall > 0) { checkWall(h); if (h.sy < 0) h.sy *= 0.7; }
+    // _ControlLeftRight
+    if (h.longjump > 0) h.longjump--;
+    else if (h.keyX === 0) {
+      if (h.fall > 2 && h.wall < 1) h.sx *= 0.98;
+      else { if (Math.abs(h.sx) < 1) { h.frame = 0; h.sx = 0; } else h.frame += 0.5; h.sx *= 0.8; }
+    } else { h.sx += h.keyX * 1.7; h.dir = h.keyX > 0 ? 1 : -1; h.frame += Math.min(1, Math.abs(h.keyX)); h.sx *= 0.8; }
+    // _Move: Scratch's "repeat" rounds its count, the step size doesn't
+    const steps = Math.abs(h.sx) + Math.abs(h.sy), n = Math.round(steps);
+    h.fall++;
+    for (let i = 0; i < n; i++) {
+      let last = h.x; h.foot = h.y - 40.3; h.x += h.sx / steps; if (solid(h)) collideX(h, last);
+      last = h.y; h.foot = h.y - 40.3; h.y += h.sy / steps; if (solid(h)) collideY(h, last);
+    }
+  }
+
+  // ---------------------------------------------------------------- the red machine (the Open Beta's Enemy, 1:1)
+  // Hitbox costume: 30.8 × 61.8, centre (15.3, 31.2). Moves 2 steps a tick, climbs up to 4, turns at walls.
+  // In the Open Beta it turned at Deadzones; here it also turns at ledges.
+  const redHit = (r) => solidBox(r.x - 15.3, r.x + 15.5, r.y - 30.6, r.y + 31.2, r.y - 30.6);
+  function redTick(r) {
+    if (r.dead) { r.deadT += DT; if (r.deadT > 3) Object.assign(r, { x: r.hx, y: r.hy, dir: r.hdir, dead: false, sy: 0 }); return; }
+    // fall, then rise out of the floor (its "Gravity" block)
+    r.sy -= 1; r.y += r.sy;
+    while (redHit(r)) { r.y += 1; r.sy = 0; }
+    // its "Walk" block
+    const x0 = r.x; r.x += 2 * r.dir;
+    let ok = !redHit(r);
+    for (let i = 0; i < 4 && !ok; i++) { r.y += 1; ok = !redHit(r); }
+    if (!ok) { r.y -= 4; r.x = x0; r.dir = -r.dir; }
+    else if (r.sy === 0 && !solidBox(r.x + r.dir * 18 - 2, r.x + r.dir * 18 + 2, r.y - 40, r.y - 30, r.y - 30.6)) { r.x = x0; r.dir = -r.dir; }
+    r.frame += 0.5;
+  }
+
+  // ---------------------------------------------------------------- state
+  const S = { mode: 'title', paused: false, debug: false, t: 0, fadeT: 0, flag: 0, pops: [] };
+  let P, reds, cam = { x: 0, y: 0 };
+  const flagSpot = (i) => ({ x: FLAGS[i].x + 40, y: FLAGS[i].y + 41 });
+  function newHatty(at) {
+    return { x: at.x, y: at.y, px: at.x, py: at.y, sx: 0, sy: 0, dir: 1, fall: 0, wall: 0, jumping: 0, longjump: 0, frame: 0,
+      keyX: 0, jump: false, hp: 3, hurtT: 0, dead: false, foot: at.y - 40.3 };
+  }
+  function reset() {
+    S.flag = 0; S.t = 0; S.fadeT = 0; S.pops = [];
+    P = newHatty(flagSpot(0));
+    reds = REDS.map((r) => ({ x: r.x, y: r.y, dir: r.dir || 1, hx: r.x, hy: r.y, hdir: r.dir || 1, sy: 0, frame: 0, dead: false, deadT: 0 }));
+    cam.x = P.x - VW / 2; cam.y = P.y - VH / 2; clampCam();
+  }
+  function respawn() {
+    const at = flagSpot(S.flag), keep = P.dir;
+    P = newHatty(at); P.dir = keep;
+  }
+  function die() { if (P.dead) return; P.dead = true; P.sx = 0; P.sy = 8; S.fadeT = 0; }
+  function hurt(from) {
+    if (P.hurtT > 0 || P.dead) return;
+    P.hp--; P.hurtT = 1.2;
+    if (P.hp <= 0) { die(); return; }
+    P.sx = P.x < from.x ? -8 : 8; P.sy = 8; P.fall = 3; P.longjump = 8; P.jumping = 6;
+  }
+  const pop = (x, y, text) => S.pops.push({ x, y, text, t: 0 });
+
+  // ---------------------------------------------------------------- input
+  const keys = new Set(), touch = new Set();
+  const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'jump', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump' };
+  addEventListener('keydown', (e) => {
+    if (e.code === 'F3') { e.preventDefault(); toggleDebug(); return; }
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (S.mode === 'play') setPause(!S.paused); return; }
+    if ((e.code === 'Enter' || e.code === 'Space') && S.mode === 'title') { e.preventDefault(); start(); return; }
+    if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault(); }
+  });
+  addEventListener('keyup', (e) => { if (KEY[e.code]) keys.delete(KEY[e.code]); });
+  addEventListener('blur', () => { keys.clear(); touch.clear(); });
+  for (const b of document.querySelectorAll('.pad button')) {
+    const k = b.dataset.k;
+    const on = (e) => { e.preventDefault(); touch.add(k); b.classList.add('down'); };
+    const off = (e) => { e.preventDefault(); touch.delete(k); b.classList.remove('down'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  if (matchMedia('(pointer: coarse)').matches) stage.classList.add('touch');
+  addEventListener('touchstart', () => stage.classList.add('touch'), { once: true, passive: true });
+  function pad() {
+    const out = { x: 0, jump: false, start: false };
+    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const g of gps) {
+      if (!g) continue;
+      const ax = g.axes[0] || 0;
+      if (Math.abs(ax) > 0.3) out.x = ax > 0 ? 1 : -1;
+      if (g.buttons[14] && g.buttons[14].pressed) out.x = -1;
+      if (g.buttons[15] && g.buttons[15].pressed) out.x = 1;
+      if (g.buttons[0] && g.buttons[0].pressed) out.jump = true;
+      if (g.buttons[9] && g.buttons[9].pressed) out.start = true;
+    }
+    return out;
+  }
+  let padStart = false;
+  function readInput() {
+    const g = pad();
+    if (g.start && !padStart) { if (S.mode === 'title') start(); else setPause(!S.paused); }
+    padStart = g.start;
+    if (S.mode === 'title' && g.jump) start();
+    const has = (k) => keys.has(k) || touch.has(k);
+    let x = (has('right') ? 1 : 0) - (has('left') ? 1 : 0);
+    if (!x) x = g.x;
+    P.keyX = x; P.jump = has('jump') || g.jump;
+  }
+
+  // ---------------------------------------------------------------- tick (30 a second)
+  function tick() {
+    S.t += DT;
+    for (const p of S.pops) p.t += DT; S.pops = S.pops.filter((p) => p.t < 1.2);
+    P.px = P.x; P.py = P.y;
+    for (const r of reds) { r.px = r.x; r.py = r.y; }
+    if (P.dead) {
+      P.sy += G; P.y += P.sy; S.fadeT += DT;
+      if (S.fadeT > 1.1) respawn();
+      return;
+    }
+    readInput();
+    if (P.hurtT > 0) P.hurtT -= DT;
+    physics(P);
+    for (const r of reds) redTick(r);
+    // hits: the hitbox, a little smaller for spikes so a graze doesn't count
+    const hx0 = P.x - 23.7, hx1 = P.x + 23.7, hy0 = P.y - 40.3, hy1 = P.y + 42.8;
+    for (const s of SPIKES) if (overlaps(hx0 + 6, hx1 - 6, hy0, hy1 - 10, { x: s.x, y: s.y, w: s.w, h: s.h - 8 })) { P.hp = 0; die(); }
+    if (P.y < -600) { P.hp = 0; die(); }
+    for (const r of reds) {
+      if (r.dead || !overlaps(hx0, hx1, hy0, hy1, { x: r.x - 15.3, y: r.y - 30.6, w: 30.8, h: 61.8 })) continue;
+      if (P.sy < -3) {                          // the stomp: falling faster than 3 breaks it and bounces Hatty
+        r.dead = true; r.deadT = 0; P.sy = 10; P.fall = 3; P.jumping = 6; pop(r.x, r.y + 40, 'STOMP');
+      } else hurt(r);
+    }
+    for (let i = 0; i < FLAGS.length; i++) {
+      const f = FLAGS[i];
+      if (i !== S.flag && Math.abs(P.x - f.x) < 40 && P.y - 40.3 < f.y + 60 && P.y + 42.8 > f.y) {
+        S.flag = i; P.hp = 3; pop(f.x, f.y + 80, 'SAVED');
+      }
+    }
+    if (S.flag === 0 && Math.abs(P.x - FLAGS[0].x) < 40 && P.hp < 3) P.hp = 3;
+  }
+
+  // ---------------------------------------------------------------- camera
+  function clampCam() {
+    cam.x = Math.max(0, Math.min(ROOM.w - VW, cam.x));
+    cam.y = Math.max(-360, Math.min(ROOM.h - VH, cam.y));
+  }
+  function moveCam(x, y) {
+    const tx = x - VW / 2 + P.dir * 90, ty = y - VH * 0.42;
+    cam.x += (tx - cam.x) * 0.12; cam.y += (ty - cam.y) * 0.12; clampCam();
+  }
+
+  // ---------------------------------------------------------------- drawing
+  const WALK = ['walk1', 'walk2', 'walk3', 'idle', 'walk4', 'walk5', 'walk6', 'idle'];
+  const BOB = [5, 10, 5, 0, 5, 10, 5, 0];
+  function costume(h) {
+    if (h.dead) return 'die';
+    if (h.wall > 0 && h.sy <= 0) return 'wall';
+    if (h.fall > 1) return h.sy > 0 ? 'jump' : 'fall';
+    if (h.frame > 0) return WALK[Math.floor(h.frame) % 8];
+    return 'idle';
+  }
+  const SX = (x) => x - cam.x, SY = (y) => VH - (y - cam.y);
+  const STONE = '#7d7062', MOSS = '#6f9a3e', PLANK = '#b07a3c', SPIKE = '#e8141c';
+  function drawBack() {
+    const g = cx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, '#2a1c4a'); g.addColorStop(0.6, '#5a3550'); g.addColorStop(1, '#8a4a3c');
+    cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
+    // Kranks' tower far off, and broken pillars nearer (two parallax layers)
+    cx.fillStyle = '#1d1533';
+    const tx = 620 - cam.x * 0.08;
+    cx.fillRect(tx, 40 + cam.y * 0.05, 90, VH); cx.fillRect(tx - 20, 40 + cam.y * 0.05, 130, 24);
+    cx.fillStyle = '#ffe600'; for (let i = 0; i < 6; i++) cx.fillRect(tx + 20 + (i % 2) * 36, 90 + i * 60 + cam.y * 0.05, 14, 20);
+    cx.fillStyle = '#33223f';
+    for (let i = -1; i < 9; i++) {
+      const x = i * 420 - (cam.x * 0.3) % 420, h = 160 + ((i * 97 + 1000) % 5) * 40;
+      cx.fillRect(x, VH - h + cam.y * 0.15, 60, h + 200); cx.fillRect(x - 10, VH - h + cam.y * 0.15, 80, 16);
+    }
+  }
+  function block(r, fill) {
+    const x = SX(r.x), y = SY(r.y + r.h);
+    if (x > VW || x + r.w < 0 || y > VH || y + r.h < 0) return;
+    cx.fillStyle = fill; cx.fillRect(x, y, r.w, r.h);
+    // brick lines
+    cx.strokeStyle = shade(fill, 0.82); cx.lineWidth = 1.5; cx.beginPath();
+    for (let by = 30; by < r.h; by += 30) {
+      cx.moveTo(x, y + by); cx.lineTo(x + r.w, y + by);
+      for (let bx = ((by / 30) % 2) * 30 + 30; bx < r.w; bx += 60) { cx.moveTo(x + bx, y + by - 30); cx.lineTo(x + bx, y + by); }
+    }
+    cx.stroke();
+    cx.fillStyle = MOSS; cx.fillRect(x, y, r.w, Math.min(8, r.h));
+    cx.strokeStyle = shade(fill, 0.55); cx.lineWidth = 3; cx.strokeRect(x + 1.5, y + 1.5, r.w - 3, r.h - 3);
+  }
+  function plank(r) {
+    const x = SX(r.x), y = SY(r.y + r.h);
+    cx.fillStyle = PLANK; cx.fillRect(x, y, r.w, r.h);
+    cx.strokeStyle = shade(PLANK, 0.55); cx.lineWidth = 3; cx.strokeRect(x + 1.5, y + 1.5, r.w - 3, r.h - 3);
+    cx.fillStyle = shade(PLANK, 0.55);
+    for (let i = 20; i < r.w; i += 40) cx.fillRect(x + i, y + r.h, 4, 10);
+  }
+  function spikes(s) {
+    const x = SX(s.x), y = SY(s.y), n = Math.round(s.w / 20), w = s.w / n;
+    cx.fillStyle = SPIKE; cx.strokeStyle = shade(SPIKE, 0.5); cx.lineWidth = 2;
+    cx.beginPath();
+    for (let i = 0; i < n; i++) { cx.moveTo(x + i * w, y); cx.lineTo(x + i * w + w / 2, y - s.h); cx.lineTo(x + (i + 1) * w, y); }
+    cx.closePath(); cx.fill(); cx.stroke();
+  }
+  function draw(a) {
+    const k = cv.width / VW;
+    cx.setTransform(k, 0, 0, k, 0, 0);
+    const x = P.px + (P.x - P.px) * a, y = P.py + (P.y - P.py) * a;
+    if (!P.dead) moveCam(x, y);
+    drawBack();
+    for (const s of SPIKES) spikes(s);
+    for (const r of SOLIDS) block(r, STONE);
+    for (const r of ONEWAY) plank(r);
+    FLAGS.forEach((f, i) => {
+      const lit = i === S.flag;
+      sprite('checkpoint', SX(f.x), SY(f.y + 26), false, lit ? 1 : 0.55);
+      if (lit) { cx.fillStyle = 'rgba(255,230,0,.25)'; cx.beginPath(); cx.arc(SX(f.x), SY(f.y + 26), 34 + Math.sin(S.t * 4) * 3, 0, Math.PI * 2); cx.fill(); }
+    });
+    for (const r of reds) {
+      const rx = r.px + (r.x - r.px) * a, ry = r.py + (r.y - r.py) * a;
+      if (r.dead) { if (r.deadT < 0.6) sprite('redDead', SX(rx), SY(ry - 22), r.dir < 0, 1 - r.deadT / 0.6); continue; }
+      sprite('red' + (1 + Math.floor(r.frame) % 6), SX(rx), SY(ry), r.dir < 0);
+    }
+    // Hatty: blinks while hurt
+    if (!(P.hurtT > 0 && Math.floor(P.hurtT * 12) % 2)) {
+      const kk = costume(P);
+      const lift = P.fall < 2 && P.frame > 0 && /^(walk|idle)/.test(kk) ? BOB[Math.floor(P.frame) % 8] * 0.4 : 0;
+      sprite(kk, SX(x), SY(y) - lift, P.dir < 0);
+    }
+    cx.font = '28px VT323, monospace'; cx.textAlign = 'center';
+    for (const p of S.pops) {
+      cx.globalAlpha = Math.max(0, 1 - p.t / 1.2); cx.fillStyle = '#000'; cx.fillText(p.text, SX(p.x) + 2, SY(p.y + p.t * 40) + 2);
+      cx.fillStyle = '#ffe600'; cx.fillText(p.text, SX(p.x), SY(p.y + p.t * 40)); cx.globalAlpha = 1;
+    }
+    hud();
+    if (P.dead) { cx.fillStyle = `rgba(7,11,21,${Math.min(1, S.fadeT / 0.9)})`; cx.fillRect(0, 0, VW, VH); }
+  }
+  function hud() {
+    // health pips, Central Command style
+    cx.textAlign = 'left';
+    cx.fillStyle = 'rgba(7,11,21,.6)'; cx.fillRect(14, 14, 150, 40);
+    cx.strokeStyle = '#ffe600'; cx.lineWidth = 2; cx.strokeRect(14, 14, 150, 40);
+    cx.font = '22px VT323, monospace'; cx.fillStyle = '#ffe600'; cx.fillText('HP', 24, 41);
+    for (let i = 0; i < 3; i++) {
+      cx.fillStyle = i < P.hp ? '#e8141c' : 'rgba(255,255,255,.12)';
+      cx.strokeStyle = i < P.hp ? shade('#e8141c', 0.5) : 'rgba(255,255,255,.3)';
+      cx.beginPath(); cx.arc(70 + i * 30, 34, 10, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    }
+    cx.textAlign = 'right'; cx.font = '22px VT323, monospace'; cx.fillStyle = 'rgba(255,230,0,.8)';
+    cx.fillText('TEST ROOM', VW - 18, 36);
+    if (S.debug) {
+      cx.textAlign = 'left'; cx.font = '15px "IBM Plex Mono", monospace';
+      const lines = [`x ${P.x.toFixed(1)}  y ${P.y.toFixed(1)}`, `SpeedX ${P.sx.toFixed(2)}  SpeedY ${P.sy.toFixed(2)}`,
+        `_Fall ${P.fall}  _Wall ${P.wall}`, `_Jumping ${P.jumping}  _Longjump ${P.longjump}`, `KeyX ${P.keyX}  ${costume(P)}`];
+      cx.fillStyle = 'rgba(7,11,21,.75)'; cx.fillRect(14, 62, 300, lines.length * 20 + 12);
+      cx.fillStyle = '#e8ecff'; lines.forEach((l, i) => cx.fillText(l, 24, 84 + i * 20));
+    }
+  }
+
+  // ---------------------------------------------------------------- loop
+  function fit() {
+    const r = stage.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(r.width * d); cv.height = Math.round(r.width * d * VH / VW);
+  }
+  addEventListener('resize', fit); fit();
+  let acc = 0, last = performance.now();
+  function frame(now) {
+    acc += Math.min(0.25, (now - last) / 1000); last = now;
+    if (S.mode === 'play' && !S.paused) while (acc >= DT) { tick(); acc -= DT; } else acc = 0;
+    draw(S.mode === 'play' ? acc / DT : 1);
+    requestAnimationFrame(frame);
+  }
+  function start() { $('title').hidden = true; S.mode = 'play'; setPause(false); }
+  function setPause(p) { S.paused = p; $('pause').hidden = !p; keys.clear(); }
+  function toggleDebug() { S.debug = !S.debug; $('dbg').classList.toggle('on', S.debug); }
+  $('play').onclick = start; $('resume').onclick = () => setPause(false);
+  $('dbg').onclick = (e) => { e.currentTarget.blur(); toggleDebug(); };
+  $('restart').onclick = (e) => { e.currentTarget.blur(); reset(); };
+  reset();
+  requestAnimationFrame(frame);
+  window.HGA = { get P() { return P; }, get reds() { return reds; }, S, tick, reset, start, keys };
+})();

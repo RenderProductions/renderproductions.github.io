@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hatty's Grand Adventure: test room | Render Productions</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=VT323&display=swap">
+<style>
+  :root { --bg: #070b15; --text: #e8ecff; --dim: #8a93b8; --bright: #ffe600; --line: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 'IBM Plex Mono', monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 12px; gap: 10px; overflow: hidden; }
+  .stage { position: relative; width: min(100%, calc((100vh - 50px) * 16 / 9)); aspect-ratio: 16 / 9; border: 1px solid var(--line); background: #1a1430; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  .stage::before, .stage::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--bright); pointer-events: none; z-index: 3; }
+  .stage::before { top: -6px; left: -6px; border-right: 0; border-bottom: 0; }
+  .stage::after { bottom: -6px; right: -6px; border-left: 0; border-top: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* the Central Command scanlines over the whole stage */
+  .scan { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 3px); }
+  .panel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(7,11,21,.82); z-index: 4; padding: 20px; }
+  .panel[hidden] { display: none; }
+  .panel h1 { font: clamp(40px, 7vw, 92px)/.9 VT323, monospace; color: var(--bright); margin: 0 0 6px; letter-spacing: .03em; text-shadow: 4px 4px 0 #000; }
+  .panel h2 { font: clamp(22px, 3vw, 34px)/1 VT323, monospace; color: var(--text); margin: 0 0 14px; letter-spacing: .06em; }
+  .panel p { margin: 4px 0; max-width: 620px; }
+  .panel .dim { color: var(--dim); font-size: 13px; }
+  .keys { display: grid; grid-template-columns: auto auto; gap: 4px 18px; text-align: left; font-size: 13px; margin: 10px 0; }
+  .keys b { color: var(--bright); font-weight: 600; }
+  .btn { margin-top: 14px; font: 26px VT323, monospace; letter-spacing: .06em; background: var(--bright); color: #000; border: 0; padding: 8px 28px; cursor: pointer; box-shadow: 4px 4px 0 #000; }
+  .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #000; }
+  .under { width: min(100%, calc((100vh - 50px) * 16 / 9)); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .under a { color: var(--dim); }
+  .under button { font: inherit; background: none; border: 1px solid var(--line); color: var(--text); padding: 3px 10px; cursor: pointer; text-transform: uppercase; letter-spacing: .08em; }
+  .under button:hover, .under button.on { border-color: var(--bright); color: var(--bright); }
+  /* phone buttons: see-through, in the bottom corners, shown on touch screens */
+  .pad { position: absolute; bottom: 4%; z-index: 2; display: none; gap: 3%; }
+  .pad.l { left: 3%; } .pad.r { right: 3%; }
+  .touch .pad { display: flex; }
+  .pad button { width: clamp(56px, 11vw, 110px); aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,230,0,.55); background: rgba(7,11,21,.35); color: rgba(255,230,0,.9); font: clamp(22px, 4vw, 40px) VT323, monospace; touch-action: none; padding: 0; }
+  .pad button.big { width: clamp(72px, 14vw, 140px); }
+  .pad button.down { background: rgba(255,230,0,.3); }
+  .turn { position: fixed; inset: 0; z-index: 9; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg); text-align: center; padding: 24px; }
+  .turn b { font: 40px/1 VT323, monospace; color: var(--bright); }
+  @media (orientation: portrait) and (pointer: coarse) { .turn { display: flex; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="game" aria-label="Hatty's Grand Adventure test room"></canvas>
+  <div class="scan"></div>
+  <div class="pad l"><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button></div>
+  <div class="pad r"><button class="big" data-k="jump" aria-label="Jump">▲</button></div>
+  <div class="panel" id="title">
+    <h1>HATTY'S GRAND ADVENTURE</h1>
+    <h2>MOVEMENT TEST ROOM</h2>
+    <p>Your Scratch engine, rewritten for the site with the same numbers. Run, jump, slide down walls, jump off them, and stomp the red machines.</p>
+    <div class="keys">
+      <b>Move</b><span>Arrow keys or A and D · left stick or d-pad</span>
+      <b>Jump</b><span>Z, Space, Up or W · A on a controller (hold for higher)</span>
+      <b>Wall jump</b><span>Jump while sliding down a wall</span>
+      <b>Stomp</b><span>Land on a machine while falling</span>
+      <b>Numbers</b><span>F3 or the Numbers button shows the engine's values live</span>
+      <b>Pause</b><span>Esc or P</span>
+    </div>
+    <p class="dim">Flags save your spot and refill health. Spikes and the pit send you back to the last flag.</p>
+    <button class="btn" id="play">PLAY</button>
+  </div>
+  <div class="panel" id="pause" hidden>
+    <h1>PAUSED</h1>
+    <button class="btn" id="resume">RESUME</button>
+  </div>
+</div>
+<div class="under">
+  <a href="/games/">← Games</a>
+  <span>Test build · not on the Games page yet</span>
+  <span><button id="dbg">Numbers</button> <button id="restart">Restart</button></span>
+</div>
+<div class="turn"><b>TURN YOUR PHONE SIDEWAYS</b><span>The tower is wider than it is tall.</span></div>
+<script src="game.js?v=1"></script>
+</body>
+</html>
