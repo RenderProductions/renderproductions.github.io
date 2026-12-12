@@ -69,6 +69,7 @@
         setTimeout(function () {
           var secs = Math.round(gone / 1000).toLocaleString('en-US');
           window.RenderPopup.spawn({ title: 'Render Vision', message: pick(WELCOME_BACK).replace('{away}', secs) });
+          secret('bs_come_back');
         }, 600);
       }
     }
@@ -101,9 +102,12 @@
     '@media (prefers-reduced-motion:reduce){.rv-take p,html.rv-quake{animation:none}}'
   ].join('');
 
+  function secret(id) { if (window.RPSecrets) RPSecrets.find(id); else (window.RPSecretsQ = window.RPSecretsQ || []).push(id); }
+
   function takeover() {
     if (busy) return;
     busy = true;
+    secret('bs_cheat_code');
     if (!document.getElementById('rv-take-css')) {
       var st = document.createElement('style');
       st.id = 'rv-take-css';

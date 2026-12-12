@@ -532,6 +532,8 @@
   eggs.src = '/face/eggs.js';
   eggs.async = true;
   document.head.appendChild(eggs);
+  // and the Backstage achievements (secrets.js), which several of the eggs unlock
+  (function () { if (window.RPSecrets || document.querySelector('script[src^="/secrets.js"]')) return; var s = document.createElement('script'); s.src = '/secrets.js?v=1'; s.defer = true; document.head.appendChild(s); })();
 
   // ---------- Automatic modes ----------
   if (!me) return;

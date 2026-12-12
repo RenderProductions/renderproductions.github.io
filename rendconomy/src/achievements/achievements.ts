@@ -14,7 +14,7 @@ import { wallet } from '../core/ledger';
 import { format, type Cents } from '../core/money';
 import { currentRequest } from '../core/request';
 import { dayKey } from '../core/time';
-import { ACHIEVEMENTS, BY_ID, CATEGORIES, NO_COMPLETION, RARITY, type Category } from './list';
+import { ACHIEVEMENTS, BY_ID, CATEGORIES, NO_COMPLETION, RARITY, UNPAID, type Category } from './list';
 
 /** Server bonuses on achievement rewards (the museum's Full Collection). */
 let awardBoost: (db: Db, guildId: string) => number = () => 1;
@@ -22,6 +22,9 @@ export const setAwardBoost = (fn: (db: Db, guildId: string) => number): void => 
 
 /** Tests that check exact balances switch payouts off. */
 export const TUNING = { pay: true };
+
+/** Backstage (and its completion) pays no Polys: the site unlocks them, and anyone could fake that. */
+export const pays = (id: string): boolean => { const a = BY_ID[id]; return !!a && !UNPAID.includes(a.cat) && !UNPAID.includes(completionOf(id) as Category); };
 
 export const has = (db: Db, userId: string, id: string): boolean => !!db.get('SELECT 1 FROM achievements WHERE user_id = ? AND id = ?', userId, id);
 
@@ -43,7 +46,7 @@ export function award(db: Db, guildId: string | null, userId: string, id: string
   if (id === 'millionaire') addMoment('💰 We just got a new millionaire', now);
   else if (a.rarity === 'legendary' || a.rarity === 'mythic') addMoment(`🏆 Someone just unlocked ${a.name}`, now);
   let line = `**Achievement unlocked:** ${rarityE(a.rarity)} **${a.name}**: ${a.desc}.`;
-  if (guildId && TUNING.pay) {
+  if (guildId && TUNING.pay && pays(id)) {
     player(db, guildId, userId, economy.startingCash, now);
     const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: Math.round(rarity.pay * awardBoost(db, guildId)), reason: 'achievement', guildId, actorId: userId, now, note: { id } });
     if (paid > 0) line += ` Reward: ${format(paid)}.`;
@@ -52,6 +55,7 @@ export function award(db: Db, guildId: string | null, userId: string, id: string
   // more rewards: a Mystery box every 10 achievements, the Holographic paint at 50, and titles (An Update Sized Update)
   const total = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM achievements WHERE user_id = ?', userId)!.n;
   if (guildId && total % REWARDS.boxEvery === 0) { addItem(db, guildId, userId, 'mystery', 1); line += `\n🎁 **${total} achievements!** A Mystery box is in your inventory.`; }
+  if (id === 'complete_backstage' && !ownsPaint(db, userId, REWARDS.backstagePaint)) { unlockPaint(db, userId, REWARDS.backstagePaint); line += '\n📺 **Behind the Curtain:** the Static profile paint is yours.'; }
   if (total >= REWARDS.paintAt && !ownsPaint(db, userId, REWARDS.paint)) { unlockPaint(db, userId, REWARDS.paint); line += `\n🌈 **${REWARDS.paintAt} achievements:** the Holographic profile paint is yours.`; }
   const title = completionOf(id) ? CATEGORY_TITLES[completionOf(id)!] : COUNT_TITLES.find(([n]) => n === total)?.[1];
   if (title) line += `\n🏷️ **New title earned: ${title}.** Set it from your inventory (\`r!inventory\`).`;
@@ -71,8 +75,8 @@ export function award(db: Db, guildId: string | null, userId: string, id: string
 }
 
 /** What a category's completion achievement asks for: every achievement in it except the secret ones (they're
- *  hidden, and some, like Impeached, nobody should have to go after). */
-export const completionNeeds = (cat: Category): string[] => ACHIEVEMENTS.filter((x) => x.cat === cat && !x.secret).map((x) => x.id);
+ *  hidden, and some, like Impeached, nobody should have to go after). Backstage is all secrets, so it needs them all. */
+export const completionNeeds = (cat: Category): string[] => ACHIEVEMENTS.filter((x) => x.cat === cat && (!x.secret || cat === 'backstage')).map((x) => x.id);
 
 /**
  * Completion achievements anyone is owed: they finished a category before the completion check counted it (it used
@@ -126,7 +130,7 @@ export function rarityStats(db: Db): { players: number; pct: (id: string) => num
 
 /** What a player's achievements unlocked in a server are worth (the fresh-start payout after the reset). */
 export function payoutValue(db: Db, guildId: string, userId: string): Cents {
-  return unlocked(db, userId).filter((r) => r.guild_id === guildId).reduce((s, r) => s + RARITY[BY_ID[r.id]!.rarity].pay, 0);
+  return unlocked(db, userId).filter((r) => r.guild_id === guildId && pays(r.id)).reduce((s, r) => s + RARITY[BY_ID[r.id]!.rarity].pay, 0);
 }
 
 /** Farm to Table: harvest, fish and work a shift on the same (Eastern) day. */

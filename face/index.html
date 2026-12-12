@@ -355,6 +355,7 @@
           setTimeout(function () { window.RenderPopup.spawn({ title: 'Render Vision', message: msg, mood: 'angry' }); }, n * 250);
         });
         pokes = ANNOYED + 2;
+        if (window.RPSecrets) RPSecrets.find('bs_dont_poke'); else (window.RPSecretsQ = window.RPSecretsQ || []).push('bs_dont_poke');
       }
     });
     document.addEventListener('renderpopup:close', function () {

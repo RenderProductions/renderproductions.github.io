@@ -15,7 +15,8 @@ export const PRESETS: Record<string, { label: string; hex: string }> = {
 export const PAINTS: Record<string, { label: string; hex: string; emoji: string }> = {
   holo: { label: 'Holographic', hex: '#c9a7ff', emoji: '🌈' }, terminal: { label: 'TODD Terminal', hex: '#33ff66', emoji: '🖥️' },
   sunset: { label: 'Sunset', hex: '#ff7a59', emoji: '🌇' }, void: { label: 'Void', hex: '#e8e8e8', emoji: '🕳️' }, goldrush: { label: 'Gold Rush', hex: '#ffcf33', emoji: '🪙' },
-  candycane: { label: 'Candy Cane', hex: '#ff4d5e', emoji: '🍬' }, frost: { label: 'Frost', hex: '#9fe3ff', emoji: '❄️' }
+  candycane: { label: 'Candy Cane', hex: '#ff4d5e', emoji: '🍬' }, frost: { label: 'Frost', hex: '#9fe3ff', emoji: '❄️' },
+  static: { label: 'Static', hex: '#b8c4d6', emoji: '📺' }
 };
 export const BANNERS: Record<string, string> = { gradient: 'Gradient', scanlines: 'Scanlines', honeycomb: 'Honeycomb', grid: 'Grid', stars: 'Stars', crown: 'Crown (legendary achievements)' };
 export const FRAMES: Record<string, string> = { none: 'None', glow: 'Glow (legendary achievements)', fire: 'Fire (the bot\'s owners and admins)' };
@@ -65,7 +66,7 @@ export function setStyle(db: Db, userId: string, what: string, value: string, pr
   if (what === 'theme') {
     if (PRESETS[v]) { s.theme = v; delete s.color; save(db, userId, s); return `Your profile theme is now **${PRESETS[v]!.label}**.`; }
     if (PAINTS[v]) {
-      if (!ownsPaint(db, userId, v)) throw new Error(`**${PAINTS[v]!.label}** is a Profile Paint. Buy it from Marquez, then use it.`);
+      if (!ownsPaint(db, userId, v)) throw new Error(v === 'static' ? '**Static** is earned, not sold. Find everything behind the curtain.' : `**${PAINTS[v]!.label}** is a Profile Paint. Buy it from Marquez, then use it.`);
       s.theme = v; delete s.color; save(db, userId, s); return `Your profile theme is now **${PAINTS[v]!.label}**.`;
     }
     throw new Error(`Themes: ${Object.keys(PRESETS).join(', ')}, or a Profile Paint you own (${Object.keys(PAINTS).join(', ')}).`);

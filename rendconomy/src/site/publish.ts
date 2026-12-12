@@ -51,7 +51,7 @@ export function botStats(db: Db, dir: Directory = {}) {
 export function profilesSnapshot(db: Db, dir: Directory = {}) {
   const rar = rarityStats(db);
   const m = loadMarket(db);
-  const achievements = ACHIEVEMENTS.map((a) => ({ id: a.id, cat: a.cat, rarity: a.rarity, secret: a.secret, pct: rar.pct(a.id), name: a.secret ? null : a.name, desc: a.secret ? null : a.desc }));
+  const achievements = ACHIEVEMENTS.map((a) => ({ id: a.id, cat: a.cat, rarity: a.rarity, secret: a.secret, pct: rar.pct(a.id), name: a.secret ? null : a.name, desc: a.secret ? null : a.desc, ...(a.hint ? { hint: a.hint } : {}) }));
   const users: Record<string, { name: string; avatar: string | null; achievements: unknown[]; servers: unknown[] }> = {};
   const botId = dir.botId?.() ?? null;
   for (const p of db.all<{ guild_id: string; user_id: string; name: string | null; title: string | null; job: string | null }>('SELECT guild_id, user_id, name, title, job FROM players')) {

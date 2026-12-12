@@ -25,6 +25,8 @@
 (function () {
   'use strict';
   if (window.RPInventory) return;
+  // Backstage achievements (secrets.js) work out several of theirs from what's in the drawer
+  (function () { if (window.RPSecrets || document.querySelector('script[src^="/secrets.js"]')) return; var s = document.createElement('script'); s.src = '/secrets.js?v=1'; s.defer = true; document.head.appendChild(s); })();
 
   var KEY = 'rp_items', HAD = 'rp_items_had';
   var dataP = null;

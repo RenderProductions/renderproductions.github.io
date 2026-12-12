@@ -30,6 +30,8 @@
   try { mem = Object.assign(mem, JSON.parse(localStorage.getItem(MEM_KEY)) || {}); } catch (e) {}
   function save() { try { localStorage.setItem(MEM_KEY, JSON.stringify(mem)); } catch (e) {} }
   function store(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
+  // Backstage achievements (/secrets.js)
+  function secret(id) { if (window.RPSecrets) RPSecrets.find(id); else (window.RPSecretsQ = window.RPSecretsQ || []).push(id); }
 
   // ---- reading what you typed (the same rules as TODD's chat) ----
   var CONTRACT = [[/\bwhat's\b/g, 'what is'], [/\bwho's\b/g, 'who is'], [/\bwhere's\b/g, 'where is'], [/\bhow's\b/g, 'how is'],
@@ -249,6 +251,7 @@
     if (named && (!hit || hit.score < 2.5)) {
       mem.name = named.bit.split(' ').slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
       save();
+      if (/^\/backstage\/marquez\//.test(location.pathname)) secret('bs_pleased');
       lastTopic = 'name';
       return speak(choose(named.r.replies, 'name'), { bit: named.bit });
     }
@@ -267,6 +270,7 @@
         anger += tp.anger;
         if (anger >= (T.snapAt || 4)) {
           anger = 0;
+          secret('bs_last_straw');
           var to3d = window.CEDAR3D && T.snap && TALKER.data().nodes[T.snap];
           return go(to3d ? T.snap : (T.snapFlat || T.snap));
         }

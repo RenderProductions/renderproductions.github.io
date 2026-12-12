@@ -5,7 +5,7 @@
 // backstage/toddguts has its own worker (its scope is narrower, so it wins there).
 const CACHE = 'rp-site-v1';
 const CORE = ['/app/offline.html', '/style.css', '/rv.js', '/hub.js', '/life.js', '/favicon.ico', '/app/icons/icon-192.png'];
-const SHARED = /^\/(style\.css|rv\.js|hub\.js|life\.js|holiday\.js|birthday\.js|inventory\.js|face\/popup\.js)$/;
+const SHARED = /^\/(style\.css|rv\.js|hub\.js|life\.js|holiday\.js|birthday\.js|inventory\.js|secrets\.js|face\/popup\.js)$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));

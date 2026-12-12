@@ -281,6 +281,28 @@
     }
   };
 
+  // Backstage achievements (/secrets.js): every signal heard is remembered (rp_scanner). Codes that play the same
+  // thing (the names that all lead underground) count as one station.
+  function secret(id) { if (window.RPSecrets) RPSecrets.find(id); else (window.RPSecretsQ = window.RPSecretsQ || []).push(id); }
+  function stationOf(actions) {
+    var s = JSON.stringify(actions), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function heard(data, entry, code) {
+    try {
+      var got = JSON.parse(localStorage.getItem('rp_scanner')) || {};
+      got[stationOf(entry.actions)] = Date.now();
+      localStorage.setItem('rp_scanner', JSON.stringify(got));
+      var all = {};
+      Object.keys(data.codes).forEach(function (k) { if (Array.isArray(data.codes[k].actions)) all[stationOf(data.codes[k].actions)] = 1; });
+      secret('bs_tuning_in');
+      if (Object.keys(all).every(function (s) { return got[s]; })) secret('bs_station_to_station');
+      if (entry.actions.some(function (a) { return a.type === 'redirect' && /^\/backstage\/underground/.test(a.to || ''); })) secret('bs_who_told_you');
+      if (code === '75.40') secret('bs_round_trip');
+    } catch (e) {}
+  }
+
   async function run(actions, id) {
     for (var i = 0; i < actions.length; i++) {
       if (id !== runId) return;
@@ -417,6 +439,7 @@
 
       statusEl.textContent = 'CH 01 // ' + code;
       setFlags(['i-rx']);
+      heard(data, entry, code);
       return run(entry.actions, id);
     }).catch(function () {
       stopTune();

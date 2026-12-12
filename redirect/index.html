@@ -33,7 +33,11 @@
     // Remember that this visitor has already passed through, so pages don't send them back here.
     try { sessionStorage.setItem('passedRedirect', '1'); } catch (e) {}
 
-    if (Math.floor(Math.random() * ODDS) === 0) dest = SECRET;
+    if (Math.floor(Math.random() * ODDS) === 0) {
+      dest = SECRET;
+      // Wrong Turn (a Backstage achievement): remembered here, unlocked when backstage loads
+      try { var f = JSON.parse(localStorage.getItem('rp_flags')) || {}; if (!f.sent_backstage) { f.sent_backstage = Date.now(); localStorage.setItem('rp_flags', JSON.stringify(f)); } } catch (e) {}
+    }
 
     location.replace(dest);
   })();

@@ -254,6 +254,7 @@ function termRedeem(entry){
   flags.forEach(setFlag);
   CLAIMED[key]=true;
   termPrint(entry.message||'Code accepted.','ok');
+  if(entry.sha256){if(window.RPSecrets)RPSecrets.find('bs_root_access');else(window.RPSecretsQ=window.RPSecretsQ||[]).push('bs_root_access');}   // Root Access (Backstage achievement, /secrets.js)
   if(got.length)termPrint(got.join('  '),'ok');
   updateStats();
   applyFlags();   // unlocks anything tied to the flags just set

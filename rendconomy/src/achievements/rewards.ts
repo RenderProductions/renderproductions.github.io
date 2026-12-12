@@ -9,11 +9,11 @@ export const CATEGORY_TITLES: Partial<Record<Category, string>> = {
   start: 'All Settled In', market: 'Wolf of Main Street', jobs: 'Workaholic', casino: 'High Roller', social: 'Social Butterfly',
   companies: 'Tycoon', heists: 'Mastermind', fishing: 'Master Angler', farming: 'Green Thumb', property: 'Landlord',
   underground: 'Nobody Saw Anything', city: 'Pillar of the Community', shop: 'Marquez\'s Regular', site: 'Extremely Online',
-  holiday: 'Holiday Spirit', birthday: 'Party Animal', museum: 'Curator'
+  holiday: 'Holiday Spirit', birthday: 'Party Animal', museum: 'Curator', backstage: 'Backstage Pass'
 };
 /** The titles for reaching a number of achievements. */
 export const COUNT_TITLES: [number, string][] = [[25, 'Achiever'], [50, 'Overachiever'], [100, 'Completionist']];
-export const REWARDS = { boxEvery: 10, paintAt: 50, paint: 'holo' };
+export const REWARDS = { boxEvery: 10, paintAt: 50, paint: 'holo', backstagePaint: 'static' };
 
 /** Every title someone has earned, and how. */
 export function earnedTitles(db: Db, userId: string): { title: string; why: string }[] {

@@ -200,6 +200,21 @@
       rig.style.transform = 'rotate(' + theta + 'rad)';
     }
 
+    // Lights Out (a Backstage achievement, /secrets.js): once you've shoved the lamp, catch the hidden line in the beam
+    var shoved = false, found = false, line = dark.querySelector('.secret');
+    function spot() {
+      if (!line) return;
+      var sr = stage.getBoundingClientRect(), lr = line.getBoundingClientRect();
+      var len = CORD + 18, bx = W / 2 - Math.sin(theta) * len, by = Math.cos(theta) * len;
+      var x = lr.left + lr.width / 2 - sr.left - bx, y = lr.top + lr.height / 2 - sr.top - by;
+      var off = Math.atan2(x, y) + theta;          // the line's angle from the beam's middle
+      off = Math.atan2(Math.sin(off), Math.cos(off));
+      if (Math.abs(off) < HALF * 0.7 && y > 0) {
+        found = true;
+        if (window.RPSecrets) RPSecrets.find('bs_lights_out'); else (window.RPSecretsQ = window.RPSecretsQ || []).push('bs_lights_out');
+      }
+    }
+
     var last = performance.now();
     function tick(now) {
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -211,6 +226,7 @@
       vel += acc * dt;
       vel = Math.max(-11, Math.min(11, vel));
       theta += vel * dt;
+      if (shoved && !found) spot();
       if (theta > Math.PI) theta -= 2 * Math.PI;   // big shoves can loop it all the way round
       if (theta < -Math.PI) theta += 2 * Math.PI;
       draw();
@@ -220,6 +236,7 @@
     // Tap or click: shove the lamp away from where you poked.
     stage.addEventListener('pointerdown', function (e) {
       if (reduce) return;
+      shoved = true;
       var rect = stage.getBoundingClientRect();
       var x = e.clientX - rect.left;
       vel += (x < W / 2 ? -1 : 1) * 3;

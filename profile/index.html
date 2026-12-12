@@ -131,6 +131,7 @@
   [data-theme="void"]     { --accent-rgb: 232, 232, 232; --bright: #e8e8e8; --lime: #bdbdbd; --dim: #777777; --grey: #8c8c8c; --bg: #000000; --panel: #0a0a0a; --panel-2: #121212; }
   [data-theme="candycane"] { --accent-rgb: 255, 77, 94; --bright: #ff4d5e; --lime: #ff8a96; --dim: #a83240; --grey: #c9a3a8; --bg: #0f0507; --panel: #1a080c; --panel-2: #240b11; }
   [data-theme="frost"]    { --accent-rgb: 159, 227, 255; --bright: #9fe3ff; --lime: #c9f1ff; --dim: #4f8fa8; --grey: #a3b8c4; --bg: #050b10; --panel: #0a141c; --panel-2: #0f1c27; }
+  [data-theme="static"]   { --accent-rgb: 184, 196, 214; --bright: #b8c4d6; --lime: #d7deea; --dim: #5d6778; --grey: #9aa3b2; --bg: #07080a; --panel: #0e1014; --panel-2: #15181e; }
   [data-theme="goldrush"] { --accent-rgb: 255, 207, 51;  --bright: #ffcf33; --lime: #e6b82e; --dim: #a0801f; --grey: #b0a585; --bg: #0b0802; --panel: #151005; --panel-2: #1d1608; }
   [data-theme="terminal"] .profile-name { text-shadow: 0 0 10px rgba(51, 255, 102, 0.6); }
   [data-theme="holo"] .profile-name { text-shadow: none; background: linear-gradient(90deg, #ff6ad5, #c774e8, #ad8cff, #8795e8, #94d0ff, #ff6ad5); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 6s linear infinite; }
@@ -140,6 +141,11 @@
   [data-theme="void"] .profile-banner { background: #000; border-bottom-color: #333; }
   [data-theme="candycane"] .profile-banner { background: repeating-linear-gradient(135deg, #ff4d5e 0 18px, #fff4f4 18px 36px); }
   [data-theme="frost"] .profile-banner { background: radial-gradient(circle at 20% 30%, #fff 0 1.5px, transparent 2px) 0 0 / 38px 38px, radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 1.5px) 0 0 / 27px 27px, linear-gradient(180deg, #d9f4ff 0%, #9fe3ff 45%, #2b5d75 100%); animation: snowfall 9s linear infinite; }
+  /* Static: the Behind the Curtain paint, a TV that lost the channel */
+  [data-theme="static"] .profile-banner { background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px), radial-gradient(circle at 30% 40%, #fff 0 .6px, transparent 1px) 0 0 / 5px 5px, radial-gradient(circle at 70% 70%, #9aa3b2 0 .7px, transparent 1.2px) 0 0 / 7px 7px, linear-gradient(180deg, #4a5160, #1a1d24); animation: tvstatic .35s steps(4) infinite; }
+  [data-theme="static"] .profile-name { text-shadow: 2px 0 rgba(255, 60, 90, .45), -2px 0 rgba(60, 200, 255, .45); }
+  @keyframes tvstatic { 0% { background-position: 0 0, 0 0, 0 0, 0 0; } 25% { background-position: 0 1px, 3px 2px, -2px 4px, 0 0; } 50% { background-position: 0 2px, -2px 5px, 4px -1px, 0 0; } 75% { background-position: 0 1px, 1px -3px, -3px 2px, 0 0; } 100% { background-position: 0 0, 0 0, 0 0, 0 0; } }
+  @media (prefers-reduced-motion: reduce) { [data-theme="static"] .profile-banner { animation: none; } }
   @keyframes snowfall { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 152px, 0 108px, 0 0; } }
   @keyframes holo { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
   @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
@@ -299,10 +305,10 @@
     var live = function (r) { return r.ok ? r.json().then(function (d) { if (d && d.users) { d._live = true; return d; } return raw(); }) : raw(); };
     return fetch(LIVE, { cache: 'no-store' }).then(live, raw).catch(function () { return null; });
   }
-  var CATS = { start: '🌱 Getting started', market: '📈 Market', jobs: '💼 Jobs', casino: '🎰 Rend-Sino', social: '🤝 Social', companies: '🏢 Companies', heists: '🦹 Heists & Schemes', fishing: '🎣 Fishing', farming: '🌾 Farming', holiday: '🎄 Polygon Holidays', birthday: '🎂 Birthdays', mastery: '🌈 Mastery', secret: '❓ Secret' };
+  var CATS = { start: '🌱 Getting started', market: '📈 Market', jobs: '💼 Jobs', casino: '🎰 Rend-Sino', social: '🤝 Social', companies: '🏢 Companies', heists: '🦹 Heists & Schemes', fishing: '🎣 Fishing', farming: '🌾 Farming', holiday: '🎄 Polygon Holidays', birthday: '🎂 Birthdays', mastery: '🌈 Mastery', backstage: '🎭 Backstage', secret: '❓ Secret' };
   var RARITY = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic' };
   var RC = { common: '#8e9297', rare: '#3ba7f2', epic: '#b57edc', legendary: '#ffd23f', mythic: '#ff6ad5' };
-  var ICON = { start: '🌱', market: '📈', jobs: '💼', casino: '🎰', social: '🤝', companies: '🏢', heists: '🦹', fishing: '🎣', farming: '🌾', holiday: '🎄', birthday: '🎂', mastery: '🌈', secret: '❓' };
+  var ICON = { start: '🌱', market: '📈', jobs: '💼', casino: '🎰', social: '🤝', companies: '🏢', heists: '🦹', fishing: '🎣', farming: '🌾', holiday: '🎄', birthday: '🎂', mastery: '🌈', backstage: '🎭', secret: '❓' };
   var filter = 'all'; // all | got | locked | a category | r:<rarity>
   var pins = null;     // on your own profile: { list: [achievement ids pinned to the showcase], guild }
   var $ = function (id) { return document.getElementById(id); };
@@ -637,7 +643,7 @@
   function byId(data, id) { if (!data._by) { data._by = {}; data.achievements.forEach(function (a) { data._by[a.id] = a; }); } return data._by[id]; }
 
   // A player's chosen look: a theme name, or their own color, plus a banner, a frame and a pinned collectible
-  var PRESETS = ['market', 'rrm', 'nach', 'blu', 'bnw', 'bstg', 'bot', 'games', 'notes', 'holo', 'terminal', 'sunset', 'void', 'goldrush', 'candycane', 'frost'];
+  var PRESETS = ['market', 'rrm', 'nach', 'blu', 'bnw', 'bstg', 'bot', 'games', 'notes', 'holo', 'terminal', 'sunset', 'void', 'goldrush', 'candycane', 'frost', 'static'];
   function mix(hex, into, amount) {
     var a = parseInt(hex.slice(1), 16), b = parseInt(into.slice(1), 16);
     var c = [16, 8, 0].map(function (s) { var x = (a >> s) & 255, y = (b >> s) & 255; return Math.round(y + (x - y) * amount); });
@@ -792,7 +798,8 @@
     ['bnw', 'BNW teal', '#2ee6c5'], ['bstg', 'BSTG purple', '#b46cff'], ['bot', 'Blurple', '#8c9bff'], ['games', 'Arcade pink', '#ff4fd8'], ['notes', 'Cyan', '#38e1ff']];
   var PAINT_LIST = [['holo', 'Holographic', 'linear-gradient(135deg,#ff6ad5,#ad8cff,#94d0ff)'], ['terminal', 'TODD Terminal', '#33ff66'], ['sunset', 'Sunset', 'linear-gradient(180deg,#ff7a59,#ff4f8b)'],
     ['void', 'Void', '#111'], ['goldrush', 'Gold Rush', 'linear-gradient(110deg,#3b2a00,#ffcf33,#fff2b0)'],
-    ['candycane', 'Candy Cane', 'repeating-linear-gradient(135deg,#ff4d5e 0 6px,#fff4f4 6px 12px)'], ['frost', 'Frost', 'linear-gradient(180deg,#d9f4ff,#9fe3ff)']];
+    ['candycane', 'Candy Cane', 'repeating-linear-gradient(135deg,#ff4d5e 0 6px,#fff4f4 6px 12px)'], ['frost', 'Frost', 'linear-gradient(180deg,#d9f4ff,#9fe3ff)'],
+    ['static', 'Static', 'repeating-linear-gradient(0deg,#5d6778 0 2px,#b8c4d6 2px 3px,#2a2f38 3px 5px)']];
   var BANNER_LIST = [['gradient', 'Gradient'], ['scanlines', 'Scanlines'], ['honeycomb', 'Honeycomb'], ['grid', 'Grid'], ['stars', 'Stars'], ['crown', 'Crown']];
   function token() {
     try { var t = JSON.parse(localStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
@@ -846,7 +853,7 @@
       var paint = !!t[3], locked = !looks.kit || (paint && looks.paints.indexOf(t[0]) < 0);
       var b = el('button', 'sw' + (paint ? ' paint' : '') + (locked ? ' locked' : '')); b.type = 'button';
       b.style.setProperty('--c', t[2]); b.style.background = t[2];
-      b.title = t[1] + (locked ? (paint && looks.kit ? ' (try it on: buy the paint from Marquez to keep it)' : ' (try it on: needs a Customizer Kit to keep)') : '');
+      b.title = t[1] + (locked ? (t[0] === 'static' ? ' (try it on: earned by finding everything behind the curtain)' : paint && looks.kit ? ' (try it on: buy the paint from Marquez to keep it)' : ' (try it on: needs a Customizer Kit to keep)') : '');
       b.setAttribute('aria-label', b.title);
       // locked looks can still be tried on: the card previews them, Save says how to get them
       b.onclick = function () { draft.theme = t[0]; draft.color = null; draft.trying = locked ? t[1] : null; preview(); };
@@ -904,7 +911,7 @@
       if (draft.frame !== (cur.frame || 'none') && !(draft.reset && draft.frame === 'none')) lines.push('profile frame ' + draft.frame);
       if (draft.pin !== (cur.pin || '') && !(draft.reset && !draft.pin)) lines.push('profile pin ' + (draft.pin || 'none'));
       if (draft.hidden) lines.push('profile private on');
-      if (draft.trying) { msg.className = 'ed-msg bad'; msg.textContent = 'You\'re trying on ' + draft.trying + '. ' + (looks.kit ? 'Buy the paint from Marquez (/shop style) to keep it.' : 'A Customizer Kit from Marquez (/shop style) lets you keep a look.'); return; }
+      if (draft.trying) { msg.className = 'ed-msg bad'; msg.textContent = 'You\'re trying on ' + draft.trying + '. ' + (draft.trying === 'Static' ? 'Static is earned: find everything behind the curtain.' : looks.kit ? 'Buy the paint from Marquez (/shop style) to keep it.' : 'A Customizer Kit from Marquez (/shop style) lets you keep a look.'); return; }
       if (!lines.length) { msg.textContent = 'Nothing has changed.'; return; }
       if (!u.guild) { msg.className = 'ed-msg bad'; msg.textContent = 'Play once in Discord first, then try again.'; return; }
       save.disabled = reset.disabled = true; msg.className = 'ed-msg'; msg.textContent = 'Saving…';
@@ -983,7 +990,7 @@
       list.forEach(function (a) {
         var mine = got.get(a.id);
         var name = a.secret ? (mine ? mine[2] : '???') : a.name;
-        var desc = a.secret ? (mine ? mine[3] : 'A secret. Keep playing.') : a.desc;
+        var desc = a.secret ? (mine ? mine[3] : (a.hint || 'A secret. Keep playing.')) : a.desc;
         var card = el('div', 'ach ' + a.rarity + (mine ? '' : ' locked'));
         card.appendChild(el('div', 'm', mine ? (ICON[a.cat] || '🏆') : '🔒'));
         var body = el('div', 'body');

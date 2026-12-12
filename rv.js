@@ -12,6 +12,8 @@
   'use strict';
   // the site comes alive (life.js): live flashes, achievement pop-ups, your pet, light under the pointer, previews
   (function () { if (document.querySelector('script[src^="/life.js"]')) return; var s = document.createElement('script'); s.src = '/life.js?v=3'; s.defer = true; document.head.appendChild(s); })();
+  // the site's secrets (secrets.js): Backstage achievements, found here and kept on your Discord account
+  (function () { if (window.RPSecrets || document.querySelector('script[src^="/secrets.js"]')) return; var s = document.createElement('script'); s.src = '/secrets.js?v=1'; s.defer = true; document.head.appendChild(s); })();
   // the site as an app: the manifest lets phones install it (Add to Home screen, or the Android app on /app/), sw.js keeps visited pages for offline
   (function () {
     if (!document.querySelector('link[rel="manifest"]')) { var m = document.createElement('link'); m.rel = 'manifest'; m.href = '/manifest.webmanifest'; document.head.appendChild(m); }
@@ -376,7 +378,7 @@
     '💾': 'floppy', '🧮': 'col_abacus', '🍪': 'col_gingerbread', '💂': 'col_nutcracker', '🥳': 'col_partyhat', '🕯': 'col_candle1', '🏰': 'chess_fortress',
     '🐎': 'chess_cavalry', '◀': 'arrow_left', '▶': 'arrow_right', '↩': 'back', 'ℹ': 'info', '🥅': 'net', '📞': 'phone', '📵': 'phone_off', '🔕': 'bell_off',
     '🕊': 'dove', '📂': 'folder', '🐕': 'dog', '🐈': 'cat', '🐹': 'hamster', '🦜': 'parrot', '🦝': 'raccoon', '🐻‍❄': 'polarbear', '😺': 'catgirl', '🪨': 'petrock',
-    '🐾': 'paw', '💕': 'love', '🍖': 'petfood', '🎾': 'ball'
+    '🐾': 'paw', '💕': 'love', '🍖': 'petfood', '🎾': 'ball', '📺': 'tv', '🎭': 'backstage'
   };
   var PIX_RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')️?', 'g');
   var PIX_SKIP = 'script,style,textarea,input,select,option,code,pre,svg,[data-noemoji],.emoji-grid,.rv-me,.rv-bell';

@@ -29,12 +29,13 @@ export const CATEGORIES = {
   holiday: { label: 'Polygon Holidays', emoji: '🎄' },
   birthday: { label: 'Birthdays', emoji: '🎂' },
   museum: { label: 'The Museum', emoji: '🏛️' },
+  backstage: { label: 'Backstage', emoji: '🎭' },
   mastery: { label: 'Mastery', emoji: '🌈' },
   secret: { label: 'Secret', emoji: '❓' }
 } as const;
 export type Category = keyof typeof CATEGORIES;
 
-export interface Achievement { id: string; name: string; desc: string; cat: Category; rarity: Rarity; secret: boolean }
+export interface Achievement { id: string; name: string; desc: string; cat: Category; rarity: Rarity; secret: boolean; hint?: string }
 
 const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['first_paycheck', 'First Paycheck', 'Work your first shift', 'start', 'common'],
@@ -252,6 +253,32 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['hatty_unbeatable', 'Unbeatable', 'Find a way to gain infinite Faith in Hatty-Hunt', 'site', 'rare'],
   ['hatty_gate', "At Hell's Gate", 'Reach the Gates of Hell in a Hatty-Hunt Hunt', 'site', 'rare'],
   ['hatty_repent', 'Repent', 'Die in Hatty-Hunt', 'site', 'common'],
+  // Backstage (December 2026): the site's secrets. Found on the site and sent here (site/secrets.ts). All hidden until
+  // unlocked, with a hint in their place (HINTS below). They pay no Polys (anyone with the browser console could fake
+  // them); finding them all is Behind the Curtain, with the Backstage Pass title and the Static paint.
+  ['bs_wrong_turn', 'Wrong Turn', 'Get sent backstage from the homepage', 'backstage', 'common', true],
+  ['bs_off_the_map', 'Off the Map', 'Find TODD\'s void by typing its address', 'backstage', 'rare', true],
+  ['bs_knock_knock', 'Knock Knock', 'Open the door that never stays put', 'backstage', 'common', true],
+  ['bs_tuning_in', 'Tuning In', 'Find your first code on the frequency scanner', 'backstage', 'common', true],
+  ['bs_station_to_station', 'Station to Station', 'Find every code on the frequency scanner', 'backstage', 'epic', true],
+  ['bs_who_told_you', 'Who Told You?', 'Say a name on the scanner that you shouldn\'t know', 'backstage', 'rare', true],
+  ['bs_round_trip', 'Round Trip', 'Dial the number RendConomy whispered to you', 'backstage', 'rare', true],
+  ['bs_cheat_code', 'Cheat Code', 'Let Render Vision take over the page', 'backstage', 'common', true],
+  ['bs_pest_control', 'Pest Control', 'Delete 25 little guys', 'backstage', 'rare', true],
+  ['bs_dont_poke', 'Don\'t Poke the Face', 'Poke the face until it calls for backup', 'backstage', 'rare', true],
+  ['bs_come_back', 'Come Back!', 'Leave the site in another tab and get welcomed back', 'backstage', 'common', true],
+  ['bs_junk_drawer', 'Junk Drawer', 'Find your first item for the drawer', 'backstage', 'common', true],
+  ['bs_pack_rat', 'Pack Rat', 'Find every item the drawer can hold', 'backstage', 'epic', true],
+  ['bs_lights_on', 'Lights On', 'Shake the dead bulb back to life', 'backstage', 'rare', true],
+  ['bs_tinkerer', 'Tinkerer', 'Make all three things at the workbench', 'backstage', 'rare', true],
+  ['bs_skeleton_key', 'Skeleton Key', 'Unlock the CH 02 note', 'backstage', 'rare', true],
+  ['bs_whats_in_a_name', 'What\'s in a Name', 'Get the old man to say who he really is', 'backstage', 'epic', true],
+  ['bs_pleased', 'Pleased to Meet You', 'Tell the old man your name', 'backstage', 'common', true],
+  ['bs_last_straw', 'Last Straw', 'Push the old man too far', 'backstage', 'rare', true],
+  ['bs_self_defense', 'Self Defense', 'Survive the old man\'s fight', 'backstage', 'legendary', true],
+  ['bs_rewind', 'Rewind', 'Beat TODD', 'backstage', 'epic', true],
+  ['bs_root_access', 'Root Access', 'Enter the hidden code in Render\'s File Tycoon\'s terminal', 'backstage', 'epic', true],
+  ['bs_lights_out', 'Lights Out', 'Swing the 404 lamp until it shows what it\'s hiding', 'backstage', 'rare', true],
   ['museum_donor', 'Museum Donor', 'Surrender your most prized possession to the museum', 'museum', 'rare'],
   ['the_curator', 'The Curator', 'Surrender all of your most valued items to the Museum', 'museum', 'mythic'],
   ['party_guest', 'Party Guest', 'Show up for a birthday party', 'birthday', 'common'],
@@ -275,11 +302,42 @@ const completions = (): [string, string, string, Category, Rarity][] => {
   const n: Partial<Record<Category, number>> = {};
   for (const r of RAW) n[r[3]] = (n[r[3]] ?? 0) + 1;
   return (Object.keys(CATEGORIES) as Category[]).filter((c) => !NO_COMPLETION.includes(c) && (n[c] ?? 0) >= 3)
-    .map((c) => [`complete_${c}`, `${CATEGORIES[c].label}: Complete`, `Unlock every ${CATEGORIES[c].label} achievement`, 'mastery', (n[c] ?? 0) >= 12 ? 'legendary' : 'epic']);
+    .map((c) => (c === 'backstage'
+      ? ['complete_backstage', 'Behind the Curtain', 'Find every Backstage secret', 'mastery', 'legendary']
+      : [`complete_${c}`, `${CATEGORIES[c].label}: Complete`, `Unlock every ${CATEGORIES[c].label} achievement`, 'mastery', (n[c] ?? 0) >= 12 ? 'legendary' : 'epic']));
 };
 RAW.push(...completions());
 /** The category a completion achievement stands for ('complete_fishing' -> 'fishing'). */
 export const completionOf = (id: string): Category | null => (id.startsWith('complete_') ? id.slice(9) as Category : null);
 
-export const ACHIEVEMENTS: readonly Achievement[] = RAW.map(([id, name, desc, cat, rarity, secret = false]) => ({ id, name, desc, cat, rarity, secret }));
+/** What a locked secret achievement shows in place of its name (Backstage). Never give the secret away. */
+export const HINTS: Readonly<Record<string, string>> = {
+  bs_wrong_turn: 'The front door doesn\'t always open to the front.',
+  bs_off_the_map: 'Not every page has a link.',
+  bs_knock_knock: 'It\'s never in the same place twice.',
+  bs_tuning_in: 'Someone\'s broadcasting.',
+  bs_station_to_station: 'Leave no frequency unheard.',
+  bs_who_told_you: 'Some names aren\'t said out loud.',
+  bs_round_trip: 'The bot knows a number. So does the radio.',
+  bs_cheat_code: 'An old trick still works here.',
+  bs_pest_control: 'They peek. You click.',
+  bs_dont_poke: 'It\'s ticklish, until it isn\'t.',
+  bs_come_back: 'It notices when you leave.',
+  bs_junk_drawer: 'Finders keepers.',
+  bs_pack_rat: 'A place for everything.',
+  bs_lights_on: 'Have you tried shaking it?',
+  bs_tinkerer: 'Two old things make a new one.',
+  bs_skeleton_key: 'Every lock has a key somewhere.',
+  bs_whats_in_a_name: 'He wasn\'t always called that.',
+  bs_pleased: 'Manners cost nothing.',
+  bs_last_straw: 'Everyone has a limit.',
+  bs_self_defense: 'Don\'t start what you can\'t finish.',
+  bs_rewind: 'Play it back.',
+  bs_root_access: 'The terminal hides more than it lists.',
+  bs_lights_out: 'Shine a light in the corner.'
+};
+/** Categories whose achievements pay no Polys (the reward is the completion's title and paint). */
+export const UNPAID: readonly Category[] = ['backstage'];
+
+export const ACHIEVEMENTS: readonly Achievement[] = RAW.map(([id, name, desc, cat, rarity, secret = false]) => ({ id, name, desc, cat, rarity, secret, ...(HINTS[id] ? { hint: HINTS[id] } : {}) }));
 export const BY_ID: Readonly<Record<string, Achievement>> = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));

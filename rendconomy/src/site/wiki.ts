@@ -64,7 +64,7 @@ export function wikiData(): Record<string, unknown> {
     },
     rarity: Object.fromEntries(Object.entries(RARITY).map(([k, r]) => [k, { label: r.label, emoji: r.emoji, pay: p(r.pay) }])),
     achievements: ACHIEVEMENTS.map((a) => (a.secret
-      ? { id: `secret-${ACHIEVEMENTS.indexOf(a)}`, name: '???', desc: 'A secret. Keep playing.', category: CATEGORIES[a.cat].label, rarity: a.rarity, secret: true }
+      ? { id: `secret-${ACHIEVEMENTS.indexOf(a)}`, name: '???', desc: a.hint ?? 'A secret. Keep playing.', category: CATEGORIES[a.cat].label, rarity: a.rarity, secret: true }
       : { id: a.id, name: a.name, desc: a.desc, category: CATEGORIES[a.cat].label, rarity: a.rarity, secret: false })),
     refined: {
       mystery: { jackpotChance: MYSTERY.jackpotChance, jackpot: p(MYSTERY.jackpot), overtimeChance: MYSTERY.overtimeChance, cash: MYSTERY.cash },

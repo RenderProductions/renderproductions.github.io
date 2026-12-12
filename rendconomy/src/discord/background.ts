@@ -10,6 +10,7 @@ import { birthdaySnapshot, capsuleTick, isBotBirthday } from '../birthday/birthd
 import { consoleFromDm } from './console';
 import { chessFinish, chessStart, chessStatus } from '../games/chess';
 import { hattyAchieve, hattyFinish, hattyStart, hattyStatus } from '../games/hatty';
+import { secretAchieve, secretStatus } from '../site/secrets';
 import { cheatStatus, useCheat } from '../cheats/cheats';
 import { isGameError } from '../core/errors';
 import { rftAchieve, rftCashout, rftStatus } from '../games/rft';
@@ -439,6 +440,14 @@ export function startActivity(db: Db, config: BotConfig, rng: Rng, client: Clien
       if (rest.startsWith('finish ')) return { content: db.tx(() => hattyFinish(db, a.guild_id, a.user_id, rest.slice(7), now)) };
       if (rest.startsWith('achieve ')) return { content: db.tx(() => hattyAchieve(db, a.guild_id, a.user_id, rest.slice(8).trim(), now)) };
       return { content: 'Unknown Hatty-Hunt request.' };
+    }
+    // Backstage achievements: the site's secrets, found in the browser (/secrets.js) and kept on the account
+    if (line.startsWith('__secret ')) {
+      me(ctx);
+      const rest = line.slice(9).trim();
+      if (rest === 'status') return { content: '', secrets: secretStatus(db, a.user_id) };
+      if (rest.startsWith('achieve ')) return { content: db.tx(() => secretAchieve(db, a.guild_id, a.user_id, rest.slice(8).trim(), now)) };
+      return { content: 'Unknown Backstage request.' };
     }
     // Render's File Tycoon on the site: cashing out game earnings, and its achievements (needs an account here)
     if (line.startsWith('__rft ')) {

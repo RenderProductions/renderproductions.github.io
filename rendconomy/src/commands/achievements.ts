@@ -26,14 +26,14 @@ function view(ctx: Ctx, st: AchState, cat: View, sessionId: string): ReplyObject
   ).slice(0, 25).map((a) => {
     const got = have.get(a.id);
     if (got) return `${rarityE(a.rarity)} **${a.name}**: ${a.desc} · ${discordTime(got.unlocked_at, 'f')}`;
-    return a.secret ? `${lockedE()} **???**: Secret achievement` : `${lockedE()} ${a.name}: ${a.desc} · ${rarityE(a.rarity)} · ${stats.pct(a.id)}% of players`;
+    return a.secret ? `${lockedE()} **???**: ${a.hint ?? 'Secret achievement'}` : `${lockedE()} ${a.name}: ${a.desc} · ${rarityE(a.rarity)} · ${stats.pct(a.id)}% of players`;
   });
   const total = ACHIEVEMENTS.length;
   const cats = Object.keys(CATEGORIES) as Category[];
   const btns: Button[] = [{ label: 'Unlocked', id: sessions.buttonId(sessionId, 'all'), style: cat === 'all' ? 'primary' : 'secondary' },
     ...cats.map((c) => ({ label: CATEGORIES[c].label, emoji: categoryE(c), id: sessions.buttonId(sessionId, c), style: (c === cat ? 'primary' : 'secondary') as Button['style'] }))];
   const rows: Button[][] = [];
-  btns.forEach((b, i) => { if (i % 4 === 0) rows.push([]); rows[rows.length - 1]!.push(b); });
+  btns.forEach((b, i) => { if (i % 5 === 0) rows.push([]); rows[rows.length - 1]!.push(b); });   // five to a row, so every category fits
   rows.push((Object.keys(RARITY) as Rarity[]).map((k) => ({ label: RARITY[k].label, emoji: rarityE(k), id: sessions.buttonId(sessionId, `r:${k}`), style: (cat === `r:${k}` ? 'primary' : 'secondary') as Button['style'] })));
   return {
     embeds: [embed('social', `Achievements: ${st.targetName}`, [

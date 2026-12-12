@@ -4711,6 +4711,190 @@
    "secret": false
   },
   {
+   "id": "secret-201",
+   "name": "???",
+   "desc": "The front door doesn't always open to the front.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-202",
+   "name": "???",
+   "desc": "Not every page has a link.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-203",
+   "name": "???",
+   "desc": "It's never in the same place twice.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-204",
+   "name": "???",
+   "desc": "Someone's broadcasting.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-205",
+   "name": "???",
+   "desc": "Leave no frequency unheard.",
+   "category": "Backstage",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-206",
+   "name": "???",
+   "desc": "Some names aren't said out loud.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-207",
+   "name": "???",
+   "desc": "The bot knows a number. So does the radio.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-208",
+   "name": "???",
+   "desc": "An old trick still works here.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-209",
+   "name": "???",
+   "desc": "They peek. You click.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-210",
+   "name": "???",
+   "desc": "It's ticklish, until it isn't.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-211",
+   "name": "???",
+   "desc": "It notices when you leave.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-212",
+   "name": "???",
+   "desc": "Finders keepers.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-213",
+   "name": "???",
+   "desc": "A place for everything.",
+   "category": "Backstage",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-214",
+   "name": "???",
+   "desc": "Have you tried shaking it?",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-215",
+   "name": "???",
+   "desc": "Two old things make a new one.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-216",
+   "name": "???",
+   "desc": "Every lock has a key somewhere.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-217",
+   "name": "???",
+   "desc": "He wasn't always called that.",
+   "category": "Backstage",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-218",
+   "name": "???",
+   "desc": "Manners cost nothing.",
+   "category": "Backstage",
+   "rarity": "common",
+   "secret": true
+  },
+  {
+   "id": "secret-219",
+   "name": "???",
+   "desc": "Everyone has a limit.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-220",
+   "name": "???",
+   "desc": "Don't start what you can't finish.",
+   "category": "Backstage",
+   "rarity": "legendary",
+   "secret": true
+  },
+  {
+   "id": "secret-221",
+   "name": "???",
+   "desc": "Play it back.",
+   "category": "Backstage",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-222",
+   "name": "???",
+   "desc": "The terminal hides more than it lists.",
+   "category": "Backstage",
+   "rarity": "epic",
+   "secret": true
+  },
+  {
+   "id": "secret-223",
+   "name": "???",
+   "desc": "Shine a light in the corner.",
+   "category": "Backstage",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
    "id": "museum_donor",
    "name": "Museum Donor",
    "desc": "Surrender your most prized possession to the museum",
@@ -4924,6 +5108,14 @@
    "desc": "Unlock every Polygon Holidays achievement",
    "category": "Mastery",
    "rarity": "epic",
+   "secret": false
+  },
+  {
+   "id": "complete_backstage",
+   "name": "Behind the Curtain",
+   "desc": "Find every Backstage secret",
+   "category": "Mastery",
+   "rarity": "legendary",
    "secret": false
   }
  ],
@@ -7086,7 +7278,9 @@
   "🐾": "paw",
   "💕": "love",
   "🍖": "petfood",
-  "🎾": "ball"
+  "🎾": "ball",
+  "📺": "tv",
+  "🎭": "backstage"
  },
  "emojis": [
   "achievement",
@@ -7100,6 +7294,7 @@
   "auction",
   "back",
   "back_room",
+  "backstage",
   "ball",
   "balloon",
   "ballot",
@@ -7587,6 +7782,7 @@
   "triangle",
   "truck",
   "turtle",
+  "tv",
   "unchecked",
   "underground",
   "up",

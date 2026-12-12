@@ -107,6 +107,8 @@ See `preview.png` and `preview-set.png` for the whole set.
 | `rc_achievement.png` | Achievements | 🏆 |
 | `rc_leaderboard.png` | Leaderboards | 🏅 |
 | `rc_event.png` | World events | 🌐 |
+| `rc_backstage.png` | Backstage achievements (the site's secrets) | 🎭 |
+| `rc_tv.png` | The Static paint | 📺 |
 
 ## Adding them to the bot
 
