@@ -121,6 +121,10 @@
     if (h.fall > 0) { h.fall = 0; slip(h); }
     h.sy *= 0.5;
   }
+  // The engine steps its walk frame by 1 a tick with a key held and 0.5 while sliding to a stop. Here the step follows
+  // Hatty's speed instead (1 a tick at full speed, 6.8), so the legs speed up as he speeds up and slow down as he slows.
+  const RUN = 6.8;
+  const stride = (h) => Math.min(1, Math.abs(h.sx) / RUN);
   function physics(h) {
     // _ControlUpDown
     if (h.jump) {
@@ -134,8 +138,8 @@
     if (h.longjump > 0) h.longjump--;
     else if (h.keyX === 0) {
       if (h.fall > 2 && h.wall < 1) h.sx *= 0.98;
-      else { if (Math.abs(h.sx) < 1) { h.frame = 0; h.sx = 0; } else h.frame += 0.5; h.sx *= 0.8; }
-    } else { h.sx += h.keyX * 1.7; h.dir = h.keyX > 0 ? 1 : -1; h.frame += Math.min(1, Math.abs(h.keyX)); h.sx *= 0.8; }
+      else { if (Math.abs(h.sx) < 1) { h.frame = 0; h.sx = 0; } else { h.sx *= 0.8; h.frame += stride(h); } }
+    } else { h.sx += h.keyX * 1.7; h.dir = h.keyX > 0 ? 1 : -1; h.sx *= 0.8; h.frame += stride(h); }
     // _Move: Scratch's "repeat" rounds its count, the step size doesn't
     const steps = Math.abs(h.sx) + Math.abs(h.sy), n = Math.round(steps);
     h.fall++;
@@ -296,7 +300,7 @@
   const WALK = ['walk1', 'walk2', 'walk3', 'idle', 'walk4', 'walk5', 'walk6', 'idle'];
   function costume(h) {
     if (h.dead) return 'die';
-    if (h.wall > 0 && h.sy <= 0) return 'wall';
+    if (h.wall > 0) return 'wall';
     if (h.fall > 1) return h.sy > 0 ? 'jump' : 'fall';
     if (h.frame > 0) return WALK[Math.floor(h.frame) % 8];
     return 'idle';
