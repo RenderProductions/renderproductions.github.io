@@ -124,6 +124,30 @@
   .ach.mythic:not(.locked) { border-color: #ff6ad5; box-shadow: 0 0 22px rgba(255, 106, 213, 0.35); }
   .rar .mythic b { -webkit-background-clip: text; background-clip: text; color: transparent; }
   .empty { padding: 1rem 0; }
+  /* ---- The Backstage ??? board: locked cards show a hint, found ones flip over in their rarity colour ---- */
+  .bs-meter { height: 14px; border: 1px solid var(--line); background: rgba(var(--accent-rgb), 0.03); margin: 0 0 0.6rem; overflow: hidden; }
+  .bs-meter div { height: 100%; transition: width .6s ease; background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px), radial-gradient(circle at 30% 40%, #fff 0 .6px, transparent 1px) 0 0 / 5px 5px, radial-gradient(circle at 70% 70%, #9aa3b2 0 .7px, transparent 1.2px) 0 0 / 7px 7px, linear-gradient(180deg, #5d6778, #2a2f38); animation: tvstatic .35s steps(4) infinite; }
+  .bs-card { perspective: 900px; height: 150px; }
+  .bs-inner { position: relative; width: 100%; height: 100%; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); transform-style: preserve-3d; }
+  .bs-card.on .bs-inner { transform: rotateY(180deg); }
+  .bs-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 1px solid var(--line); background: rgba(var(--accent-rgb), 0.03); padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.25rem; overflow: hidden; }
+  .bs-front .q { font-family: var(--display); font-size: 34px; line-height: 1; color: var(--dim); }
+  .bs-front .lk { font-size: 10.5px; letter-spacing: 1px; color: var(--grey); }
+  .bs-front .d { margin-top: auto; font-size: 12.5px; color: var(--grey); }
+  .bs-front::before { content: ""; position: absolute; inset: 0; opacity: .07; pointer-events: none; background: radial-gradient(circle at 30% 40%, #fff 0 .6px, transparent 1px) 0 0 / 5px 5px; }
+  .bs-back { transform: rotateY(180deg); border-color: var(--rc); box-shadow: 0 0 0 1px var(--rc) inset, 0 0 18px color-mix(in srgb, var(--rc) 30%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 14%, transparent), transparent 60%); }
+  .bs-back .n { font-size: 13.5px; color: var(--bright); overflow-wrap: anywhere; padding-right: 1.6rem; }
+  .bs-back .d { font-size: 12px; color: var(--grey); }
+  .bs-back .r { margin-top: auto; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--rc); }
+  .bs-card.just .bs-back { animation: bsglow 1.4s ease-out .5s; }
+  @keyframes bsglow { 0% { box-shadow: 0 0 0 1px var(--rc) inset, 0 0 60px var(--rc); } 100% { box-shadow: 0 0 0 1px var(--rc) inset, 0 0 18px color-mix(in srgb, var(--rc) 30%, transparent); } }
+  .bs-final { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 0.9rem; align-items: center; border: 1px dashed var(--line-strong); padding: 0.8rem 0.9rem; }
+  .bs-final .n { font-family: var(--display); font-size: 28px; line-height: 1; color: #ffd23f; }
+  .bs-final .d { font-size: 12.5px; color: var(--grey); margin-top: 0.3rem; }
+  .bs-final.won { border-style: solid; border-color: #ffd23f; box-shadow: 0 0 24px rgba(255, 210, 63, .22); }
+  .bs-tv { height: 90px; border: 5px solid #1a1d24; border-radius: 9px; display: grid; place-items: center; font-family: var(--display); font-size: 22px; color: #fff; text-shadow: 2px 0 rgba(255,60,90,.6), -2px 0 rgba(60,200,255,.6); background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px), radial-gradient(circle at 30% 40%, #fff 0 .6px, transparent 1px) 0 0 / 5px 5px, radial-gradient(circle at 70% 70%, #9aa3b2 0 .7px, transparent 1.2px) 0 0 / 7px 7px, linear-gradient(180deg, #4a5160, #1a1d24); animation: tvstatic .35s steps(4) infinite; }
+  @media (max-width: 560px) { .bs-final { grid-template-columns: 1fr; } .bs-card { height: 168px; } }
+  @media (prefers-reduced-motion: reduce) { .bs-inner { transition: none; } .bs-meter div, .bs-tv { animation: none; } .bs-card.just .bs-back { animation: none; } }
   /* ---- Player styles (r!profile customize). Names only: the bot never sends CSS. ---- */
   [data-theme="holo"]     { --accent-rgb: 201, 167, 255; --bright: #c9a7ff; --lime: #b9a3e8; --dim: #7d6aa8; --grey: #a49cb8; --bg: #07050d; --panel: #0e0a19; --panel-2: #151024; }
   [data-theme="terminal"] { --accent-rgb: 51, 255, 102;  --bright: #33ff66; --lime: #2bd957; --dim: #1c8f39; --grey: #6f9a7a; --bg: #000000; --panel: #020a04; --panel-2: #041207; }
@@ -936,7 +960,9 @@
     ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
+  var lastData, lastGot;
   function renderAchievements(data, got) {
+    lastData = data; lastGot = got;
     var box = $('p-ach');
     box.textContent = '';
     var total = data.achievements.length;
@@ -985,10 +1011,19 @@
       var h = el('p', 'cat', label(cat)); h.appendChild(el('span', null, have + ' / ' + data.achievements.filter(function (a) { return a.cat === cat; }).length));
       box.appendChild(h);
       var grid = el('div', 'grid');
-      // Unlocked first, rarest first
-      list.sort(function (p, q) { return (got.has(q.id) - got.has(p.id)) || (p.pct - q.pct); });
+      var board = cat === 'backstage', seen = board ? bsSeen() : null;
+      if (board) {
+        // the ??? board keeps every secret in its place, with a strip of static that fills as they're found
+        var meter = el('div', 'bs-meter'); meter.setAttribute('aria-hidden', 'true');
+        var mf = el('div'); mf.style.width = Math.round(have / Math.max(1, data.achievements.filter(function (a) { return a.cat === cat; }).length) * 100) + '%';
+        meter.appendChild(mf); box.appendChild(meter);
+      } else {
+        // Unlocked first, rarest first
+        list.sort(function (p, q) { return (got.has(q.id) - got.has(p.id)) || (p.pct - q.pct); });
+      }
       list.forEach(function (a) {
         var mine = got.get(a.id);
+        if (board) { grid.appendChild(bsCard(a, mine, seen)); shown++; return; }
         var name = a.secret ? (mine ? mine[2] : '???') : a.name;
         var desc = a.secret ? (mine ? mine[3] : (a.hint || 'A secret. Keep playing.')) : a.desc;
         var card = el('div', 'ach ' + a.rarity + (mine ? '' : ' locked'));
@@ -1021,9 +1056,63 @@
         grid.appendChild(card);
         shown++;
       });
+      if (board && filter !== 'got' && !rf) grid.appendChild(bsFinal(data, got));
       box.appendChild(grid);
+      if (board && pins) bsSave(list, got);
     });
     if (!shown) box.appendChild(el('p', 'note empty', filter === 'got' ? 'Nothing unlocked yet. Go play!' : 'Nothing here.'));
+  }
+
+  // ---- The Backstage ??? board ----
+  // A card is a lock, ??? and its hint until it's found; then it flips to its name in its rarity colour. A card
+  // found since your last visit plays the flip once (rp_bs_seen remembers which you've seen).
+  function bsSeen() { try { return JSON.parse(localStorage.getItem('rp_bs_seen')) || []; } catch (e) { return []; } }
+  function bsSave(list, got) {
+    var s = bsSeen(); list.forEach(function (a) { if (got.has(a.id) && s.indexOf(a.id) < 0) s.push(a.id); });
+    try { localStorage.setItem('rp_bs_seen', JSON.stringify(s)); } catch (e) {}
+  }
+  function bsCard(a, mine, seen) {
+    var fresh = mine && pins && seen.indexOf(a.id) < 0;   // only on your own profile
+    var card = el('div', 'bs-card ' + a.rarity + (mine && !fresh ? ' on' : '') + (fresh ? ' just' : ''));
+    card.style.setProperty('--rc', RC[a.rarity]);
+    var inner = el('div', 'bs-inner'), front = el('div', 'bs-face bs-front'), back = el('div', 'bs-face bs-back');
+    front.appendChild(el('span', 'lk', '🔒 LOCKED')); front.appendChild(el('span', 'q', '???'));
+    front.appendChild(el('span', 'd', a.hint || 'A secret. Keep exploring.'));
+    if (mine) {
+      back.appendChild(el('span', 'n', mine[2])); back.appendChild(el('span', 'd', mine[3]));
+      back.appendChild(el('span', 'r', RARITY[a.rarity] + ' · ' + a.pct + '% · ' + new Date(mine[1]).toLocaleDateString()));
+      if (pins && window.RV) {
+        var on = pins.list.indexOf(a.id) >= 0;
+        var pb = el('button', 'pinbtn' + (on ? ' on' : ''), on ? '📌' : '📍'); pb.type = 'button';
+        pb.title = on ? 'Take it off your showcase' : 'Pin it to your showcase (up to 3)'; pb.setAttribute('aria-label', pb.title);
+        pb.onclick = function () {
+          if (pins.guild && !RV.guild()) RV.setGuild(pins.guild);
+          pb.disabled = true;
+          RV.run('showcase ' + (on ? 'remove ' : 'add ') + mine[2]).then(function (r) {
+            var e = r.embeds && r.embeds[0];
+            if (e && /Showcase/.test(e.title || '')) {
+              if (on) pins.list = pins.list.filter(function (x) { return x !== a.id; }); else pins.list.push(a.id);
+              renderShowcase(lastData, lastGot); renderAchievements(lastData, lastGot);
+            } else { pb.disabled = false; pb.title = ((e && e.description) || r.content || 'The bot said no.').replace(/\*\*|`/g, ''); alert(pb.title); }
+          }).catch(function (err) { pb.disabled = false; alert(err.message === 'login' ? 'Your login ran out. Log in again.' : err.message); });
+        };
+        back.appendChild(pb);
+      }
+    }
+    inner.appendChild(front); inner.appendChild(back); card.appendChild(inner);
+    card.setAttribute('aria-label', mine ? mine[2] + ': ' + mine[3] : 'Locked secret. Hint: ' + (a.hint || ''));
+    if (fresh) setTimeout(function () { card.classList.add('on'); }, 350);
+    return card;
+  }
+  function bsFinal(data, got) {
+    var all = data.achievements.filter(function (a) { return a.cat === 'backstage'; }).length;
+    var have = data.achievements.filter(function (a) { return a.cat === 'backstage' && got.has(a.id); }).length;
+    var won = got.has('complete_backstage');
+    var f = el('div', 'bs-final' + (won ? ' won' : '')), txt = el('div');
+    txt.appendChild(el('div', 'n', 'Behind the Curtain'));
+    txt.appendChild(el('div', 'd', won ? 'Every secret found. The Backstage Pass title and the Static paint are yours.' : 'Find all ' + all + ' for the Backstage Pass title and the Static profile paint. ' + (all - have) + ' to go.'));
+    f.appendChild(txt); f.appendChild(el('div', 'bs-tv', 'STATIC'));
+    return f;
   }
 
   function showLogin(data) {
