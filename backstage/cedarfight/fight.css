@@ -1,38 +1,57 @@
-/* VS CEDAR. Warm and dark like his room: amber on black, his green, the runes' blue. */
+/* VS CEDAR. The record room: brass and candlelight on dark wood, his green, the runes' blue. */
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #050302; color: #f0e3c8; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #070403; color: #f0e3c8; overflow: hidden; }
 body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Georgia, 'Times New Roman', serif; }
-.arena { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; max-height: 100vh; overflow: hidden; background: #050302; }
+.arena { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; max-height: 100vh; overflow: hidden; background: #070403; }
 .arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-.hud { position: absolute; left: 2%; bottom: 3%; padding: 3px 10px; border: 2px solid #e6b867; background: rgba(12,8,4,.85);
-  font: bold clamp(12px, 1.6vw, 18px) 'Courier New', monospace; color: #e6b867; letter-spacing: .08em; }
-.hud.low { color: #ff5a4a; border-color: #ff5a4a; animation: blink .5s steps(1) infinite; }
+/* the record room: a soft vignette over the study, under everything you read */
+.arena::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%); }
+.arena > :not(canvas) { z-index: 2; }
+
+/* brass, engraved: a small plaque for your HP, a framed gauge for his */
+.hud { position: absolute; left: 2%; bottom: 3%; padding: 5px 14px 4px; border: 1px solid #f3d58a; border-radius: 3px;
+  background: linear-gradient(180deg, #d9a94a, #9b6f22 55%, #7a531a); box-shadow: inset 0 1px 0 rgba(255,240,200,.6), inset 0 -2px 0 rgba(0,0,0,.35), 0 3px 10px rgba(0,0,0,.6);
+  font: clamp(12px, 1.6vw, 18px) 'Special Elite', 'Courier New', monospace; color: #2a1606; letter-spacing: .1em; text-shadow: 0 1px 0 rgba(255,235,190,.55); }
+.hud::before, .hud::after { content: ''; position: absolute; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #4a300c; box-shadow: 0 1px 0 rgba(255,235,190,.5); }
+.hud::before { left: 4px; } .hud::after { right: 4px; }
+.hud.low { color: #fff1e0; background: linear-gradient(180deg, #c0392b, #7a1a12); border-color: #ff8a7a; text-shadow: 0 1px 0 #000; animation: blink .5s steps(1) infinite; }
 @keyframes blink { 50% { opacity: .35 } }
 
-.boss { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); width: min(560px, 70%); display: flex; align-items: center; gap: 10px;
-  font: bold clamp(11px, 1.4vw, 15px) 'Courier New', monospace; letter-spacing: .2em; color: #e6b867; }
+.boss { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); width: min(600px, 74%); display: flex; align-items: center; gap: 12px;
+  font: clamp(12px, 1.5vw, 17px) 'Special Elite', 'Courier New', monospace; letter-spacing: .25em; color: #e9c879; text-shadow: 0 2px 0 #000, 0 0 10px rgba(0,0,0,.8); }
 .boss[hidden] { display: none; }
-.b-bar { flex: 1; height: 10px; border: 2px solid #e6b867; background: #140c05; position: relative; }
-.b-bar i { position: absolute; inset: 0; right: auto; width: 100%; background: linear-gradient(90deg, #3c9441, #56ad5b); transition: width .2s; }
-.b-bar.inf i { background: repeating-linear-gradient(90deg, #4fc6ff 0 8px, #1d6f9e 8px 16px); animation: inf 1s linear infinite; }
+.b-name { color: #f3dea2; }
+.b-bar { flex: 1; height: 14px; padding: 2px; border-radius: 8px; position: relative;
+  background: linear-gradient(180deg, #e2b85a, #8a6020); box-shadow: 0 0 0 1px #3a2208, 0 3px 8px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,240,200,.6); }
+.b-bar::before { content: ''; position: absolute; inset: 2px; border-radius: 6px; background: #0d0805; box-shadow: inset 0 2px 4px #000; }
+.b-bar i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(100% - 4px); max-width: calc(100% - 4px); border-radius: 6px;
+  background: linear-gradient(180deg, #8fe08f, #3c9441 55%, #24682a); box-shadow: 0 0 8px rgba(86,173,91,.6); transition: width .2s; }
+.b-bar.inf i { background: repeating-linear-gradient(90deg, #4fc6ff 0 8px, #1d6f9e 8px 16px); box-shadow: 0 0 10px rgba(79,198,255,.7); animation: inf 1s linear infinite; }
 @keyframes inf { to { background-position: 32px 0 } }
-.b-phase { color: #a5987f; letter-spacing: .1em; font-weight: normal; }
+.b-phase { color: #b5a27c; letter-spacing: .12em; font-size: .85em; }
 
-.banner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; pointer-events: none; opacity: 0;
-  font: bold clamp(26px, 5vw, 64px) Georgia, serif; letter-spacing: .25em; color: #f0e3c8; text-shadow: 0 0 24px rgba(230,184,103,.6), 0 3px 0 #000; }
-.banner small { display: block; font-size: .38em; letter-spacing: .4em; color: #e6b867; margin-top: .4em; }
-.banner.show { animation: banner 2.2s ease-out forwards; }
-@keyframes banner { 0% { opacity: 0; transform: scale(1.15) } 12% { opacity: 1; transform: none } 75% { opacity: 1 } 100% { opacity: 0 } }
+/* the phase cards: engraved gold, a rule either side of the name */
+.banner { position: absolute; left: 0; right: 0; top: 36%; text-align: center; pointer-events: none; opacity: 0;
+  font: bold clamp(28px, 5.4vw, 70px) Georgia, 'Times New Roman', serif; letter-spacing: .3em; padding-left: .3em;
+  color: #f1d48a; background: linear-gradient(180deg, #fff1c2 0%, #f1d48a 40%, #b07e2a 62%, #f0cd7a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #1a0e04) drop-shadow(0 0 18px rgba(230,184,103,.45)); }
+.banner small { display: flex; align-items: center; justify-content: center; gap: .9em; font: .34em 'Special Elite', 'Courier New', monospace; letter-spacing: .45em; margin-top: .55em;
+  -webkit-text-fill-color: #e9c879; color: #e9c879; }
+.banner small::before, .banner small::after { content: ''; width: 4.5em; height: 1px; background: linear-gradient(90deg, transparent, #e9c879); }
+.banner small::after { transform: scaleX(-1); }
+.banner.show { animation: banner 2.4s ease-out forwards; }
+@keyframes banner { 0% { opacity: 0; transform: scale(1.12); letter-spacing: .5em } 14% { opacity: 1; transform: none; letter-spacing: .3em } 75% { opacity: 1 } 100% { opacity: 0 } }
 
 .say { position: absolute; left: 10%; right: 10%; top: 10%; text-align: center; pointer-events: none;
-  font: italic clamp(15px, 2.3vw, 26px) Georgia, serif; color: #f0e3c8; text-shadow: 0 2px 0 #000, 0 0 12px #000; }
-.say b { font-style: normal; font-family: 'Courier New', monospace; color: #56ad5b; letter-spacing: .1em; }
+  font: italic clamp(15px, 2.3vw, 26px) Georgia, serif; color: #f4e7cc; text-shadow: 0 2px 0 #000, 0 0 14px #000, 0 0 30px rgba(0,0,0,.8); }
+.say b { font-style: normal; font-family: 'Special Elite', 'Courier New', monospace; font-weight: normal; color: #6cc472; letter-spacing: .12em; }
 .say.hint { color: #a5987f; font-size: clamp(12px, 1.7vw, 17px); }
 
 /* phase 6: his rules. A Varandia battle box. */
-.rpg { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: min(720px, 86%); padding: 14px 20px; border: 3px double #e6b867;
-  background: rgba(10,6,3,.92); font: bold clamp(14px, 2vw, 22px) 'Courier New', monospace; letter-spacing: .06em; color: #f0e3c8; }
+.rpg { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: min(720px, 86%); padding: 14px 20px; border: 3px double #e6b867; border-radius: 3px;
+  background: linear-gradient(180deg, rgba(18,11,6,.94), rgba(8,5,3,.94)); box-shadow: 0 0 0 1px #3a2208, 0 8px 26px rgba(0,0,0,.7); font: bold clamp(14px, 2vw, 22px) 'Courier New', monospace; letter-spacing: .06em; color: #f0e3c8; }
 .rpg[hidden] { display: none; }
 .rpg-opt { margin-top: 8px; color: #e6b867; }
 .rpg-opt:not(:empty)::before { content: '\25B6  '; animation: blink .8s steps(1) infinite; }
@@ -41,23 +60,27 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 .fade.out { opacity: 0; }
 
 .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
-  background: rgba(5,3,2,.88); padding: 6%; }
+  background: radial-gradient(ellipse at 50% 45%, rgba(30,16,8,.86), rgba(4,2,1,.95) 75%); padding: 6%; }
 .card[hidden] { display: none; }
-.c-quote { font: italic clamp(18px, 3vw, 32px) Georgia, serif; max-width: 30em; }
-.c-quote::before { content: 'CEDAR: '; font-style: normal; font-family: 'Courier New', monospace; color: #56ad5b; font-weight: bold; }
-.c-title { font: bold clamp(24px, 4.4vw, 54px) Georgia, serif; letter-spacing: .2em; color: #e6b867; }
-.c-sub, .c-item { font: clamp(13px, 1.8vw, 18px) 'Courier New', monospace; color: #a5987f; letter-spacing: .05em; }
-.c-item { color: #4fc6ff; }
+.c-quote { font: italic clamp(18px, 3vw, 32px) Georgia, serif; max-width: 30em; color: #f4e7cc; }
+.c-quote::before { content: 'CEDAR: '; font-style: normal; font-family: 'Special Elite', 'Courier New', monospace; color: #6cc472; }
+.c-title { font: bold clamp(24px, 4.6vw, 58px) Georgia, serif; letter-spacing: .22em; padding-left: .22em;
+  background: linear-gradient(180deg, #fff1c2 0%, #f1d48a 40%, #b07e2a 62%, #f0cd7a 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #1a0e04) drop-shadow(0 0 18px rgba(230,184,103,.4)); }
+.c-sub, .c-item { font: clamp(13px, 1.8vw, 18px) 'Special Elite', 'Courier New', monospace; color: #b5a27c; letter-spacing: .06em; }
+.c-item { color: #4fc6ff; text-shadow: 0 0 12px rgba(79,198,255,.5); }
 .menu { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
-.menu button, .menu a { font: bold clamp(13px, 1.8vw, 18px) 'Courier New', monospace; letter-spacing: .15em; color: #050302; background: #e6b867;
-  border: 0; padding: 10px 18px; cursor: pointer; text-decoration: none; }
-.menu button:hover, .menu a:hover, .menu button:focus-visible, .menu a:focus-visible { background: #f0e3c8; outline: none; }
+.menu button, .menu a { font: clamp(13px, 1.8vw, 18px) 'Special Elite', 'Courier New', monospace; letter-spacing: .18em; color: #2a1606; cursor: pointer; text-decoration: none;
+  background: linear-gradient(180deg, #e8bd5e, #a6762a 55%, #7d561c); border: 1px solid #f3d58a; border-radius: 3px; padding: 10px 20px;
+  box-shadow: inset 0 1px 0 rgba(255,240,200,.6), inset 0 -2px 0 rgba(0,0,0,.35), 0 4px 12px rgba(0,0,0,.6); text-shadow: 0 1px 0 rgba(255,235,190,.55); }
+.menu button:hover, .menu a:hover, .menu button:focus-visible, .menu a:focus-visible { background: linear-gradient(180deg, #ffe4a0, #d2a048 55%, #9c6e24); outline: none; }
+.menu button:active, .menu a:active { transform: translateY(1px); }
 
 .pad { display: none; }
 @media (hover: none) and (pointer: coarse) {
   .pad { display: flex; gap: 12px; justify-content: space-between; width: 100%; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
-  .pad button { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #e6b867; background: rgba(230,184,103,.12); color: #e6b867; font-size: 24px; touch-action: none; }
-  .pad button.on { background: rgba(230,184,103,.4); }
+  .pad button { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #c9973a; background: radial-gradient(circle at 40% 35%, rgba(240,205,122,.28), rgba(120,80,25,.18)); color: #f1d48a; font-size: 24px; touch-action: none; box-shadow: inset 0 1px 0 rgba(255,240,200,.3); }
+  .pad button.on { background: radial-gradient(circle at 40% 35%, rgba(255,228,160,.6), rgba(160,110,36,.45)); }
   .pad .parry { margin-left: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .banner.show { animation-duration: 2.6s; } .b-bar.inf i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .banner.show { animation-duration: 2.6s; } .b-bar.inf i { animation: none; } .hud.low { animation: none; } }

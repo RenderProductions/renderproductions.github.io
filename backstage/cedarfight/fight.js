@@ -16,6 +16,7 @@
 //   6 Main Character a Varandia battle: CEDAR used FLINTLOCK x4, x8, x12. Survive his turns. His coat runs dry.
 // Try a phase from the console: CEDAR.phase(4)
 import * as THREE from '../toddguts/vendor/three-gltf.min.js';
+import { buildStudy, vinylTexture, platterTexture, labelTexture } from './study.js?v=1';
 
 // ---------------- sizes ----------------
 const PX = 34;            // stage pixels (the VS TODD player's units) per world unit: he's ~2.5 tall, Cedar ~5
@@ -210,6 +211,15 @@ function noise(len, vol, freq, q = 1, decay = 0.08) {
 const click = () => noise(0.05, 0.6, 3200, 4, 0.01);
 const hiss = () => noise(0.25, 0.25, 6000, 0.7, 0.06);
 const bang = () => { noise(0.6, 1.4, 900, 0.5, 0.12); noise(0.3, 0.8, 180, 0.7, 0.1); };
+// the needle dragged across the record when he stomps: a burst of grit swept fast from high to low
+function scratch() {
+  const a = actx; if (!a) return;
+  const len = 0.42, n = a.createBuffer(1, Math.floor(a.sampleRate * len), a.sampleRate), d = n.getChannelData(0);
+  for (let i = 0; i < d.length; i++) { const k = i / d.length; d[i] = (Math.random() * 2 - 1) * (k < 0.08 ? k / 0.08 : Math.pow(1 - k, 1.5)) * (0.6 + 0.4 * Math.sin(i * 0.02)); }
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
+  s.buffer = n; f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(3800, t); f.frequency.exponentialRampToValueAtTime(260, t + len);
+  g.gain.value = 0.9; s.connect(f).connect(g).connect(a.destination); s.start();
+}
 
 // ---------------- page bits ----------------
 const $ = (id) => document.getElementById(id);
@@ -235,12 +245,14 @@ function paintHud() {
 const canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.setClearColor(0x050302);
+renderer.setClearColor(0x070403);
+// shadows from the lamp: soft ones on a computer, none on a phone (they cost too much there)
+if (!matchMedia('(hover: none) and (pointer: coarse)').matches) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x050302, 30, 56);
+scene.fog = new THREE.Fog(0x070403, 34, 92);
 const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 120);
-scene.add(new THREE.HemisphereLight(0xffe2b0, 0x140b05, 0.75));
-const bulb = new THREE.PointLight(0xffd59a, 1.6, 40, 1.4); bulb.position.set(0, 10.5, 0); scene.add(bulb);
+scene.add(new THREE.HemisphereLight(0xffe2b0, 0x120905, 0.5));
+const bulb = new THREE.PointLight(0xffd59a, 0.7, 40, 1.4); bulb.position.set(0, 10.5, 0); scene.add(bulb);
 const rim = new THREE.DirectionalLight(0xffe0a8, 0.6); rim.position.set(3, 6, 8); scene.add(rim);
 // the bulb itself, hanging from its cord
 const bulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe7b0 }));
@@ -248,26 +260,26 @@ bulbMesh.position.set(0, 10.5, 0); scene.add(bulbMesh);
 const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 6, 4), new THREE.MeshBasicMaterial({ color: 0x1a120b }));
 cord.position.set(0, 13.5, 0); scene.add(cord);
 
-// the turntable: dark boards round a lighter rim, a groove where you run
+// the turntable: a giant record on its platter. Fine grooves, a band of tracks for each phase, his label in the
+// middle where he stands, and a faint gold line where you run
 const table = new THREE.Group(); scene.add(table);
 const HUB_TOP = 0.06;   // he stands on the hub; his feet are planted on it every frame
 const legParts = [], legBox = new THREE.Box3();
+let label = null;
 {
-  const tex = document.createElement('canvas'); tex.width = tex.height = 512;
-  const g = tex.getContext('2d');
-  g.fillStyle = '#3a2213'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 512; i += 32) { g.fillStyle = i % 64 ? '#33200f' : '#3f2716'; g.fillRect(i, 0, 30, 512); g.fillStyle = '#24150a'; g.fillRect(i + 30, 0, 2, 512); }
-  for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.12) + ')'; g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 3, 6 + Math.random() * 20); }
-  const t = new THREE.CanvasTexture(tex); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-  const top = new THREE.Mesh(new THREE.CircleGeometry(DISC, 96), new THREE.MeshStandardMaterial({ map: t, roughness: 1 }));
-  top.rotation.x = -Math.PI / 2; table.add(top);
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(DISC, DISC + 0.2, 0.6, 72, 1, true), new THREE.MeshStandardMaterial({ color: 0x5e3b22, roughness: 1 }));
+  const top = new THREE.Mesh(new THREE.CircleGeometry(DISC, 128), new THREE.MeshStandardMaterial({ map: vinylTexture(), roughness: 0.38, metalness: 0.1 }));
+  top.rotation.x = -Math.PI / 2; top.receiveShadow = true; table.add(top);
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(DISC, DISC + 0.2, 0.6, 96, 1, true), new THREE.MeshStandardMaterial({ map: platterTexture(), roughness: 0.4, metalness: 0.7 }));
   side.position.y = -0.3; table.add(side);
-  const groove = new THREE.Mesh(new THREE.RingGeometry(R - 0.06, R + 0.06, 96), new THREE.MeshBasicMaterial({ color: 0x8a6a40, transparent: true, opacity: 0.35 }));
+  const groove = new THREE.Mesh(new THREE.RingGeometry(R - 0.05, R + 0.05, 128), new THREE.MeshBasicMaterial({ color: 0xc9a24a, transparent: true, opacity: 0.28 }));
   groove.rotation.x = -Math.PI / 2; groove.position.y = 0.005; table.add(groove);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, HUB_TOP, 48), new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 1 }));
-  hub.position.y = HUB_TOP / 2; table.add(hub);
+  label = new THREE.Mesh(new THREE.CircleGeometry(3.4, 96), new THREE.MeshStandardMaterial({ map: labelTexture(), roughness: 0.75 }));
+  label.rotation.x = -Math.PI / 2; label.position.y = 0.01; label.receiveShadow = true; table.add(label);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, HUB_TOP, 48), new THREE.MeshStandardMaterial({ color: 0x4a0c0c, roughness: 0.8 }));
+  hub.position.y = HUB_TOP / 2; hub.receiveShadow = true; table.add(hub);
 }
+// the rest of his study: the plinth, the rug, shelves, the gramophone, candles, the lamp, dust and sparks
+const study = buildStudy(scene, { DISC });
 const spin = { v: 0 };     // turntable spin (rad/s), from his kick
 
 // you: your VS TODD sprite on a card that always faces the camera
@@ -435,11 +447,12 @@ function flashAt(p, size) {
   const f = new THREE.Mesh(new THREE.SphereGeometry(0.3 * size, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.95 }));
   f.position.copy(p); scene.add(f); fx.push({ m: f, t: 0, len: 0.18, grow: 2.2 });
   // a few faint puffs of powder smoke drifting up
-  for (let i = 0; i < 4; i++) {
-    const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.16 * size, 8, 6), new THREE.MeshBasicMaterial({ color: 0xb8ad9c, transparent: true, opacity: 0.16, depthWrite: false }));
-    smoke.position.copy(p).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.4));
-    scene.add(smoke); fx.push({ m: smoke, t: -i * 0.05, len: 1.1, grow: 4 + Math.random() * 2, rise: 0.5 + Math.random() * 0.5 });
+  for (let i = 0; i < 6; i++) {
+    const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.18 * size, 8, 6), new THREE.MeshBasicMaterial({ color: 0xb8ad9c, transparent: true, opacity: 0.2, depthWrite: false }));
+    smoke.position.copy(p).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.5));
+    scene.add(smoke); fx.push({ m: smoke, t: -i * 0.06, len: 2.2, grow: 5 + Math.random() * 3, rise: 0.35 + Math.random() * 0.4 });
   }
+  study.sparks(p, 0xffc870, Math.round(6 + 6 * size), 4 + 3 * size);
 }
 const fx = [];
 const muzzleLight = new THREE.PointLight(0xffc870, 0, 9, 2); scene.add(muzzleLight);
@@ -642,13 +655,13 @@ function runCedar(dt) {
   if (kind === 'tumble') {
     // a stomp, and the guns on the floor leap up and come tumbling round the ring at you, firing
     if (once('k')) { say(pick(["Fetch.", "Catch.", "You dropped these."]), 1.3); }
-    if (stepT > 0.32 && once('stomp')) { shake(0.35); sfx('impact', 0.8, 0.7); kickLitter(3); }
+    if (stepT > 0.32 && once('stomp')) { shake(0.35); sfx('impact', 0.8, 0.7); scratch(); kickLitter(3); }
     if (stepT > 0.7) nextStep();
     return;
   }
   if (kind === 'kick') {
     if (once('k')) { cedar.kneel = 1; say(pick(["Hold on.", "Round and round, friend."]), 1.6); }
-    if (stepT > 0.35 && once('stomp')) { spin.v = (Math.random() < 0.5 ? -1 : 1) * 0.85; shake(0.4); sfx('impact', 0.8, 0.6); }
+    if (stepT > 0.35 && once('stomp')) { spin.v = (Math.random() < 0.5 ? -1 : 1) * 0.85; shake(0.4); sfx('impact', 0.8, 0.6); scratch(); }
     if (stepT > 0.6) { cedar.kneel = 0; nextStep(); }
     return;
   }
@@ -704,6 +717,7 @@ function setPhase(n) {
   fight.phase = n; cedar.plan = []; step = ['rest', 1.4]; stepT = 0; step.done = {};
   cedar.turn = PH[n].turn * TURN_SCALE;
   if (n >= 6) { fight.hp = HP_PHASE * 5; startRPG(); }
+  study.phase(n);
   showBanner('PHASE ' + n, ['', 'INTRODUCTIONS', 'QUICK DRAW', 'RICOCHET', 'THE KICK', 'TEN PACES', 'MAIN CHARACTER'][n]);
   if (LINES.phase[n]) setTimeout(() => say(LINES.phase[n], 2.2), 900);
   paintHud();
@@ -717,7 +731,7 @@ function stepShots(dt) {
     if (s.held != null) {
       if (P.parryT > 0 && P.parryAt >= s.held - 0.02) {
         s.held = null; s.m.visible = true; s.m.position.copy(you3);
-        s.back = true; recolor(s); P.goldT = TUNE.gold; sfx('parry', 0.8); shake(0.1);
+        s.back = true; recolor(s); P.goldT = TUNE.gold; sfx('parry', 0.8); shake(0.1); study.sparks(you3, 0xff7af0, 18, 8); study.sparks(you3, 0xffe07a, 10, 6);
         s.v = heart.clone().sub(s.m.position).normalize().multiplyScalar(s.v.length() * 1.25); aimRound(s);
         if (s.perfect) s.perfectHit = true;
       } else if (clock - s.held > LATE) { hurtYou(); scene.remove(s.m); shots.splice(i, 1); }
@@ -746,7 +760,7 @@ function stepShots(dt) {
     const parrying = P.parryT > 0 && (!s.perfect || clock - P.parryAt < PERFECT);
     if (!s.back && !s.via && near < (parrying ? PARRY_REACH : HIT_R)) {
       if (parrying) {
-        s.back = true; recolor(s); P.goldT = TUNE.gold; sfx('parry', 0.8); shake(0.1);
+        s.back = true; recolor(s); P.goldT = TUNE.gold; sfx('parry', 0.8); shake(0.1); study.sparks(you3, 0xff7af0, 18, 8); study.sparks(you3, 0xffe07a, 10, 6);
         s.v = heart.clone().sub(s.m.position).normalize().multiplyScalar(s.v.length() * 1.25); aimRound(s);
         if (s.perfect) s.perfectHit = true;
         if (P.ground) { P.vh = 520; P.ground = false; }
@@ -760,6 +774,7 @@ function stepShots(dt) {
         cedar.swat = 1; sfx('impact', 0.6, 1.8); say(pick(["No.", "Not today."]), 0.9);
         s.v.reflect(new THREE.Vector3(1, 0, 0)).multiplyScalar(0.8); s.back = 'swatted'; aimRound(s); continue;
       }
+      study.sparks(s.m.position, 0xffd27a, s.perfectHit ? 40 : 20, s.perfectHit ? 11 : 8);
       if (s.perfectHit) { cedar.stagger = 1.6; hitHim(3); say("[He staggers.]", 1.2); } else hitHim(1);
       scene.remove(s.m); shots.splice(i, 1); continue;
     }
@@ -1282,7 +1297,7 @@ function runEye(dt, hy) {
 // ---------------- loading, and the opening ----------------
 Promise.all([loadGLTF('../marquez/model/cedar.gltf?v=2'), loadGLTF('../marquez/model/cedars_gun.gltf?v=1'), ...FRAMES.map(loadFrame)]).then(([gl, gg]) => {
   him = gl.scene; him.scale.setScalar(HIM_SIZE); scene.add(him);
-  him.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => { if (m.emissive && hisMats.indexOf(m) < 0) hisMats.push(m); }); });
+  him.traverse((o) => { if (o.isMesh) { o.castShadow = true; [].concat(o.material).forEach((m) => { if (m.emissive && hisMats.indexOf(m) < 0) hisMats.push(m); }); } });
   try { eye = makeEye(him); } catch (e) { eye = null; }
   ['Left_Leg', 'Right_Leg'].forEach((nm) => { const b = findBones(gl)[nm]; if (b) legParts.push(b); });
   bones = findBones(gl);
@@ -1295,7 +1310,7 @@ Promise.all([loadGLTF('../marquez/model/cedar.gltf?v=2'), loadGLTF('../marquez/m
   }
   if (bones.hat) hat0 = bones.hat.position.clone();
   gunProto = gg.scene;
-  gunProto.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  gunProto.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
   gun = gunProto.clone(true);
   // in his hand: barrel along where the hand points, grip down into the palm
   const holder = bones.hand_R || him;
@@ -1318,6 +1333,8 @@ function frame(now) {
   else if (P.dead) stepPlayer(dt);
   spin.v *= Math.pow(0.55, dt); if (Math.abs(spin.v) < 0.01) spin.v = 0;
   table.rotation.y += spin.v * dt;
+  if (label) label.rotation.z += dt * 0.12;      // his label turns slowly under his boots, like a record playing
+  study.tick(dt, clock);
   runCedar(dt); runRPG(dt);
   musicTick();
   stepShots(dt);
