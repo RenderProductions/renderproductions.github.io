@@ -164,7 +164,7 @@
   }
 
   // ---------------------------------------------------------------- state
-  const S = { mode: 'title', paused: false, debug: false, t: 0, fadeT: 0, flag: 0, pops: [] };
+  const S = { mode: 'title', paused: false, debug: false, boxes: false, t: 0, fadeT: 0, flag: 0, pops: [] };
   let P, reds, cam = { x: 0, y: 0 };
   const flagSpot = (i) => ({ x: FLAGS[i].x + 30, y: FLAGS[i].y + FOOT + 1 });
   function newHatty(at) {
@@ -195,6 +195,7 @@
   const KEY = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'jump', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump' };
   addEventListener('keydown', (e) => {
     if (e.code === 'F3') { e.preventDefault(); toggleDebug(); return; }
+    if (e.code === 'F4' || e.code === 'KeyH') { e.preventDefault(); toggleBoxes(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (S.mode === 'play') setPause(!S.paused); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && S.mode === 'title') { e.preventDefault(); start(); return; }
     if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault(); }
@@ -288,6 +289,9 @@
     if (h.frame > 0) return WALK[Math.floor(h.frame) % 8];
     return 'idle';
   }
+  // How far each standing costume's lowest point sits below its rotation centre, in costume pixels (from the SVGs).
+  // The hitbox's point is 40.3 below, so a standing costume is drawn shifted by the difference: its feet on the ground.
+  const ART_FEET = { idle: 41.97, walk1: 35.8, walk2: 36.29, walk3: 40.39, walk4: 35.8, walk5: 36.29, walk6: 40.39 };
   const SX = (x) => x - cam.x, SY = (y) => VH - (y - cam.y);
   const STONE = '#7d7062', MOSS = '#6f9a3e', PLANK = '#b07a3c', SPIKE = '#e8141c';
   function drawBack() {
@@ -360,16 +364,40 @@
         // and the pose's hands sit 2.5 short of it, so the art is nudged over)
         const side = solidBox(P.x, P.x + 31.06 * HS, P.y - 3.21 * HS, P.y + 3.21 * HS) ? 1 : -1;
         sprite(k, SX(x + side * 2.5), SY(y), side < 0, 1, HS);
-      } else sprite(k, SX(x), SY(y), P.dir < 0, 1, HS);
+      } else {
+        const snap = P.fall < 2 && ART_FEET[k] ? (40.3 - ART_FEET[k]) * HS : 0;
+        sprite(k, SX(x), SY(y) + snap, P.dir < 0, 1, HS);
+      }
     }
     cx.font = '20px VT323, monospace'; cx.textAlign = 'center';
     for (const p of S.pops) {
       cx.globalAlpha = Math.max(0, 1 - p.t / 1.2); cx.fillStyle = '#000'; cx.fillText(p.text, SX(p.x) + 2, SY(p.y + p.t * 40) + 2);
       cx.fillStyle = '#ffe600'; cx.fillText(p.text, SX(p.x), SY(p.y + p.t * 40)); cx.globalAlpha = 1;
     }
+    if (S.boxes) drawBoxes(x, y);
     if (P.dead) { cx.fillStyle = `rgba(7,11,21,${Math.min(1, S.fadeT / 0.9)})`; cx.fillRect(0, 0, VW, VH); }
     cx.setTransform(cv.width / 960, 0, 0, cv.width / 960, 0, 0);   // the HUD is laid out on 960 × 540
     hud();
+  }
+  // the hitboxes, in the purple of Scratch's hitbox costumes: Hatty's shape, his wall-slide bar (bright while it
+  // touches a wall), the machines' boxes, and the part of each spike strip that kills
+  function drawBoxes(x, y) {
+    cx.save(); cx.lineWidth = 1.5;
+    const box = (r, stroke, fill) => { cx.fillStyle = fill; cx.strokeStyle = stroke; cx.fillRect(SX(r.x), SY(r.y + r.h), r.w, r.h); cx.strokeRect(SX(r.x), SY(r.y + r.h), r.w, r.h); };
+    for (const r of SOLIDS) { cx.strokeStyle = 'rgba(255,255,255,.5)'; cx.strokeRect(SX(r.x), SY(r.y + r.h), r.w, r.h); }
+    for (const r of ONEWAY) { cx.strokeStyle = '#7cf'; cx.beginPath(); cx.moveTo(SX(r.x), SY(r.y + r.h)); cx.lineTo(SX(r.x + r.w), SY(r.y + r.h)); cx.stroke(); }
+    for (const s of SPIKES) box({ x: s.x + 4, y: s.y, w: s.w - 8, h: s.h - 8 }, '#ff4d4d', 'rgba(255,77,77,.25)');
+    for (const r of reds) if (!r.dead) {
+      box({ x: r.x + RBOX.x0, y: r.y + RBOX.y0, w: RBOX.x1 - RBOX.x0, h: RBOX.y1 - RBOX.y0 }, '#9966ff', 'rgba(153,102,255,.3)');
+    }
+    if (!P.dead) {
+      cx.beginPath(); HB.forEach(([px, py], i) => (i ? cx.lineTo : cx.moveTo).call(cx, SX(x + px), SY(y + py))); cx.closePath();
+      cx.fillStyle = 'rgba(153,102,255,.35)'; cx.fill(); cx.strokeStyle = '#9966ff'; cx.stroke();
+      const wx = 31.06 * HS, wy = 3.21 * HS;
+      box({ x: x - wx, y: y - wy, w: wx * 2, h: wy * 2 }, P.wall ? '#ffe600' : 'rgba(255,230,0,.5)', P.wall ? 'rgba(255,230,0,.45)' : 'rgba(255,230,0,.1)');
+      cx.fillStyle = '#fff'; cx.fillRect(SX(x) - 1.5, SY(y) - 1.5, 3, 3);   // the sprite's position
+    }
+    cx.restore();
   }
   function hud() {
     // health pips, Central Command style
@@ -409,8 +437,10 @@
   function start() { $('title').hidden = true; S.mode = 'play'; setPause(false); }
   function setPause(p) { S.paused = p; $('pause').hidden = !p; keys.clear(); }
   function toggleDebug() { S.debug = !S.debug; $('dbg').classList.toggle('on', S.debug); }
+  function toggleBoxes() { S.boxes = !S.boxes; $('boxes').classList.toggle('on', S.boxes); }
   $('play').onclick = start; $('resume').onclick = () => setPause(false);
   $('dbg').onclick = (e) => { e.currentTarget.blur(); toggleDebug(); };
+  $('boxes').onclick = (e) => { e.currentTarget.blur(); toggleBoxes(); };
   $('restart').onclick = (e) => { e.currentTarget.blur(); reset(); };
   reset();
   requestAnimationFrame(frame);
