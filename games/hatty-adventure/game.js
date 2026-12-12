@@ -2,10 +2,13 @@
 // Hatty moves with the user's Scratch engine (Hattys Grand Engine Remake), ported 1:1 the same way Hatty-Hunt's
 // Hattians are: same numbers, same 30 ticks a second, same quirks (sub-stepped moves, step-ups, slips, wall slides,
 // wall jumps). The red machine is the Open Beta's "Enemy" sprite. World units are Scratch pixels and y points up.
+// Sizes match the Scratch projects: the Player sprite is at 70% and the Enemy at 80%, and the camera shows
+// 640 × 360 of the world, the height of the Scratch stage, so speeds and jumps look the way they do in Scratch.
 'use strict';
 (() => {
   const DT = 1 / 30, G = -0.9;
-  const VW = 960, VH = 540;                 // the camera's view, in world units
+  const VW = 640, VH = 360;                 // the camera's view, in world units (drawn 1.5× on a 960 × 540 canvas)
+  const HS = 0.7, RS = 0.8;                 // the Player and Enemy sprites' Scratch sizes
   const $ = (id) => document.getElementById(id);
   const stage = $('stage'), cv = $('game'), cx = cv.getContext('2d');
 
@@ -17,10 +20,10 @@
     checkpoint: [23.4, 26] };
   const IMG = {};
   for (const k in RC) { const i = new Image(); i.src = 'sprites/' + k + '.svg'; IMG[k] = i; }
-  function sprite(k, X, Y, flip, alpha = 1) {
+  function sprite(k, X, Y, flip, alpha = 1, s = 1) {
     const img = IMG[k], rc = RC[k];
     if (!img.complete || !img.naturalWidth) return;
-    cx.save(); cx.globalAlpha = alpha; cx.translate(X, Y); if (flip) cx.scale(-1, 1);
+    cx.save(); cx.globalAlpha = alpha; cx.translate(X, Y); cx.scale(flip ? -s : s, s);
     cx.drawImage(img, -rc[0], -rc[1]); cx.restore();
   }
   // outlines are never black: a darker shade of the thing's own colour (the Hatty-Hunt rule)
@@ -52,7 +55,7 @@
   const ONEWAY = [B(200, 80, 150, 14), B(330, 175, 150, 14), B(200, 270, 150, 14), B(310, 365, 150, 14), B(2640, 95, 140, 14)];
   const SPIKES = [B(1000, -300, 160, 34), B(3070, 0, 100, 28)];
   const FLAGS = [{ x: 110, y: 0 }, { x: 2040, y: 700 }, { x: 3300, y: 0 }];
-  const REDS = [{ x: 1400, y: 31 }, { x: 1720, y: 31, dir: -1 }, { x: 2700, y: 31 }];
+  const REDS = [{ x: 1400, y: 25 }, { x: 1720, y: 25, dir: -1 }, { x: 2700, y: 25 }];
 
   const overlaps = (x0, x1, y0, y1, r) => x1 > r.x && x0 < r.x + r.w && y1 > r.y && y0 < r.y + r.h;
   // A one-way platform only counts as solid when the feet started this step on or above its top.
@@ -61,16 +64,39 @@
     if (foot !== undefined) for (const r of ONEWAY) if (r.y + r.h <= foot + 0.001 && overlaps(x0, x1, y0, y1, r)) return r;
     return null;
   }
-  // the engine's "Hitbox" costume: 47.4 × 83.1, centre at (23.7, 42.8) from its top-left
-  const solid = (h) => solidBox(h.x - 23.7, h.x + 23.7, h.y - 40.3, h.y + 42.8, h.foot);
+  // The engine's "Hitbox" costume isn't a box: it's a six-sided shape, widest at the head and narrowing to one point
+  // under the feet, so Hatty stands on that point and slips off a ledge once it's past the edge. These are its
+  // corners from the costume (rotation centre 23.71, 42.83), at the sprite's 70%, y up.
+  const HB = [[9.94208, 71.56194], [0, 15.28368], [24.04495, 0], [47.41942, 15.28368], [39.00115, 71.08575], [23.63829, 83.13336]]
+    .map(([x, y]) => [(x - 23.7097) * HS, (42.83315 - y) * HS]);
+  const FOOT = -Math.min(...HB.map((p) => p[1])), HEAD = Math.max(...HB.map((p) => p[1]));
+  const HBX = Math.max(...HB.map((p) => Math.abs(p[0])));
+  const AXES = HB.map((p, i) => { const q = HB[(i + 1) % HB.length]; return [p[1] - q[1], q[0] - p[0]]; });
+  // does the hitbox at (x, y) overlap rectangle r? (separating axes: the box's two, then the shape's six edges)
+  function polyHits(x, y, r) {
+    if (!(x + HBX > r.x && x - HBX < r.x + r.w && y + HEAD > r.y && y - FOOT < r.y + r.h)) return false;
+    const cs = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]];
+    for (const [ax, ay] of AXES) {
+      let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity;
+      for (const [px, py] of HB) { const d = (x + px) * ax + (y + py) * ay; p0 = Math.min(p0, d); p1 = Math.max(p1, d); }
+      for (const [qx, qy] of cs) { const d = qx * ax + qy * ay; q0 = Math.min(q0, d); q1 = Math.max(q1, d); }
+      if (p1 <= q0 || q1 <= p0) return false;
+    }
+    return true;
+  }
+  function solid(h) {
+    for (const r of SOLIDS) if (polyHits(h.x, h.y, r)) return r;
+    for (const r of ONEWAY) if (r.y + r.h <= h.foot + 0.001 && polyHits(h.x, h.y, r)) return r;
+    return null;
+  }
 
   // ---------------------------------------------------------------- the engine (Player sprite, 1:1)
   function checkWall(h) {
     if (h.fall < 2) { h.wall = 0; return; }
-    h.wall = solidBox(h.x - 31.06, h.x + 31.06, h.y - 3.2, h.y + 3.2) ? 1 : 0;   // "Hitbox Wallslide"
+    h.wall = solidBox(h.x - 31.06 * HS, h.x + 31.06 * HS, h.y - 3.21 * HS, h.y + 3.21 * HS) ? 1 : 0;   // "Hitbox Wallslide"
   }
   function slip(h) {
-    h.foot = h.y - 40.3;
+    h.foot = h.y - FOOT;
     h.y -= 2; h.x += 1;
     if (!solid(h)) { h.fall = 9; h.sx += 1; return; }
     h.x -= 2;
@@ -113,15 +139,16 @@
     const steps = Math.abs(h.sx) + Math.abs(h.sy), n = Math.round(steps);
     h.fall++;
     for (let i = 0; i < n; i++) {
-      let last = h.x; h.foot = h.y - 40.3; h.x += h.sx / steps; if (solid(h)) collideX(h, last);
-      last = h.y; h.foot = h.y - 40.3; h.y += h.sy / steps; if (solid(h)) collideY(h, last);
+      let last = h.x; h.foot = h.y - FOOT; h.x += h.sx / steps; if (solid(h)) collideX(h, last);
+      last = h.y; h.foot = h.y - FOOT; h.y += h.sy / steps; if (solid(h)) collideY(h, last);
     }
   }
 
   // ---------------------------------------------------------------- the red machine (the Open Beta's Enemy, 1:1)
-  // Hitbox costume: 30.8 × 61.8, centre (15.3, 31.2). Moves 2 steps a tick, climbs up to 4, turns at walls.
+  // Hitbox costume: 30.8 × 61.8, centre (15.3, 31.2), at the sprite's 80%. Moves 2 steps a tick, climbs up to 4, turns at walls.
   // In the Open Beta it turned at Deadzones; here it also turns at ledges.
-  const redHit = (r) => solidBox(r.x - 15.3, r.x + 15.5, r.y - 30.6, r.y + 31.2, r.y - 30.6);
+  const RBOX = { x0: -15.3 * RS, x1: 15.5 * RS, y0: -30.6 * RS, y1: 31.2 * RS };
+  const redHit = (r) => solidBox(r.x + RBOX.x0, r.x + RBOX.x1, r.y + RBOX.y0, r.y + RBOX.y1, r.y + RBOX.y0);
   function redTick(r) {
     if (r.dead) { r.deadT += DT; if (r.deadT > 3) Object.assign(r, { x: r.hx, y: r.hy, dir: r.hdir, dead: false, sy: 0 }); return; }
     // fall, then rise out of the floor (its "Gravity" block)
@@ -132,17 +159,17 @@
     let ok = !redHit(r);
     for (let i = 0; i < 4 && !ok; i++) { r.y += 1; ok = !redHit(r); }
     if (!ok) { r.y -= 4; r.x = x0; r.dir = -r.dir; }
-    else if (r.sy === 0 && !solidBox(r.x + r.dir * 18 - 2, r.x + r.dir * 18 + 2, r.y - 40, r.y - 30, r.y - 30.6)) { r.x = x0; r.dir = -r.dir; }
+    else if (r.sy === 0 && !solidBox(r.x + r.dir * 14 - 2, r.x + r.dir * 14 + 2, r.y + RBOX.y0 - 8, r.y + RBOX.y0, r.y + RBOX.y0)) { r.x = x0; r.dir = -r.dir; }
     r.frame += 0.5;
   }
 
   // ---------------------------------------------------------------- state
   const S = { mode: 'title', paused: false, debug: false, t: 0, fadeT: 0, flag: 0, pops: [] };
   let P, reds, cam = { x: 0, y: 0 };
-  const flagSpot = (i) => ({ x: FLAGS[i].x + 40, y: FLAGS[i].y + 41 });
+  const flagSpot = (i) => ({ x: FLAGS[i].x + 30, y: FLAGS[i].y + FOOT + 1 });
   function newHatty(at) {
     return { x: at.x, y: at.y, px: at.x, py: at.y, sx: 0, sy: 0, dir: 1, fall: 0, wall: 0, jumping: 0, longjump: 0, frame: 0,
-      keyX: 0, jump: false, hp: 3, hurtT: 0, dead: false, foot: at.y - 40.3 };
+      keyX: 0, jump: false, hp: 3, hurtT: 0, dead: false, foot: at.y - FOOT };
   }
   function reset() {
     S.flag = 0; S.t = 0; S.fadeT = 0; S.pops = [];
@@ -224,23 +251,22 @@
     if (P.hurtT > 0) P.hurtT -= DT;
     physics(P);
     for (const r of reds) redTick(r);
-    // hits: the hitbox, a little smaller for spikes so a graze doesn't count
-    const hx0 = P.x - 23.7, hx1 = P.x + 23.7, hy0 = P.y - 40.3, hy1 = P.y + 42.8;
-    for (const s of SPIKES) if (overlaps(hx0 + 6, hx1 - 6, hy0, hy1 - 10, { x: s.x, y: s.y, w: s.w, h: s.h - 8 })) { P.hp = 0; die(); }
+    // hits: the hitbox shape; spikes count a little inside their points so a graze doesn't
+    for (const s of SPIKES) if (polyHits(P.x, P.y, { x: s.x + 4, y: s.y, w: s.w - 8, h: s.h - 8 })) { P.hp = 0; die(); }
     if (P.y < -600) { P.hp = 0; die(); }
     for (const r of reds) {
-      if (r.dead || !overlaps(hx0, hx1, hy0, hy1, { x: r.x - 15.3, y: r.y - 30.6, w: 30.8, h: 61.8 })) continue;
+      if (r.dead || !polyHits(P.x, P.y, { x: r.x + RBOX.x0, y: r.y + RBOX.y0, w: RBOX.x1 - RBOX.x0, h: RBOX.y1 - RBOX.y0 })) continue;
       if (P.sy < -3) {                          // the stomp: falling faster than 3 breaks it and bounces Hatty
-        r.dead = true; r.deadT = 0; P.sy = 10; P.fall = 3; P.jumping = 6; pop(r.x, r.y + 40, 'STOMP');
+        r.dead = true; r.deadT = 0; P.sy = 10; P.fall = 3; P.jumping = 6; pop(r.x, r.y + 32, 'STOMP');
       } else hurt(r);
     }
     for (let i = 0; i < FLAGS.length; i++) {
       const f = FLAGS[i];
-      if (i !== S.flag && Math.abs(P.x - f.x) < 40 && P.y - 40.3 < f.y + 60 && P.y + 42.8 > f.y) {
-        S.flag = i; P.hp = 3; pop(f.x, f.y + 80, 'SAVED');
+      if (i !== S.flag && Math.abs(P.x - f.x) < 30 && P.y - FOOT < f.y + 50 && P.y + HEAD > f.y) {
+        S.flag = i; P.hp = 3; pop(f.x, f.y + 64, 'SAVED');
       }
     }
-    if (S.flag === 0 && Math.abs(P.x - FLAGS[0].x) < 40 && P.hp < 3) P.hp = 3;
+    if (S.flag === 0 && Math.abs(P.x - FLAGS[0].x) < 30 && P.hp < 3) P.hp = 3;
   }
 
   // ---------------------------------------------------------------- camera
@@ -249,13 +275,12 @@
     cam.y = Math.max(-360, Math.min(ROOM.h - VH, cam.y));
   }
   function moveCam(x, y) {
-    const tx = x - VW / 2 + P.dir * 90, ty = y - VH * 0.42;
+    const tx = x - VW / 2 + P.dir * 60, ty = y - VH * 0.42;
     cam.x += (tx - cam.x) * 0.12; cam.y += (ty - cam.y) * 0.12; clampCam();
   }
 
   // ---------------------------------------------------------------- drawing
   const WALK = ['walk1', 'walk2', 'walk3', 'idle', 'walk4', 'walk5', 'walk6', 'idle'];
-  const BOB = [5, 10, 5, 0, 5, 10, 5, 0];
   function costume(h) {
     if (h.dead) return 'die';
     if (h.wall > 0 && h.sy <= 0) return 'wall';
@@ -271,13 +296,13 @@
     cx.fillStyle = g; cx.fillRect(0, 0, VW, VH);
     // Kranks' tower far off, and broken pillars nearer (two parallax layers)
     cx.fillStyle = '#1d1533';
-    const tx = 620 - cam.x * 0.08;
-    cx.fillRect(tx, 40 + cam.y * 0.05, 90, VH); cx.fillRect(tx - 20, 40 + cam.y * 0.05, 130, 24);
-    cx.fillStyle = '#ffe600'; for (let i = 0; i < 6; i++) cx.fillRect(tx + 20 + (i % 2) * 36, 90 + i * 60 + cam.y * 0.05, 14, 20);
+    const tx = 410 - cam.x * 0.06;
+    cx.fillRect(tx, 26 + cam.y * 0.04, 60, VH); cx.fillRect(tx - 14, 26 + cam.y * 0.04, 88, 16);
+    cx.fillStyle = '#ffe600'; for (let i = 0; i < 6; i++) cx.fillRect(tx + 13 + (i % 2) * 24, 60 + i * 40 + cam.y * 0.04, 10, 14);
     cx.fillStyle = '#33223f';
     for (let i = -1; i < 9; i++) {
-      const x = i * 420 - (cam.x * 0.3) % 420, h = 160 + ((i * 97 + 1000) % 5) * 40;
-      cx.fillRect(x, VH - h + cam.y * 0.15, 60, h + 200); cx.fillRect(x - 10, VH - h + cam.y * 0.15, 80, 16);
+      const x = i * 280 - (cam.x * 0.3) % 280, h = 110 + ((i * 97 + 1000) % 5) * 26;
+      cx.fillRect(x, VH - h + cam.y * 0.15, 40, h + 200); cx.fillRect(x - 7, VH - h + cam.y * 0.15, 54, 11);
     }
   }
   function block(r, fill) {
@@ -324,22 +349,27 @@
     });
     for (const r of reds) {
       const rx = r.px + (r.x - r.px) * a, ry = r.py + (r.y - r.py) * a;
-      if (r.dead) { if (r.deadT < 0.6) sprite('redDead', SX(rx), SY(ry - 22), r.dir < 0, 1 - r.deadT / 0.6); continue; }
-      sprite('red' + (1 + Math.floor(r.frame) % 6), SX(rx), SY(ry), r.dir < 0);
+      if (r.dead) { if (r.deadT < 0.6) sprite('redDead', SX(rx), SY(ry - 22 * RS), r.dir < 0, 1 - r.deadT / 0.6, RS); continue; }
+      sprite('red' + (1 + Math.floor(r.frame) % 6), SX(rx), SY(ry), r.dir < 0, 1, RS);
     }
     // Hatty: blinks while hurt
     if (!(P.hurtT > 0 && Math.floor(P.hurtT * 12) % 2)) {
-      const kk = costume(P);
-      const lift = P.fall < 2 && P.frame > 0 && /^(walk|idle)/.test(kk) ? BOB[Math.floor(P.frame) % 8] * 0.4 : 0;
-      sprite(kk, SX(x), SY(y) - lift, P.dir < 0);
+      const k = costume(P);
+      if (k === 'wall') {
+        // the slide pose faces the wall it's on, hands against it (the hitbox's head is what touches the wall,
+        // and the pose's hands sit 2.5 short of it, so the art is nudged over)
+        const side = solidBox(P.x, P.x + 31.06 * HS, P.y - 3.21 * HS, P.y + 3.21 * HS) ? 1 : -1;
+        sprite(k, SX(x + side * 2.5), SY(y), side < 0, 1, HS);
+      } else sprite(k, SX(x), SY(y), P.dir < 0, 1, HS);
     }
-    cx.font = '28px VT323, monospace'; cx.textAlign = 'center';
+    cx.font = '20px VT323, monospace'; cx.textAlign = 'center';
     for (const p of S.pops) {
       cx.globalAlpha = Math.max(0, 1 - p.t / 1.2); cx.fillStyle = '#000'; cx.fillText(p.text, SX(p.x) + 2, SY(p.y + p.t * 40) + 2);
       cx.fillStyle = '#ffe600'; cx.fillText(p.text, SX(p.x), SY(p.y + p.t * 40)); cx.globalAlpha = 1;
     }
-    hud();
     if (P.dead) { cx.fillStyle = `rgba(7,11,21,${Math.min(1, S.fadeT / 0.9)})`; cx.fillRect(0, 0, VW, VH); }
+    cx.setTransform(cv.width / 960, 0, 0, cv.width / 960, 0, 0);   // the HUD is laid out on 960 × 540
+    hud();
   }
   function hud() {
     // health pips, Central Command style
@@ -353,7 +383,7 @@
       cx.beginPath(); cx.arc(70 + i * 30, 34, 10, 0, Math.PI * 2); cx.fill(); cx.stroke();
     }
     cx.textAlign = 'right'; cx.font = '22px VT323, monospace'; cx.fillStyle = 'rgba(255,230,0,.8)';
-    cx.fillText('TEST ROOM', VW - 18, 36);
+    cx.fillText('TEST ROOM', 960 - 18, 36);
     if (S.debug) {
       cx.textAlign = 'left'; cx.font = '15px "IBM Plex Mono", monospace';
       const lines = [`x ${P.x.toFixed(1)}  y ${P.y.toFixed(1)}`, `SpeedX ${P.sx.toFixed(2)}  SpeedY ${P.sy.toFixed(2)}`,
