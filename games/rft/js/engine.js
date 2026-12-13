@@ -37,6 +37,13 @@
     if (def && def[name] != null) return def[name];
     return fallback;
   }
+  /** The heat a processor gives off while it runs. Speed upgrades overclock it: it runs hotter, by
+   *  (its base time ÷ its time now) to the power pace.overclockHeat (0 = no extra heat). */
+  function heatOf(D, n) {
+    const def = D.byId[n.defId], h = (def && D.procHeat[def.procType]) || 0;
+    if (!h || !D.pace.overclockHeat || !def.procTime) return h;
+    return h * Math.pow(def.procTime / stat(D, n, 'procTime', def.procTime), D.pace.overclockHeat);
+  }
   const tier = (D, W, k) => D.hw[k].tiers[(W.hw && W.hw[k]) | 0];
   /** Sales go over your connection: a faster network card sells faster (WiFi 5 = 1×). */
   const netFactor = (D, W) => Math.max(1, Math.sqrt(tier(D, W, 'nic').maxBwMBs / 62));
@@ -181,7 +188,7 @@
     for (const id of ids) {
       const n = N[id], def = D.byId[n.defId]; if (!def) continue;
       if (n.queue) for (const f of n.queue) disk += fileMB(f);
-      if (def.kind === 'processor' && n.job) { disk += fileMB(n.job); if (n.progress < 1) { cpu += D.procCpu[def.procType] || 0; heat += D.procHeat[def.procType] || 0; } }
+      if (def.kind === 'processor' && n.job) { disk += fileMB(n.job); if (n.progress < 1) { cpu += D.procCpu[def.procType] || 0; heat += heatOf(D, n); } }
       if (def.kind === 'downloader' && n.slots) { const fd = D.files[def.fileType]; for (const s of n.slots) if (s) { ram += fd.ramMB; disk += s.done ? fd.sizeMB : s.mb; } }
       if (def.kind === 'uploader' && n.threads) for (const t of n.threads) if (t) disk += fileMB(t.file);
       if (n.held) disk += fileMB(n.held);
@@ -584,6 +591,6 @@
     return Math.min(M.max, Math.max(M.min, Math.sqrt(prices[tk] / base)));
   }
 
-  return { VERSION, prepare, stat, tier, netFactor, priceOf, countOf, upgradesSpent, cost, wireOk, topo, capOf, world, addNode,
+  return { VERSION, prepare, stat, heatOf, tier, netFactor, priceOf, countOf, upgradesSpent, cost, wireOk, topo, capOf, world, addNode,
     step, rate, layoutOf, pack, unpack, migrate, save, load, marketMult, fairShare };
 });

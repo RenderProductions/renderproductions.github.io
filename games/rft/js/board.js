@@ -414,7 +414,7 @@ function renderNode(id){
       break;}
     case 'processor':{
       const pt=nodeStat(n,'procTime'),vb=nodeStat(n,'valBonus');
-      body=`<div class="node-stat">${fmtTime(pt)}/file${vb?' · +'+vb+'%':''}${def.procType==='compressor'?' · −'+nodeStat(n,'compRatio')+'% size':''} · ${PROC_CPU[def.procType]||0}% CPU</div>`+queueLine();
+      body=`<div class="node-stat">${fmtTime(pt)}/file${vb?' · +'+vb+'%':''}${def.procType==='compressor'?' · −'+nodeStat(n,'compRatio')+'% size':''} · ${PROC_CPU[def.procType]||0}% CPU · ${+RFTE.heatOf(RD,n).toFixed(1)} heat</div>`+queueLine();
       body+=progBar(n.job?n.progress:0,def.color);
       break;}
     case 'uploader':{
@@ -434,7 +434,7 @@ function renderNode(id){
       break;}
     case 'mirror':{
       const mm=nodeStat(n,'mirrorMult');
-      body=`<div class="node-stat">${mm.toFixed(1)}× per copy · ${(mm*2).toFixed(1)}× total</div>`+queueLine();
+      body=`<div class="node-stat">${+mm.toFixed(2)}× per copy · ${+(mm*2).toFixed(2)}× total</div>`+queueLine();
       break;}
     case 'sorter':{
       body=`<div class="node-stat">≥ ${nodeStat(n,'cutoffMB')} MB → large · ${fmtTime(nodeStat(n,'sortTime'))}/file</div>`+queueLine();
