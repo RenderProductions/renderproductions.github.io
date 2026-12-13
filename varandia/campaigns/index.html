@@ -91,6 +91,10 @@
   .gLast { font: 20px/1.3 var(--hand); color: var(--red); min-height: 26px; }
   .gLast b { font: 40px/1 var(--fell); color: var(--ink); margin-right: 8px; }
   .glog { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15px; color: var(--ink-soft); display: flex; flex-direction: column; gap: 2px; }
+  .cklist { list-style: none; margin: 0; padding: 0; }
+  .cklist li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); }
+  .cklist b { font: 400 19px/1.2 var(--fell); }
+  .ckform { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
 </style>
 </head>
 <body class="tome">
@@ -338,6 +342,37 @@
 
   // ---- initiative
   var F = { camp: null, chars: [], fight: null };
+  // custom checks: the GM makes them and hands them to the whole party or to chosen characters
+  var CK = { list: [], edit: null, who: 'all', pcs: [] };
+  function statShortOf(k) { var s = (D.stats || []).filter(function (x) { return x.key === k; })[0]; return s ? (s.short || s.name) : k; }
+  function ckWhoText(w) {
+    if (w === 'all' || !Array.isArray(w)) return 'the whole party';
+    var names = w.map(function (id) { var ch = CK.pcs.filter(function (p) { return p.id === id; })[0]; return ch ? (ch.data.name || ch.name) : null; }).filter(Boolean);
+    return names.length ? names.join(', ') : 'no one in the party now';
+  }
+  function ckHTML() {
+    var e = CK.edit && CK.list.filter(function (x) { return x.id === CK.edit; })[0];
+    var rows = CK.list.map(function (x) {
+      return '<li><div><b>' + T.esc(x.name) + '</b> <span class="sc faded" style="font-size:13px">' + T.esc(statShortOf(x.stat)) + '</span><br><small class="faded">for ' + T.esc(ckWhoText(x.who)) + (x.note ? ' · ' + T.esc(x.note) : '') + '</small></div>' +
+        '<span style="display:flex;gap:10px"><button type="button" class="linkish" data-ckedit="' + x.id + '">edit</button><button type="button" class="linkish" data-ckdel="' + x.id + '" style="color:var(--red)">remove</button></span></li>';
+    }).join('');
+    var whoChips = '<button type="button" class="chip" data-ckwho="all" aria-pressed="' + (CK.who === 'all') + '">Whole party</button>' +
+      CK.pcs.map(function (p) { var on = Array.isArray(CK.who) && CK.who.indexOf(p.id) >= 0; return '<button type="button" class="chip" data-ckwho="' + p.id + '" aria-pressed="' + on + '">' + T.esc(p.data.name || p.name) + '</button>'; }).join('');
+    return '<div class="inked thin" id="ckBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>Custom checks</h3>' +
+      (rows ? '<ul class="cklist">' + rows + '</ul>' : '<p class="pencil" style="margin:0">checks of your own, like Sailing or Gunsmithing. They show up on the sheets of whoever you give them to.</p>') +
+      '<div class="ckform">' +
+        '<label class="field"><span>' + (e ? 'Editing' : 'New check') + '</span><input type="text" id="ckName" maxlength="40" autocomplete="off" placeholder="Sailing" value="' + T.esc(e ? e.name : '') + '"></label>' +
+        '<label class="field"><span>Uses</span><select id="ckStat">' + (D.stats || []).map(function (s) { return '<option value="' + s.key + '"' + ((e ? e.stat : 'spd') === s.key ? ' selected' : '') + '>' + T.esc(s.name) + '</option>'; }).join('') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>What it\u2019s for (optional)</span><input type="text" id="ckNote" maxlength="160" autocomplete="off" placeholder="handling a ship in rough water" value="' + T.esc(e ? e.note : '') + '"></label>' +
+      '<div><span class="sc faded" style="font-size:13px">Give it to</span><div class="chips" style="margin-top:6px">' + whoChips + '</div></div>' +
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="ckSave">' + (e ? 'Save changes' : 'Add check') + '</button>' + (e ? '<button type="button" class="linkish" id="ckCancel">never mind</button>' : '') + '<span class="pencil" id="ckMsg" aria-live="polite"></span></div></div>';
+  }
+  function ckDraw() { var b = T.$('#ckBox'); if (b) b.outerHTML = ckHTML(); }
+  function ckPut(list, msg) {
+    return T.cloud.call('PUT', 'camps/' + open, { checks: list }).then(function (r) { CK.list = r.checks; CK.edit = null; CK.who = 'all'; ckDraw(); var m = T.$('#ckMsg'); if (m) m.textContent = msg; },
+      function (er) { var m = T.$('#ckMsg'); if (m) m.textContent = err(er); });
+  }
   function charOf(e) { return F.chars.filter(function (ch) { return ch.id === e.char; })[0]; }
   function place(list, e) {   // put e where its number belongs, keeping any hand-made order around it
     list = list.filter(function (x) { return x.id !== e.id; });
@@ -468,6 +503,10 @@
       h += '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? '<div class="party">' + pcs.map(function (ch) { return pcCard(ch, c.isGm, me); }).join('') + '</div>' : '<p class="pencil" style="margin:0">no one has joined yet</p>') + '</div>';
       if (c.isGm) h += '<div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">NPCs</h3><a class="btn small" href="/varandia/builder/?npc=' + encodeURIComponent(c.id) + '">+ New NPC</a></div>' +
         (npcs.length ? '<div class="party">' + npcs.map(function (ch) { return pcCard(ch, true, me); }).join('') + '</div>' : '<p class="pencil" style="margin:0">full sheets for notable figures: spells, weapons, the lot. They start hidden from players.</p>') + '</div>';
+      if (c.isGm) {
+        if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
+        CK.pcs = pcs; h += ckHTML();
+      }
       else if (npcs.length) h += '<div><h3 style="margin-bottom:10px">Met along the way</h3><div class="party">' + npcs.map(function (ch) { return pcCard(ch, false, me); }).join('') + '</div></div>';
       if (c.isGm) h += '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
         '<p style="margin:0;font-size:15px">Paste a Discord webhook link (Channel settings → Integrations → Webhooks) and players can send their rolls to that channel from their sheets.</p>' +
@@ -476,7 +515,7 @@
       else if (c.hasWebhook) h += '<p class="pencil" style="margin:0">this campaign has a Discord channel: switch on "post rolls" on your sheet</p>';
       drawScreen(c);
       var keep = document.activeElement && document.activeElement.id;
-      if (c.isGm && T.$('#intro') && keep && (keep === 'intro' || keep === 'hook')) { /* don't redraw while the GM is typing */ }
+      if (c.isGm && T.$('#intro') && keep && (keep === 'intro' || keep === 'hook' || /^ck/.test(keep))) { /* don't redraw while the GM is typing */ }
       else T.$('#detail').innerHTML = h;
       F.camp = c; F.chars = r.chars; F.fight = r.fight;
       if (c.isGm && F.fight) pullInits();
@@ -497,6 +536,27 @@
       if (!confirm('End this campaign? Characters stay with their players.')) return;
       T.cloud.call('DELETE', 'camps/' + open).then(function () { camps = camps.filter(function (x) { return x.id !== open; }); open = null; drawCamps(); T.$('#detail').innerHTML = '<p class="pencil">campaign ended</p>'; });
     }
+    var cw = e.target.closest('[data-ckwho]');
+    if (cw) {
+      var id = cw.dataset.ckwho;
+      if (id === 'all') CK.who = 'all';
+      else { var w = Array.isArray(CK.who) ? CK.who.slice() : []; var at = w.indexOf(id); if (at >= 0) w.splice(at, 1); else w.push(id); CK.who = w.length ? w : 'all'; }
+      var keepName = T.$('#ckName').value, keepNote = T.$('#ckNote').value, keepStat = T.$('#ckStat').value;
+      ckDraw(); T.$('#ckName').value = keepName; T.$('#ckNote').value = keepNote; T.$('#ckStat').value = keepStat;
+      return;
+    }
+    if (e.target.id === 'ckSave') {
+      var nm = T.$('#ckName').value.trim();
+      if (!nm) { T.$('#ckMsg').textContent = 'give it a name'; return; }
+      var item = { id: CK.edit || '', name: nm, stat: T.$('#ckStat').value, note: T.$('#ckNote').value.trim(), who: CK.who };
+      var list = CK.edit ? CK.list.map(function (x) { return x.id === CK.edit ? item : x; }) : CK.list.concat([item]);
+      T.$('#ckMsg').textContent = 'saving…'; ckPut(list, CK.edit ? 'saved' : 'added ' + nm); return;
+    }
+    if (e.target.id === 'ckCancel') { CK.edit = null; CK.who = 'all'; ckDraw(); return; }
+    var ce = e.target.closest('[data-ckedit]');
+    if (ce) { var x = CK.list.filter(function (q) { return q.id === ce.dataset.ckedit; })[0]; CK.edit = x.id; CK.who = x.who; ckDraw(); T.$('#ckName').focus(); return; }
+    var cd = e.target.closest('[data-ckdel]');
+    if (cd) { var gone = CK.list.filter(function (q) { return q.id === cd.dataset.ckdel; })[0]; ckPut(CK.list.filter(function (q) { return q !== gone; }), 'removed ' + gone.name); return; }
     var lv = e.target.closest('[data-leave]');
     if (lv) T.cloud.call('POST', 'leave', { char: lv.dataset.leave }).then(function () { show(open); load(); });
   });

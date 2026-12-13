@@ -558,8 +558,24 @@ async function vSetup(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_screens (camp TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_fights (camp TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_seen (id TEXT PRIMARY KEY, seen INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS v_checks (camp TEXT PRIMARY KEY, data TEXT NOT NULL)'),
   ]);
   vReady = true;
+}
+// a campaign's custom checks: [{ id, name, stat, note, who: 'all' | [character ids] }]. Only the GM makes or assigns them
+const V_STATS = ['str', 'dur', 'spd', 'cha', 'int', 'per', 'sta'];
+function vChecksIn(list) {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set();
+  return list.slice(0, 40).map((x) => {
+    const name = String((x && x.name) || '').trim().slice(0, 40);
+    if (!name || V_STATS.indexOf(x.stat) < 0) return null;
+    let id = String(x.id || '').replace(/[^a-z0-9]/g, '').slice(0, 12);
+    if (!id || seen.has(id)) id = Math.random().toString(36).slice(2, 10);
+    seen.add(id);
+    const who = Array.isArray(x.who) ? x.who.map((w) => String(w).slice(0, 40)).filter(Boolean).slice(0, 50) : 'all';
+    return { id, name, stat: x.stat, note: String(x.note || '').trim().slice(0, 160), who: Array.isArray(who) && !who.length ? 'all' : who };
+  }).filter(Boolean);
 }
 const vId = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const vCharOut = (r) => ({ id: r.id, owner: r.owner, ownerName: r.owner_name, name: r.name, campaign: r.campaign, updated: r.updated, data: JSON.parse(r.data) });
@@ -757,9 +773,21 @@ async function varandia(req, env, path, out) {
         const at = {}; seen.results.forEach((r) => { at[r.id] = r.seen; });
         list.forEach((ch) => { if (!ch.data.npc && at[ch.id]) ch.onSheet = Date.now() - at[ch.id] < 45000; });
       }
-      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null });
+      const ck = await env.DB.prepare('SELECT data FROM v_checks WHERE camp = ?').bind(c.id).first();
+      let checks = ck ? JSON.parse(ck.data) : [];
+      if (!isGm) {   // players only learn about the checks given to the whole party or to one of their own characters
+        const mine = chars.results.filter((r) => r.owner === u.id).map((r) => r.id);
+        checks = checks.filter((x) => x.who === 'all' || (Array.isArray(x.who) && x.who.some((w) => mine.indexOf(w) >= 0)));
+      }
+      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks });
     }
     if (!isGm) return out({ error: 'only the GM can do that' }, 403);
+    if (req.method === 'PUT' && body.checks !== undefined) {
+      const checks = vChecksIn(body.checks);
+      if (!checks) return out({ error: 'bad checks' }, 400);
+      await env.DB.prepare('INSERT INTO v_checks (camp, data) VALUES (?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data').bind(c.id, JSON.stringify(checks)).run();
+      return out({ checks });
+    }
     if (req.method === 'PUT') {
       const hook = body.webhook == null ? c.webhook : String(body.webhook).trim();
       if (hook && !/^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(hook)) return out({ error: 'that isn’t a Discord webhook link' }, 400);
@@ -768,7 +796,7 @@ async function varandia(req, env, path, out) {
       return out(vCampOut(await camp(c.id), true));
     }
     if (req.method === 'DELETE') {
-      await env.DB.batch([env.DB.prepare('UPDATE v_chars SET campaign = NULL WHERE campaign = ?').bind(c.id), env.DB.prepare('DELETE FROM v_camps WHERE id = ?').bind(c.id)]);
+      await env.DB.batch([env.DB.prepare('UPDATE v_chars SET campaign = NULL WHERE campaign = ?').bind(c.id), env.DB.prepare('DELETE FROM v_camps WHERE id = ?').bind(c.id), env.DB.prepare('DELETE FROM v_checks WHERE camp = ?').bind(c.id)]);
       return out({ ok: true });
     }
   }

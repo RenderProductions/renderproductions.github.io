@@ -85,6 +85,8 @@
   .saves .chip.pro::before, .checks .chip.pro::before { border-color: var(--red); border-width: 2.4px; }
   .unarmed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
   .unarmed .sc { font-size: 14px; color: var(--faded); margin-right: 2px; }
+  .checks .chip.house { border-style: dashed; }
+  .checks .chip.house::after { content: '✦'; font-size: 11px; color: var(--red); margin-left: 4px; vertical-align: 2px; }
   .checks .chip small { font: 12px/1 var(--sc); color: var(--faded); margin-left: 4px; }
   /* an extra bonus on a check (a background, a blessing, a trinket) */
   .checks .chip small.extra { color: var(--red); }
@@ -678,16 +680,23 @@
   }
   // checks (skills): d20 + half the stat, + proficiency where marked
   var checkEditing = false;
+  var houseChecks = [];   // the campaign's custom checks given to this character (the GM makes and assigns them)
+  function allChecks() { return ((D.checks && D.checks.list) || []).concat(houseChecks); }
+  function takeHouseChecks(list) {
+    houseChecks = (list || []).filter(function (x) { return x.who === 'all' || (Array.isArray(x.who) && x.who.indexOf(c.id) >= 0); })
+      .map(function (x) { return { key: 'h:' + x.id, name: x.name, stat: x.stat, note: x.note, house: true }; });
+    drawChecks();
+  }
   // the extra a background or the GM gives a check (e.g. Deception +3): set while editing checks
   function checkExtra(k) { var n = c.checkMods && Number(c.checkMods[k]); return n ? n : 0; }
   function checkBonus(ch) { return T.half(T.stat(c, ch.stat, D)) + (c.checks && c.checks[ch.key] ? T.prof(D, c.level || 1) : 0) + checkExtra(ch.key); }
   function drawChecks() {
     if (!c.checks || typeof c.checks !== 'object') c.checks = {};
     if (!c.checkMods || typeof c.checkMods !== 'object') c.checkMods = {};
-    var list = (D.checks && D.checks.list) || [];
+    var list = allChecks();
     T.$('#checks').innerHTML = list.map(function (ch) {
       var p = !!c.checks[ch.key], b = T.sign(checkBonus(ch)), x = checkExtra(ch.key);
-      var chip = '<button type="button" class="chip' + (p ? ' pro' : '') + '" data-check="' + ch.key + '"' + (checkEditing ? ' aria-pressed="' + p + '"' : '') +
+      var chip = '<button type="button" class="chip' + (p ? ' pro' : '') + (ch.house ? ' house' : '') + '" data-check="' + ch.key + '"' + (checkEditing ? ' aria-pressed="' + p + '"' : '') + (ch.house && !x ? ' title="' + T.esc('a custom check from your GM' + (ch.note ? ': ' + ch.note : '')) + '"' : '') +
         ' aria-label="' + (checkEditing ? (p ? 'Proficient in ' : 'Not proficient in ') + ch.name : 'Roll ' + ch.name + ', ' + b + (p ? ', proficient' : '') + (x ? ', ' + T.sign(x) + ' extra' : '')) + '"' +
         (!checkEditing && x ? ' title="' + T.sign(x) + ' extra on top of ' + statShort(ch.stat) + (p ? ' and proficiency' : '') + '"' : '') + '>' +
         (p ? '◆ ' : '') + T.esc(ch.name) + ' <small' + (!checkEditing && x ? ' class="extra"' : '') + '>' + (checkEditing ? statShort(ch.stat) : b) + '</small></button>';
@@ -1035,6 +1044,12 @@
       }).then(function (r) {
         if (!r) return;
         camp = r.camp;
+        takeHouseChecks(r.checks);
+        setInterval(function () {   // the GM may add or hand out a custom check mid-session
+          if (document.hidden) return;
+          T.cloud.call('GET', 'camps/' + camp.id).then(function (q) { if (JSON.stringify(q.checks || []) !== JSON.stringify(lastChecks)) { lastChecks = q.checks || []; takeHouseChecks(lastChecks); } }, function () {});
+        }, 20000);
+        var lastChecks = r.checks || [];
         T.$('#campBox').hidden = false;
         T.$('#campName').innerHTML = (c.npc ? 'NPC ' + (c.hidden ? '(hidden from players) ' : '') : '') + 'in <a href="/varandia/campaigns/?c=' + camp.id + '">' + T.esc(camp.name) + '</a>';
         T.$('#postRolls').hidden = !camp.hasWebhook;
@@ -1061,7 +1076,7 @@
         drawChecks(); save(); return;
       }
       var b = e.target.closest('[data-check]'); if (!b) return;
-      var ch = D.checks.list.filter(function (x) { return x.key === b.dataset.check; })[0];
+      var ch = allChecks().filter(function (x) { return x.key === b.dataset.check; })[0]; if (!ch) return;
       if (checkEditing) { if (c.checks[ch.key]) delete c.checks[ch.key]; else c.checks[ch.key] = true; drawChecks(); save(); return; }
       var s = D.stats.filter(function (x) { return x.key === ch.stat; })[0], p = !!c.checks[ch.key];
       var w = rollWith(ch.name, checkBonus(ch), !p);   // proficient checks have it already; the others can take the "+ proficiency" chip
