@@ -185,7 +185,7 @@
   // Going from chapter to chapter (and between spreads on one page) turns the page: the right-hand
   // page lifts and folds over the spine, and the new left-hand page lands. Two-page layouts only;
   // nothing moves for people who ask for less motion, or in browsers without view transitions.
-  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'bestiary', 'sheet'];
+  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'campaign', 'bestiary', 'sheet'];
   function chapterOf(url) { var m = String(url || '').match(/\/varandia\/([^\/?#]*)/); return m ? ORDER.indexOf(m[1]) : -1; }
   function turnable() { return window.matchMedia && matchMedia('(min-width: 1021px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function nameSpread(on) {

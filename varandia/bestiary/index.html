@@ -89,7 +89,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261212b"></script>
+<script src="/varandia/tome.js?v=20261212c"></script>
 <script>
 (function () {
   var T = Tome, D, B, params = new URLSearchParams(location.search);
@@ -156,7 +156,7 @@
       }
       return T.cloud.call('PUT', 'screen/' + id, { saved: s.saved || [], npcs: npcs });
     }).then(function () {
-      T.$('#gmMsg').innerHTML = 'added to <a href="/varandia/campaigns/?c=' + id + '">' + T.esc(camp.name) + '</a>\u2019s GM screen';
+      T.$('#gmMsg').innerHTML = 'added to <a href="/varandia/campaign/?c=' + id + '">' + T.esc(camp.name) + '</a>\u2019s GM screen';
     }, function (er) { T.$('#gmMsg').textContent = (er && er.error) || 'couldn\u2019t reach the book'; });
   });
   function sync() { var q = new URLSearchParams(); if (state.g !== 'own') q.set('g', state.g); if (state.pick) q.set('c', state.pick); var t = q.toString(); history.replaceState(null, '', location.pathname + (t ? '?' + t : '')); }
