@@ -107,6 +107,28 @@
   .handout summary { cursor: pointer; font: 400 21px/1.3 var(--fell); }
   .handout .hotext { padding-top: 8px; font: italic 18px/1.55 var(--fell); }
   .handout .hotext p { margin: 0 0 .7em; }
+  .tabs { position: absolute; right: -44px; top: 90px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+  .tabs button { width: 44px; min-height: 104px; padding: 12px 0; border: 0; border-radius: 0 8px 8px 0; background: #b29a6e; color: var(--ink);
+    font: 14px/1 var(--sc); writing-mode: vertical-rl; box-shadow: inset 6px 0 8px -4px rgba(40, 20, 5, 0.5); cursor: pointer; }
+  .tabs button:hover { background: #c4ab7c; }
+  .tabs button[aria-selected="true"] { background: var(--paper); width: 50px; box-shadow: none; }
+  .book.sheet { margin-right: 60px; }
+  @media (min-width: 1460px) { .book.sheet { margin-right: auto; } }
+  @media (max-width: 1020px) {
+    .book.sheet { margin-right: auto; margin-top: 64px; }
+    .tabs { right: auto; left: 12px; top: -54px; flex-direction: row; }
+    .tabs button { writing-mode: horizontal-tb; min-height: 44px; width: auto; padding: 0 14px; border-radius: 8px 8px 0 0; box-shadow: inset 0 -6px 8px -4px rgba(40, 20, 5, 0.5); }
+    .tabs button[aria-selected="true"] { width: auto; }
+    .ribbons { display: none; }
+  }
+  @media (max-width: 560px) { .tabs button { padding: 0 9px; font-size: 13px; } }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+  .holist { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid rgba(42, 29, 18, 0.55); }
+  .holist button { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); padding: 10px 6px; min-height: 48px; font: 400 21px/1.3 var(--fell); color: var(--ink); cursor: pointer; }
+  .holist button[aria-current="true"] { background: rgba(110, 31, 23, 0.12); }
+  .holist button small { display: block; font: 13px/1.2 var(--sc); color: var(--faded); }
+  .horead { font: italic 19px/1.6 var(--fell); }
+  .horead p { margin: 0 0 .8em; }
 </style>
 </head>
 <body class="tome">
@@ -118,31 +140,37 @@
   <span class="beta" id="whoBar"></span>
 </div>
 
-<main class="book">
+<main class="book sheet" id="detail">
   <nav class="ribbons" aria-label="Bookmarks">
     <a href="/varandia/" style="--rib:#6e1f17">Contents</a>
     <a href="/varandia/races/" style="--rib:#2f4a3a">Races</a>
     <a href="/varandia/spells/" style="--rib:#3e3466">Spells</a>
     <a href="/varandia/characters/" style="--rib:#8a6a2a">Characters</a>
   </nav>
-  <div class="spread" id="detail">
+  <div class="tabs" role="tablist" aria-label="Campaign pages" id="ctabs" hidden>
+    <button type="button" role="tab" id="tab-party" aria-controls="party" aria-selected="true">Party</button>
+    <button type="button" role="tab" id="tab-npcs" aria-controls="npcs" aria-selected="false" tabindex="-1">NPCs</button>
+    <button type="button" role="tab" id="tab-combat" aria-controls="combat" aria-selected="false" tabindex="-1">Combat</button>
+    <button type="button" role="tab" id="tab-handouts" aria-controls="handouts" aria-selected="false" tabindex="-1">Handouts</button>
+    <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false" tabindex="-1">Settings</button>
+  </div>
 
-    <section class="page left" aria-labelledby="title">
-      <div class="leaf" style="gap: 20px">
-        <div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div>
+  <div class="spread" id="party" role="tabpanel" aria-labelledby="tab-party">
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div>
         <div id="loggedOut" hidden style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
           <p style="margin: 0">Log in to open this campaign.</p>
           <button type="button" class="btn ink" id="login">Log in with Discord</button>
         </div>
-        <div id="detailL" style="display: flex; flex-direction: column; gap: 22px"><p class="pencil">opening the campaign…</p></div>
-      </div>
-      <span class="folio">— 19 —</span>
-    </section>
-
-    <section class="page right" aria-live="polite">
-      <div class="leaf" style="gap: 20px">
-        <div id="fight"></div>
-        <section class="inked thin" id="screen" hidden aria-labelledby="screenT" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+        <div id="pL" class="col"><p class="pencil">opening the campaign…</p></div></div><span class="folio">— 19 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="pR" class="col"></div></div><span class="folio">— 20 —</span></section>
+  </div>
+  <div class="spread" id="npcs" role="tabpanel" aria-labelledby="tab-npcs" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><div id="nL" class="col"></div></div><span class="folio">— 21 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="nR" class="col"></div></div><span class="folio">— 22 —</span></section>
+  </div>
+  <div class="spread" id="combat" role="tabpanel" aria-labelledby="tab-combat" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Combat</h2><div id="fight"></div><div id="cL" class="col"></div></div><span class="folio">— 23 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><section class="inked thin" id="screen" hidden aria-labelledby="screenT" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
             <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap">
               <h2 id="screenT" style="margin: 0">GM screen</h2>
               <span class="pencil" style="font-size: 17px">only you see this</span>
@@ -176,12 +204,15 @@
             <div id="gNpcBox" hidden><span class="sc faded" style="font-size: 13px">Keeping track of</span><ul class="npcs" id="gNpcs"></ul></div>
             <div id="gSavedBox" hidden><span class="sc faded" style="font-size: 13px">Saved</span><ul class="saved" id="gSaved"></ul></div>
             <div aria-live="polite"><div class="gLast" id="gLast"></div><ul class="glog" id="gLog"></ul></div>
-          </section>
-        <div id="detailR" style="display: flex; flex-direction: column; gap: 20px"></div>
-      </div>
-      <span class="folio">— 20 —</span>
-    </section>
-
+          </section><div id="cR" class="col"></div></div><span class="folio">— 24 —</span></section>
+  </div>
+  <div class="spread" id="handouts" role="tabpanel" aria-labelledby="tab-handouts" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Handouts</h2><div id="hoL" class="col"></div></div><span class="folio">— 25 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="hoR" class="col"></div></div><span class="folio">— 26 —</span></section>
+  </div>
+  <div class="spread" id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Settings</h2><div id="sL" class="col"></div></div><span class="folio">— 27 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="sR" class="col"></div></div><span class="folio">— 28 —</span></section>
   </div>
 </main>
 
@@ -195,6 +226,38 @@
   function err(e) { return (e && e.error) || 'couldn’t reach the book (offline?)'; }
 
   function drawCamps() {}
+  var TABS = ['party', 'combat', 'handouts'], showing = null;
+  function setTabs(gm, npcs) {
+    TABS = gm ? ['party', 'npcs', 'combat', 'handouts', 'settings'] : ['party'].concat(npcs ? ['npcs'] : []).concat(['combat', 'handouts']);
+    ['party', 'npcs', 'combat', 'handouts', 'settings'].forEach(function (k) { T.$('#tab-' + k).hidden = TABS.indexOf(k) < 0; });
+    T.$('#ctabs').hidden = false;
+    if (!showing) tab(location.hash.slice(1));
+  }
+  function tab(name, focus) {
+    if (TABS.indexOf(name) < 0) name = 'party';
+    showing = name;
+    ['party', 'npcs', 'combat', 'handouts', 'settings'].forEach(function (k) {
+      var on = k === name, b = T.$('#tab-' + k);
+      T.$('#' + k).hidden = !on; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    history.replaceState(null, '', location.pathname + location.search + (name === 'party' ? '' : '#' + name));
+  }
+  function turnTo(name, focus) {
+    var from = TABS.indexOf(showing || 'party'), to = TABS.indexOf(name);
+    if (from === to) { tab(name, focus); return; }
+    showing = name; T.flip(function () { tab(name, focus); }, to < from);
+  }
+  T.$('#ctabs').addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) turnTo(b.id.slice(4)); });
+  T.$('#ctabs').addEventListener('keydown', function (e) {
+    var i = TABS.indexOf(document.activeElement.id.slice(4)); if (i < 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { turnTo(TABS[(i + 1) % TABS.length], true); e.preventDefault(); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { turnTo(TABS[(i - 1 + TABS.length) % TABS.length], true); e.preventDefault(); }
+  });
+  T.pager = {
+    next: function () { var i = TABS.indexOf(showing || 'party'); if (i >= TABS.length - 1) return true; turnTo(TABS[i + 1]); return true; },
+    prev: function () { var i = TABS.indexOf(showing || 'party'); if (i <= 0) return false; turnTo(TABS[i - 1]); return true; }
+  };
   function load() { show(open); return Promise.resolve(); }
 
   function pcCard(ch, isGm, me) {
@@ -414,32 +477,39 @@
       '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ink" id="gvGo">Give</button><button type="button" class="linkish" id="gvNo">close</button><span class="pencil" id="gvMsg" aria-live="polite"></span></div></div>';
   }
   // handouts: written ahead, hidden until the GM reveals them to the party or to chosen characters
-  var HO = { list: [], edit: null, who: 'all', open: {} };
+  var HO = { list: [], edit: null, who: 'all', open: {}, sel: null, mine: [] };
   function hoText(t) { return T.esc(t).split(/\n\s*\n/).map(function (p) { return '<p>' + p.replace(/\n/g, '<br>') + '</p>'; }).join(''); }
   function hoWhoChips() {
     return '<button type="button" class="chip" data-howho="all" aria-pressed="' + (HO.who === 'all') + '">Whole party</button>' +
       CK.pcs.map(function (p) { var on = Array.isArray(HO.who) && HO.who.indexOf(p.id) >= 0; return '<button type="button" class="chip" data-howho="' + p.id + '" aria-pressed="' + on + '">' + T.esc(p.data.name || p.name) + '</button>'; }).join('');
   }
-  function hoGmHTML() {
-    var e = HO.edit && HO.list.filter(function (x) { return x.id === HO.edit; })[0];
-    var rows = HO.list.map(function (x) {
+  function hoListGM() {
+    if (!HO.list.length) return '<p class="pencil" style="margin:0">letters, notes and lore. Write them ahead; players only see one once you show it.</p>';
+    return '<ul class="cklist">' + HO.list.map(function (x) {
       return '<li><div><b>' + T.esc(x.title) + '</b><br><small class="faded">' + (x.shown ? '👁 shown to ' : '🙈 hidden · for ') + T.esc(ckWhoText(x.who)) + '</small></div>' +
         '<span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="linkish" data-hoshow="' + x.id + '">' + (x.shown ? 'hide' : 'show') + '</button><button type="button" class="linkish" data-hoedit="' + x.id + '">edit</button><button type="button" class="linkish" data-hodel="' + x.id + '" style="color:var(--red)">remove</button></span></li>';
-    }).join('');
-    return '<div class="inked thin" id="hoBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>Handouts</h3>' +
-      (rows ? '<ul class="cklist">' + rows + '</ul>' : '<p class="pencil" style="margin:0">letters, notes and lore. Write them ahead; players only see one once you show it.</p>') +
-      '<label class="field"><span>' + (e ? 'Editing' : 'New handout') + '</span><input type="text" id="hoTitle" maxlength="80" autocomplete="off" placeholder="A letter sealed in red wax" value="' + T.esc(e ? e.title : '') + '"></label>' +
-      '<textarea class="lined" id="hoText" rows="6" maxlength="6000" aria-label="What it says" placeholder="what it says…">' + T.esc(e ? e.text : '') + '</textarea>' +
+    }).join('') + '</ul>';
+  }
+  function hoFormGM() {
+    var e = HO.edit && HO.list.filter(function (x) { return x.id === HO.edit; })[0];
+    return '<div class="inked thin" id="hoBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>' + (e ? 'Editing “' + T.esc(e.title) + '”' : 'A new handout') + '</h3>' +
+      '<label class="field"><span>Title</span><input type="text" id="hoTitle" maxlength="80" autocomplete="off" placeholder="A letter sealed in red wax" value="' + T.esc(e ? e.title : '') + '"></label>' +
+      '<textarea class="lined" id="hoText" rows="10" maxlength="6000" aria-label="What it says" placeholder="what it says…">' + T.esc(e ? e.text : '') + '</textarea>' +
       '<div><span class="sc faded" style="font-size:13px">For</span><div class="chips" style="margin-top:6px">' + hoWhoChips() + '</div></div>' +
       '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="hoSave">' + (e ? 'Save' : 'Save, hidden') + '</button>' + (e && e.shown ? '' : '<button type="button" class="btn small ink" id="hoShowNow">' + (e ? 'Save and show' : 'Show it now') + '</button>') + (e ? '<button type="button" class="linkish" id="hoCancel">never mind</button>' : '') + '<span class="pencil" id="hoMsg" aria-live="polite"></span></div></div>';
   }
-  function hoPlayerHTML(list) {
-    if (!list || !list.length) return '';
-    return '<div><h3 style="margin-bottom:10px">Handouts</h3><div class="handouts">' + list.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).map(function (x) {
-      return '<details class="handout"' + (HO.open[x.id] ? ' open' : '') + ' data-hoid="' + x.id + '"><summary>' + T.esc(x.title) + '</summary><div class="hotext">' + hoText(x.text) + '</div></details>';
-    }).join('') + '</div></div>';
+  function hoListPlayer(list) {
+    if (!list || !list.length) return '<p class="pencil" style="margin:0">nothing from your GM yet</p>';
+    return '<ul class="holist">' + list.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).map(function (x) {
+      return '<li><button type="button" data-horead="' + x.id + '"' + (HO.sel === x.id ? ' aria-current="true"' : '') + '>' + T.esc(x.title) + '</button></li>';
+    }).join('') + '</ul>';
   }
-  function hoDraw() { var b = T.$('#hoBox'); if (b) b.outerHTML = hoGmHTML(); }
+  function hoReadPlayer(list) {
+    var x = (list || []).filter(function (h) { return h.id === HO.sel; })[0];
+    if (!x) return list && list.length ? '<p class="pencil">pick one to read</p>' : '';
+    return '<h2 style="font-style:normal;font-size:36px;margin:0">' + T.esc(x.title) + '</h2><div class="horead">' + hoText(x.text) + '</div>';
+  }
+  function hoDraw() { T.$('#hoL').innerHTML = hoListGM(); T.$('#hoR').innerHTML = hoFormGM(); }
   function hoPut(list, msg) {
     return T.cloud.call('PUT', 'camps/' + open, { handouts: list }).then(function (r) { HO.list = r.handouts; HO.edit = null; HO.who = 'all'; hoDraw(); var m = T.$('#hoMsg'); if (m) m.textContent = msg; },
       function (er) { var m = T.$('#hoMsg'); if (m) m.textContent = err(er); });
@@ -565,53 +635,82 @@
 
   function show(id) {
     open = id; drawCamps();
-    history.replaceState(null, '', location.pathname + '?c=' + id);
+    history.replaceState(null, '', location.pathname + '?c=' + id + location.hash);
     clearTimeout(timer);
     T.cloud.call('GET', 'camps/' + id).then(function (r) {
-      var c = r.camp, me = T.cloud.me(), L = '', Rt = '';
+      var c = r.camp, me = T.cloud.me(), P = {};
       document.title = c.name + ' | Story of Varandia';
-      L += '<h1 id="title" style="margin:0">' + T.esc(c.name) + '</h1>';
-      L += c.isGm ? '<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><span class="sc faded" style="font-size:15px">Join code</span><span class="code">' + T.esc(c.code) + '</span><span class="pencil" style="font-size:18px">hand this to your players</span></div>'
-                  : '<p class="faded" style="margin:0">Run by ' + T.esc(c.gmName || '?') + '</p>';
-      L += c.isGm ? '<div><h3 id="introT" style="margin-bottom:2px">The story so far</h3><textarea class="lined" id="intro" rows="5" maxlength="8000" aria-labelledby="introT" placeholder="what your players read before the first session…">' + T.esc(c.intro) + '</textarea></div>'
-                  : (c.intro ? '<div><h3 style="margin-bottom:6px">The story so far</h3><div style="white-space:pre-wrap;font-size:17px">' + T.esc(c.intro) + '</div></div>' : '');
       var pcs = r.chars.filter(function (ch) { return !ch.data.npc; }), npcs = r.chars.filter(function (ch) { return ch.data.npc; });
-      L += '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? '<div class="party">' + pcs.map(function (ch) { return pcCard(ch, c.isGm, me); }).join('') + '</div>' : '<p class="pencil" style="margin:0">no one has joined yet</p>') + '</div>';
-      if (c.isGm) L += '<div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">NPCs</h3><a class="btn small" href="/varandia/builder/?npc=' + encodeURIComponent(c.id) + '">+ New NPC</a></div>' +
-        (npcs.length ? '<div class="party">' + npcs.map(function (ch) { return pcCard(ch, true, me); }).join('') + '</div>' : '<p class="pencil" style="margin:0">full sheets for notable figures: spells, weapons, the lot. They start hidden from players.</p>') + '</div>';
-      else if (npcs.length) L += '<div><h3 style="margin-bottom:10px">Met along the way</h3><div class="party">' + npcs.map(function (ch) { return pcCard(ch, false, me); }).join('') + '</div></div>';
+      var cards = function (list, gm) { return '<div class="party">' + list.map(function (ch) { return pcCard(ch, gm, me); }).join('') + '</div>'; };
+      // Party: who and what
+      P.pL = '<h1 id="title" style="margin:0">' + T.esc(c.name) + '</h1>' +
+        (c.isGm ? '<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><span class="sc faded" style="font-size:15px">Join code</span><span class="code">' + T.esc(c.code) + '</span><span class="pencil" style="font-size:18px">hand this to your players</span></div>'
+                : '<p class="faded" style="margin:0">Run by ' + T.esc(c.gmName || '?') + '</p>') +
+        (c.isGm ? '<div><h3 id="introT" style="margin-bottom:2px">The story so far</h3><textarea class="lined" id="intro" rows="8" maxlength="8000" aria-labelledby="introT" placeholder="what your players read before the first session…">' + T.esc(c.intro) + '</textarea>' +
+                  '<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><button type="button" class="btn small" id="saveIntro">Save</button><span class="pencil" id="iNote" aria-live="polite"></span></div></div>'
+                : (c.intro ? '<div><h3 style="margin-bottom:6px">The story so far</h3><div style="white-space:pre-wrap;font-size:17px">' + T.esc(c.intro) + '</div></div>' : ''));
+      P.pR = '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? cards(pcs, c.isGm) : '<p class="pencil" style="margin:0">no one has joined yet</p>') + '</div>';
+      if (c.isGm) { GV.pcs = r.chars; P.pR += gvHTML(r.chars); }
+      // NPCs
       if (c.isGm) {
-        GV.pcs = r.chars; Rt += gvHTML(r.chars);
-        if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
+        var hid = npcs.filter(function (ch) { return ch.data.hidden; }), seen = npcs.filter(function (ch) { return !ch.data.hidden; });
+        P.nL = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0">NPCs</h2><a class="btn small" href="/varandia/builder/?npc=' + encodeURIComponent(c.id) + '">+ New NPC</a></div>' +
+          '<div><h3 style="margin-bottom:10px">🙈 Hidden from players</h3>' + (hid.length ? cards(hid, true) : '<p class="pencil" style="margin:0">' + (npcs.length ? 'none hidden' : 'full sheets for notable figures: spells, weapons, the lot. They start hidden from players.') + '</p>') + '</div>';
+        P.nR = '<div><h3 style="margin-bottom:10px">👁 Players can see them</h3>' + (seen.length ? cards(seen, true) : '<p class="pencil" style="margin:0">no one yet</p>') + '</div>';
+      } else {
+        P.nL = '<h2 style="margin:0">Met along the way</h2>' + (npcs.length ? cards(npcs.slice(0, Math.ceil(npcs.length / 2)), false) : '');
+        P.nR = npcs.length > 1 ? cards(npcs.slice(Math.ceil(npcs.length / 2)), false) : '';
+      }
+      // Combat: the fight on the left; the GM screen (or, for players, the party) on the right
+      P.cL = '';
+      P.cR = c.isGm ? '' : '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? cards(pcs, false) : '') + '</div>';
+      // Handouts
+      if (c.isGm) {
         if (!(T.$('#hoBox') && T.$('#hoBox').contains(document.activeElement))) { HO.list = r.handouts || []; }
-        CK.pcs = pcs; Rt += ckHTML() + hoGmHTML();
-        Rt += '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
+        P.hoL = hoListGM(); P.hoR = hoFormGM();
+      } else {
+        HO.mine = r.handouts || [];
+        if (!HO.sel && HO.mine.length) HO.sel = HO.mine.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0].id;
+        P.hoL = hoListPlayer(HO.mine); P.hoR = hoReadPlayer(HO.mine);
+      }
+      // Settings (the GM's)
+      if (c.isGm) {
+        if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
+        CK.pcs = pcs; P.sL = ckHTML();
+        P.sR = '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
           '<p style="margin:0;font-size:15px">Paste a Discord webhook link (Channel settings → Integrations → Webhooks) and players can send their rolls to that channel from their sheets.</p>' +
           '<label class="field"><span>Webhook link</span><input type="text" id="hook" autocomplete="off" value="' + T.esc(c.webhook) + '" placeholder="https://discord.com/api/webhooks/…" style="font-size:16px !important"></label>' +
-          '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveCamp">Save</button><button type="button" class="linkish" id="delCamp" style="color:var(--red)">End this campaign</button><span class="pencil" id="cNote" aria-live="polite"></span></div></div>';
-      } else {
-        Rt += hoPlayerHTML(r.handouts) || '<div><h3 style="margin-bottom:6px">Handouts</h3><p class="pencil" style="margin:0">nothing from your GM yet</p></div>';
-        if (c.hasWebhook) Rt += '<p class="pencil" style="margin:0">this campaign has a Discord channel: switch on "post rolls" on your sheet</p>';
-      }
+          '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveCamp">Save</button><span class="pencil" id="cNote" aria-live="polite"></span></div></div>' +
+          '<div class="inked dashed" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>End the campaign</h3><p style="margin:0;font-size:15px">Characters stay with their players. This can’t be undone.</p><div><button type="button" class="linkish" id="delCamp" style="color:var(--red)">End this campaign</button></div></div>';
+      } else { P.sL = ''; P.sR = c.hasWebhook ? '<p class="pencil" style="margin:0">this campaign has a Discord channel: switch on "post rolls" on your sheet</p>' : ''; }
+      setTabs(c.isGm, npcs.length > 0);
       drawScreen(c);
-      var keep = document.activeElement && document.activeElement.id;
-      if (c.isGm && T.$('#intro') && keep && (keep === 'intro' || keep === 'hook' || /^ck|^gv|^ho/.test(keep))) { /* don't redraw while the GM is typing */ }
-      else { T.$('#detailL').innerHTML = L; T.$('#detailR').innerHTML = Rt; }
+      Object.keys(P).forEach(function (k) {   // don't redraw a page under someone's fingers
+        var el = T.$('#' + k), a = document.activeElement;
+        if (el && a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+        if (el) el.innerHTML = P[k];
+      });
       F.camp = c; F.chars = r.chars; F.fight = r.fight;
       if (c.isGm && F.fight) pullInits();
       drawFight();
       var wait = F.fight ? 6000 : 15000;
       timer = setTimeout(function () { if (!document.hidden) show(id); else timer = setTimeout(function () { show(id); }, wait); }, wait);
-    }, function (e) { T.$('#detailL').innerHTML = '<h1 id="title" style="margin:0">Campaign</h1><p>' + T.esc(e && e.error === 'not found' ? 'this campaign doesn\u2019t exist, or you\u2019re not in it' : err(e)) + '</p><p><a href="/varandia/campaigns/">← your campaigns</a></p>'; });
+    }, function (e) { T.$('#pL').innerHTML = '<h1 id="title" style="margin:0">Campaign</h1><p>' + T.esc(e && e.error === 'not found' ? 'this campaign doesn\u2019t exist, or you\u2019re not in it' : err(e)) + '</p><p><a href="/varandia/campaigns/">← your campaigns</a></p>'; });
   }
 
   T.$('#detail').addEventListener('click', function (e) {
     if (e.target.id === 'saveCamp') {
       T.$('#cNote').textContent = 'saving…';
-      T.cloud.call('PUT', 'camps/' + open, { intro: T.$('#intro').value, webhook: T.$('#hook').value }).then(function (c) {
+      T.cloud.call('PUT', 'camps/' + open, { webhook: T.$('#hook').value }).then(function (c) {
         camps = camps.map(function (x) { return x.id === c.id ? c : x; }); T.$('#cNote').textContent = 'saved'; screen.hook = c.hasWebhook; drawMode();
       }, function (er) { T.$('#cNote').textContent = err(er); });
     }
+    if (e.target.id === 'saveIntro') {
+      T.$('#iNote').textContent = 'saving…';
+      T.cloud.call('PUT', 'camps/' + open, { intro: T.$('#intro').value }).then(function () { T.$('#iNote').textContent = 'saved'; }, function (er) { T.$('#iNote').textContent = err(er); });
+    }
+    var hr = e.target.closest('[data-horead]');
+    if (hr) { HO.sel = hr.dataset.horead; T.$('#hoL').innerHTML = hoListPlayer(HO.mine); T.$('#hoR').innerHTML = hoReadPlayer(HO.mine); if (window.innerWidth < 1020) T.$('#hoR').scrollIntoView({ behavior: 'smooth' }); return; }
     if (e.target.id === 'delCamp') {
       if (!confirm('End this campaign? Characters stay with their players.')) return;
       T.cloud.call('DELETE', 'camps/' + open).then(function () { location.href = '/varandia/campaigns/'; });
@@ -680,7 +779,7 @@
   Promise.all([T.data(), T.cloud.ready]).then(function (r) {
     D = r[0];
     T.$('#login').onclick = function () { T.cloud.login(); };
-    if (!T.cloud.token()) { T.$('#loggedOut').hidden = false; T.$('#detailL').innerHTML = ''; return; }
+    if (!T.cloud.token()) { T.$('#loggedOut').hidden = false; T.$('#pL').innerHTML = ''; return; }
     var me = T.cloud.me();
     T.$('#whoBar').textContent = me ? 'signed in as ' + (me.name || 'you') : '';
     show(open);
