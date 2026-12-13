@@ -881,6 +881,23 @@ async function varandia(req, env, path, out) {
     return out({ ok: true });
   }
 
+  // ---- in a fight: the GM sets someone's Health or a condition, straight onto their sheet
+  if (path === '/api/v/adjust' && req.method === 'POST') {
+    const row = await charRow(String(body.char || ''));
+    const c = row && row.campaign && await camp(row.campaign);
+    if (!row || !c || c.gm !== u.id) return out({ error: 'only their GM can do that' }, 403);
+    const d = JSON.parse(row.data);
+    if (body.hp != null) { if (!Number.isFinite(+body.hp)) return out({ error: 'bad Health' }, 400); d.hp = Math.max(-999, Math.min(99999, Math.round(+body.hp))); }
+    if (body.cond) {
+      const k = String(body.cond).replace(/[^\w ]/g, '').slice(0, 20);
+      if (!d.conds || typeof d.conds !== 'object' || Array.isArray(d.conds)) d.conds = {};
+      if (body.on) d.conds[k] = true; else delete d.conds[k];
+    }
+    const now = Date.now();
+    await env.DB.prepare('UPDATE v_chars SET data = ?, updated = ? WHERE id = ?').bind(JSON.stringify(d), now, row.id).run();
+    return out({ ok: true, hp: d.hp, conds: d.conds || {}, updated: now });
+  }
+
   // ---- loot: the GM puts an item in a character's Satchel, or gold in their purse
   if (path === '/api/v/give' && req.method === 'POST') {
     const row = await charRow(String(body.char || ''));
@@ -943,7 +960,8 @@ async function varandia(req, env, path, out) {
     const list = (Array.isArray(f.list) ? f.list : []).slice(0, 40).map((x) => ({
       id: String(x && x.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 32), kind: ['pc', 'npc', 'extra'].includes(x && x.kind) ? x.kind : 'extra',
       name: String(x && x.name || '').slice(0, 60), char: x && x.char ? String(x.char).replace(/[^a-z0-9]/gi, '').slice(0, 32) : undefined,
-      init: n(x && x.init), spd: n(x && x.spd), out: !!(x && x.out) })).filter((x) => x.id && x.name);
+      init: n(x && x.init), spd: n(x && x.spd), out: !!(x && x.out),
+      conds: Array.isArray(x && x.conds) ? x.conds.map((s) => String(s).replace(/[^\w ]/g, '').slice(0, 20)).filter(Boolean).slice(0, 12) : undefined })).filter((x) => x.id && x.name);
     const fight = { round: Math.max(1, n(f.round) || 1), current: String(f.current || '').slice(0, 32), started: Number.isFinite(+f.started) && +f.started > 0 ? +f.started : Date.now(), list };
     await env.DB.prepare('INSERT INTO v_fights (camp, data, updated) VALUES (?, ?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(c.id, JSON.stringify(fight), Date.now()).run();
     return out({ fight });

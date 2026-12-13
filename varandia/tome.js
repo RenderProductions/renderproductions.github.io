@@ -453,6 +453,7 @@
     if (save) out.save = true;
     return out;
   };
+  Tome.CONDS = ['Blinded', 'Charmed', 'Frightened', 'Grappled', 'Paralysed', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
   Tome.roll = function (bonus, sides) {
     var die = 1 + Math.floor(Math.random() * (sides || 20));
     return { die: die, bonus: bonus || 0, total: die + (bonus || 0) };
