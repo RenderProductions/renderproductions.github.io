@@ -1,11 +1,15 @@
 // Automatic update logs: when a new update appears at the top of the patch notes page
 // (patch-notes/index.html in this repo), the bot posts it once in the updates channel and pings the
-// updates role. The page stays the only place patch notes are written.
+// updates role. The page stays the only place patch notes are written. If a note is changed on the page
+// after it was posted (an update pushed too fast, then fixed), the bot edits its own post to match, with no
+// second ping, for up to a week after posting (the user's idea, Dec 12).
 //   UPDATES_CHANNEL_ID, UPDATES_ROLE_ID in .env; leave the channel empty to switch it off (the test bot).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { APIEmbed } from 'discord.js';
 import { FALLBACK, emoji, emojiOr, type EmojiKey } from '../discord/emoji';
+import type { Db } from '../core/db';
 
 export interface UpdateEntry { id: string; title: string; date: string; hotfix?: boolean; quick?: boolean; intro: string; sections: { heading: string; items: string[] }[]; outro: string }
 
@@ -140,7 +144,44 @@ export function updateEmbed(u: UpdateEntry): APIEmbed {
 
 export const ROLE_BUTTON_ID = 'updates:role';
 
-/** Posts an update in the updates channel (set by the bot at startup). Returns false if posting is off. */
-let poster: ((u: UpdateEntry) => Promise<boolean>) | null = null;
-export const setUpdatePoster = (fn: (u: UpdateEntry) => Promise<boolean>): void => { poster = fn; };
-export const postUpdate = (u: UpdateEntry): Promise<boolean> => (poster ? poster(u) : Promise.resolve(false));
+/** Where an update was posted in Discord. */
+export interface PostedRef { channelId: string; messageId: string }
+/** What the bot remembers about a post: where it is, when it went up, and what it said (a fingerprint). */
+interface PostRecord extends PostedRef { at: number; hash: string }
+
+/** A fingerprint of what a note says: changes whenever its text does. */
+export function entryHash(u: UpdateEntry): string {
+  return crypto.createHash('sha1').update(JSON.stringify([u.title, u.date, u.hotfix, u.quick, u.intro, u.sections, u.outro])).digest('hex').slice(0, 16);
+}
+/** Posts stay editable this long. */
+export const EDIT_WINDOW_MS = 7 * 86_400_000;
+const recordKey = (id: string) => `updates.msg:${id}`;
+export function rememberPost(db: Db, u: UpdateEntry, ref: PostedRef, now = Date.now()): void {
+  db.setMeta(recordKey(u.id), JSON.stringify({ channelId: ref.channelId, messageId: ref.messageId, at: now, hash: entryHash(u) } satisfies PostRecord));
+}
+function postRecord(db: Db, id: string): PostRecord | null {
+  try { const r = JSON.parse(db.meta(recordKey(id)) ?? 'null') as PostRecord | null; return r && r.messageId ? r : null; } catch { return null; }
+}
+/** Posted notes that have changed on the page since, and are still young enough to edit. */
+export function editsDue(db: Db, entries: UpdateEntry[], now = Date.now()): { u: UpdateEntry; ref: PostedRef }[] {
+  const out: { u: UpdateEntry; ref: PostedRef }[] = [];
+  for (const u of entries.slice(0, 15)) {
+    const r = postRecord(db, u.id);
+    if (r && now - r.at <= EDIT_WINDOW_MS && r.hash !== entryHash(u)) out.push({ u, ref: { channelId: r.channelId, messageId: r.messageId } });
+  }
+  return out;
+}
+/** After an edit: the post now says what the page says. */
+export function markEdited(db: Db, u: UpdateEntry): void {
+  const r = postRecord(db, u.id);
+  if (r) db.setMeta(recordKey(u.id), JSON.stringify({ ...r, hash: entryHash(u) }));
+}
+
+/** Posts an update in the updates channel (set by the bot at startup). Returns where, or null if posting is off. */
+let poster: ((u: UpdateEntry) => Promise<PostedRef | null>) | null = null;
+export const setUpdatePoster = (fn: (u: UpdateEntry) => Promise<PostedRef | null>): void => { poster = fn; };
+export const postUpdate = (u: UpdateEntry): Promise<PostedRef | null> => (poster ? poster(u) : Promise.resolve(null));
+/** Edits an earlier post to match its note (set by the bot at startup). False if it couldn't. */
+let editor: ((u: UpdateEntry, ref: PostedRef) => Promise<boolean>) | null = null;
+export const setUpdateEditor = (fn: (u: UpdateEntry, ref: PostedRef) => Promise<boolean>): void => { editor = fn; };
+export const editUpdate = (u: UpdateEntry, ref: PostedRef): Promise<boolean> => (editor ? editor(u, ref) : Promise.resolve(false));

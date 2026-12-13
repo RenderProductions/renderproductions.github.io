@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { freshDb } from './helpers';
 import fs from 'node:fs';
 import { setCustomEmojis, EMOJI_DIR } from '../src/discord/emoji';
-import { PATCH_NOTES_FILE, allUpdates, findUpdate, livePending, newestUpdate, pendingUpdates, readAllUpdates, readNewestUpdate, toMarkdown, updateEmbed } from '../src/site/updates';
+import { PATCH_NOTES_FILE, EDIT_WINDOW_MS, allUpdates, editsDue, entryHash, markEdited, rememberPost, findUpdate, livePending, newestUpdate, pendingUpdates, readAllUpdates, readNewestUpdate, toMarkdown, updateEmbed } from '../src/site/updates';
 
 test('the real patch notes page parses into an update', () => {
   assert.ok(fs.existsSync(PATCH_NOTES_FILE), 'the bot finds patch-notes/index.html in the repo');
@@ -54,7 +55,7 @@ test('restarts post every entry added since the last post, oldest first; /announ
   assert.equal(findUpdate(all, 'nope'), null);
   // the real page: the next restart posts Animation Expansion, Glossy Makeover, farming, Polygon Holidays, The Loose Ends, Center Stage, Redeem Yourself, then Hold the Line
   const real = readAllUpdates();
-  assert.deepEqual(pendingUpdates(real, 'rendconomy').map((e) => e.id), ['animation-expansion', 'glossy-makeover', 'plants-in-this-economy', 'polygon-holidays', 'the-loose-ends', 'center-stage', 'redeem-yourself', 'hold-the-line', 'connections-pt-2', 'off-the-clock', 'patrons-of-the-reserve', 'business-numbers-working', 'iso-chess-the-march', 'room-to-grow', 'make-it-stop', 'late-night-november-16', 'no-questions-asked', 'farm-handiness', 'oh-my-god-2-in-1', 'room-for-one-more', 'the-wiki', 'refined-everything', 'story-of-varandia', 'in-the-green', 'under-new-management', 'one-command-many-helpers', 'the-fishy-deep', 'main-street', 'pick-one', 'site-care', 'did-you-mean', 'financial-support', 'happy-birthday-to-me', 'priceless', 'wowza-a-refresh', 'whos-got-time-to-type','i-finally-got-to-finishing-all-the-emojis','2026-12-01-patch','2026-12-02-patch','data-transparency','2026-12-03-patch','2026-12-04-patch','2026-12-04-patch-2','2026-12-05-patch','2026-12-05-update','2026-12-06-patch','2026-12-06-casino','2026-12-06-patch-2','2026-12-07-loose-ends','2026-12-07-loose-ends-patch-1','2026-12-07-loose-ends-patch-2','2026-12-07-bank-of-render-vision','2026-12-08-patch', '2026-12-09-the-play-hub', '2026-12-09-hatty-hunt', '2026-12-09-hatty-hunt-the-descent', '2026-12-09-hatty-hunt-holy-orders', '2026-12-09-patch', '2026-12-09-patch-2', '2026-12-12-patch']);
+  assert.deepEqual(pendingUpdates(real, 'rendconomy').map((e) => e.id), ['animation-expansion', 'glossy-makeover', 'plants-in-this-economy', 'polygon-holidays', 'the-loose-ends', 'center-stage', 'redeem-yourself', 'hold-the-line', 'connections-pt-2', 'off-the-clock', 'patrons-of-the-reserve', 'business-numbers-working', 'iso-chess-the-march', 'room-to-grow', 'make-it-stop', 'late-night-november-16', 'no-questions-asked', 'farm-handiness', 'oh-my-god-2-in-1', 'room-for-one-more', 'the-wiki', 'refined-everything', 'story-of-varandia', 'in-the-green', 'under-new-management', 'one-command-many-helpers', 'the-fishy-deep', 'main-street', 'pick-one', 'site-care', 'did-you-mean', 'financial-support', 'happy-birthday-to-me', 'priceless', 'wowza-a-refresh', 'whos-got-time-to-type','i-finally-got-to-finishing-all-the-emojis','2026-12-01-patch','2026-12-02-patch','data-transparency','2026-12-03-patch','2026-12-04-patch','2026-12-04-patch-2','2026-12-05-patch','2026-12-05-update','2026-12-06-patch','2026-12-06-casino','2026-12-06-patch-2','2026-12-07-loose-ends','2026-12-07-loose-ends-patch-1','2026-12-07-loose-ends-patch-2','2026-12-07-bank-of-render-vision','2026-12-08-patch', '2026-12-09-the-play-hub', '2026-12-09-hatty-hunt', '2026-12-09-hatty-hunt-the-descent', '2026-12-09-hatty-hunt-holy-orders', '2026-12-09-patch', '2026-12-09-patch-2', '2026-12-12-patch', '2026-12-12-patch-2']);
   assert.equal(findUpdate(real, 'animation')!.id, 'animation-expansion');
 });
 
@@ -92,4 +93,19 @@ test('the live check posts new entries, and nothing from a page that is behind',
   assert.deepEqual(livePending(page, 'd'), [], 'the page is behind (still publishing): never re-post its newest');
   assert.deepEqual(livePending([], 'a'), [], 'the site could not be reached');
   assert.deepEqual(livePending(page, null).map((x) => x.id), ['c'], 'a fresh bot posts only the newest');
+});
+
+test('a note changed after it was posted gets its post edited (once per change, for a week)', () => {
+  const db = freshDb();
+  const e = (id: string, item: string) => ({ id, title: id, date: '', intro: '', sections: [{ heading: 'Fixed', items: [item] }], outro: '' });
+  const t0 = Date.UTC(2026, 11, 12);
+  rememberPost(db, e('a', 'Fixed one thing.'), { channelId: 'c1', messageId: 'm1' }, t0);
+  assert.deepEqual(editsDue(db, [e('a', 'Fixed one thing.')], t0 + 60_000), [], 'unchanged: nothing to edit');
+  const fixed = e('a', 'Fixed two things.');
+  assert.notEqual(entryHash(fixed), entryHash(e('a', 'Fixed one thing.')));
+  assert.deepEqual(editsDue(db, [fixed], t0 + 60_000).map((x) => [x.u.id, x.ref.messageId]), [['a', 'm1']], 'changed: edit post m1');
+  markEdited(db, fixed);
+  assert.deepEqual(editsDue(db, [fixed], t0 + 120_000), [], 'edited once');
+  assert.deepEqual(editsDue(db, [e('a', 'Fixed three things.')], t0 + EDIT_WINDOW_MS + 1), [], 'too old to edit');
+  assert.deepEqual(editsDue(db, [e('never-posted', 'x')], t0), [], 'only posts the bot remembers');
 });

@@ -28,7 +28,7 @@ import { setBirthdayAnnouncer } from './birthday/install';
 import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
 import { setAnnouncer } from './companies/companies';
-import { ROLE_BUTTON_ID, fetchLiveUpdates, livePending, pendingUpdates, postUpdate, readAllUpdates, setUpdatePoster, updateEmbed, type UpdateEntry } from './site/updates';
+import { ROLE_BUTTON_ID, editUpdate, editsDue, fetchLiveUpdates, livePending, markEdited, pendingUpdates, postUpdate, readAllUpdates, rememberPost, setUpdateEditor, setUpdatePoster, updateEmbed, type UpdateEntry } from './site/updates';
 import { ButtonStyle, ComponentType, type SendableChannels } from 'discord.js';
 import { consoleFromDm, onRainButton, startConsole, startRain } from './discord/console';
 import { setCheatAnnouncer, setRainMaker } from './cheats/cheats';
@@ -235,9 +235,9 @@ async function main(): Promise<void> {
     });
     // Update logs: post the newest patch notes entry once, if it's new (main bot only: UPDATES_CHANNEL_ID)
     setUpdatePoster(async (u) => {
-      if (!config.updatesChannelId) return false;
+      if (!config.updatesChannelId) return null;
       const ch = await c.channels.fetch(config.updatesChannelId).catch(() => null);
-      if (!ch || !ch.isSendable()) { console.error('[updates] cannot post in UPDATES_CHANNEL_ID'); return false; }
+      if (!ch || !ch.isSendable()) { console.error('[updates] cannot post in UPDATES_CHANNEL_ID'); return null; }
       const posted = await ch.send({
         content: config.updatesRoleId ? `<@&${config.updatesRoleId}>` : undefined,
         embeds: [updateEmbed(u)],
@@ -245,6 +245,17 @@ async function main(): Promise<void> {
         allowedMentions: { roles: config.updatesRoleId ? [config.updatesRoleId] : [] }
       });
       void publish(posted.channelId, posted.id); // announcement channel: send it to following servers too
+      rememberPost(db, u, { channelId: posted.channelId, messageId: posted.id });
+      return { channelId: posted.channelId, messageId: posted.id };
+    });
+    // a note changed on the page after it was posted: the post is edited to match (no new ping; servers
+    // following the channel get the edit too)
+    setUpdateEditor(async (u, ref) => {
+      const ch = await c.channels.fetch(ref.channelId).catch(() => null);
+      if (!ch || !ch.isTextBased()) return false;
+      const msg = await ch.messages.fetch(ref.messageId).catch(() => null);
+      if (!msg || msg.author.id !== c.user?.id) return false;
+      await msg.edit({ embeds: [updateEmbed(u)] });
       return true;
     });
     // every entry added since the last post, oldest first; read after the emojis are in, so posts show them
@@ -258,22 +269,30 @@ async function main(): Promise<void> {
     startConsole({ db, client: c, config, rng, todd: (ch, g) => toddDrop(ch, g), postNext });
     // posts every pending entry, oldest first; one run at a time, so startup and the live check never double-post
     let posting = false;
-    const postAll = async (pick: (last: string | null) => UpdateEntry[] | Promise<UpdateEntry[]>) => {
+    const postAll = async (pick: (last: string | null, seen: UpdateEntry[]) => UpdateEntry[] | Promise<UpdateEntry[]>) => {
       if (posting) return;
       posting = true;
       try {
-        for (const u of await pick(db.meta('updates.last'))) {
-          const ok = await postUpdate(u).catch((e: unknown) => { console.error('[updates]', e); return false; });
+        const entries: UpdateEntry[] = [];
+        for (const u of await pick(db.meta('updates.last'), entries)) {
+          const ok = await postUpdate(u).catch((e: unknown) => { console.error('[updates]', e); return null; });
           if (!ok) break;
           db.setMeta('updates.last', u.id);
           console.log(`[updates] posted "${u.title}"`);
         }
+        // and every post whose note has changed since
+        for (const { u, ref } of editsDue(db, entries)) {
+          const ok = await editUpdate(u, ref).catch((e: unknown) => { console.error('[updates] edit', e); return false; });
+          markEdited(db, u);   // edited, or gone/not ours: either way, don't try again until it changes
+          if (ok) console.log(`[updates] edited "${u.title}"`);
+        }
       } finally { posting = false; }
     };
     if (config.updatesChannelId) emojisReady.then(async () => {
-      await postAll((last) => pendingUpdates(readAllUpdates(), last));
-      // site-only updates: check the live page every 10 minutes, so they post without a restart
-      setInterval(() => { void postAll(async (last) => livePending(await fetchLiveUpdates(), last)); }, 10 * 60_000).unref?.();
+      await postAll((last, seen) => { const all = readAllUpdates(); seen.push(...all); return pendingUpdates(all, last); });
+      // site-only updates (and fixes to notes already posted): check the live page every 10 minutes, so they
+      // go out without a restart
+      setInterval(() => { void postAll(async (last, seen) => { const all = await fetchLiveUpdates(); seen.push(...all); return livePending(all, last); }); }, 10 * 60_000).unref?.();
     });
     startReminders(db, c, config.prefix);
     startFarmReminders(db, c, config.prefix);
