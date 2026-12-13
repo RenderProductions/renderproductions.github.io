@@ -20,7 +20,7 @@ import {
 import { ESTATE, hasBarn, perkLevel } from '../estate/estate';
 import { addItem, count, items, takeItem } from '../shop/inventory';
 import { marquez } from '../shop/items';
-import { dismiss, farmEnv, fertOf, giveFert, giveSeeds, handSettings, hasHand as handOn, hire, quietLog, runShift, setHandDm, shedOf, shedTotal, takeFert, takeLog, takeSeeds } from '../farming/farmhand';
+import { dismiss, farmEnv, fertOf, giveAll, giveFert, giveSeeds, handSettings, hasHand as handOn, hire, quietLog, runShift, setHandDm, shedOf, shedTotal, takeFert, takeLog, takeSeeds } from '../farming/farmhand';
 import { me } from './shared';
 import { hint } from '../core/hints';
 import type { Command, Ctx, ReplyObject } from './types';
@@ -440,7 +440,7 @@ export const buyplot: Command = {
   }
 };
 
-const SHED_HELP = (P: string) => `\`${P}farmhand give <crop|fertilizer> [amount|all]\` · \`${P}farmhand take <crop|fertilizer> [amount|all]\` · \`${P}farmhand dms on|off\` · \`${P}farmhand fire\``;
+const SHED_HELP = (P: string) => `\`${P}farmhand give all\` · \`${P}farmhand give <crop|fertilizer> [amount|all]\` · \`${P}farmhand take <crop|fertilizer> [amount|all]\` · \`${P}farmhand dms on|off\` · \`${P}farmhand fire\``;
 /** "carrot 10", "polygon fruit all", "corn": the crop and how many (default all). */
 function cropAndAmount(words: string[]): { crop: string | null; n: number | 'all' } {
   const lastWord = words[words.length - 1] ?? '';
@@ -451,7 +451,7 @@ function cropAndAmount(words: string[]): { crop: string | null; n: number | 'all
 
 export const farmhand: Command = {
   name: 'farmhand', aliases: ['hand', 'farmhelp'], description: `Hire a Farmhand (${formatShort(FARMING.farmhandWage)} a day): he waters, harvests and replants from a seed shed you stock`, system: 'farm', guildOnly: true,
-  options: [{ name: 'action', type: 'string', description: 'Blank to see, or: hire, fire, give <crop> [amount], take <crop> [amount], dms on|off' }],
+  options: [{ name: 'action', type: 'string', description: 'Blank to see, or: hire, fire, give all, give <crop> [amount], take <crop> [amount], dms on|off' }],
   run(ctx, args) {
     const { guildId, wallet } = me(ctx);
     const P = ctx.config.prefix, H = emojiOr('farmhand', '🧑‍🌾');
@@ -477,6 +477,17 @@ export const farmhand: Command = {
         need();
         const back = dismiss(ctx.db, guildId, ctx.user.id);
         return farmView(ctx, guildId, [...top, `${H} You let your farmhand go. He tips his hat on the way out${back ? ` and hands back ${back} ${back === 1 ? 'seed' : 'seeds'} from his shed` : ''}.`]);
+      }
+      if ((v === 'give' || v === 'stock') && rest.length === 1 && /^(all|everything)$/.test(rest[0]!)) {
+        // every seed you have and all your Fertilizer, in one go
+        need();
+        const { seeds, fert } = giveAll(ctx.db, guildId, ctx.user.id);
+        const parts = CROP_ORDER.filter((c) => seeds[c]).map((c) => `${seeds[c]} ${CROPS[c]!.name}`);
+        const total = Object.values(seeds).reduce((a, b) => a + b, 0);
+        if (!total && !fert) throw new GameError('farm.seeds', `You have no seeds or Fertilizer to give him. Marquez has them on the Garden shelf: \`${P}shop garden\`.`);
+        const what = [parts.length ? `${parts.join(', ')} ${total === 1 ? 'seed' : 'seeds'}` : '', fert ? `${fert} Fertilizer` : ''].filter(Boolean).join(' and ');
+        const after = catchUp(ctx, guildId).news;   // he gets straight to work on empty plots
+        return farmView(ctx, guildId, [...top, ...after, `${H} You hand your farmhand everything: ${what}. His shed has ${shedTotal(shedOf(ctx.db, guildId, ctx.user.id))} seeds and ${fertOf(ctx.db, guildId, ctx.user.id)} Fertilizer now.`]);
       }
       if ((v === 'give' || v === 'stock' || v === 'take') && /^fert/.test(rest[0] ?? '')) {
         need();

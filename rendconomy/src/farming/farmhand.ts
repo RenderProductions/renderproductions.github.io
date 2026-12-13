@@ -57,6 +57,13 @@ export function giveSeeds(db: Db, g: string, u: string, crop: string, n: number 
   setCols(db, g, u, { hand_out: 0 });
   return k;
 }
+/** Everything he can use, in one go: every seed in your inventory and all your Fertilizer (December 13th, 2026:
+ *  before this, seeds went in one crop at a time). Returns what moved. */
+export function giveAll(db: Db, g: string, u: string): { seeds: Record<string, number>; fert: number } {
+  const seeds: Record<string, number> = {};
+  for (const c of CROP_ORDER) { const k = giveSeeds(db, g, u, c, 'all'); if (k) seeds[c] = k; }
+  return { seeds, fert: giveFert(db, g, u, 'all') };
+}
 /** Moves seeds back from his shed to your inventory. */
 export function takeSeeds(db: Db, g: string, u: string, crop: string, n: number | 'all'): number {
   const s = shedOf(db, g, u);
