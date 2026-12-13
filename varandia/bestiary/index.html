@@ -37,6 +37,8 @@
   .sblock dt { font: 13px/1 var(--sc); color: var(--faded); letter-spacing: .08em; }
   .sblock dd { margin: 4px 0 0; font: 22px/1 var(--hand); white-space: nowrap; }
   .sblock .hi dd { color: var(--red); }
+  .gmadd { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .gmadd .gmrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
   .atk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .atk li { border-top: 1px dashed rgba(42, 29, 18, 0.35); padding: 10px 0 4px; }
   .atk .ah { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -87,7 +89,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261209a"></script>
+<script src="/varandia/tome.js?v=20261212b"></script>
 <script>
 (function () {
   var T = Tome, D, B, params = new URLSearchParams(location.search);
@@ -125,8 +127,38 @@
       (c.attacks && c.attacks.length ? '<h3 class="sc" style="margin:4px 0 0;font-size:16px;letter-spacing:.14em;color:var(--faded)">Attacks</h3><ul class="atk">' + c.attacks.map(function (a) {
         return '<li><div class="ah"><b>' + T.esc(a.name) + '</b><span>' + T.esc(a.dice || '') + '</span></div><p>' + T.esc(a.text) + '</p></li>';
       }).join('') + '</ul>' : '') +
+      gmBox(c) +
       (c.srd ? '<div class="inked thin" style="padding:12px 16px"><p style="margin:0;font-size:15px"><b class="sc">Reading D&amp;D creatures.</b> Attacks roll d20 + half the stat against your Defense, and deal the dice shown. A save is your d20 + half the matching stat against the number given. Advantage: roll two d20s and keep the higher; Disadvantage, the lower.</p></div><p style="font-size:13px;color:var(--faded);line-height:1.4;margin:0">' + T.esc(B.credit) + '</p>' : '');
   }
+  // GMs can send a creature straight to a campaign's GM screen
+  var gmCamps = null;
+  T.cloud.ready.then(function () {
+    if (!T.cloud.token()) return;
+    T.cloud.call('GET', 'camps').then(function (r) { gmCamps = r.camps.filter(function (x) { return x.isGm; }); if (gmCamps.length && B) drawCard(); }, function () {});
+  });
+  function gmBox(c) {
+    if (!gmCamps || !gmCamps.length) return '';
+    return '<div class="inked dashed gmadd"><b class="sc">For your GM screen</b><div class="gmrow">' +
+      (gmCamps.length > 1 ? '<label class="field"><span>Campaign</span><select id="gmCamp">' + gmCamps.map(function (x) { return '<option value="' + x.id + '">' + T.esc(x.name) + '</option>'; }).join('') + '</select></label>' : '<span class="faded" style="align-self:center">' + T.esc(gmCamps[0].name) + '</span>') +
+      '<label class="field" style="width:90px"><span>How many</span><input id="gmN" type="number" inputmode="numeric" min="1" max="12" value="1"></label>' +
+      '<button type="button" class="btn small ink" id="gmAdd">Add ' + T.esc(c.name.replace(/^The /, '')) + '</button></div><span class="pencil" id="gmMsg" aria-live="polite"></span></div>';
+  }
+  T.$('#card').addEventListener('click', function (e) {
+    if (e.target.id !== 'gmAdd') return;
+    var c = B.byKey[state.pick], id = T.$('#gmCamp') ? T.$('#gmCamp').value : gmCamps[0].id, n = Math.max(1, Math.min(12, Math.round(+T.$('#gmN').value || 1)));
+    var camp = gmCamps.filter(function (x) { return x.id === id; })[0];
+    T.$('#gmMsg').textContent = 'adding…';
+    T.cloud.call('GET', 'screen/' + id).then(function (s) {
+      var npcs = s.npcs || [];
+      for (var k = 0; k < n; k++) {
+        var x = T.spawnBeast(c, npcs.map(function (y) { return y.name; }), n > 1);
+        npcs.push(x);
+      }
+      return T.cloud.call('PUT', 'screen/' + id, { saved: s.saved || [], npcs: npcs });
+    }).then(function () {
+      T.$('#gmMsg').innerHTML = 'added to <a href="/varandia/campaigns/?c=' + id + '">' + T.esc(camp.name) + '</a>\u2019s GM screen';
+    }, function (er) { T.$('#gmMsg').textContent = (er && er.error) || 'couldn\u2019t reach the book'; });
+  });
   function sync() { var q = new URLSearchParams(); if (state.g !== 'own') q.set('g', state.g); if (state.pick) q.set('c', state.pick); var t = q.toString(); history.replaceState(null, '', location.pathname + (t ? '?' + t : '')); }
 
   Promise.all([T.data(), fetch('/varandia/bestiary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })]).then(function (r) {

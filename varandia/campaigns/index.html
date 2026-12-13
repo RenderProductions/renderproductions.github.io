@@ -95,6 +95,18 @@
   .cklist li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); }
   .cklist b { font: 400 19px/1.2 var(--fell); }
   .ckform { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
+  .gbeast { display: grid; grid-template-columns: 1fr 90px auto; gap: 12px; align-items: end; }
+  .gbeast .gbn input { width: 100%; }
+  .npcs li { flex-wrap: wrap; }
+  .npcs .bline { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 6px; }
+  .npcs .bline .sc { font-size: 12px; margin-right: 4px; }
+  .npcs .batk { min-height: 32px; font-size: 15px; padding: 0 10px; }
+  .npcs .batk small { font: 14px/1 var(--hand); color: var(--red); }
+  .handouts { display: flex; flex-direction: column; gap: 10px; }
+  .handout { border: 1.5px solid rgba(42, 29, 18, 0.55); border-radius: 3px; padding: 10px 16px; background: rgba(255, 245, 215, 0.25); }
+  .handout summary { cursor: pointer; font: 400 21px/1.3 var(--fell); }
+  .handout .hotext { padding-top: 8px; font: italic 18px/1.55 var(--fell); }
+  .handout .hotext p { margin: 0 0 .7em; }
 </style>
 </head>
 <body class="tome">
@@ -157,6 +169,12 @@
               <button type="button" class="chip" id="gPublic" aria-pressed="false">to Discord</button>
               <span class="pencil" id="gNote" style="font-size: 16px" aria-live="polite"></span>
             </div>
+            <div class="gbeast">
+              <label class="field"><span>From the Bestiary</span><input id="gBeast" list="gBeastList" maxlength="60" autocomplete="off" placeholder="Hattian, Wolf…"></label>
+              <label class="field gbn"><span>How many</span><input id="gBeastN" type="number" inputmode="numeric" min="1" max="12" value="1"></label>
+              <button type="button" class="btn small" id="gBeastAdd">Add</button>
+              <datalist id="gBeastList"></datalist>
+            </div>
             <div id="gNpcBox" hidden><span class="sc faded" style="font-size: 13px">Keeping track of</span><ul class="npcs" id="gNpcs"></ul></div>
             <div id="gSavedBox" hidden><span class="sc faded" style="font-size: 13px">Saved</span><ul class="saved" id="gSaved"></ul></div>
             <div aria-live="polite"><div class="gLast" id="gLast"></div><ul class="glog" id="gLog"></ul></div>
@@ -196,7 +214,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261209a"></script>
+<script src="/varandia/tome.js?v=20261212b"></script>
 <script>
 (function () {
   var T = Tome, D = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
@@ -238,11 +256,17 @@
       (conds.length ? '<span class="conds">' + T.esc(conds.join(' · ')) + '</span>' : '') +
       (c.log && c.log[0] ? '<span class="roll">' + T.esc(c.log[0]) + '</span>' : '') +
       '<span class="acts">' + (isGm || mine ? '<a href="/varandia/sheet/?id=' + encodeURIComponent(ch.id) + '&cloud=1">open sheet</a>' : '') +
+      (isGm ? '<button type="button" class="linkish" data-give="' + ch.id + '" style="min-height:0">give</button>' : '') +
       (isGm || mine ? '<button type="button" class="linkish" data-leave="' + ch.id + '" style="color:var(--red);min-height:0">' + (c.npc ? 'remove' : mine ? 'leave' : 'remove') + '</button>' : '') + '</span></div>';
   }
 
   // ---- the GM screen
-  var screen = { camp: null, saved: [], npcs: [], log: [], pub: false }, npcT = null;
+  var screen = { camp: null, saved: [], npcs: [], log: [], pub: false }, npcT = null, BEASTS = null;
+  T.bestiary().then(function (b) {   // the Bestiary, for "From the Bestiary" and the attacks on tracked creatures
+    BEASTS = b;
+    T.$('#gBeastList').innerHTML = b.creatures.slice().sort(function (x, y) { return (!!x.srd - !!y.srd) || x.name.localeCompare(y.name); }).map(function (c) { return '<option value="' + T.esc(c.name) + '">'; }).join('');
+    drawNpcs();
+  }, function () {});
   try { screen.pub = localStorage.getItem('varandia_gm_public') === '1'; } catch (e) {}
   function drawScreen(c) {
     var isGm = c && c.isGm;
@@ -266,9 +290,52 @@
         '<span class="pair">❤ ' + num(i, 'hp', x.hp, x.name + ' Health') + '/' + num(i, 'maxHp', x.maxHp, x.name + ' max Health') + '</span>' +
         '<span class="pair">◆ ' + num(i, 'sta', x.sta, x.name + ' Stamina') + '/' + num(i, 'maxSta', x.maxSta, x.name + ' max Stamina') + '</span>' +
         '<span class="pair" title="Initiative bonus">⏱ +' + num(i, 'ini', x.ini, x.name + ' initiative bonus') + '</span>' +
-        '<button type="button" class="x" data-untrack="' + i + '" aria-label="Stop tracking ' + T.esc(x.name) + '">×</button></li>';
+        '<button type="button" class="x" data-untrack="' + i + '" aria-label="Stop tracking ' + T.esc(x.name) + '">×</button>' + beastLine(x, i) + '</li>';
     }).join('');
   }
+  function beastLine(x, i) {   // a Bestiary creature's attacks, one tap each
+    var cr = x.beast && BEASTS && BEASTS.byKey[x.beast];
+    if (!cr) return '';
+    var atks = (cr.attacks || []).map(function (a, j) { return '<button type="button" class="chip batk" data-batk="' + i + ':' + j + '" title="' + T.esc(a.text || '') + '">' + T.esc(a.name) + (a.dice ? ' <small>' + T.esc(a.dice) + '</small>' : '') + '</button>'; }).join('');
+    return '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1) + '</span>' + atks +
+      '<a href="/varandia/bestiary/?c=' + encodeURIComponent(cr.key) + '" target="_blank" rel="noopener" class="linkish" style="font-size:14px">read entry</a></div>';
+  }
+  function beastRoll(x, atk) {
+    var r = T.beastAttack(x, atk), bits = [];
+    if (r.hit) bits.push(r.hit.total + ' to hit (d20 ' + r.hit.die + (r.hit.bonus ? ' + ' + r.hit.bonus : '') + ')' + (r.hit.die === 20 ? ', a natural 20' : r.hit.die === 1 ? ', a natural 1' : ''));
+    if (r.dmg != null) bits.push(r.dmg + (r.dmgType ? ' ' + r.dmgType : '') + ' (' + r.dmgSaid + ')' + (r.save ? ', they save' : ''));
+    if (r.note) bits.push(r.note);
+    var label = x.name + ' ' + atk.name + ': ' + bits.join(', ');
+    var pub = screen.pub && screen.hook;
+    screen.log.unshift({ total: r.hit ? r.hit.total : (r.dmg != null ? r.dmg : '·'), label: label, secret: !pub }); screen.log = screen.log.slice(0, 20);
+    try { sessionStorage.setItem('varandia_gm_log_' + screen.camp, JSON.stringify(screen.log)); } catch (e) {}
+    drawGLog();
+    if (!pub) return;
+    T.$('#gNote').textContent = 'sending…';
+    var info = { title: x.name + ' ' + atk.name, hp: x.hp, maxHp: x.maxHp, sta: x.sta, maxSta: x.maxSta };
+    if (r.hit) { info.total = r.hit.total; info.die = r.hit.die; info.bonus = r.hit.bonus; info.what = 'to hit'; }
+    else if (r.dmg != null) { info.total = r.dmg; info.what = (r.dmgType || 'damage') + (r.save ? ' (they save)' : ''); info.rolled = r.dmgSaid; }
+    if (r.hit && r.dmg != null) { info.dmg = r.dmg; info.dmgType = r.dmgType; info.dice = r.dmgSaid; }
+    T.cloud.call('POST', 'gmroll', { camp: screen.camp, who: x.name, line: label, info: info })
+      .then(function () { T.$('#gNote').textContent = 'posted'; }, function (e) { T.$('#gNote').textContent = err(e); });
+  }
+  T.$('#gBeastAdd').onclick = function () {
+    if (!BEASTS) { T.$('#gNote').textContent = 'the Bestiary is still loading'; return; }
+    var q = T.$('#gBeast').value.trim().toLowerCase(), cr = BEASTS.creatures.filter(function (c) { return c.name.toLowerCase() === q; })[0] || BEASTS.creatures.filter(function (c) { return c.name.toLowerCase().indexOf(q) >= 0; })[0];
+    if (!q || !cr) { T.$('#gNote').textContent = q ? 'nothing in the Bestiary called that' : 'pick a creature first'; T.$('#gBeast').focus(); return; }
+    var n = Math.max(1, Math.min(12, Math.round(+T.$('#gBeastN').value || 1))), added = [];
+    for (var k = 0; k < n; k++) {
+      var x = T.spawnBeast(cr, screen.npcs.map(function (y) { return y.name; }), n > 1);
+      screen.npcs.push(x); added.push(x);
+    }
+    drawNpcs(); saveScreen();
+    if (F.fight) {   // a fight is on: they join it, rolling initiative as they arrive
+      added.forEach(function (x) { F.fight.list = place(F.fight.list, { id: 'b' + Math.random().toString(36).slice(2, 9), kind: 'npc', name: x.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0 }); });
+      saveFight();
+    }
+    T.$('#gNote').textContent = 'added ' + (n > 1 ? n + ' × ' : '') + cr.name + (F.fight ? ' to the fight' : '');
+    T.$('#gBeast').value = ''; T.$('#gBeastN').value = 1;
+  };
   function drawMode() {
     var pub = screen.pub && screen.hook;
     T.$('#gSecret').setAttribute('aria-pressed', String(!pub));
@@ -320,6 +387,8 @@
     clearTimeout(npcT); npcT = setTimeout(saveScreen, 700);
   });
   T.$('#gNpcs').addEventListener('click', function (e) {
+    var ba = e.target.closest('[data-batk]');
+    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && BEASTS && BEASTS.byKey[bx.beast]; if (bc) beastRoll(bx, bc.attacks[+ij[1]]); return; }
     var pk = e.target.closest('[data-pick]'), un = e.target.closest('[data-untrack]');
     if (pk) { T.$('#gWho').value = screen.npcs[+pk.dataset.pick].name; T.$('#gWhat').focus(); }
     if (un) { screen.npcs.splice(+un.dataset.untrack, 1); drawNpcs(); saveScreen(); }
@@ -367,6 +436,53 @@
       '<label class="field"><span>What it\u2019s for (optional)</span><input type="text" id="ckNote" maxlength="160" autocomplete="off" placeholder="handling a ship in rough water" value="' + T.esc(e ? e.note : '') + '"></label>' +
       '<div><span class="sc faded" style="font-size:13px">Give it to</span><div class="chips" style="margin-top:6px">' + whoChips + '</div></div>' +
       '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="ckSave">' + (e ? 'Save changes' : 'Add check') + '</button>' + (e ? '<button type="button" class="linkish" id="ckCancel">never mind</button>' : '') + '<span class="pencil" id="ckMsg" aria-live="polite"></span></div></div>';
+  }
+  // loot: the GM gives an item from the Armory (or anything at all), or gold
+  var GV = { to: null, names: null };
+  fetch('/varandia/items.json').then(function (r) { return r.json(); }).then(function (it) {
+    var seen = {}, names = [];
+    ['weapons', 'armor', 'gear', 'healing', 'magic', 'relics', 'gems', 'david'].forEach(function (k) { (it[k] || []).forEach(function (x) { if (x.name && !seen[x.name]) { seen[x.name] = 1; names.push(x.name); } }); });
+    GV.names = names.sort(); var dl = T.$('#gvList'); if (dl) dl.innerHTML = gvOptions();
+  }, function () {});
+  function gvOptions() { return (GV.names || []).map(function (n) { return '<option value="' + T.esc(n) + '">'; }).join(''); }
+  function gvHTML(pcs) {
+    var who = GV.to && pcs.filter(function (p) { return p.id === GV.to; })[0];
+    if (!who) return '<div id="gvBox" hidden></div>';
+    return '<div class="inked dashed" id="gvBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>Give ' + T.esc(who.data.name || who.name) + ' something</h3>' +
+      '<div class="ckform"><label class="field"><span>An item</span><input type="text" id="gvItem" list="gvList" maxlength="80" autocomplete="off" placeholder="from the Armory, or anything at all"></label>' +
+      '<label class="field" style="width:110px"><span>Gold</span><input type="number" id="gvGold" inputmode="numeric" min="0" placeholder="0"></label></div><datalist id="gvList">' + gvOptions() + '</datalist>' +
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ink" id="gvGo">Give</button><button type="button" class="linkish" id="gvNo">close</button><span class="pencil" id="gvMsg" aria-live="polite"></span></div></div>';
+  }
+  // handouts: written ahead, hidden until the GM reveals them to the party or to chosen characters
+  var HO = { list: [], edit: null, who: 'all', open: {} };
+  function hoText(t) { return T.esc(t).split(/\n\s*\n/).map(function (p) { return '<p>' + p.replace(/\n/g, '<br>') + '</p>'; }).join(''); }
+  function hoWhoChips() {
+    return '<button type="button" class="chip" data-howho="all" aria-pressed="' + (HO.who === 'all') + '">Whole party</button>' +
+      CK.pcs.map(function (p) { var on = Array.isArray(HO.who) && HO.who.indexOf(p.id) >= 0; return '<button type="button" class="chip" data-howho="' + p.id + '" aria-pressed="' + on + '">' + T.esc(p.data.name || p.name) + '</button>'; }).join('');
+  }
+  function hoGmHTML() {
+    var e = HO.edit && HO.list.filter(function (x) { return x.id === HO.edit; })[0];
+    var rows = HO.list.map(function (x) {
+      return '<li><div><b>' + T.esc(x.title) + '</b><br><small class="faded">' + (x.shown ? '👁 shown to ' : '🙈 hidden · for ') + T.esc(ckWhoText(x.who)) + '</small></div>' +
+        '<span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="linkish" data-hoshow="' + x.id + '">' + (x.shown ? 'hide' : 'show') + '</button><button type="button" class="linkish" data-hoedit="' + x.id + '">edit</button><button type="button" class="linkish" data-hodel="' + x.id + '" style="color:var(--red)">remove</button></span></li>';
+    }).join('');
+    return '<div class="inked thin" id="hoBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>Handouts</h3>' +
+      (rows ? '<ul class="cklist">' + rows + '</ul>' : '<p class="pencil" style="margin:0">letters, notes and lore. Write them ahead; players only see one once you show it.</p>') +
+      '<label class="field"><span>' + (e ? 'Editing' : 'New handout') + '</span><input type="text" id="hoTitle" maxlength="80" autocomplete="off" placeholder="A letter sealed in red wax" value="' + T.esc(e ? e.title : '') + '"></label>' +
+      '<textarea class="lined" id="hoText" rows="6" maxlength="6000" aria-label="What it says" placeholder="what it says…">' + T.esc(e ? e.text : '') + '</textarea>' +
+      '<div><span class="sc faded" style="font-size:13px">For</span><div class="chips" style="margin-top:6px">' + hoWhoChips() + '</div></div>' +
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="hoSave">' + (e ? 'Save' : 'Save, hidden') + '</button>' + (e && e.shown ? '' : '<button type="button" class="btn small ink" id="hoShowNow">' + (e ? 'Save and show' : 'Show it now') + '</button>') + (e ? '<button type="button" class="linkish" id="hoCancel">never mind</button>' : '') + '<span class="pencil" id="hoMsg" aria-live="polite"></span></div></div>';
+  }
+  function hoPlayerHTML(list) {
+    if (!list || !list.length) return '';
+    return '<div><h3 style="margin-bottom:10px">Handouts</h3><div class="handouts">' + list.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).map(function (x) {
+      return '<details class="handout"' + (HO.open[x.id] ? ' open' : '') + ' data-hoid="' + x.id + '"><summary>' + T.esc(x.title) + '</summary><div class="hotext">' + hoText(x.text) + '</div></details>';
+    }).join('') + '</div></div>';
+  }
+  function hoDraw() { var b = T.$('#hoBox'); if (b) b.outerHTML = hoGmHTML(); }
+  function hoPut(list, msg) {
+    return T.cloud.call('PUT', 'camps/' + open, { handouts: list }).then(function (r) { HO.list = r.handouts; HO.edit = null; HO.who = 'all'; hoDraw(); var m = T.$('#hoMsg'); if (m) m.textContent = msg; },
+      function (er) { var m = T.$('#hoMsg'); if (m) m.textContent = err(er); });
   }
   function ckDraw() { var b = T.$('#ckBox'); if (b) b.outerHTML = ckHTML(); }
   function ckPut(list, msg) {
@@ -458,7 +574,7 @@
         if (ch.data.npc) list = place(list, { id: 'c' + ch.id, kind: 'npc', name: ch.data.name || ch.name, char: ch.id, init: T.roll(T.derive(ch.data, D).initiative).total, spd: T.stat(ch.data, 'spd', D) });
         else list.push({ id: 'c' + ch.id, kind: 'pc', name: ch.data.name || ch.name, char: ch.id, init: null, spd: T.stat(ch.data, 'spd', D) });
       });
-      screen.npcs.forEach(function (n, k) { list = place(list, { id: 'n' + k + Date.now().toString(36), kind: 'npc', name: n.name, init: T.roll(n.ini || 0).total, spd: 0 }); });
+      screen.npcs.forEach(function (n, k) { list = place(list, { id: 'n' + k + Date.now().toString(36), kind: 'npc', name: n.name, init: T.roll(n.ini || 0).total, spd: n.spd || 0 }); });
       F.fight = { round: 1, started: Date.now(), list: list, current: '' };
       F.fight.current = (list.filter(function (x) { return x.init != null; })[0] || list[0] || {}).id || '';
       pullInits(); saveFight();
@@ -501,13 +617,16 @@
                   : (c.intro ? '<div style="white-space:pre-wrap;font-size:17px">' + T.esc(c.intro) + '</div>' : '');
       var pcs = r.chars.filter(function (ch) { return !ch.data.npc; }), npcs = r.chars.filter(function (ch) { return ch.data.npc; });
       h += '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? '<div class="party">' + pcs.map(function (ch) { return pcCard(ch, c.isGm, me); }).join('') + '</div>' : '<p class="pencil" style="margin:0">no one has joined yet</p>') + '</div>';
+      if (c.isGm) { GV.pcs = r.chars; h += gvHTML(r.chars); }
       if (c.isGm) h += '<div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">NPCs</h3><a class="btn small" href="/varandia/builder/?npc=' + encodeURIComponent(c.id) + '">+ New NPC</a></div>' +
         (npcs.length ? '<div class="party">' + npcs.map(function (ch) { return pcCard(ch, true, me); }).join('') + '</div>' : '<p class="pencil" style="margin:0">full sheets for notable figures: spells, weapons, the lot. They start hidden from players.</p>') + '</div>';
       if (c.isGm) {
         if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
-        CK.pcs = pcs; h += ckHTML();
+        if (!(T.$('#hoBox') && T.$('#hoBox').contains(document.activeElement))) { HO.list = r.handouts || []; }
+        CK.pcs = pcs; h += ckHTML() + hoGmHTML();
       }
       else if (npcs.length) h += '<div><h3 style="margin-bottom:10px">Met along the way</h3><div class="party">' + npcs.map(function (ch) { return pcCard(ch, false, me); }).join('') + '</div></div>';
+      if (!c.isGm) h += hoPlayerHTML(r.handouts);
       if (c.isGm) h += '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
         '<p style="margin:0;font-size:15px">Paste a Discord webhook link (Channel settings → Integrations → Webhooks) and players can send their rolls to that channel from their sheets.</p>' +
         '<label class="field"><span>Webhook link</span><input type="text" id="hook" autocomplete="off" value="' + T.esc(c.webhook) + '" placeholder="https://discord.com/api/webhooks/…" style="font-size:16px !important"></label>' +
@@ -515,7 +634,7 @@
       else if (c.hasWebhook) h += '<p class="pencil" style="margin:0">this campaign has a Discord channel: switch on "post rolls" on your sheet</p>';
       drawScreen(c);
       var keep = document.activeElement && document.activeElement.id;
-      if (c.isGm && T.$('#intro') && keep && (keep === 'intro' || keep === 'hook' || /^ck/.test(keep))) { /* don't redraw while the GM is typing */ }
+      if (c.isGm && T.$('#intro') && keep && (keep === 'intro' || keep === 'hook' || /^ck|^gv|^ho/.test(keep))) { /* don't redraw while the GM is typing */ }
       else T.$('#detail').innerHTML = h;
       F.camp = c; F.chars = r.chars; F.fight = r.fight;
       if (c.isGm && F.fight) pullInits();
@@ -536,6 +655,42 @@
       if (!confirm('End this campaign? Characters stay with their players.')) return;
       T.cloud.call('DELETE', 'camps/' + open).then(function () { camps = camps.filter(function (x) { return x.id !== open; }); open = null; drawCamps(); T.$('#detail').innerHTML = '<p class="pencil">campaign ended</p>'; });
     }
+    var gv = e.target.closest('[data-give]');
+    if (gv) { GV.to = gv.dataset.give; var box = T.$('#gvBox'); box.outerHTML = gvHTML(GV.pcs || []); T.$('#gvBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); T.$('#gvItem').focus(); return; }
+    if (e.target.id === 'gvNo') { GV.to = null; T.$('#gvBox').outerHTML = gvHTML([]); return; }
+    if (e.target.id === 'gvGo') {
+      var item = T.$('#gvItem').value.trim(), gold = Math.max(0, Math.round(+T.$('#gvGold').value || 0));
+      if (!item && !gold) { T.$('#gvMsg').textContent = 'an item, gold, or both'; return; }
+      T.$('#gvMsg').textContent = 'giving…';
+      var to = (GV.pcs || []).filter(function (p) { return p.id === GV.to; })[0];
+      T.cloud.call('POST', 'give', { char: GV.to, item: item, gold: gold }).then(function () {
+        T.$('#gvMsg').textContent = 'gave ' + (to ? (to.data.name || to.name) : 'them') + ' ' + [item, gold ? gold.toLocaleString() + ' gold' : ''].filter(Boolean).join(' and ');
+        T.$('#gvItem').value = ''; T.$('#gvGold').value = '';
+      }, function (er) { T.$('#gvMsg').textContent = err(er); });
+      return;
+    }
+    var hw = e.target.closest('[data-howho]');
+    if (hw) {
+      var hid = hw.dataset.howho;
+      if (hid === 'all') HO.who = 'all';
+      else { var hl = Array.isArray(HO.who) ? HO.who.slice() : []; var ha = hl.indexOf(hid); if (ha >= 0) hl.splice(ha, 1); else hl.push(hid); HO.who = hl.length ? hl : 'all'; }
+      var kt = T.$('#hoTitle').value, kx = T.$('#hoText').value; hoDraw(); T.$('#hoTitle').value = kt; T.$('#hoText').value = kx; return;
+    }
+    if (e.target.id === 'hoSave' || e.target.id === 'hoShowNow') {
+      var ht = T.$('#hoTitle').value.trim(), hx = T.$('#hoText').value;
+      if (!ht && !hx.trim()) { T.$('#hoMsg').textContent = 'write something first'; return; }
+      var prev = HO.edit && HO.list.filter(function (x) { return x.id === HO.edit; })[0];
+      var hi = { id: HO.edit || '', title: ht, text: hx, who: HO.who, shown: e.target.id === 'hoShowNow' || !!(prev && prev.shown), at: prev ? prev.at : null };
+      var hlist = HO.edit ? HO.list.map(function (x) { return x.id === HO.edit ? hi : x; }) : HO.list.concat([hi]);
+      T.$('#hoMsg').textContent = 'saving…'; hoPut(hlist, hi.shown && !(prev && prev.shown) ? 'shown to ' + ckWhoText(hi.who) : 'saved'); return;
+    }
+    if (e.target.id === 'hoCancel') { HO.edit = null; HO.who = 'all'; hoDraw(); return; }
+    var hs = e.target.closest('[data-hoshow]');
+    if (hs) { var hsx = HO.list.filter(function (x) { return x.id === hs.dataset.hoshow; })[0]; hoPut(HO.list.map(function (x) { return x === hsx ? Object.assign({}, x, { shown: !x.shown }) : x; }), hsx.shown ? 'hidden again' : 'shown to ' + ckWhoText(hsx.who)); return; }
+    var he = e.target.closest('[data-hoedit]');
+    if (he) { var hex = HO.list.filter(function (x) { return x.id === he.dataset.hoedit; })[0]; HO.edit = hex.id; HO.who = hex.who; hoDraw(); T.$('#hoTitle').focus(); return; }
+    var hd = e.target.closest('[data-hodel]');
+    if (hd) { var hdx = HO.list.filter(function (x) { return x.id === hd.dataset.hodel; })[0]; if (!confirm('Remove \u201c' + hdx.title + '\u201d?')) return; hoPut(HO.list.filter(function (x) { return x !== hdx; }), 'removed'); return; }
     var cw = e.target.closest('[data-ckwho]');
     if (cw) {
       var id = cw.dataset.ckwho;
@@ -560,6 +715,7 @@
     var lv = e.target.closest('[data-leave]');
     if (lv) T.cloud.call('POST', 'leave', { char: lv.dataset.leave }).then(function () { show(open); load(); });
   });
+  T.$('#detail').addEventListener('toggle', function (e) { var d = e.target.closest && e.target.closest('[data-hoid]'); if (d) HO.open[d.dataset.hoid] = d.open; }, true);
   T.$('#camps').addEventListener('click', function (e) { var b = e.target.closest('[data-id]'); if (b) show(b.dataset.id); });
   T.$('#newForm').addEventListener('submit', function (e) {
     e.preventDefault();

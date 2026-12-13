@@ -559,6 +559,7 @@ async function vSetup(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_fights (camp TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_seen (id TEXT PRIMARY KEY, seen INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_checks (camp TEXT PRIMARY KEY, data TEXT NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS v_handouts (camp TEXT PRIMARY KEY, data TEXT NOT NULL)'),
   ]);
   vReady = true;
 }
@@ -575,6 +576,21 @@ function vChecksIn(list) {
     seen.add(id);
     const who = Array.isArray(x.who) ? x.who.map((w) => String(w).slice(0, 40)).filter(Boolean).slice(0, 50) : 'all';
     return { id, name, stat: x.stat, note: String(x.note || '').trim().slice(0, 160), who: Array.isArray(who) && !who.length ? 'all' : who };
+  }).filter(Boolean);
+}
+// handouts: letters, notes and lore the GM writes ahead and reveals when the moment comes
+function vHandoutsIn(list) {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set();
+  return list.slice(0, 40).map((x) => {
+    const title = String((x && x.title) || '').trim().slice(0, 80);
+    const text = String((x && x.text) || '').replace(/\r/g, '').slice(0, 6000);
+    if (!title && !text.trim()) return null;
+    let id = String(x.id || '').replace(/[^a-z0-9]/g, '').slice(0, 12);
+    if (!id || seen.has(id)) id = Math.random().toString(36).slice(2, 10);
+    seen.add(id);
+    const who = Array.isArray(x.who) ? x.who.map((w) => String(w).slice(0, 40)).filter(Boolean).slice(0, 50) : 'all';
+    return { id, title: title || 'Untitled', text, who: Array.isArray(who) && !who.length ? 'all' : who, shown: !!x.shown, at: Number.isFinite(+x.at) ? +x.at : null };
   }).filter(Boolean);
 }
 const vId = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
@@ -625,7 +641,7 @@ function vEmbed(i, line, campName, pic) {
   if (kind === 'level' || kind === 'rest' || kind === 'note') lines.push(vClean(i.text || (kind === 'note' ? line : ''), 300));
   if (kind === 'attack' && i.text) lines.push('-# ' + vClean(i.text, 200));   // what an unarmed grapple, push or trip does
   // the details
-  if (kind === 'weapon' && vNum(i.dmg) != null) e.fields.push({ name: 'Damage', value: '🗡️ **' + vNum(i.dmg) + '** ' + vClean(i.dmgType, 30) + (i.dice ? '\n-# ' + vClean(i.dice, 60) : ''), inline: true });
+  if ((kind === 'weapon' || kind === 'gm') && vNum(i.dmg) != null) e.fields.push({ name: 'Damage', value: '🗡️ **' + vNum(i.dmg) + '** ' + vClean(i.dmgType, 30) + (i.dice ? '\n-# ' + vClean(i.dice, 60) : ''), inline: true });
   // a weapon running wild with chaos: surges, cracks, and in the end shatters
   if (kind === 'weapon' && i.surge && typeof i.surge === 'object') {
     e.fields.push({ name: 'CHAOS SURGE (' + (vNum(i.surge.n) ?? '?') + ')', value: vSeal('surge') + ' ' + (vClean(i.surge.text, 200) || '…') + '\n' + (i.shattered ? '💥 **The weapon shatters.**' : '-# it cracks (' + (vNum(i.cracks) ?? '?') + ' of 3)'), inline: false });
@@ -774,14 +790,38 @@ async function varandia(req, env, path, out) {
         list.forEach((ch) => { if (!ch.data.npc && at[ch.id]) ch.onSheet = Date.now() - at[ch.id] < 45000; });
       }
       const ck = await env.DB.prepare('SELECT data FROM v_checks WHERE camp = ?').bind(c.id).first();
-      let checks = ck ? JSON.parse(ck.data) : [];
-      if (!isGm) {   // players only learn about the checks given to the whole party or to one of their own characters
+      const ho = await env.DB.prepare('SELECT data FROM v_handouts WHERE camp = ?').bind(c.id).first();
+      let checks = ck ? JSON.parse(ck.data) : [], handouts = ho ? JSON.parse(ho.data) : [];
+      if (!isGm) {   // players only learn about what's given to the whole party or to one of their own characters (and handouts only once shown)
         const mine = chars.results.filter((r) => r.owner === u.id).map((r) => r.id);
-        checks = checks.filter((x) => x.who === 'all' || (Array.isArray(x.who) && x.who.some((w) => mine.indexOf(w) >= 0)));
+        const forMe = (x) => x.who === 'all' || (Array.isArray(x.who) && x.who.some((w) => mine.indexOf(w) >= 0));
+        checks = checks.filter(forMe);
+        handouts = handouts.filter((x) => x.shown && forMe(x)).map((x) => ({ id: x.id, title: x.title, text: x.text, at: x.at }));
       }
-      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks });
+      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks, handouts });
     }
     if (!isGm) return out({ error: 'only the GM can do that' }, 403);
+    if (req.method === 'PUT' && body.handouts !== undefined) {
+      const handouts = vHandoutsIn(body.handouts);
+      if (!handouts) return out({ error: 'bad handouts' }, 400);
+      const was = await env.DB.prepare('SELECT data FROM v_handouts WHERE camp = ?').bind(c.id).first();
+      const before = {}; (was ? JSON.parse(was.data) : []).forEach((x) => { before[x.id] = x; });
+      const fresh = handouts.filter((x) => x.shown && !(before[x.id] && before[x.id].shown));
+      fresh.forEach((x) => { x.at = Date.now(); });
+      await env.DB.prepare('INSERT INTO v_handouts (camp, data) VALUES (?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data').bind(c.id, JSON.stringify(handouts)).run();
+      if (c.webhook && fresh.length) {   // a new handout lands on the table
+        const names = {};
+        if (fresh.some((x) => x.who !== 'all')) (await env.DB.prepare('SELECT id, name FROM v_chars WHERE campaign = ?').bind(c.id).all()).results.forEach((r) => { names[r.id] = r.name; });
+        for (const x of fresh.slice(0, 3)) {
+          const to = x.who === 'all' ? 'the party' : x.who.map((w) => names[w]).filter(Boolean).join(', ') || 'someone';
+          await fetch(c.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+            username: vHookName(c.gm_name || 'The GM', 'The GM'), allowed_mentions: { parse: [] },
+            embeds: [vEmbed({ kind: 'note', title: vClean(x.title, 80), text: '📜 A handout for ' + vClean(to, 80) + ': ' + vClean(x.title, 80) + '. Read it on the campaign page.' }, '', c.name.slice(0, 100))]
+          }) }).catch(() => {});
+        }
+      }
+      return out({ handouts });
+    }
     if (req.method === 'PUT' && body.checks !== undefined) {
       const checks = vChecksIn(body.checks);
       if (!checks) return out({ error: 'bad checks' }, 400);
@@ -796,7 +836,7 @@ async function varandia(req, env, path, out) {
       return out(vCampOut(await camp(c.id), true));
     }
     if (req.method === 'DELETE') {
-      await env.DB.batch([env.DB.prepare('UPDATE v_chars SET campaign = NULL WHERE campaign = ?').bind(c.id), env.DB.prepare('DELETE FROM v_camps WHERE id = ?').bind(c.id), env.DB.prepare('DELETE FROM v_checks WHERE camp = ?').bind(c.id)]);
+      await env.DB.batch([env.DB.prepare('UPDATE v_chars SET campaign = NULL WHERE campaign = ?').bind(c.id), env.DB.prepare('DELETE FROM v_camps WHERE id = ?').bind(c.id), env.DB.prepare('DELETE FROM v_checks WHERE camp = ?').bind(c.id), env.DB.prepare('DELETE FROM v_handouts WHERE camp = ?').bind(c.id)]);
       return out({ ok: true });
     }
   }
@@ -841,6 +881,34 @@ async function varandia(req, env, path, out) {
     return out({ ok: true });
   }
 
+  // ---- loot: the GM puts an item in a character's Satchel, or gold in their purse
+  if (path === '/api/v/give' && req.method === 'POST') {
+    const row = await charRow(String(body.char || ''));
+    const c = row && row.campaign && await camp(row.campaign);
+    if (!row || !c || c.gm !== u.id) return out({ error: 'only their GM can give them things' }, 403);
+    const item = String(body.item || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+    const gold = Math.max(0, Math.min(1000000, Math.round(+body.gold || 0)));
+    if (!item && !gold) return out({ error: 'give them something' }, 400);
+    const d = JSON.parse(row.data);
+    if (item) {
+      if (!Array.isArray(d.items)) d.items = [];
+      if (d.items.length >= 300) return out({ error: 'their Satchel is full' }, 400);
+      d.items.push(item);
+      ['runes', 'forge', 'nick'].forEach((k) => { if (d[k] && Array.isArray(d[k].items)) d[k].items.push(null); });   // keep the per-line extras lined up
+    }
+    if (gold) d.gold = Math.max(0, Math.floor(+d.gold || 0)) + gold;
+    const now = Date.now();
+    await env.DB.prepare('UPDATE v_chars SET data = ?, updated = ? WHERE id = ?').bind(JSON.stringify(d), now, row.id).run();
+    if (c.webhook && body.post !== false) {
+      const what = [item, gold ? gold.toLocaleString('en-US') + ' gold' : ''].filter(Boolean).join(' and ');
+      await fetch(c.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        username: vHookName(c.gm_name || 'The GM', 'The GM'), allowed_mentions: { parse: [] },
+        embeds: [vEmbed({ kind: 'note', title: 'Loot for ' + vClean(d.name || row.name, 60), text: '🎁 ' + vClean(d.name || row.name, 60) + ' receives ' + vClean(what, 120) + '.' }, '', c.name.slice(0, 100))]
+      }) }).catch(() => {});
+    }
+    return out({ ok: true, updated: now });
+  }
+
   // ---- the GM screen: rolls as anyone, and a few saved ones per campaign
   const sm = path.match(/^\/api\/v\/screen\/([a-z0-9]{4,32})$/);
   if (sm) {
@@ -854,7 +922,11 @@ async function varandia(req, env, path, out) {
     if (req.method === 'PUT') {
       const saved = (Array.isArray(body.saved) ? body.saved : []).slice(0, 40).map((x) => ({ who: String(x && x.who || '').slice(0, 60), what: String(x && x.what || '').slice(0, 60), dice: String(x && x.dice || '').slice(0, 40) })).filter((x) => x.dice);
       const n = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : Math.max(-9999, Math.min(99999, Math.round(+v))));
-      const npcs = (Array.isArray(body.npcs) ? body.npcs : []).slice(0, 40).map((x) => ({ name: String(x && x.name || '').slice(0, 60), hp: n(x && x.hp), maxHp: n(x && x.maxHp), sta: n(x && x.sta), maxSta: n(x && x.maxSta), ini: n(x && x.ini) })).filter((x) => x.name);
+      const npcs = (Array.isArray(body.npcs) ? body.npcs : []).slice(0, 40).map((x) => {
+        const o = { name: String(x && x.name || '').slice(0, 60), hp: n(x && x.hp), maxHp: n(x && x.maxHp), sta: n(x && x.sta), maxSta: n(x && x.maxSta), ini: n(x && x.ini) };
+        if (x && x.beast) { o.beast = String(x.beast).replace(/[^a-z0-9-]/g, '').slice(0, 60); o.str = n(x.str); o.spd = n(x.spd); o.def = n(x.def); }   // a Bestiary creature: its attacks roll from here
+        return o;
+      }).filter((x) => x.name);
       await env.DB.prepare('INSERT INTO v_screens (camp, data, updated) VALUES (?, ?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(c.id, JSON.stringify({ saved, npcs }), Date.now()).run();
       return out({ saved, npcs });
     }
