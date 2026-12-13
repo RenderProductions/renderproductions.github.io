@@ -718,7 +718,7 @@
    "options": [
     {
      "name": "action",
-     "description": "Blank to see, or: hire, fire, give <crop> [amount], take <crop> [amount], dms on|off",
+     "description": "Blank to see, or: hire, fire, give all, give <crop> [amount], take <crop> [amount], dms on|off",
      "required": false
     }
    ]

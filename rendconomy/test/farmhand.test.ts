@@ -112,3 +112,16 @@ test('Sprinklers are gone: owners are refunded ⬡2,500 each', async () => {
   assert.equal(count(db, G, A, 'sprinkler'), 0);
   assert.ok(audit(db).ok);
 });
+
+test('give all: every seed and all the Fertilizer go to the farmhand in one go', async () => {
+  const { db, run, fund } = setup();
+  await run('balance'); fund(2000);
+  await run('farmhand', { action: 'hire' });
+  addItem(db, G, A, 'seed_carrot', 4); addItem(db, G, A, 'seed_corn', 2); addItem(db, G, A, 'fertilizer', 3);
+  assert.match(text(await run('farmhand', { action: 'give all' })), /You hand your farmhand everything: 4 Carrot, 2 Corn seeds and 3 Fertilizer\./);
+  assert.equal(count(db, G, A, 'seed_carrot'), 0);
+  assert.equal(count(db, G, A, 'seed_corn'), 0);
+  assert.equal(count(db, G, A, 'fertilizer'), 0);
+  assert.match(text(await run('farmhand', { action: 'give all' })), /no seeds or Fertilizer to give him/);
+  assert.ok(audit(db).ok);
+});
