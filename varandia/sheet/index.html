@@ -459,11 +459,11 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261209a"></script>
+<script src="/varandia/tome.js?v=20261212d"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
-  var CONDS = ['Blinded', 'Charmed', 'Frightened', 'Grappled', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
+  var CONDS = T.CONDS;
   var PIPS_UP_TO = 40;
 
   function blank() {
@@ -1051,7 +1051,7 @@
         }, 20000);
         var lastChecks = r.checks || [];
         T.$('#campBox').hidden = false;
-        T.$('#campName').innerHTML = (c.npc ? 'NPC ' + (c.hidden ? '(hidden from players) ' : '') : '') + 'in <a href="/varandia/campaigns/?c=' + camp.id + '">' + T.esc(camp.name) + '</a>';
+        T.$('#campName').innerHTML = (c.npc ? 'NPC ' + (c.hidden ? '(hidden from players) ' : '') : '') + 'in <a href="/varandia/campaign/?c=' + camp.id + '">' + T.esc(camp.name) + '</a>';
         T.$('#postRolls').hidden = !camp.hasWebhook;
         T.$('#postRolls').setAttribute('aria-pressed', String(!!c.postRolls));
       }, function () {});

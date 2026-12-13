@@ -185,7 +185,7 @@
   // Going from chapter to chapter (and between spreads on one page) turns the page: the right-hand
   // page lifts and folds over the spine, and the new left-hand page lands. Two-page layouts only;
   // nothing moves for people who ask for less motion, or in browsers without view transitions.
-  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'bestiary', 'sheet'];
+  var ORDER = ['', 'races', 'classes', 'stats', 'magic', 'elements', 'spells', 'items', 'characters', 'builder', 'campaigns', 'campaign', 'bestiary', 'sheet'];
   function chapterOf(url) { var m = String(url || '').match(/\/varandia\/([^\/?#]*)/); return m ? ORDER.indexOf(m[1]) : -1; }
   function turnable() { return window.matchMedia && matchMedia('(min-width: 1021px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function nameSpread(on) {
@@ -413,6 +413,47 @@
       attack: h(s(r.attack.halfOf))
     };
   };
+  // ---------------------------------------------------------------- Bestiary creatures on the GM screen
+  var beastP = null;
+  Tome.bestiary = function () {
+    if (!beastP) beastP = fetch('/varandia/bestiary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (b) {
+      b.byKey = {}; b.creatures.forEach(function (c) { b.byKey[c.key] = c; }); return b;
+    });
+    return beastP;
+  };
+  // "38–59" rolls somewhere in the range; "12" is just 12
+  Tome.inRange = function (v) {
+    var m = String(v == null ? '' : v).match(/^\s*(-?\d+)\s*(?:[–—-]\s*(-?\d+))?\s*$/);
+    if (!m) return null;
+    var a = +m[1], b = m[2] == null ? a : +m[2];
+    if (b < a) { var t = a; a = b; b = t; }
+    return a + Math.floor(Math.random() * (b - a + 1));
+  };
+  // one creature, ready to track: Health, Stamina and its stats rolled within their ranges, named so it doesn't clash
+  Tome.spawnBeast = function (cr, taken, many) {
+    var st = cr.stats || {}, num = function (k) { var n = Tome.inRange(st[k]); return n == null ? 1 : n; };
+    var hp = Tome.inRange(cr.health), sta = Tome.inRange(cr.stamina), spd = num('spd');
+    var base = cr.name.replace(/^The /, ''), name = base, i = 1;
+    var used = function (n) { return (taken || []).some(function (x) { return String(x).toLowerCase() === n.toLowerCase(); }); };
+    if (many) { i = 1; name = base + ' 1'; while (used(name)) { i++; name = base + ' ' + i; } }   // a pack: Hattian 1, Hattian 2…
+    else if (used(name)) { do { i++; name = base + ' ' + i; } while (used(name)); }
+    return { name: name, hp: hp, maxHp: hp, sta: sta, maxSta: sta, ini: Tome.half(spd), beast: cr.key, str: num('str'), spd: spd, def: Tome.inRange(cr.defense) };
+  };
+  // one of its attacks: to hit (d20 + half Strength, or half Speed for ranged) and its damage together
+  Tome.beastAttack = function (npc, atk) {
+    var text = String(atk.text || ''), dice = String(atk.dice || '');
+    var dm = dice.match(/^(\d*d\d+(?:\s*[+-]\s*\d+)?)\s*(.*)$/), save = /\bsave\b/i.test(dice + ' ' + text) && !/to hit/i.test(text);
+    if (atk.noHit) save = false;
+    var dmg = dm ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
+    if (!save && dm && !atk.noHit) {
+      var ranged = /^ranged|speed to hit/i.test(text), bonus = Tome.half(ranged ? (npc.spd || 1) : (npc.str || 1));
+      out.hit = Tome.roll(bonus); out.hitWith = ranged ? 'Speed' : 'Strength';
+    }
+    if (!dm) out.note = dice || text.slice(0, 80);
+    if (save) out.save = true;
+    return out;
+  };
+  Tome.CONDS = ['Blinded', 'Charmed', 'Frightened', 'Grappled', 'Paralysed', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
   Tome.roll = function (bonus, sides) {
     var die = 1 + Math.floor(Math.random() * (sides || 20));
     return { die: die, bonus: bonus || 0, total: die + (bonus || 0) };

@@ -1,5 +1,5 @@
 {
- "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, defense (number or range), stats (a number or a range per stat key; statNote explains any; statHi lists stats to mark in red), text (how it behaves; blank lines split paragraphs), attacks [{name, dice, text}]. Animals (srd: true) also have speed and traits [{name, text}].",
+ "_about": "Varandia's creatures. Each: key, name, kind, look (what it looks like), health, stamina, defense (number or range), stats (a number or a range per stat key; statNote explains any; statHi lists stats to mark in red), text (how it behaves; blank lines split paragraphs), attacks [{name, dice, text}]. Animals (srd: true) also have speed and traits [{name, text}]. An attack with noHit: true just happens (no to-hit roll), like a sound wave.",
  "creatures": [
   {
    "key": "hattian",
@@ -33,7 +33,8 @@
     {
      "name": "Call of the Mind",
      "dice": "1d4 Psychic",
-     "text": "The Hattian lets out a sound wave for three turns to tell other Hattian where it is. You take 1d4 Psychic damage each turn. On its third turn, up to 3 more Hattian join the fight."
+     "text": "The Hattian lets out a sound wave for three turns to tell other Hattian where it is. You take 1d4 Psychic damage each turn. On its third turn, up to 3 more Hattian join the fight.",
+     "noHit": true
     }
    ]
   },
@@ -136,7 +137,8 @@
     {
      "name": "Bury",
      "dice": "1d4 Cold",
-     "text": "If three or more Frostkit are next to you, they kick snow over you. You're buried: your movement is 0 and you take 1d4 Cold damage each turn until you or an ally use an action to dig you out."
+     "text": "If three or more Frostkit are next to you, they kick snow over you. You're buried: your movement is 0 and you take 1d4 Cold damage each turn until you or an ally use an action to dig you out.",
+     "noHit": true
     }
    ]
   },

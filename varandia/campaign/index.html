@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A campaign | Story of Varandia</title>
+<meta name="description" content="Run a Story of Varandia campaign, or join one with your GM's code. The GM sees every character at a glance.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Render Productions">
+<meta property="og:title" content="Campaigns | Story of Varandia">
+<meta property="og:url" content="https://renderproductions.github.io/varandia/campaign/">
+<meta property="og:image" content="https://renderproductions.github.io/og/varandia-campaigns.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#3a2214">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="/varandia/tome.css?v=20261202h">
+<style>
+  .camps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .camps button { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-height: 48px; padding: 6px 8px; background: transparent; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.35); text-align: left; font-size: 20px; }
+  .camps button:hover { background: rgba(110, 31, 23, 0.07); }
+  .camps button[aria-current="true"] { background: rgba(110, 31, 23, 0.13); }
+  .camps small { font: 14px/1 var(--sc); color: var(--faded); white-space: nowrap; }
+  .party { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .pc { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .pc { position: relative; }
+  .pc:has(.pcpic) { padding-right: 84px; min-height: 100px; }
+  .pc.reaped .pcpic { filter: grayscale(1) contrast(.9); opacity: .55; }
+  .pc .reapedline { font-style: italic; color: var(--red); font-size: 15px; }
+  .pcpic { position: absolute; top: 14px; right: 14px; width: 56px; height: 70px; object-fit: cover; border: 1.6px solid var(--ink); filter: sepia(0.25) contrast(1.05); mix-blend-mode: multiply; }
+  .pc.hiddennpc { border-style: dashed; }
+  .pc .here { font: 13px/1 var(--sc); color: #3f7a3a; white-space: nowrap; vertical-align: middle; }
+  .pc .vis { min-height: 0; padding: 0; font: 13px/1.3 var(--sc); color: var(--red); text-align: left; }
+  .pc b { font: 400 22px/1.1 var(--fell); }
+  .pc .meta { font: 13px/1.3 var(--sc); color: var(--faded); }
+  .pc .bar2 { position: relative; height: 12px; }
+  .pc .bar2::before { content: ""; position: absolute; inset: 0; border: 1.6px solid var(--ink); filter: url(#tome-rough); }
+  .pc .bar2 i { position: absolute; left: 2px; top: 2px; bottom: 2px; background: var(--ink); }
+  .pc .bar2.sta i { background: repeating-linear-gradient(135deg, var(--ink) 0 4px, transparent 4px 7px); }
+  .pc .row { display: flex; justify-content: space-between; font-size: 15px; }
+  .pc .roll { font: 18px/1.2 var(--hand); color: var(--red); }
+  .pc .conds { font: 13px/1.3 var(--sc); color: var(--red); }
+  .pc .acts { display: flex; gap: 14px; flex-wrap: wrap; font-size: 15px; }
+  .code { font: 34px/1 var(--sc); letter-spacing: 0.25em; }
+  .tome select { font: 20px/1 var(--hand); }
+  #more summary { cursor: pointer; font: 22px/1.3 var(--fell); min-height: 44px; display: flex; align-items: center; }
+  #more summary { list-style: none; }
+  #more summary::-webkit-details-marker { display: none; }
+  #more summary::before { content: '▸'; color: var(--red); margin-right: 10px; }
+  #more[open] summary::before { content: '▾'; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quick button { min-width: 52px; min-height: 44px; padding: 4px 10px; font: 20px/1 var(--sc); background: transparent; border: 1.6px solid var(--ink); border-radius: 50% 46% 52% 44%; cursor: pointer; }
+  .quick button:hover { background: rgba(110, 31, 23, 0.08); }
+  .saved { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .saved li { display: flex; align-items: center; border: 1.4px dashed rgba(42, 29, 18, 0.55); }
+  .saved button { background: transparent; border: 0; min-height: 40px; padding: 4px 10px; font-size: 16px; cursor: pointer; text-align: left; }
+  .saved button small { display: block; font: 12px/1.2 var(--sc); color: var(--faded); }
+  .saved button.x { color: var(--red); padding: 4px 8px; font-size: 18px; }
+  .npcs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .npcs li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 16px; }
+  .npcs .nm { flex: 1 1 70px; }
+  .npcs li { gap: 4px 8px; }
+  .tome .npcs li input[type=number] { width: 2.8em !important; max-width: 2.8em !important; flex: 0 0 auto !important; }
+  .npcs .nm { background: transparent; border: 0; padding: 0; text-align: left; font: 18px/1.2 var(--fell); cursor: pointer; min-height: 36px; overflow-wrap: anywhere; }
+  .npcs .pair { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+  .tome .npcs input { width: 2.8em !important; min-width: 0 !important; padding: 2px 2px !important; font: 18px/1.1 var(--hand) !important; text-align: center; background: transparent; border: 0; border-bottom: 1.4px solid var(--ink); -moz-appearance: textfield; }
+  .npcs input::-webkit-inner-spin-button, .npcs input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .npcs .x { background: transparent; border: 0; color: var(--red); font-size: 18px; cursor: pointer; min-height: 36px; padding: 0 6px; }
+  .fightbox { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .fhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fhead h3 { margin: 0; }
+  .fhead .fbtns { display: flex; gap: 14px; align-items: center; }
+  .yourturn { margin: 0; font: 26px/1.2 var(--hand); color: var(--red); }
+  .order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .order li { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 6px 4px; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); font-size: 18px; }
+  .order li.cur { background: rgba(110, 31, 23, 0.1); }
+  .order li.you .who { color: var(--red); }
+  .order li.out { opacity: 0.45; text-decoration: line-through; }
+  .order .mk { width: 1em; color: var(--red); }
+  .order .ini { min-width: 2.2em; text-align: center; font: 22px/1 var(--fell); }
+  .tome .order input { width: 2.6em !important; min-width: 0 !important; padding: 2px !important; font: 22px/1 var(--fell) !important; text-align: center; -moz-appearance: textfield; }
+  .order input::-webkit-inner-spin-button, .order input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .order .who { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+  .order .who small { font-size: 14px; }
+  .order .hp { font-size: 15px; color: var(--ink-soft); white-space: nowrap; }
+  .order .ctl { display: flex; gap: 2px; }
+  .order .ctl button { background: transparent; border: 0; min-width: 34px; min-height: 36px; font-size: 18px; cursor: pointer; color: var(--ink-soft); }
+  .order .ctl button:hover { color: var(--red); }
+  .fadd { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .fadd #fName { flex: 1 1 140px; }
+  .tome .fadd #fInit { width: 4em !important; min-width: 0 !important; }
+  .gLast { font: 20px/1.3 var(--hand); color: var(--red); min-height: 26px; }
+  .gLast b { font: 40px/1 var(--fell); color: var(--ink); margin-right: 8px; }
+  .glog { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15px; color: var(--ink-soft); display: flex; flex-direction: column; gap: 2px; }
+  .cklist { list-style: none; margin: 0; padding: 0; }
+  .cklist li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); }
+  .cklist b { font: 400 19px/1.2 var(--fell); }
+  .ckform { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
+  .gbeast { display: grid; grid-template-columns: 1fr 90px auto; gap: 12px; align-items: end; }
+  .gbeast .gbn input { width: 100%; }
+  .npcs li { flex-wrap: wrap; }
+  .npcs .bline { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 6px; }
+  .npcs .bline .sc { font-size: 12px; margin-right: 4px; }
+  .npcs .batk { min-height: 32px; font-size: 15px; padding: 0 10px; }
+  .npcs .batk small { font: 14px/1 var(--hand); color: var(--red); }
+  .handouts { display: flex; flex-direction: column; gap: 10px; }
+  .handout { border: 1.5px solid rgba(42, 29, 18, 0.55); border-radius: 3px; padding: 10px 16px; background: rgba(255, 245, 215, 0.25); }
+  .handout summary { cursor: pointer; font: 400 21px/1.3 var(--fell); }
+  .handout .hotext { padding-top: 8px; font: italic 18px/1.55 var(--fell); }
+  .handout .hotext p { margin: 0 0 .7em; }
+  .tabs { position: absolute; right: -44px; top: 90px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+  .tabs button { width: 44px; min-height: 104px; padding: 12px 0; border: 0; border-radius: 0 8px 8px 0; background: #b29a6e; color: var(--ink);
+    font: 14px/1 var(--sc); writing-mode: vertical-rl; box-shadow: inset 6px 0 8px -4px rgba(40, 20, 5, 0.5); cursor: pointer; }
+  .tabs button:hover { background: #c4ab7c; }
+  .tabs button[aria-selected="true"] { background: var(--paper); width: 50px; box-shadow: none; }
+  .book.sheet { margin-right: 60px; }
+  @media (min-width: 1460px) { .book.sheet { margin-right: auto; } }
+  @media (max-width: 1020px) {
+    .book.sheet { margin-right: auto; margin-top: 64px; }
+    .tabs { right: auto; left: 12px; top: -54px; flex-direction: row; }
+    .tabs button { writing-mode: horizontal-tb; min-height: 44px; width: auto; padding: 0 14px; border-radius: 8px 8px 0 0; box-shadow: inset 0 -6px 8px -4px rgba(40, 20, 5, 0.5); }
+    .tabs button[aria-selected="true"] { width: auto; }
+    .ribbons { display: none; }
+  }
+  @media (max-width: 560px) { .tabs button { padding: 0 9px; font-size: 13px; } }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+  .holist { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid rgba(42, 29, 18, 0.55); }
+  .holist button { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.3); padding: 10px 6px; min-height: 48px; font: 400 21px/1.3 var(--fell); color: var(--ink); cursor: pointer; }
+  .holist button[aria-current="true"] { background: rgba(110, 31, 23, 0.12); }
+  .holist button small { display: block; font: 13px/1.2 var(--sc); color: var(--faded); }
+  .horead { font: italic 19px/1.6 var(--fell); }
+  .horead p { margin: 0 0 .8em; }
+  .order .fwho { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted rgba(42, 29, 18, 0.45); text-underline-offset: 3px; }
+  .order .fwho[aria-expanded="true"] { color: var(--red); }
+  .order .fconds { display: block; font: 13px/1.3 var(--sc); color: var(--red); letter-spacing: .04em; }
+  .order .fxrow { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; background: rgba(110, 31, 23, 0.06); border-radius: 3px; }
+  .order .fxhp { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .order .fxhp input { width: 110px; font-size: 20px !important; }
+  .order .fxconds .chip { min-height: 34px; font-size: 15px; padding: 0 10px; }
+</style>
+</head>
+<body class="tome">
+
+<div class="desk-bar">
+  <a href="/">← Render Productions</a>
+  <a href="/varandia/">Story of Varandia</a>
+  <a href="/varandia/characters/">Your characters</a>
+  <span class="beta" id="whoBar"></span>
+</div>
+
+<main class="book sheet" id="detail">
+  <nav class="ribbons" aria-label="Bookmarks">
+    <a href="/varandia/" style="--rib:#6e1f17">Contents</a>
+    <a href="/varandia/races/" style="--rib:#2f4a3a">Races</a>
+    <a href="/varandia/spells/" style="--rib:#3e3466">Spells</a>
+    <a href="/varandia/characters/" style="--rib:#8a6a2a">Characters</a>
+  </nav>
+  <div class="tabs" role="tablist" aria-label="Campaign pages" id="ctabs" hidden>
+    <button type="button" role="tab" id="tab-party" aria-controls="party" aria-selected="true">Party</button>
+    <button type="button" role="tab" id="tab-npcs" aria-controls="npcs" aria-selected="false" tabindex="-1">NPCs</button>
+    <button type="button" role="tab" id="tab-combat" aria-controls="combat" aria-selected="false" tabindex="-1">Combat</button>
+    <button type="button" role="tab" id="tab-handouts" aria-controls="handouts" aria-selected="false" tabindex="-1">Handouts</button>
+    <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false" tabindex="-1">Settings</button>
+  </div>
+
+  <div class="spread" id="party" role="tabpanel" aria-labelledby="tab-party">
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div>
+        <div id="loggedOut" hidden style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+          <p style="margin: 0">Log in to open this campaign.</p>
+          <button type="button" class="btn ink" id="login">Log in with Discord</button>
+        </div>
+        <div id="pL" class="col"><p class="pencil">opening the campaign…</p></div></div><span class="folio">— 19 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="pR" class="col"></div></div><span class="folio">— 20 —</span></section>
+  </div>
+  <div class="spread" id="npcs" role="tabpanel" aria-labelledby="tab-npcs" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><div id="nL" class="col"></div></div><span class="folio">— 21 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="nR" class="col"></div></div><span class="folio">— 22 —</span></section>
+  </div>
+  <div class="spread" id="combat" role="tabpanel" aria-labelledby="tab-combat" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Combat</h2><div id="fight"></div><div id="cL" class="col"></div></div><span class="folio">— 23 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><section class="inked thin" id="screen" hidden aria-labelledby="screenT" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap">
+              <h2 id="screenT" style="margin: 0">GM screen</h2>
+              <span class="pencil" style="font-size: 17px">only you see this</span>
+            </div>
+            <form id="gForm" style="display: flex; flex-direction: column; gap: 10px">
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px">
+                <label class="field"><span>Who</span><input id="gWho" maxlength="60" autocomplete="off" placeholder="The GM"></label>
+                <label class="field"><span>Doing what</span><input id="gWhat" maxlength="60" autocomplete="off" placeholder="attacks, sneaks…"></label>
+              </div>
+              <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap">
+                <label class="field" style="flex: 1 1 120px"><span>Dice</span><input id="gDice" maxlength="40" autocomplete="off" placeholder="d20+4" value="d20"></label>
+                <button type="submit" class="btn ink small">Roll</button>
+                <button type="button" class="btn small" id="gSave" title="Keep this roll for later">Save</button>
+                <button type="button" class="btn small" id="gTrack" title="Track Health and Stamina for whoever is in Who">Track</button>
+              </div>
+            </form>
+            <div class="quick" id="gQuick" role="group" aria-label="Quick dice">
+              <button type="button" data-q="d20">d20</button><button type="button" data-q="d12">d12</button><button type="button" data-q="d10">d10</button><button type="button" data-q="d8">d8</button><button type="button" data-q="d6">d6</button><button type="button" data-q="d4">d4</button>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap" role="group" aria-label="Where rolls go">
+              <button type="button" class="chip" id="gSecret" aria-pressed="true">🔒 secret</button>
+              <button type="button" class="chip" id="gPublic" aria-pressed="false">to Discord</button>
+              <span class="pencil" id="gNote" style="font-size: 16px" aria-live="polite"></span>
+            </div>
+            <div class="gbeast">
+              <label class="field"><span>From the Bestiary</span><input id="gBeast" list="gBeastList" maxlength="60" autocomplete="off" placeholder="Hattian, Wolf…"></label>
+              <label class="field gbn"><span>How many</span><input id="gBeastN" type="number" inputmode="numeric" min="1" max="12" value="1"></label>
+              <button type="button" class="btn small" id="gBeastAdd">Add</button>
+              <datalist id="gBeastList"></datalist>
+            </div>
+            <div id="gNpcBox" hidden><span class="sc faded" style="font-size: 13px">Keeping track of</span><ul class="npcs" id="gNpcs"></ul></div>
+            <div id="gSavedBox" hidden><span class="sc faded" style="font-size: 13px">Saved</span><ul class="saved" id="gSaved"></ul></div>
+            <div aria-live="polite"><div class="gLast" id="gLast"></div><ul class="glog" id="gLog"></ul></div>
+          </section><div id="cR" class="col"></div></div><span class="folio">— 24 —</span></section>
+  </div>
+  <div class="spread" id="handouts" role="tabpanel" aria-labelledby="tab-handouts" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Handouts</h2><div id="hoL" class="col"></div></div><span class="folio">— 25 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="hoR" class="col"></div></div><span class="folio">— 26 —</span></section>
+  </div>
+  <div class="spread" id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Settings</h2><div id="sL" class="col"></div></div><span class="folio">— 27 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="sR" class="col"></div></div><span class="folio">— 28 —</span></section>
+  </div>
+</main>
+
+<script src="/varandia/tome.js?v=20261212d"></script>
+<script>
+(function () {
+  var T = Tome, D = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
+  if (!open) { location.replace('/varandia/campaigns/'); return; }
+
+  function race(d, k) { var r = T.race(D, k); return r ? r.name : ''; }
+  function err(e) { return (e && e.error) || 'couldn’t reach the book (offline?)'; }
+
+  function drawCamps() {}
+  var TABS = ['party', 'combat', 'handouts'], showing = null;
+  function setTabs(gm, npcs) {
+    TABS = gm ? ['party', 'npcs', 'combat', 'handouts', 'settings'] : ['party'].concat(npcs ? ['npcs'] : []).concat(['combat', 'handouts']);
+    ['party', 'npcs', 'combat', 'handouts', 'settings'].forEach(function (k) { T.$('#tab-' + k).hidden = TABS.indexOf(k) < 0; });
+    T.$('#ctabs').hidden = false;
+    if (!showing) tab(location.hash.slice(1));
+  }
+  function tab(name, focus) {
+    if (TABS.indexOf(name) < 0) name = 'party';
+    showing = name;
+    ['party', 'npcs', 'combat', 'handouts', 'settings'].forEach(function (k) {
+      var on = k === name, b = T.$('#tab-' + k);
+      T.$('#' + k).hidden = !on; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    history.replaceState(null, '', location.pathname + location.search + (name === 'party' ? '' : '#' + name));
+  }
+  function turnTo(name, focus) {
+    var from = TABS.indexOf(showing || 'party'), to = TABS.indexOf(name);
+    if (from === to) { tab(name, focus); return; }
+    showing = name; T.flip(function () { tab(name, focus); }, to < from);
+  }
+  T.$('#ctabs').addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) turnTo(b.id.slice(4)); });
+  T.$('#ctabs').addEventListener('keydown', function (e) {
+    var i = TABS.indexOf(document.activeElement.id.slice(4)); if (i < 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { turnTo(TABS[(i + 1) % TABS.length], true); e.preventDefault(); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { turnTo(TABS[(i - 1 + TABS.length) % TABS.length], true); e.preventDefault(); }
+  });
+  T.pager = {
+    next: function () { var i = TABS.indexOf(showing || 'party'); if (i >= TABS.length - 1) return true; turnTo(TABS[i + 1]); return true; },
+    prev: function () { var i = TABS.indexOf(showing || 'party'); if (i <= 0) return false; turnTo(TABS[i - 1]); return true; }
+  };
+  function load() { show(open); return Promise.resolve(); }
+
+  function pcCard(ch, isGm, me) {
+    var c = ch.data; c.id = ch.id;
+    var dv = T.derive(c, D), hp = c.hp == null ? dv.hp : c.hp, sta = c.sta == null ? dv.stamina : c.sta;
+    var conds = Object.keys(c.conds || {}).concat(c.exhaustion ? ['Exhaustion ' + c.exhaustion] : []).concat(c.taint ? ['Taint ' + c.taint] : []);
+    var k = T.cls(D, c.cls), mine = me && ch.owner === me.id;
+    var pic = T.portrait(c), line = T.esc([race(D, c.race) + (k ? ' ' + k.name : ''), 'Level ' + (c.level || 1)].join(' · '));
+    if (c.npc && !isGm) {   // an NPC the GM has shown the players: who they are, not their numbers
+      return '<div class="inked pc">' + (pic ? '<img class="pcpic" src="' + T.esc(pic) + '" alt="">' : '') + '<b>' + T.esc(c.name) + '</b>' + (c.title ? '<i class="faded">' + T.esc(c.title) + '</i>' : '') + '<span class="meta">' + line + '</span>' + (c.look ? '<span style="font-size:15px">' + T.esc(c.look) + '</span>' : '') + '</div>';
+    }
+    var reaped = !!(c.death && c.death.dead && !(c.hp > 0));
+    return '<div class="inked pc' + (c.npc && c.hidden ? ' hiddennpc' : '') + (reaped ? ' reaped' : '') + '">' + (pic ? '<img class="pcpic" src="' + T.esc(pic) + '" alt="">' : '') + (reaped ? '<span class="reapedline">Azrael has reaped this soul.</span>' : '') + '<b>' + T.esc(c.name) + (ch.onSheet ? ' <span class="here" title="' + T.esc(ch.ownerName || 'they') + ' has this sheet open right now">● on their sheet</span>' : '') + '</b><span class="meta">' + line + '<br>' +
+      (c.npc ? '<button type="button" class="linkish vis" data-vis="' + ch.id + '" aria-pressed="' + !c.hidden + '">' + (c.hidden ? '🙈 hidden from players' : '👁 players can see them') + '</button>' : 'played by ' + T.esc(ch.ownerName || '?')) + '</span>' +
+      '<div class="row"><span class="sc">Health</span><span>' + hp + ' / ' + dv.hp + '</span></div><div class="bar2"><i style="width:calc(' + (dv.hp ? hp / dv.hp * 100 : 0) + '% - 4px)"></i></div>' +
+      '<div class="row"><span class="sc">Stamina</span><span>' + sta + ' / ' + dv.stamina + '</span></div><div class="bar2 sta"><i style="width:calc(' + (dv.stamina ? sta / dv.stamina * 100 : 0) + '% - 4px)"></i></div>' +
+      '<div class="row"><span class="sc">Defense</span><span>' + dv.defense + '</span></div>' +
+      (isGm || mine ? '<div class="row"><span class="sc">Gold</span><span>' + Math.max(0, Math.floor(+c.gold || 0)).toLocaleString() + '</span></div>' : '') +
+      (conds.length ? '<span class="conds">' + T.esc(conds.join(' · ')) + '</span>' : '') +
+      (c.log && c.log[0] ? '<span class="roll">' + T.esc(c.log[0]) + '</span>' : '') +
+      '<span class="acts">' + (isGm || mine ? '<a href="/varandia/sheet/?id=' + encodeURIComponent(ch.id) + '&cloud=1">open sheet</a>' : '') +
+      (isGm ? '<button type="button" class="linkish" data-give="' + ch.id + '" style="min-height:0">give</button>' : '') +
+      (isGm || mine ? '<button type="button" class="linkish" data-leave="' + ch.id + '" style="color:var(--red);min-height:0">' + (c.npc ? 'remove' : mine ? 'leave' : 'remove') + '</button>' : '') + '</span></div>';
+  }
+
+  // ---- the GM screen
+  var screen = { camp: null, saved: [], npcs: [], log: [], pub: false }, npcT = null, BEASTS = null;
+  T.bestiary().then(function (b) {   // the Bestiary, for "From the Bestiary" and the attacks on tracked creatures
+    BEASTS = b;
+    T.$('#gBeastList').innerHTML = b.creatures.slice().sort(function (x, y) { return (!!x.srd - !!y.srd) || x.name.localeCompare(y.name); }).map(function (c) { return '<option value="' + T.esc(c.name) + '">'; }).join('');
+    drawNpcs();
+  }, function () {});
+  try { screen.pub = localStorage.getItem('varandia_gm_public') === '1'; } catch (e) {}
+  function drawScreen(c) {
+    var isGm = c && c.isGm;
+    T.$('#screen').hidden = !isGm;
+    if (!isGm) return;
+    if (screen.camp !== c.id) {
+      screen.camp = c.id; screen.saved = []; screen.npcs = []; screen.log = [];
+      try { screen.log = JSON.parse(sessionStorage.getItem('varandia_gm_log_' + c.id) || '[]'); } catch (e) {}
+      T.cloud.call('GET', 'screen/' + c.id).then(function (r) { screen.saved = r.saved || []; screen.npcs = r.npcs || []; drawSaved(); drawNpcs(); }, function () {});
+    }
+    screen.hook = c.hasWebhook;
+    drawMode(); drawSaved(); drawNpcs(); drawGLog();
+  }
+  function npcOf(name) { name = (name || '').trim().toLowerCase(); return screen.npcs.filter(function (x) { return x.name.toLowerCase() === name; })[0] || null; }
+  function drawNpcs() {
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#gNpcs')) return;   // don't redraw under the GM's fingers
+    T.$('#gNpcBox').hidden = !screen.npcs.length;
+    var num = function (i, k, v, lab) { return '<input type="number" inputmode="numeric" data-npc="' + i + '" data-k="' + k + '" value="' + (v == null ? '' : v) + '" aria-label="' + lab + '">'; };
+    T.$('#gNpcs').innerHTML = screen.npcs.map(function (x, i) {
+      return '<li><button type="button" class="nm" data-pick="' + i + '" title="Roll as ' + T.esc(x.name) + '">' + T.esc(x.name) + '</button>' +
+        '<span class="pair">❤ ' + num(i, 'hp', x.hp, x.name + ' Health') + '/' + num(i, 'maxHp', x.maxHp, x.name + ' max Health') + '</span>' +
+        '<span class="pair">◆ ' + num(i, 'sta', x.sta, x.name + ' Stamina') + '/' + num(i, 'maxSta', x.maxSta, x.name + ' max Stamina') + '</span>' +
+        '<span class="pair" title="Initiative bonus">⏱ +' + num(i, 'ini', x.ini, x.name + ' initiative bonus') + '</span>' +
+        '<button type="button" class="x" data-untrack="' + i + '" aria-label="Stop tracking ' + T.esc(x.name) + '">×</button>' + beastLine(x, i) + '</li>';
+    }).join('');
+  }
+  function beastLine(x, i) {   // a Bestiary creature's attacks, one tap each
+    var cr = x.beast && BEASTS && BEASTS.byKey[x.beast];
+    if (!cr) return '';
+    var atks = (cr.attacks || []).map(function (a, j) { return '<button type="button" class="chip batk" data-batk="' + i + ':' + j + '" title="' + T.esc(a.text || '') + '">' + T.esc(a.name) + (a.dice ? ' <small>' + T.esc(a.dice) + '</small>' : '') + '</button>'; }).join('');
+    return '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1) + '</span>' + atks +
+      '<a href="/varandia/bestiary/?c=' + encodeURIComponent(cr.key) + '" target="_blank" rel="noopener" class="linkish" style="font-size:14px">read entry</a></div>';
+  }
+  function beastRoll(x, atk) {
+    var r = T.beastAttack(x, atk), bits = [];
+    if (r.hit) bits.push(r.hit.total + ' to hit (d20 ' + r.hit.die + (r.hit.bonus ? ' + ' + r.hit.bonus : '') + ')' + (r.hit.die === 20 ? ', a natural 20' : r.hit.die === 1 ? ', a natural 1' : ''));
+    if (r.dmg != null) bits.push(r.dmg + (r.dmgType ? ' ' + r.dmgType : '') + ' (' + r.dmgSaid + ')' + (r.save ? ', they save' : ''));
+    if (r.note) bits.push(r.note);
+    var label = x.name + ' ' + atk.name + ': ' + bits.join(', ');
+    var pub = screen.pub && screen.hook;
+    screen.log.unshift({ total: r.hit ? r.hit.total : (r.dmg != null ? r.dmg : '·'), label: label, secret: !pub }); screen.log = screen.log.slice(0, 20);
+    try { sessionStorage.setItem('varandia_gm_log_' + screen.camp, JSON.stringify(screen.log)); } catch (e) {}
+    drawGLog();
+    if (!pub) return;
+    T.$('#gNote').textContent = 'sending…';
+    var info = { title: x.name + ' ' + atk.name, hp: x.hp, maxHp: x.maxHp, sta: x.sta, maxSta: x.maxSta };
+    if (r.hit) { info.total = r.hit.total; info.die = r.hit.die; info.bonus = r.hit.bonus; info.what = 'to hit'; }
+    else if (r.dmg != null) { info.total = r.dmg; info.what = (r.dmgType || 'damage') + (r.save ? ' (they save)' : ''); info.rolled = r.dmgSaid; }
+    if (r.hit && r.dmg != null) { info.dmg = r.dmg; info.dmgType = r.dmgType; info.dice = r.dmgSaid; }
+    T.cloud.call('POST', 'gmroll', { camp: screen.camp, who: x.name, line: label, info: info })
+      .then(function () { T.$('#gNote').textContent = 'posted'; }, function (e) { T.$('#gNote').textContent = err(e); });
+  }
+  T.$('#gBeastAdd').onclick = function () {
+    if (!BEASTS) { T.$('#gNote').textContent = 'the Bestiary is still loading'; return; }
+    var q = T.$('#gBeast').value.trim().toLowerCase(), cr = BEASTS.creatures.filter(function (c) { return c.name.toLowerCase() === q; })[0] || BEASTS.creatures.filter(function (c) { return c.name.toLowerCase().indexOf(q) >= 0; })[0];
+    if (!q || !cr) { T.$('#gNote').textContent = q ? 'nothing in the Bestiary called that' : 'pick a creature first'; T.$('#gBeast').focus(); return; }
+    var n = Math.max(1, Math.min(12, Math.round(+T.$('#gBeastN').value || 1))), added = [];
+    for (var k = 0; k < n; k++) {
+      var x = T.spawnBeast(cr, screen.npcs.map(function (y) { return y.name; }), n > 1);
+      screen.npcs.push(x); added.push(x);
+    }
+    drawNpcs(); saveScreen();
+    if (F.fight) {   // a fight is on: they join it, rolling initiative as they arrive
+      added.forEach(function (x) { F.fight.list = place(F.fight.list, { id: 'b' + Math.random().toString(36).slice(2, 9), kind: 'npc', name: x.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0 }); });
+      saveFight();
+    }
+    T.$('#gNote').textContent = 'added ' + (n > 1 ? n + ' × ' : '') + cr.name + (F.fight ? ' to the fight' : '');
+    T.$('#gBeast').value = ''; T.$('#gBeastN').value = 1;
+  };
+  function drawMode() {
+    var pub = screen.pub && screen.hook;
+    T.$('#gSecret').setAttribute('aria-pressed', String(!pub));
+    T.$('#gPublic').setAttribute('aria-pressed', String(pub));
+    T.$('#gPublic').disabled = !screen.hook;
+    T.$('#gNote').textContent = screen.hook ? '' : 'add a webhook below to post';
+  }
+  function drawSaved() {
+    T.$('#gSavedBox').hidden = !screen.saved.length;
+    T.$('#gSaved').innerHTML = screen.saved.map(function (x, i) {
+      return '<li><button type="button" data-roll="' + i + '">' + T.esc(x.who || 'The GM') + (x.what ? ' · ' + T.esc(x.what) : '') + '<small>' + T.esc(x.dice) + '</small></button><button type="button" class="x" data-unsave="' + i + '" aria-label="Forget this roll">×</button></li>';
+    }).join('');
+  }
+  function drawGLog() {
+    var l = screen.log;
+    T.$('#gLast').innerHTML = l[0] ? '<b>' + l[0].total + '</b>' + T.esc(l[0].label) + (l[0].secret ? ' 🔒' : '') : '';
+    T.$('#gLog').innerHTML = l.slice(1, 6).map(function (x) { return '<li>' + x.total + ' · ' + T.esc(x.label) + (x.secret ? ' 🔒' : '') + '</li>'; }).join('');
+  }
+  function gmRoll(who, what, dice) {
+    var r = T.rollExpr(dice);
+    if (!r) { T.$('#gNote').textContent = 'can\u2019t read \u201c' + dice + '\u201d (try d20+4 or 2d8+3)'; return; }
+    who = (who || '').trim(); what = (what || '').trim();
+    if (npcOf(who)) who = npcOf(who).name;   // "ogre" rolls as the Ogre you're tracking
+    var label = (who || 'The GM') + (what ? ' ' + what : '') + ': ' + r.said + ' = ' + r.total;
+    var pub = screen.pub && screen.hook;
+    screen.log.unshift({ total: r.total, label: label, secret: !pub }); screen.log = screen.log.slice(0, 20);
+    try { sessionStorage.setItem('varandia_gm_log_' + screen.camp, JSON.stringify(screen.log)); } catch (e) {}
+    drawGLog();
+    if (!pub) return;
+    T.$('#gNote').textContent = 'sending…';
+    var npc = npcOf(who), info = { title: what ? (who || 'The GM') + ' ' + what : (who || 'The GM') + ' rolls', total: r.total, die: r.sides === 20 ? r.die : null, bonus: r.bonus, rolled: r.said };
+    if (npc) { info.hp = npc.hp; info.maxHp = npc.maxHp; info.sta = npc.sta; info.maxSta = npc.maxSta; }
+    T.cloud.call('POST', 'gmroll', { camp: screen.camp, who: who || 'The GM', line: label, info: info })
+      .then(function () { T.$('#gNote').textContent = 'posted'; }, function (e) { T.$('#gNote').textContent = err(e); });
+  }
+  function saveScreen() { return T.cloud.call('PUT', 'screen/' + screen.camp, { saved: screen.saved, npcs: screen.npcs }).then(function (r) { screen.saved = r.saved; drawSaved(); }, function (e) { T.$('#gNote').textContent = err(e); }); }
+  T.$('#gTrack').onclick = function () {
+    var name = T.$('#gWho').value.trim();
+    if (!name) { T.$('#gNote').textContent = 'put a name in Who first'; T.$('#gWho').focus(); return; }
+    if (npcOf(name)) { T.$('#gNote').textContent = 'already tracking ' + name; return; }
+    screen.npcs.push({ name: name, hp: null, maxHp: null, sta: null, maxSta: null }); drawNpcs(); saveScreen();
+    var first = T.$('#gNpcs li:last-child input'); if (first) first.focus();
+  };
+  T.$('#gNpcs').addEventListener('input', function (e) {
+    var t = e.target.closest('[data-npc]'); if (!t) return;
+    var x = screen.npcs[+t.dataset.npc], v = t.value === '' ? null : Math.round(+t.value);
+    x[t.dataset.k] = v;
+    if ((t.dataset.k === 'maxHp' && x.hp == null) || (t.dataset.k === 'maxSta' && x.sta == null)) { x[t.dataset.k === 'maxHp' ? 'hp' : 'sta'] = v; t.parentNode.querySelector('input').value = v == null ? '' : v; }
+    clearTimeout(npcT); npcT = setTimeout(saveScreen, 700);
+  });
+  T.$('#gNpcs').addEventListener('click', function (e) {
+    var ba = e.target.closest('[data-batk]');
+    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && BEASTS && BEASTS.byKey[bx.beast]; if (bc) beastRoll(bx, bc.attacks[+ij[1]]); return; }
+    var pk = e.target.closest('[data-pick]'), un = e.target.closest('[data-untrack]');
+    if (pk) { T.$('#gWho').value = screen.npcs[+pk.dataset.pick].name; T.$('#gWhat').focus(); }
+    if (un) { screen.npcs.splice(+un.dataset.untrack, 1); drawNpcs(); saveScreen(); }
+  });
+  T.$('#gForm').addEventListener('submit', function (e) { e.preventDefault(); gmRoll(T.$('#gWho').value, T.$('#gWhat').value, T.$('#gDice').value || 'd20'); });
+  T.$('#gQuick').addEventListener('click', function (e) { var b = e.target.closest('[data-q]'); if (b) gmRoll(T.$('#gWho').value, T.$('#gWhat').value, b.dataset.q); });
+  T.$('#gSave').onclick = function () {
+    var x = { who: T.$('#gWho').value.trim(), what: T.$('#gWhat').value.trim(), dice: T.$('#gDice').value.trim() || 'd20' };
+    if (!T.rollExpr(x.dice)) { T.$('#gNote').textContent = 'those dice don\u2019t read right'; return; }
+    screen.saved.push(x); drawSaved(); saveScreen();
+  };
+  T.$('#gSaved').addEventListener('click', function (e) {
+    var rb = e.target.closest('[data-roll]'), ub = e.target.closest('[data-unsave]');
+    if (rb) { var x = screen.saved[+rb.dataset.roll]; gmRoll(x.who, x.what, x.dice); }
+    if (ub) { screen.saved.splice(+ub.dataset.unsave, 1); drawSaved(); saveScreen(); }
+  });
+  function setPub(v) { screen.pub = v; try { localStorage.setItem('varandia_gm_public', v ? '1' : '0'); } catch (e) {} drawMode(); }
+  T.$('#gSecret').onclick = function () { setPub(false); };
+  T.$('#gPublic').onclick = function () { setPub(true); };
+
+  // ---- initiative
+  var F = { camp: null, chars: [], fight: null };
+  // custom checks: the GM makes them and hands them to the whole party or to chosen characters
+  var CK = { list: [], edit: null, who: 'all', pcs: [] };
+  function statShortOf(k) { var s = (D.stats || []).filter(function (x) { return x.key === k; })[0]; return s ? (s.short || s.name) : k; }
+  function ckWhoText(w) {
+    if (w === 'all' || !Array.isArray(w)) return 'the whole party';
+    var names = w.map(function (id) { var ch = CK.pcs.filter(function (p) { return p.id === id; })[0]; return ch ? (ch.data.name || ch.name) : null; }).filter(Boolean);
+    return names.length ? names.join(', ') : 'no one in the party now';
+  }
+  function ckHTML() {
+    var e = CK.edit && CK.list.filter(function (x) { return x.id === CK.edit; })[0];
+    var rows = CK.list.map(function (x) {
+      return '<li><div><b>' + T.esc(x.name) + '</b> <span class="sc faded" style="font-size:13px">' + T.esc(statShortOf(x.stat)) + '</span><br><small class="faded">for ' + T.esc(ckWhoText(x.who)) + (x.note ? ' · ' + T.esc(x.note) : '') + '</small></div>' +
+        '<span style="display:flex;gap:10px"><button type="button" class="linkish" data-ckedit="' + x.id + '">edit</button><button type="button" class="linkish" data-ckdel="' + x.id + '" style="color:var(--red)">remove</button></span></li>';
+    }).join('');
+    var whoChips = '<button type="button" class="chip" data-ckwho="all" aria-pressed="' + (CK.who === 'all') + '">Whole party</button>' +
+      CK.pcs.map(function (p) { var on = Array.isArray(CK.who) && CK.who.indexOf(p.id) >= 0; return '<button type="button" class="chip" data-ckwho="' + p.id + '" aria-pressed="' + on + '">' + T.esc(p.data.name || p.name) + '</button>'; }).join('');
+    return '<div class="inked thin" id="ckBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>Custom checks</h3>' +
+      (rows ? '<ul class="cklist">' + rows + '</ul>' : '<p class="pencil" style="margin:0">checks of your own, like Sailing or Gunsmithing. They show up on the sheets of whoever you give them to.</p>') +
+      '<div class="ckform">' +
+        '<label class="field"><span>' + (e ? 'Editing' : 'New check') + '</span><input type="text" id="ckName" maxlength="40" autocomplete="off" placeholder="Sailing" value="' + T.esc(e ? e.name : '') + '"></label>' +
+        '<label class="field"><span>Uses</span><select id="ckStat">' + (D.stats || []).map(function (s) { return '<option value="' + s.key + '"' + ((e ? e.stat : 'spd') === s.key ? ' selected' : '') + '>' + T.esc(s.name) + '</option>'; }).join('') + '</select></label>' +
+      '</div>' +
+      '<label class="field"><span>What it\u2019s for (optional)</span><input type="text" id="ckNote" maxlength="160" autocomplete="off" placeholder="handling a ship in rough water" value="' + T.esc(e ? e.note : '') + '"></label>' +
+      '<div><span class="sc faded" style="font-size:13px">Give it to</span><div class="chips" style="margin-top:6px">' + whoChips + '</div></div>' +
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="ckSave">' + (e ? 'Save changes' : 'Add check') + '</button>' + (e ? '<button type="button" class="linkish" id="ckCancel">never mind</button>' : '') + '<span class="pencil" id="ckMsg" aria-live="polite"></span></div></div>';
+  }
+  // loot: the GM gives an item from the Armory (or anything at all), or gold
+  var GV = { to: null, names: null };
+  fetch('/varandia/items.json').then(function (r) { return r.json(); }).then(function (it) {
+    var seen = {}, names = [];
+    ['weapons', 'armor', 'gear', 'healing', 'magic', 'relics', 'gems', 'david'].forEach(function (k) { (it[k] || []).forEach(function (x) { if (x.name && !seen[x.name]) { seen[x.name] = 1; names.push(x.name); } }); });
+    GV.names = names.sort(); var dl = T.$('#gvList'); if (dl) dl.innerHTML = gvOptions();
+  }, function () {});
+  function gvOptions() { return (GV.names || []).map(function (n) { return '<option value="' + T.esc(n) + '">'; }).join(''); }
+  function gvHTML(pcs) {
+    var who = GV.to && pcs.filter(function (p) { return p.id === GV.to; })[0];
+    if (!who) return '<div id="gvBox" hidden></div>';
+    return '<div class="inked dashed" id="gvBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>Give ' + T.esc(who.data.name || who.name) + ' something</h3>' +
+      '<div class="ckform"><label class="field"><span>An item</span><input type="text" id="gvItem" list="gvList" maxlength="80" autocomplete="off" placeholder="from the Armory, or anything at all"></label>' +
+      '<label class="field" style="width:110px"><span>Gold</span><input type="number" id="gvGold" inputmode="numeric" min="0" placeholder="0"></label></div><datalist id="gvList">' + gvOptions() + '</datalist>' +
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ink" id="gvGo">Give</button><button type="button" class="linkish" id="gvNo">close</button><span class="pencil" id="gvMsg" aria-live="polite"></span></div></div>';
+  }
+  // handouts: written ahead, hidden until the GM reveals them to the party or to chosen characters
+  var HO = { list: [], edit: null, who: 'all', open: {}, sel: null, mine: [] };
+  function hoText(t) { return T.esc(t).split(/\n\s*\n/).map(function (p) { return '<p>' + p.replace(/\n/g, '<br>') + '</p>'; }).join(''); }
+  function hoWhoChips() {
+    return '<button type="button" class="chip" data-howho="all" aria-pressed="' + (HO.who === 'all') + '">Whole party</button>' +
+      CK.pcs.map(function (p) { var on = Array.isArray(HO.who) && HO.who.indexOf(p.id) >= 0; return '<button type="button" class="chip" data-howho="' + p.id + '" aria-pressed="' + on + '">' + T.esc(p.data.name || p.name) + '</button>'; }).join('');
+  }
+  function hoListGM() {
+    if (!HO.list.length) return '<p class="pencil" style="margin:0">letters, notes and lore. Write them ahead; players only see one once you show it.</p>';
+    return '<ul class="cklist">' + HO.list.map(function (x) {
+      return '<li><div><b>' + T.esc(x.title) + '</b><br><small class="faded">' + (x.shown ? '👁 shown to ' : '🙈 hidden · for ') + T.esc(ckWhoText(x.who)) + '</small></div>' +
+        '<span style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="linkish" data-hoshow="' + x.id + '">' + (x.shown ? 'hide' : 'show') + '</button><button type="button" class="linkish" data-hoedit="' + x.id + '">edit</button><button type="button" class="linkish" data-hodel="' + x.id + '" style="color:var(--red)">remove</button></span></li>';
+    }).join('') + '</ul>';
+  }
+  function hoFormGM() {
+    var e = HO.edit && HO.list.filter(function (x) { return x.id === HO.edit; })[0];
+    return '<div class="inked thin" id="hoBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><h3>' + (e ? 'Editing “' + T.esc(e.title) + '”' : 'A new handout') + '</h3>' +
+      '<label class="field"><span>Title</span><input type="text" id="hoTitle" maxlength="80" autocomplete="off" placeholder="A letter sealed in red wax" value="' + T.esc(e ? e.title : '') + '"></label>' +
+      '<textarea class="lined" id="hoText" rows="10" maxlength="6000" aria-label="What it says" placeholder="what it says…">' + T.esc(e ? e.text : '') + '</textarea>' +
+      '<div><span class="sc faded" style="font-size:13px">For</span><div class="chips" style="margin-top:6px">' + hoWhoChips() + '</div></div>' +
+      '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="hoSave">' + (e ? 'Save' : 'Save, hidden') + '</button>' + (e && e.shown ? '' : '<button type="button" class="btn small ink" id="hoShowNow">' + (e ? 'Save and show' : 'Show it now') + '</button>') + (e ? '<button type="button" class="linkish" id="hoCancel">never mind</button>' : '') + '<span class="pencil" id="hoMsg" aria-live="polite"></span></div></div>';
+  }
+  function hoListPlayer(list) {
+    if (!list || !list.length) return '<p class="pencil" style="margin:0">nothing from your GM yet</p>';
+    return '<ul class="holist">' + list.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).map(function (x) {
+      return '<li><button type="button" data-horead="' + x.id + '"' + (HO.sel === x.id ? ' aria-current="true"' : '') + '>' + T.esc(x.title) + '</button></li>';
+    }).join('') + '</ul>';
+  }
+  function hoReadPlayer(list) {
+    var x = (list || []).filter(function (h) { return h.id === HO.sel; })[0];
+    if (!x) return list && list.length ? '<p class="pencil">pick one to read</p>' : '';
+    return '<h2 style="font-style:normal;font-size:36px;margin:0">' + T.esc(x.title) + '</h2><div class="horead">' + hoText(x.text) + '</div>';
+  }
+  function hoDraw() { T.$('#hoL').innerHTML = hoListGM(); T.$('#hoR').innerHTML = hoFormGM(); }
+  function hoPut(list, msg) {
+    return T.cloud.call('PUT', 'camps/' + open, { handouts: list }).then(function (r) { HO.list = r.handouts; HO.edit = null; HO.who = 'all'; hoDraw(); var m = T.$('#hoMsg'); if (m) m.textContent = msg; },
+      function (er) { var m = T.$('#hoMsg'); if (m) m.textContent = err(er); });
+  }
+  function ckDraw() { var b = T.$('#ckBox'); if (b) b.outerHTML = ckHTML(); }
+  function ckPut(list, msg) {
+    return T.cloud.call('PUT', 'camps/' + open, { checks: list }).then(function (r) { CK.list = r.checks; CK.edit = null; CK.who = 'all'; ckDraw(); var m = T.$('#ckMsg'); if (m) m.textContent = msg; },
+      function (er) { var m = T.$('#ckMsg'); if (m) m.textContent = err(er); });
+  }
+  function charOf(e) { return F.chars.filter(function (ch) { return ch.id === e.char; })[0]; }
+  function place(list, e) {   // put e where its number belongs, keeping any hand-made order around it
+    list = list.filter(function (x) { return x.id !== e.id; });
+    if (e.init == null) { list.push(e); return list; }
+    var at = list.findIndex(function (x) { return x.init == null || x.init < e.init || (x.init === e.init && (x.spd || 0) < (e.spd || 0)); });
+    if (at < 0) list.push(e); else list.splice(at, 0, e);
+    return list;
+  }
+  function saveFight() {
+    return T.cloud.call('PUT', 'fight/' + F.camp.id, { fight: F.fight }).then(function (r) { F.fight = r.fight; drawFight(); }, function (e) { T.$('#fNote') && (T.$('#fNote').textContent = err(e)); });
+  }
+  function pullInits() {   // players' initiative rolls from their sheets
+    var f = F.fight, changed = false;
+    f.list.slice().forEach(function (e) {
+      if (e.kind !== 'pc' || e.init != null) return;
+      var ch = charOf(e), ir = ch && ch.data.initRoll;
+      if (ir && ir.at >= f.started - 120000) { e.init = ir.total; f.list = place(f.list, e); changed = true; }
+    });
+    if (changed) { if (!f.list.some(function (x) { return x.id === f.current && x.init != null; })) f.current = (f.list.filter(function (x) { return x.init != null && !x.out; })[0] || {}).id || f.current; saveFight(); }
+  }
+  function postTurn(title, text) {
+    if (!(screen.pub && F.camp.hasWebhook)) return;
+    var f = F.fight;
+    T.cloud.call('POST', 'gmroll', { camp: F.camp.id, who: 'The GM', kind: 'turn', line: title, info: { title: title, text: text || '',
+      order: f.list.filter(function (x) { return !x.out; }).map(function (x) { return { name: x.name, init: x.init, cur: x.id === f.current }; }) } }).catch(function () {});
+  }
+  function hpOf(e) {
+    if (e.char) {
+      var ch = charOf(e);
+      if (!ch || (ch.data.npc && !F.camp.isGm)) return '';   // players don't see an NPC's health
+      var d = ch.data, dv = T.derive(d, D); return '❤ ' + (d.hp == null ? dv.hp : d.hp) + '/' + dv.hp;
+    }
+    if (!F.camp.isGm) return '';
+    var n = npcOf(e.name); return n && n.maxHp != null ? '❤ ' + (n.hp == null ? n.maxHp : n.hp) + '/' + n.maxHp : '';
+  }
+  function drawFight() {
+    var box = T.$('#fight'); if (!box || !F.camp) return;
+    if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // mid-typing
+    var c = F.camp, f = F.fight, gm = c.isGm, me = T.cloud.me();
+    if (!f) { box.innerHTML = gm ? '<button type="button" class="btn ink" data-fight="start">⚔️ Roll initiative</button>' : ''; return; }
+    var cur = f.list.filter(function (x) { return x.id === f.current; })[0];
+    var mine = cur && cur.kind === 'pc' && charOf(cur) && me && charOf(cur).owner === me.id;
+    var h = '<div class="inked fightbox"><div class="fhead"><h3>Initiative <span class="faded">· Round ' + f.round + '</span></h3>' +
+      (gm ? '<span class="fbtns"><button type="button" class="btn ink small" data-fight="next">Next turn</button><button type="button" class="linkish" data-fight="end" style="color:var(--red)">End fight</button></span>' : '') + '</div>' +
+      (mine ? '<p class="yourturn">It\u2019s your turn, ' + T.esc(cur.name) + '!</p>' : cur ? '<p class="pencil" style="margin:0">' + T.esc(cur.name) + '\u2019s turn</p>' : '') +
+      '<ol class="order">' + f.list.map(function (e, i) {
+        var you = e.kind === 'pc' && charOf(e) && me && charOf(e).owner === me.id;
+        var num = gm ? '<input type="number" inputmode="numeric" data-fi="' + e.id + '" value="' + (e.init == null ? '' : e.init) + '" placeholder="…" aria-label="' + T.esc(e.name) + ' initiative">'
+                     : '<span class="ini">' + (e.init == null ? '…' : e.init) + '</span>';
+        return '<li class="' + (e.id === f.current ? 'cur ' : '') + (e.out ? 'out ' : '') + (you ? 'you' : '') + '"><span class="mk" aria-hidden="true">' + (e.id === f.current ? '▶' : '') + '</span>' + num +
+          '<span class="who">' + (gm ? '<button type="button" class="fwho" data-fx-open="' + e.id + '" aria-expanded="' + (FX.open === e.id) + '" title="Damage, healing and conditions">' + T.esc(e.name) + '</button>' : T.esc(e.name)) + (you ? ' <small>(you)</small>' : '') + (e.init == null ? ' <small class="faded">waiting for a roll…</small>' : '') +
+          (condsOf(e).length ? '<small class="fconds">' + T.esc(condsOf(e).join(' · ')) + '</small>' : '') + '</span>' +
+          '<span class="hp">' + T.esc(hpOf(e)) + '</span>' +
+          (gm ? '<span class="ctl"><button type="button" data-up="' + i + '" aria-label="Move ' + T.esc(e.name) + ' up">↑</button><button type="button" data-down="' + i + '" aria-label="Move ' + T.esc(e.name) + ' down">↓</button><button type="button" data-out="' + e.id + '" aria-label="' + (e.out ? 'Bring back ' : 'Take out ') + T.esc(e.name) + '">' + (e.out ? '↺' : '✕') + '</button></span>' : '') + '</li>' +
+          (gm && FX.open === e.id ? fxRow(e) : '');
+      }).join('') + '</ol>' +
+      (gm ? '<form class="fadd" id="fAdd"><input id="fName" maxlength="60" autocomplete="off" placeholder="add someone…" aria-label="Name to add"><input id="fInit" type="number" inputmode="numeric" placeholder="d20" aria-label="Their initiative (blank rolls a d20)"><button type="submit" class="btn small">Add</button><span class="pencil" id="fNote" aria-live="polite"></span></form>' : '') + '</div>';
+    box.innerHTML = h;
+  }
+  // ---- in the fight: damage, healing and conditions, from the turn order
+  var FX = { open: null };
+  function hpSource(e) {   // where this fighter's Health lives: their sheet, a tracked creature, or nowhere
+    if (e.char) { var ch = charOf(e); if (!ch) return null; var dv = T.derive(ch.data, D); return { kind: 'char', ch: ch, hp: ch.data.hp == null ? dv.hp : ch.data.hp, max: dv.hp }; }
+    var n = npcOf(e.name); if (n && n.hp != null) return { kind: 'npc', n: n, hp: n.hp, max: n.maxHp == null ? n.hp : n.maxHp };
+    return null;
+  }
+  function condsOf(e) {
+    if (e.char) { var ch = charOf(e); return ch && ch.data.conds ? Object.keys(ch.data.conds).filter(function (k) { return ch.data.conds[k]; }) : []; }
+    return e.conds || [];
+  }
+  function fxRow(e) {
+    var src = hpSource(e), on = condsOf(e);
+    return '<li class="fxrow">' +
+      (src ? '<div class="fxhp"><span class="faded">Health ' + src.hp + ' / ' + src.max + '</span><input type="number" inputmode="numeric" min="0" id="fxAmt" placeholder="0" aria-label="How much damage or healing">' +
+        '<button type="button" class="btn small ink" data-fx="dmg" data-fx-id="' + e.id + '">− Damage</button><button type="button" class="btn small" data-fx="heal" data-fx-id="' + e.id + '">+ Heal</button></div>'
+           : '<p class="pencil" style="margin:0">no Health tracked for ' + T.esc(e.name) + ' (Track them on the GM screen to keep it)</p>') +
+      '<div class="chips fxconds">' + T.CONDS.map(function (k) { return '<button type="button" class="chip" data-fxc="' + k + '" data-fx-id="' + e.id + '" aria-pressed="' + (on.indexOf(k) >= 0) + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<span class="pencil" id="fxMsg" aria-live="polite"></span></li>';
+  }
+  function fxApplyHp(e, delta) {
+    var src = hpSource(e); if (!src) return;
+    var to = Math.max(0, Math.min(src.max, src.hp + delta)), name = e.name;
+    if (src.kind === 'npc') { src.n.hp = to; drawNpcs(); saveScreen(); drawFight(); fxSay(name + ' ' + (delta < 0 ? 'takes ' + -delta : 'heals ' + delta) + ': ' + to + ' / ' + src.max); return; }
+    src.ch.data.hp = to; drawFight();
+    T.cloud.call('POST', 'adjust', { char: src.ch.id, hp: to }).then(function () { fxSay(name + ' ' + (delta < 0 ? 'takes ' + -delta : 'heals ' + delta) + ': ' + to + ' / ' + src.max + (to === 0 ? ' · down!' : '')); }, function (er) { fxSay(err(er)); });
+  }
+  function fxToggleCond(e, k) {
+    if (e.char) {
+      var ch = charOf(e); if (!ch) return;
+      if (!ch.data.conds) ch.data.conds = {};
+      var now = !ch.data.conds[k]; if (now) ch.data.conds[k] = true; else delete ch.data.conds[k];
+      drawFight(); T.cloud.call('POST', 'adjust', { char: ch.id, cond: k, on: now }).then(function () {}, function (er) { fxSay(err(er)); });
+      return;
+    }
+    var l = (e.conds || []).slice(), at = l.indexOf(k); if (at >= 0) l.splice(at, 1); else l.push(k);
+    e.conds = l; saveFight();
+  }
+  function fxSay(s) { var m = T.$('#fxMsg'); if (m) m.textContent = s; }
+  function nextTurn() {
+    var f = F.fight, live = f.list.filter(function (x) { return !x.out; }); if (!live.length) return;
+    var i = live.findIndex(function (x) { return x.id === f.current; }), n = i + 1;
+    if (n >= live.length) { n = 0; f.round += 1; }
+    f.current = live[n].id; saveFight();
+    postTurn('Round ' + f.round + ' · ' + live[n].name + '\u2019s turn');
+  }
+  T.$('#detail').addEventListener('click', function (e) {
+    var v = e.target.closest('[data-vis]');
+    if (v) {
+      var ch = F.chars.filter(function (x) { return x.id === v.dataset.vis; })[0]; if (!ch) return;
+      var local = T.chars.get(ch.id), d = local || Object.assign({}, ch.data);
+      d.hidden = !d.hidden; d.id = ch.id;
+      v.textContent = d.hidden ? '🙈 hidden from players' : '👁 players can see them';
+      if (local) { T.chars.save(local); T.cloud.push(local, true); }
+      else { delete d.portrait; T.cloud.call('PUT', 'chars/' + ch.id, { data: d }); }
+      ch.data.hidden = d.hidden; v.closest('.pc').classList.toggle('hiddennpc', d.hidden);
+      return;
+    }
+    var fo = e.target.closest('[data-fx-open]');
+    if (fo && F.camp && F.camp.isGm) { FX.open = FX.open === fo.dataset.fxOpen ? null : fo.dataset.fxOpen; drawFight(); var a = T.$('#fxAmt'); if (a) a.focus(); return; }
+    var fx = e.target.closest('[data-fx],[data-fxc]');
+    if (fx && F.fight) {
+      var fe = F.fight.list.filter(function (x) { return x.id === fx.dataset.fxId; })[0]; if (!fe) return;
+      if (fx.dataset.fxc) { fxToggleCond(fe, fx.dataset.fxc); return; }
+      var amt = Math.max(0, Math.round(+(T.$('#fxAmt') || {}).value || 0)); if (!amt) { fxSay('how much?'); return; }
+      fxApplyHp(fe, fx.dataset.fx === 'dmg' ? -amt : amt); return;
+    }
+    var b = e.target.closest('[data-fight],[data-up],[data-down],[data-out]'); if (!b || !F.camp || !F.camp.isGm) return;
+    var f = F.fight;
+    if (b.dataset.fight === 'start') {
+      var list = [];
+      F.chars.forEach(function (ch) {
+        if (ch.data.npc && ch.data.hidden) return;   // hidden NPCs sit out until the GM reveals them
+        if (ch.data.npc) list = place(list, { id: 'c' + ch.id, kind: 'npc', name: ch.data.name || ch.name, char: ch.id, init: T.roll(T.derive(ch.data, D).initiative).total, spd: T.stat(ch.data, 'spd', D) });
+        else list.push({ id: 'c' + ch.id, kind: 'pc', name: ch.data.name || ch.name, char: ch.id, init: null, spd: T.stat(ch.data, 'spd', D) });
+      });
+      screen.npcs.forEach(function (n, k) { list = place(list, { id: 'n' + k + Date.now().toString(36), kind: 'npc', name: n.name, init: T.roll(n.ini || 0).total, spd: n.spd || 0 }); });
+      F.fight = { round: 1, started: Date.now(), list: list, current: '' };
+      F.fight.current = (list.filter(function (x) { return x.init != null; })[0] || list[0] || {}).id || '';
+      pullInits(); saveFight();
+      postTurn('Roll initiative!', 'Hit Initiative on your sheets.');
+    }
+    if (b.dataset.fight === 'next') nextTurn();
+    if (b.dataset.fight === 'end') { if (!confirm('End the fight?')) return; T.cloud.call('DELETE', 'fight/' + F.camp.id).then(function () { F.fight = null; drawFight(); }); }
+    if (b.dataset.up != null || b.dataset.down != null) {
+      var i = +(b.dataset.up != null ? b.dataset.up : b.dataset.down), j = b.dataset.up != null ? i - 1 : i + 1;
+      if (j < 0 || j >= f.list.length) return;
+      var t = f.list[i]; f.list[i] = f.list[j]; f.list[j] = t; saveFight();
+    }
+    if (b.dataset.out) { var x = f.list.filter(function (y) { return y.id === b.dataset.out; })[0]; x.out = !x.out; if (x.out && f.current === x.id) nextTurn(); else saveFight(); }
+  });
+  T.$('#detail').addEventListener('change', function (e) {
+    var t = e.target.closest('[data-fi]'); if (!t || !F.fight) return;
+    var x = F.fight.list.filter(function (y) { return y.id === t.dataset.fi; })[0]; if (!x) return;
+    x.init = t.value === '' ? null : Math.round(+t.value); F.fight.list = place(F.fight.list, x); t.blur(); saveFight();
+  });
+  T.$('#detail').addEventListener('submit', function (e) {
+    if (e.target.id !== 'fAdd') return;
+    e.preventDefault();
+    var name = T.$('#fName').value.trim(); if (!name) return;
+    var v = T.$('#fInit').value, n = npcOf(name);
+    var x = { id: 'x' + Date.now().toString(36), kind: n ? 'npc' : 'extra', name: n ? n.name : name, init: v === '' ? T.roll(n && n.ini || 0).total : Math.round(+v), spd: 0 };
+    F.fight.list = place(F.fight.list, x); T.$('#fName').value = ''; T.$('#fInit').value = ''; document.activeElement.blur(); saveFight();
+  });
+
+  function show(id) {
+    open = id; drawCamps();
+    history.replaceState(null, '', location.pathname + '?c=' + id + location.hash);
+    clearTimeout(timer);
+    T.cloud.call('GET', 'camps/' + id).then(function (r) {
+      var c = r.camp, me = T.cloud.me(), P = {};
+      document.title = c.name + ' | Story of Varandia';
+      var pcs = r.chars.filter(function (ch) { return !ch.data.npc; }), npcs = r.chars.filter(function (ch) { return ch.data.npc; });
+      var cards = function (list, gm) { return '<div class="party">' + list.map(function (ch) { return pcCard(ch, gm, me); }).join('') + '</div>'; };
+      // Party: who and what
+      P.pL = '<h1 id="title" style="margin:0">' + T.esc(c.name) + '</h1>' +
+        (c.isGm ? '<div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap"><span class="sc faded" style="font-size:15px">Join code</span><span class="code">' + T.esc(c.code) + '</span><span class="pencil" style="font-size:18px">hand this to your players</span></div>'
+                : '<p class="faded" style="margin:0">Run by ' + T.esc(c.gmName || '?') + '</p>') +
+        (c.isGm ? '<div><h3 id="introT" style="margin-bottom:2px">The story so far</h3><textarea class="lined" id="intro" rows="8" maxlength="8000" aria-labelledby="introT" placeholder="what your players read before the first session…">' + T.esc(c.intro) + '</textarea>' +
+                  '<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><button type="button" class="btn small" id="saveIntro">Save</button><span class="pencil" id="iNote" aria-live="polite"></span></div></div>'
+                : (c.intro ? '<div><h3 style="margin-bottom:6px">The story so far</h3><div style="white-space:pre-wrap;font-size:17px">' + T.esc(c.intro) + '</div></div>' : ''));
+      P.pR = '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? cards(pcs, c.isGm) : '<p class="pencil" style="margin:0">no one has joined yet</p>') + '</div>';
+      if (c.isGm) { GV.pcs = r.chars; P.pR += gvHTML(r.chars); }
+      // NPCs
+      if (c.isGm) {
+        var hid = npcs.filter(function (ch) { return ch.data.hidden; }), seen = npcs.filter(function (ch) { return !ch.data.hidden; });
+        P.nL = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 style="margin:0">NPCs</h2><a class="btn small" href="/varandia/builder/?npc=' + encodeURIComponent(c.id) + '">+ New NPC</a></div>' +
+          '<div><h3 style="margin-bottom:10px">🙈 Hidden from players</h3>' + (hid.length ? cards(hid, true) : '<p class="pencil" style="margin:0">' + (npcs.length ? 'none hidden' : 'full sheets for notable figures: spells, weapons, the lot. They start hidden from players.') + '</p>') + '</div>';
+        P.nR = '<div><h3 style="margin-bottom:10px">👁 Players can see them</h3>' + (seen.length ? cards(seen, true) : '<p class="pencil" style="margin:0">no one yet</p>') + '</div>';
+      } else {
+        P.nL = '<h2 style="margin:0">Met along the way</h2>' + (npcs.length ? cards(npcs.slice(0, Math.ceil(npcs.length / 2)), false) : '');
+        P.nR = npcs.length > 1 ? cards(npcs.slice(Math.ceil(npcs.length / 2)), false) : '';
+      }
+      // Combat: the fight on the left; the GM screen (or, for players, the party) on the right
+      P.cL = '';
+      P.cR = c.isGm ? '' : '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? cards(pcs, false) : '') + '</div>';
+      // Handouts
+      if (c.isGm) {
+        if (!(T.$('#hoBox') && T.$('#hoBox').contains(document.activeElement))) { HO.list = r.handouts || []; }
+        P.hoL = hoListGM(); P.hoR = hoFormGM();
+      } else {
+        HO.mine = r.handouts || [];
+        if (!HO.sel && HO.mine.length) HO.sel = HO.mine.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0].id;
+        P.hoL = hoListPlayer(HO.mine); P.hoR = hoReadPlayer(HO.mine);
+      }
+      // Settings (the GM's)
+      if (c.isGm) {
+        if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
+        CK.pcs = pcs; P.sL = ckHTML();
+        P.sR = '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
+          '<p style="margin:0;font-size:15px">Paste a Discord webhook link (Channel settings → Integrations → Webhooks) and players can send their rolls to that channel from their sheets.</p>' +
+          '<label class="field"><span>Webhook link</span><input type="text" id="hook" autocomplete="off" value="' + T.esc(c.webhook) + '" placeholder="https://discord.com/api/webhooks/…" style="font-size:16px !important"></label>' +
+          '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveCamp">Save</button><span class="pencil" id="cNote" aria-live="polite"></span></div></div>' +
+          '<div class="inked dashed" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>End the campaign</h3><p style="margin:0;font-size:15px">Characters stay with their players. This can’t be undone.</p><div><button type="button" class="linkish" id="delCamp" style="color:var(--red)">End this campaign</button></div></div>';
+      } else { P.sL = ''; P.sR = c.hasWebhook ? '<p class="pencil" style="margin:0">this campaign has a Discord channel: switch on "post rolls" on your sheet</p>' : ''; }
+      setTabs(c.isGm, npcs.length > 0);
+      drawScreen(c);
+      Object.keys(P).forEach(function (k) {   // don't redraw a page under someone's fingers
+        var el = T.$('#' + k), a = document.activeElement;
+        if (el && a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+        if (el) el.innerHTML = P[k];
+      });
+      F.camp = c; F.chars = r.chars; F.fight = r.fight;
+      if (c.isGm && F.fight) pullInits();
+      drawFight();
+      var wait = F.fight ? 6000 : 15000;
+      timer = setTimeout(function () { if (!document.hidden) show(id); else timer = setTimeout(function () { show(id); }, wait); }, wait);
+    }, function (e) { T.$('#pL').innerHTML = '<h1 id="title" style="margin:0">Campaign</h1><p>' + T.esc(e && e.error === 'not found' ? 'this campaign doesn\u2019t exist, or you\u2019re not in it' : err(e)) + '</p><p><a href="/varandia/campaigns/">← your campaigns</a></p>'; });
+  }
+
+  T.$('#detail').addEventListener('click', function (e) {
+    if (e.target.id === 'saveCamp') {
+      T.$('#cNote').textContent = 'saving…';
+      T.cloud.call('PUT', 'camps/' + open, { webhook: T.$('#hook').value }).then(function (c) {
+        camps = camps.map(function (x) { return x.id === c.id ? c : x; }); T.$('#cNote').textContent = 'saved'; screen.hook = c.hasWebhook; drawMode();
+      }, function (er) { T.$('#cNote').textContent = err(er); });
+    }
+    if (e.target.id === 'saveIntro') {
+      T.$('#iNote').textContent = 'saving…';
+      T.cloud.call('PUT', 'camps/' + open, { intro: T.$('#intro').value }).then(function () { T.$('#iNote').textContent = 'saved'; }, function (er) { T.$('#iNote').textContent = err(er); });
+    }
+    var hr = e.target.closest('[data-horead]');
+    if (hr) { HO.sel = hr.dataset.horead; T.$('#hoL').innerHTML = hoListPlayer(HO.mine); T.$('#hoR').innerHTML = hoReadPlayer(HO.mine); if (window.innerWidth < 1020) T.$('#hoR').scrollIntoView({ behavior: 'smooth' }); return; }
+    if (e.target.id === 'delCamp') {
+      if (!confirm('End this campaign? Characters stay with their players.')) return;
+      T.cloud.call('DELETE', 'camps/' + open).then(function () { location.href = '/varandia/campaigns/'; });
+    }
+    var gv = e.target.closest('[data-give]');
+    if (gv) { GV.to = gv.dataset.give; var box = T.$('#gvBox'); box.outerHTML = gvHTML(GV.pcs || []); T.$('#gvBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); T.$('#gvItem').focus(); return; }
+    if (e.target.id === 'gvNo') { GV.to = null; T.$('#gvBox').outerHTML = gvHTML([]); return; }
+    if (e.target.id === 'gvGo') {
+      var item = T.$('#gvItem').value.trim(), gold = Math.max(0, Math.round(+T.$('#gvGold').value || 0));
+      if (!item && !gold) { T.$('#gvMsg').textContent = 'an item, gold, or both'; return; }
+      T.$('#gvMsg').textContent = 'giving…';
+      var to = (GV.pcs || []).filter(function (p) { return p.id === GV.to; })[0];
+      T.cloud.call('POST', 'give', { char: GV.to, item: item, gold: gold }).then(function () {
+        T.$('#gvMsg').textContent = 'gave ' + (to ? (to.data.name || to.name) : 'them') + ' ' + [item, gold ? gold.toLocaleString() + ' gold' : ''].filter(Boolean).join(' and ');
+        T.$('#gvItem').value = ''; T.$('#gvGold').value = '';
+      }, function (er) { T.$('#gvMsg').textContent = err(er); });
+      return;
+    }
+    var hw = e.target.closest('[data-howho]');
+    if (hw) {
+      var hid = hw.dataset.howho;
+      if (hid === 'all') HO.who = 'all';
+      else { var hl = Array.isArray(HO.who) ? HO.who.slice() : []; var ha = hl.indexOf(hid); if (ha >= 0) hl.splice(ha, 1); else hl.push(hid); HO.who = hl.length ? hl : 'all'; }
+      var kt = T.$('#hoTitle').value, kx = T.$('#hoText').value; hoDraw(); T.$('#hoTitle').value = kt; T.$('#hoText').value = kx; return;
+    }
+    if (e.target.id === 'hoSave' || e.target.id === 'hoShowNow') {
+      var ht = T.$('#hoTitle').value.trim(), hx = T.$('#hoText').value;
+      if (!ht && !hx.trim()) { T.$('#hoMsg').textContent = 'write something first'; return; }
+      var prev = HO.edit && HO.list.filter(function (x) { return x.id === HO.edit; })[0];
+      var hi = { id: HO.edit || '', title: ht, text: hx, who: HO.who, shown: e.target.id === 'hoShowNow' || !!(prev && prev.shown), at: prev ? prev.at : null };
+      var hlist = HO.edit ? HO.list.map(function (x) { return x.id === HO.edit ? hi : x; }) : HO.list.concat([hi]);
+      T.$('#hoMsg').textContent = 'saving…'; hoPut(hlist, hi.shown && !(prev && prev.shown) ? 'shown to ' + ckWhoText(hi.who) : 'saved'); return;
+    }
+    if (e.target.id === 'hoCancel') { HO.edit = null; HO.who = 'all'; hoDraw(); return; }
+    var hs = e.target.closest('[data-hoshow]');
+    if (hs) { var hsx = HO.list.filter(function (x) { return x.id === hs.dataset.hoshow; })[0]; hoPut(HO.list.map(function (x) { return x === hsx ? Object.assign({}, x, { shown: !x.shown }) : x; }), hsx.shown ? 'hidden again' : 'shown to ' + ckWhoText(hsx.who)); return; }
+    var he = e.target.closest('[data-hoedit]');
+    if (he) { var hex = HO.list.filter(function (x) { return x.id === he.dataset.hoedit; })[0]; HO.edit = hex.id; HO.who = hex.who; hoDraw(); T.$('#hoTitle').focus(); return; }
+    var hd = e.target.closest('[data-hodel]');
+    if (hd) { var hdx = HO.list.filter(function (x) { return x.id === hd.dataset.hodel; })[0]; if (!confirm('Remove \u201c' + hdx.title + '\u201d?')) return; hoPut(HO.list.filter(function (x) { return x !== hdx; }), 'removed'); return; }
+    var cw = e.target.closest('[data-ckwho]');
+    if (cw) {
+      var id = cw.dataset.ckwho;
+      if (id === 'all') CK.who = 'all';
+      else { var w = Array.isArray(CK.who) ? CK.who.slice() : []; var at = w.indexOf(id); if (at >= 0) w.splice(at, 1); else w.push(id); CK.who = w.length ? w : 'all'; }
+      var keepName = T.$('#ckName').value, keepNote = T.$('#ckNote').value, keepStat = T.$('#ckStat').value;
+      ckDraw(); T.$('#ckName').value = keepName; T.$('#ckNote').value = keepNote; T.$('#ckStat').value = keepStat;
+      return;
+    }
+    if (e.target.id === 'ckSave') {
+      var nm = T.$('#ckName').value.trim();
+      if (!nm) { T.$('#ckMsg').textContent = 'give it a name'; return; }
+      var item = { id: CK.edit || '', name: nm, stat: T.$('#ckStat').value, note: T.$('#ckNote').value.trim(), who: CK.who };
+      var list = CK.edit ? CK.list.map(function (x) { return x.id === CK.edit ? item : x; }) : CK.list.concat([item]);
+      T.$('#ckMsg').textContent = 'saving…'; ckPut(list, CK.edit ? 'saved' : 'added ' + nm); return;
+    }
+    if (e.target.id === 'ckCancel') { CK.edit = null; CK.who = 'all'; ckDraw(); return; }
+    var ce = e.target.closest('[data-ckedit]');
+    if (ce) { var x = CK.list.filter(function (q) { return q.id === ce.dataset.ckedit; })[0]; CK.edit = x.id; CK.who = x.who; ckDraw(); T.$('#ckName').focus(); return; }
+    var cd = e.target.closest('[data-ckdel]');
+    if (cd) { var gone = CK.list.filter(function (q) { return q.id === cd.dataset.ckdel; })[0]; ckPut(CK.list.filter(function (q) { return q !== gone; }), 'removed ' + gone.name); return; }
+    var lv = e.target.closest('[data-leave]');
+    if (lv) T.cloud.call('POST', 'leave', { char: lv.dataset.leave }).then(function () { if (F.camp && F.camp.isGm) show(open); else location.href = '/varandia/campaigns/'; });
+  });
+  T.$('#detail').addEventListener('toggle', function (e) { var d = e.target.closest && e.target.closest('[data-hoid]'); if (d) HO.open[d.dataset.hoid] = d.open; }, true);
+  Promise.all([T.data(), T.cloud.ready]).then(function (r) {
+    D = r[0];
+    T.$('#login').onclick = function () { T.cloud.login(); };
+    if (!T.cloud.token()) { T.$('#loggedOut').hidden = false; T.$('#pL').innerHTML = ''; return; }
+    var me = T.cloud.me();
+    T.$('#whoBar').textContent = me ? 'signed in as ' + (me.name || 'you') : '';
+    show(open);
+  });
+})();
+</script>
+<script src="/rv.js" defer></script>
+</body>
+</html>
