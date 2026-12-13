@@ -2,7 +2,7 @@
 // (patch-notes/index.html in this repo), the bot posts it once in the updates channel and pings the
 // updates role. The page stays the only place patch notes are written. If a note is changed on the page
 // after it was posted (an update pushed too fast, then fixed), the bot edits its own post to match, with no
-// second ping, for up to a week after posting (the user's idea, Dec 12).
+// second ping, for up to 24 hours after posting (the user's idea, Dec 12).
 //   UPDATES_CHANNEL_ID, UPDATES_ROLE_ID in .env; leave the channel empty to switch it off (the test bot).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -154,7 +154,7 @@ export function entryHash(u: UpdateEntry): string {
   return crypto.createHash('sha1').update(JSON.stringify([u.title, u.date, u.hotfix, u.quick, u.intro, u.sections, u.outro])).digest('hex').slice(0, 16);
 }
 /** Posts stay editable this long. */
-export const EDIT_WINDOW_MS = 7 * 86_400_000;
+export const EDIT_WINDOW_MS = 86_400_000;   // a day (the user, Dec 12)
 const recordKey = (id: string) => `updates.msg:${id}`;
 export function rememberPost(db: Db, u: UpdateEntry, ref: PostedRef, now = Date.now()): void {
   db.setMeta(recordKey(u.id), JSON.stringify({ channelId: ref.channelId, messageId: ref.messageId, at: now, hash: entryHash(u) } satisfies PostRecord));

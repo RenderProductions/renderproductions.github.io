@@ -95,7 +95,7 @@ test('the live check posts new entries, and nothing from a page that is behind',
   assert.deepEqual(livePending(page, null).map((x) => x.id), ['c'], 'a fresh bot posts only the newest');
 });
 
-test('a note changed after it was posted gets its post edited (once per change, for a week)', () => {
+test('a note changed after it was posted gets its post edited (once per change, for 24 hours)', () => {
   const db = freshDb();
   const e = (id: string, item: string) => ({ id, title: id, date: '', intro: '', sections: [{ heading: 'Fixed', items: [item] }], outro: '' });
   const t0 = Date.UTC(2026, 11, 12);
