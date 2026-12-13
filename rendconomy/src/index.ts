@@ -28,7 +28,7 @@ import { setBirthdayAnnouncer } from './birthday/install';
 import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
 import { setAnnouncer } from './companies/companies';
-import { ROLE_BUTTON_ID, editUpdate, editsDue, fetchLiveUpdates, livePending, markEdited, pendingUpdates, postUpdate, readAllUpdates, rememberPost, setUpdateEditor, setUpdatePoster, updateEmbed, type UpdateEntry } from './site/updates';
+import { ROLE_BUTTON_ID, editUpdate, editsDue, fetchLiveUpdates, forgetPost, markEdited, pendingFor, postUpdate, readAllUpdates, rememberPost, removeUpdate, setUpdateEditor, setUpdatePoster, setUpdateRemover, updateEmbed, vanished, type UpdateEntry } from './site/updates';
 import { ButtonStyle, ComponentType, type SendableChannels } from 'discord.js';
 import { consoleFromDm, onRainButton, startConsole, startRain } from './discord/console';
 import { setCheatAnnouncer, setRainMaker } from './cheats/cheats';
@@ -258,9 +258,17 @@ async function main(): Promise<void> {
       await msg.edit({ embeds: [updateEmbed(u)] });
       return true;
     });
+    setUpdateRemover(async (ref) => {
+      const ch = await c.channels.fetch(ref.channelId).catch(() => null);
+      if (!ch || !ch.isTextBased()) return false;
+      const msg = await ch.messages.fetch(ref.messageId).catch(() => null);
+      if (!msg || msg.author.id !== c.user?.id) return false;
+      await msg.delete();
+      return true;
+    });
     // every entry added since the last post, oldest first; read after the emojis are in, so posts show them
     const postNext = async (): Promise<string | null> => {
-      const u = pendingUpdates(readAllUpdates(), db.meta('updates.last'))[0];
+      const u = pendingFor(db, readAllUpdates(), db.meta('updates.last'), false)[0];
       if (!u) return null;
       if (!(await postUpdate(u))) throw new Error('Could not post (is UPDATES_CHANNEL_ID set?)');
       db.setMeta('updates.last', u.id);
@@ -286,13 +294,19 @@ async function main(): Promise<void> {
           markEdited(db, u);   // edited, or gone/not ours: either way, don't try again until it changes
           if (ok) console.log(`[updates] edited "${u.title}"`);
         }
+        // and every post (under a day old) whose note is gone from the page: folded into another, or taken down
+        for (const { id, ref } of vanished(db, entries)) {
+          const ok = await removeUpdate(ref).catch((e: unknown) => { console.error('[updates] delete', e); return false; });
+          forgetPost(db, id);
+          if (ok) console.log(`[updates] deleted the post for "${id}" (gone from the page)`);
+        }
       } finally { posting = false; }
     };
     if (config.updatesChannelId) emojisReady.then(async () => {
-      await postAll((last, seen) => { const all = readAllUpdates(); seen.push(...all); return pendingUpdates(all, last); });
+      await postAll((last, seen) => { const all = readAllUpdates(); seen.push(...all); return pendingFor(db, all, last, false); });
       // site-only updates (and fixes to notes already posted): check the live page every 10 minutes, so they
       // go out without a restart
-      setInterval(() => { void postAll(async (last, seen) => { const all = await fetchLiveUpdates(); seen.push(...all); return livePending(all, last); }); }, 10 * 60_000).unref?.();
+      setInterval(() => { void postAll(async (last, seen) => { const all = await fetchLiveUpdates(); seen.push(...all); return pendingFor(db, all, last, true); }); }, 10 * 60_000).unref?.();
     });
     startReminders(db, c, config.prefix);
     startFarmReminders(db, c, config.prefix);

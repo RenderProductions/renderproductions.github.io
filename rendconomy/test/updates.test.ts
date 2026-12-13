@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { freshDb } from './helpers';
 import fs from 'node:fs';
 import { setCustomEmojis, EMOJI_DIR } from '../src/discord/emoji';
-import { PATCH_NOTES_FILE, EDIT_WINDOW_MS, allUpdates, editsDue, entryHash, markEdited, rememberPost, findUpdate, livePending, newestUpdate, pendingUpdates, readAllUpdates, readNewestUpdate, toMarkdown, updateEmbed } from '../src/site/updates';
+import { PATCH_NOTES_FILE, EDIT_WINDOW_MS, allUpdates, editsDue, entryHash, forgetPost, markEdited, pendingFor, rememberPost, vanished, findUpdate, livePending, newestUpdate, pendingUpdates, readAllUpdates, readNewestUpdate, toMarkdown, updateEmbed } from '../src/site/updates';
 
 test('the real patch notes page parses into an update', () => {
   assert.ok(fs.existsSync(PATCH_NOTES_FILE), 'the bot finds patch-notes/index.html in the repo');
@@ -108,4 +108,27 @@ test('a note changed after it was posted gets its post edited (once per change, 
   assert.deepEqual(editsDue(db, [fixed], t0 + 120_000), [], 'edited once');
   assert.deepEqual(editsDue(db, [e('a', 'Fixed three things.')], t0 + EDIT_WINDOW_MS + 1), [], 'too old to edit');
   assert.deepEqual(editsDue(db, [e('never-posted', 'x')], t0), [], 'only posts the bot remembers');
+});
+
+test('a note folded into another or renamed is never posted twice, and its post goes', () => {
+  const db = freshDb();
+  const e = (id: string) => ({ id, title: id, date: '', intro: '', sections: [], outro: '' });
+  const t0 = Date.UTC(2026, 11, 12, 22);
+  const older = ['f', 'g', 'h', 'i'].map(e);
+  // #2 and #3 were posted; then #3 was folded into #2 (gone from the page) and the bookmark still says #3
+  rememberPost(db, e('p2'), { channelId: 'c', messageId: 'm2' }, t0);
+  rememberPost(db, e('p3'), { channelId: 'c', messageId: 'm3' }, t0 + 60_000);
+  const page = [e('p2'), ...older];
+  assert.deepEqual(pendingFor(db, page, 'p3', true), [], 'live: nothing to post');
+  assert.deepEqual(pendingFor(db, page, 'p3', false), [], 'restart: #2 is not posted again');
+  assert.deepEqual(pendingFor(db, [e('p4'), ...page], 'p3', true).map((x) => x.id), ['p4'], 'the next note still posts');
+  assert.deepEqual(vanished(db, page, t0 + 120_000).map((x) => [x.id, x.ref.messageId]), [['p3', 'm3']], "#3's post is deleted");
+  forgetPost(db, 'p3');
+  assert.deepEqual(vanished(db, page, t0 + 180_000), [], 'once');
+  assert.deepEqual(vanished(db, [e('p2')], t0 + 120_000), [], 'a page that did not load properly deletes nothing');
+  // a bookmark the page doesn't have, and nothing posted on it: live waits, a restart posts only the newest
+  const fresh = freshDb();
+  assert.deepEqual(pendingFor(fresh, page, 'zzz', true), []);
+  assert.deepEqual(pendingFor(fresh, page, 'zzz', false).map((x) => x.id), ['p2']);
+  assert.deepEqual(pendingFor(fresh, page, 'g', true).map((x) => x.id), ['f', 'p2']);
 });

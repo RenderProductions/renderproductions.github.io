@@ -147,7 +147,7 @@ export const ROLE_BUTTON_ID = 'updates:role';
 /** Where an update was posted in Discord. */
 export interface PostedRef { channelId: string; messageId: string }
 /** What the bot remembers about a post: where it is, when it went up, and what it said (a fingerprint). */
-interface PostRecord extends PostedRef { at: number; hash: string }
+interface PostRecord extends PostedRef { at: number; hash: string; gone?: boolean }
 
 /** A fingerprint of what a note says: changes whenever its text does. */
 export function entryHash(u: UpdateEntry): string {
@@ -160,6 +160,7 @@ export function rememberPost(db: Db, u: UpdateEntry, ref: PostedRef, now = Date.
   db.setMeta(recordKey(u.id), JSON.stringify({ channelId: ref.channelId, messageId: ref.messageId, at: now, hash: entryHash(u) } satisfies PostRecord));
 }
 function postRecord(db: Db, id: string): PostRecord | null {
+  if (!id) return null;
   try { const r = JSON.parse(db.meta(recordKey(id)) ?? 'null') as PostRecord | null; return r && r.messageId ? r : null; } catch { return null; }
 }
 /** Posted notes that have changed on the page since, and are still young enough to edit. */
@@ -167,10 +168,40 @@ export function editsDue(db: Db, entries: UpdateEntry[], now = Date.now()): { u:
   const out: { u: UpdateEntry; ref: PostedRef }[] = [];
   for (const u of entries.slice(0, 15)) {
     const r = postRecord(db, u.id);
-    if (r && now - r.at <= EDIT_WINDOW_MS && r.hash !== entryHash(u)) out.push({ u, ref: { channelId: r.channelId, messageId: r.messageId } });
+    if (r && !r.gone && now - r.at <= EDIT_WINDOW_MS && r.hash !== entryHash(u)) out.push({ u, ref: { channelId: r.channelId, messageId: r.messageId } });
   }
   return out;
 }
+/** Every post the bot remembers, newest first. */
+function allRecords(db: Db): (PostRecord & { id: string })[] {
+  return db.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE 'updates.msg:%'")
+    .map((r) => { try { return { ...(JSON.parse(r.value) as PostRecord), id: r.key.slice('updates.msg:'.length) }; } catch { return null; } })
+    .filter((r): r is PostRecord & { id: string } => !!r && !!r.messageId).sort((a, b) => b.at - a.at);
+}
+/**
+ * What to post, knowing what the bot has posted before. The last note posted may have been renamed or folded
+ * into another (an update pushed too fast, then tidied): then the newest note on the page that was posted
+ * marks where to carry on from, so nothing is posted twice. `live`: a page that has neither is behind (still
+ * publishing), so nothing is posted; at a restart, only the newest note is.
+ */
+export function pendingFor(db: Db, entries: UpdateEntry[], lastId: string | null, live: boolean): UpdateEntry[] {
+  if (!entries.length) return [];
+  let at = lastId ? entries.findIndex((e) => e.id === lastId) : -1;
+  if (at < 0) at = entries.findIndex((e) => postRecord(db, e.id));
+  if (at >= 0) return entries.slice(0, at).reverse();
+  return live && lastId ? [] : entries.slice(0, 1);
+}
+/** Posts (under 24 hours old) whose note is gone from the page: folded into another note, or taken down. */
+export function vanished(db: Db, entries: UpdateEntry[], now = Date.now()): { id: string; ref: PostedRef }[] {
+  if (entries.length < 5) return [];   // a page that didn't load properly never deletes anything
+  const ids = new Set(entries.map((e) => e.id));
+  return allRecords(db).filter((r) => !r.gone && now - r.at <= EDIT_WINDOW_MS && !ids.has(r.id)).map((r) => ({ id: r.id, ref: { channelId: r.channelId, messageId: r.messageId } }));
+}
+export function forgetPost(db: Db, id: string): void {
+  const r = postRecord(db, id);
+  if (r) db.setMeta(recordKey(id), JSON.stringify({ ...r, gone: true }));
+}
+
 /** After an edit: the post now says what the page says. */
 export function markEdited(db: Db, u: UpdateEntry): void {
   const r = postRecord(db, u.id);
@@ -185,3 +216,7 @@ export const postUpdate = (u: UpdateEntry): Promise<PostedRef | null> => (poster
 let editor: ((u: UpdateEntry, ref: PostedRef) => Promise<boolean>) | null = null;
 export const setUpdateEditor = (fn: (u: UpdateEntry, ref: PostedRef) => Promise<boolean>): void => { editor = fn; };
 export const editUpdate = (u: UpdateEntry, ref: PostedRef): Promise<boolean> => (editor ? editor(u, ref) : Promise.resolve(false));
+/** Deletes an earlier post whose note is gone (set by the bot at startup). */
+let remover: ((ref: PostedRef) => Promise<boolean>) | null = null;
+export const setUpdateRemover = (fn: (ref: PostedRef) => Promise<boolean>): void => { remover = fn; };
+export const removeUpdate = (ref: PostedRef): Promise<boolean> => (remover ? remover(ref) : Promise.resolve(false));

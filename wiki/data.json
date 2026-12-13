@@ -2275,7 +2275,7 @@
    "options": [
     {
      "name": "action",
-     "description": "\"post\" to post, then optionally an entry name, e.g. \"post animation\"; leave out to preview",
+     "description": "\"post\" [name] to post; \"edit <message link>\" [name] to fix an earlier post; leave out to preview",
      "required": false
     }
    ]
