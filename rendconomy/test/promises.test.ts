@@ -135,13 +135,14 @@ test('turf: claim a district, war over it, the attackers take it; daily pay', as
 test('landmarks: perks scale with funding a quarter at a time; the donor plaque', async () => {
   const s = setup(); const db = s.db;
   assert.equal(statueRent(db, G), 0);
-  await s.fund(A, 200_000);
-  const d = donate(db, G, A, polygons(130_000), s.now());
+  await s.fund(A, 200_000); await s.fund(B, 200_000);
+  assert.equal(donate(db, G, A, polygons(130_000), s.now()).cents, polygons(100_000), 'one player gives at most 40%');
+  const d = donate(db, G, B, polygons(30_000), s.now());
   assert.equal(d.milestone, 50);
   assert.equal(statueRent(db, G), STATUE_RENT * 0.5);
   assert.equal(stadiumChat(db, G), 1);
   assert.equal(rocketCap(db, G, 50), 50);
-  assert.equal(plaqueOf(db, G)[0]!.donors[0]!.cents, polygons(130_000));
+  assert.equal(plaqueOf(db, G)[0]!.donors[0]!.cents, polygons(100_000));
 });
 
 test('pets: adopt, care, level up; a neglected pet gives less and runs off; buffs reach shifts, daily and heists', async () => {

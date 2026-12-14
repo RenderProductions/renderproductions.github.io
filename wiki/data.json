@@ -5231,7 +5231,7 @@
    "activeDays": 3,
    "accountAgeDays": 7,
    "maxConsecutive": 2,
-   "freezes": 2,
+   "freezes": 1,
    "fines": 3,
    "fineShare": 0.15,
    "fineMax": 20000,
@@ -5734,8 +5734,8 @@
   "cooldownMinutes": 3,
   "bait": 5,
   "lureCasts": 25,
-  "bagMax": 50,
-  "coolerMax": 100,
+  "bagMax": 100,
+  "coolerMax": 200,
   "sizes": [
    "Junk",
    "Small",
@@ -6319,7 +6319,7 @@
     "id": "cooler",
     "name": "Cooler",
     "price": 3000,
-    "desc": "Your fish bag holds 100 instead of 50."
+    "desc": "Your fish bag holds 200 instead of 100."
    },
    {
     "id": "boat",

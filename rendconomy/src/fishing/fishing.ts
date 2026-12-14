@@ -8,7 +8,7 @@ import { polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
 import { dayKey, MINUTE } from '../core/time';
 
-export const FISHING = { fihChance: 0.01, cooldownMs: 3 * MINUTE, bait: polygons(5), lureCasts: 25, bagMax: 50, coolerMax: 100, giantChance: 0.01, giant: [4, 12] as [number, number], wormsPerJunk: 2 };
+export const FISHING = { fihChance: 0.01, cooldownMs: 3 * MINUTE, bait: polygons(5), lureCasts: 25, bagMax: 100, coolerMax: 200, giantChance: 0.01, giant: [4, 12] as [number, number], wormsPerJunk: 2 };
 
 export type Place = 'lake' | 'river' | 'pier' | 'deep' | 'sewer' | 'ice';
 export type Size = 0 | 1 | 2 | 3 | 4;

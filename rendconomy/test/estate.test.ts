@@ -319,17 +319,19 @@ test('freight: a Station ships the basket and the Goods, and a heist crew can ro
 
 test('landmarks: the server funds them together; the TODD Statue adds rent everywhere', async () => {
   const { db, run, fund, ctx, later } = setup();
-  fund(A, 300_000); fund(B, 300_000);
+  fund(A, 300_000); fund(B, 300_000); fund(C, 300_000);
   await run('build', 'B2', 'shack');
   assert.match(text(await run('landmark')), /funding now/);
-  await run('landmark', 'donate', '100000', B);
+  await run('landmark', 'donate', '90000', B);
   assert.ok(has(db, B, 'brick_by_brick'));
-  const r = text(await run('landmark', 'donate', '200000'));
+  await run('landmark', 'donate', '200000');   // no one player gives more than 40% (⬡100,000 of the Statue)
+  assert.match(text(await run('landmark', 'donate', '1000')), /most one player can give/);
+  const r = text(await run('landmark', 'donate', '100000', C));
   assert.match(r, /is finished/);
   assert.ok(isBuilt(db, G, 'statue'));
   assert.ok(has(db, A, 'ribbon_cutting') && has(db, B, 'ribbon_cutting'));
   assert.ok(has(db, A, 'foreman') && !has(db, B, 'foreman'));
-  assert.ok(balance(db, wallet(G, A)) > polygons(300_000 - 150_000 - 4_000) - polygons(1), 'only what the Statue still needed was taken');
+  assert.ok(balance(db, wallet(G, A)) > polygons(300_000 - 100_000 - 4_000) - polygons(1), 'only 40% of the Statue was taken');
   later(HOUR + 1); await run();
   const mid = balance(db, wallet(G, A));
   later(DAY); await run();
