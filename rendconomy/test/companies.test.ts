@@ -60,7 +60,7 @@ test('found, approve or reject, invest, upgrade, go public, trade shares, salary
   assert.ok(audit(db).ok);
 });
 
-test('rejection refunds; a private company that misses upkeep 3 days closes', async () => {
+test('rejection refunds; a private company that misses upkeep 7 days closes, with warnings on day 1 and day 5', async () => {
   const { db, run, fund, now } = setup();
   await run('balance'); fund(A, 3000);
   await run('found', { ticker: 'BAD', name: 'Bad Name' });
@@ -71,6 +71,13 @@ test('rejection refunds; a private company that misses upkeep 3 days closes', as
   await run('approve', { ticker: 'POOR' }, OWNER, true);
   transfer(db, { from: treasuryId('POOR'), to: RESERVE, cents: treasury(db, getCompany(db, 'POOR')!), reason: 'test' });
   companiesTick(db, now() + 3 * DAY + 1000, () => 0.5);
+  assert.equal(getCompany(db, 'POOR')!.status, 'private', 'still open after 3 missed days');
+  const warned = () => db.all<{ body: string }>('SELECT body FROM inbox WHERE user_id = ? AND title = ?', A, 'POOR upkeep').map((r) => r.body);
+  assert.equal(warned().length, 1);
+  assert.match(warned()[0]!, /missed its upkeep today.*closes after 7 missed days/);
+  companiesTick(db, now() + 5 * DAY + 1000, () => 0.5);
+  assert.match(warned()[1]!, /missed its upkeep 5 days in a row/);
+  companiesTick(db, now() + 7 * DAY + 1000, () => 0.5);
   assert.equal(getCompany(db, 'POOR')!.status, 'dead');
   assert.ok(audit(db).ok);
 });

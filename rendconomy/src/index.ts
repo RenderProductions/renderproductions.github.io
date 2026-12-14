@@ -1,4 +1,5 @@
 // RendConomy: starts the bot.
+import { setPlayerDm } from './room/notify';
 import { bankState } from './core/bank';
 import { voteOnSuggestion } from './discord/suggestions';
 import { setSuggestionPoster } from './commands/suggestions';
@@ -210,6 +211,12 @@ async function main(): Promise<void> {
         title: `🧾 ${r.title}`, color: COLORS.wallet, description: v.description, fields: v.fields,
         footer: { text: `${server ? `${server} · ` : ''}Turn these off with ${config.prefix}receipts off` }, timestamp: new Date().toISOString()
       }], allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+    });
+    setPlayerDm((guildId, userId, text) => {
+      if (db.meta(`receipts.off:${userId}`) === '1') return;
+      const server = c.guilds.cache.get(guildId)?.name;
+      const content = `${text}\n-# ${server ? `${server} · ` : ''}Turn these off with ${config.prefix}receipts off`;
+      c.users.fetch(userId).then((u) => u.send({ content, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     });
     setNotifier((guildId, userId, text) => {
       addInbox(db, userId, guildId, 'Market', text.replace(/<a?:\w+:\d+>\s*/g, ''));

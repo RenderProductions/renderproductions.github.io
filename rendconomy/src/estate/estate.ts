@@ -14,6 +14,7 @@
 import { museumRent } from '../museum/museum';
 import { addRevenue, alive, getCompany } from '../companies/companies';
 import { economy } from '../config';
+import { awayFor } from '../room/away';
 import type { Db } from '../core/db';
 import { payFromReserve } from '../core/economy';
 import { RESERVE, balance, ensureEscrow, escrow, transfer, wallet, ensureAccount } from '../core/ledger';
@@ -323,15 +324,16 @@ function settleLot(db: Db, lots: Lot[], l: Lot, owners: Map<string, { n: number;
     // Under New Management: the mayor's property tax, on top, into the city treasury
     const cityTax = Math.min(Math.floor(value(l) * propertyTax(db, l.guild_id, to)), Math.max(0, balance(db, w)));
     if (cityTax > 0) { ensureAccount(db, cityAccount(l.guild_id), 'city', l.guild_id, null, to); transfer(db, { from: w, to: cityAccount(l.guild_id), cents: cityTax, reason: 'city.tax.property', guildId: l.guild_id, actorId: owner, now: to, note: { lot: l.lot } }); charges += cityTax; }
-    // wear
-    let wear = ESTATE.decay + fx.factories * ESTATE.pollutionWear;
-    if (storms.some((s) => s.from < to && s.until > from)) wear += o.beacon ? ESTATE.stormDamage / 2 : ESTATE.stormDamage;
-    if (can < due) { wear += ESTATE.unpaidDecay; short = true; }
+    // wear (none on a day the owner spent Out of Office, and no squatters move in)
+    const away = awayFor(db, l.guild_id, owner, from, to);
+    let wear = away ? 0 : ESTATE.decay + fx.factories * ESTATE.pollutionWear;
+    if (!away && storms.some((s) => s.from < to && s.until > from)) wear += o.beacon ? ESTATE.stormDamage / 2 : ESTATE.stormDamage;
+    if (can < due) { if (!away) wear += ESTATE.unpaidDecay; short = true; }
     l.condition = Math.max(0, l.condition - wear);
     l.settled_at = to;
     days++;
     // squatters move into neglected places (not under a Police Station's nose)
-    if (!l.squatters && !fx.watched && l.kind !== 'police' && l.condition < ESTATE.squatBelow && roll(lotSeed(l), to) < ESTATE.squatChance) {
+    if (!away && !l.squatters && !fx.watched && l.kind !== 'police' && l.condition < ESTATE.squatBelow && roll(lotSeed(l), to) < ESTATE.squatChance) {
       l.squatters = 1;
       news.push({ kind: 'squatters', userId: owner, lot: l.lot, at: to });
     }

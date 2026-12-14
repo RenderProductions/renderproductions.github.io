@@ -9,6 +9,8 @@ import { addMoment, compact } from '../core/moments';
 import { addInbox } from '../social/inbox';
 import { discordTime } from '../core/time';
 import { award } from '../achievements/achievements';
+import { awayFor } from '../room/away';
+import { notifyPlayer } from '../room/notify';
 import type { Db } from '../core/db';
 import { GameError } from '../core/errors';
 import { RESERVE, balance, ensureAccount, ensureEscrow, escrow, transfer, wallet } from '../core/ledger';
@@ -23,7 +25,7 @@ export const LEVELS = [
   { name: 'Corporation', cost: polygons(30_000), upkeep: polygons(200), value: polygons(40_000), payMult: 1.35 },
   { name: 'Conglomerate', cost: polygons(75_000), upkeep: polygons(400), value: polygons(100_000), payMult: 1.5 }
 ];
-export const CO = { ipoLevel: 3, listingFee: polygons(2000), totalShares: 1000, float: 400, historyLength: 288, salaryMaxPct: 0.1, revenueShare: 0.5, privateStrikes: 3, impact: 0.5 };
+export const CO = { ipoLevel: 3, listingFee: polygons(2000), totalShares: 1000, float: 400, historyLength: 288, salaryMaxPct: 0.1, revenueShare: 0.5, privateStrikes: 7, strikeWarnings: [1, 5], impact: 0.5 };
 /** Refined Everything!: closing your own company, and selling it to another player. */
 /** Refined Everything!: like the house companies, a public player company's shift pay follows its share price,
  *  against its IPO price. Kept between a quarter and 3x so a pump (or a crash) can't run away with it. */
@@ -389,6 +391,8 @@ export function setFlavor(db: Db, c: Company, flavor: string): string {
 
 // ---------------------------------------------------------------- the daily cycle (run every market tick)
 
+const warnOwner = (db: Db, c: Company, text: string, now: number): void => notifyPlayer(db, c.owner_guild, c.owner_id, text, `${c.ticker} upkeep`, now);
+
 export function companiesTick(db: Db, now: number, random: () => number): { ticker: string; type: 'missed' | 'dead' }[] {
   const events: { ticker: string; type: 'missed' | 'dead' }[] = [];
   for (const c of listCompanies(db, ['private', 'public'])) {
@@ -396,6 +400,8 @@ export function companiesTick(db: Db, now: number, random: () => number): { tick
     while (now >= last + DAY && days < 7) {
       const due = levelOf(c).upkeep;
       if (treasury(db, c) >= due) { transfer(db, { from: treasuryId(c.ticker), to: RESERVE, cents: due, reason: 'company.upkeep', now, note: { ticker: c.ticker } }); strikes = 0; }
+      // Out of Office (Read the Room): a private company's missed-upkeep count waits while its owner is away
+      else if (c.status === 'private' && awayFor(db, c.owner_guild, c.owner_id, last, last + DAY)) { /* no strike */ }
       else {
         strikes++; events.push({ ticker: c.ticker, type: 'missed' });
         const was = price;
@@ -407,7 +413,9 @@ export function companiesTick(db: Db, now: number, random: () => number): { tick
     if (days === 7 && now >= last + DAY) last = now;
     if (c.status === 'private') {
       update(db, c.ticker, { strikes, last_upkeep: last });
-      if (strikes >= CO.privateStrikes) { die(db, c, 'Missed upkeep 3 days in a row', now); events.push({ ticker: c.ticker, type: 'dead' }); }
+      // a warning on the first missed day and two days before the end (Read the Room: 7 days instead of 3)
+      for (const n of CO.strikeWarnings) if (c.strikes < n && strikes >= n && strikes < CO.privateStrikes) warnOwner(db, c, `**${c.name} (${c.ticker}) has missed its upkeep ${n === 1 ? 'today' : `${n} days in a row`}.** A private company closes after ${CO.privateStrikes} missed days. Put Polygons in its treasury with \`r!company invest <amount>\` to keep it open.`, now);
+      if (strikes >= CO.privateStrikes) { die(db, c, `Missed upkeep ${CO.privateStrikes} days in a row`, now); events.push({ ticker: c.ticker, type: 'dead' }); }
       continue;
     }
     const fair = fairValue(db, { ...c, strikes });
