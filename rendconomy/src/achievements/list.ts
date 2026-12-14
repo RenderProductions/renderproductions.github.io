@@ -46,6 +46,7 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['day_one', 'Day One', 'Claim a daily', 'start', 'common'],
   ['shareholder', 'Shareholder', 'Buy your first share', 'start', 'common'],
   ['diversified', 'Diversified', 'Own shares in all five companies at once', 'start', 'rare'],
+  ['learned_the_ropes', 'Learned the Ropes', 'Finish all seven steps of the Tour', 'start', 'rare'],
 
   ['buy_the_dip', 'Buy the Dip', 'Buy shares during a market crash', 'market', 'rare'],
   ['diamond_hands', 'Diamond Hands', 'Hold shares from before a crash until its recovery is over', 'market', 'epic'],

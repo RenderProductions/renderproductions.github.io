@@ -1,3 +1,4 @@
+import { goalLine, goalProgress, pinnedGoal } from '../room/goal';
 import { FALLBACK, emoji, emojiOr, type EmojiKey } from '../discord/emoji';
 import { RCX, buyRcx, isRcx, rcxChange, rcxOf, rcxPrice, sellRcx } from '../market/rcx';
 import { nameOf, receipt } from '../social/receipts';
@@ -196,7 +197,9 @@ export const money: Command = {
         why ? `-# ${why}${!other && fix ? ` ${fix}.` : ''}` : null,
         !other && !list.length && !minus.length ? `-# No shares yet. See what's trading with \`${P}market\`.` : null,
         !m ? '-# The market is offline, so shares aren\'t counted right now.' : null
-      ].map((l) => (other && typeof l === 'string' ? l.replace(/^\*\*What you (have|owe)\*\*$/, (_, w) => `**What they ${w}**`) : l)))]
+      ].map((l) => (other && typeof l === 'string' ? l.replace(/^\*\*What you (have|owe)\*\*$/, (_, w) => `**What they ${w}**`) : l)),
+      // Read the Room: the pinned Next Goal, under the balance
+      (() => { const g = pinnedGoal(ctx.db, userId); return g ? { footer: { text: `🏆 Next goal: ${goalLine(g)}${g.need ? ` (${goalProgress(g)})` : ''}` } } : {}; })())]
     };
   }
 };

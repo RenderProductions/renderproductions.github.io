@@ -1,6 +1,8 @@
 // Turns /slash commands, r! messages, button presses and typed answers into the same plain calls,
 // and turns the results into Discord messages. Every interaction always gets a response, so Discord
 // never shows "This interaction failed".
+import { roomAfter, roomBefore, type Before } from '../room/hooks';
+import { withCatchUp } from '../commands/room';
 import { isParty, partyGuest } from '../birthday/birthday';
 import {
   ActionRowBuilder, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type StringSelectMenuInteraction, MessageFlags, PermissionFlagsBits, type PermissionsBitField,
@@ -46,15 +48,20 @@ export async function execute(cmd: Command, ctx: Ctx, args: Args): Promise<Reply
   try {
     if (cmd.guildOnly && !ctx.guildId) return { content: 'This command is only available in a server.', ephemeral: true };
     ctx.db.setMeta('commands_run', Number(ctx.db.meta('commands_run') ?? 0) + 1);
+    let before: Before = { catchUp: null };
     const reply = await runInRequest(requestOf(ctx), async () => {
+      // Read the Room: Out of Office ends here if this earns; the Catch-Up is read before the command changes things
+      try { before = roomBefore(ctx.db, ctx.guildId, ctx.user.id, cmd.name, ctx.now, ctx.notes); } catch { /* never break a command over this */ }
       const r = await cmd.run(ctx, args);
+      try { roomAfter(ctx.db, ctx.guildId, ctx.user.id, cmd.name, ctx.now, ctx.notes); } catch { /* same */ }
       // a command that worked can count toward today's errands (fishing, the casino, City Hall...)
       const errand = errandOfCommand(cmd.name, String(Object.values(args)[0] ?? '').trim().split(/\s+/)[0]!.toLowerCase());
       if (errand && ctx.guildId) errandProgress(ctx.db, ctx.guildId, ctx.user.id, errand, 1, ctx.now);
       return r;
     });
     afterAny(ctx);
-    return withNotes(withBig(normalize(reply), ctx.big), ctx.notes);
+    const out = withNotes(withBig(normalize(reply), ctx.big), ctx.notes);
+    return before.catchUp ? withCatchUp(ctx, out, before.catchUp) : out;
   } catch (e) {
     return remindMe(ctx, e, errorReply(e, `command ${cmd.name}`));
   }

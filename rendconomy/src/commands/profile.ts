@@ -1,3 +1,4 @@
+import { goalLine, goalProgress, pinnedGoal } from '../room/goal';
 import { itemE } from '../discord/icons';
 import { eotwCount, shiftStreak } from '../work/career';
 import { emojiOr } from '../discord/emoji';
@@ -87,6 +88,7 @@ export const profile: Command = {
         p.job ? `**Job:** ${rankName(p.job, career?.rank ?? 0)} at ${COMPANIES[p.job]?.name ?? p.job}` : '**Job:** none',
         `**Shifts worked:** ${shifts}${streak >= 2 ? ` · 🔥 ${streak}-day streak` : ''}${crowns ? ` · 🏅 Employee of the Week ×${crowns}` : ''} · **Best Rend-Sino hit:** ${format(best)}`,
         `**Achievements:** ${ach.length} of ${ACHIEVEMENTS.length}`,
+        (() => { const g = pinnedGoal(ctx.db, target); return g ? `🏆 **Next goal:** ${goalLine(g)}${g.need ? ` *${goalProgress(g)}*` : ''}` : target === ctx.user.id ? `🏆 **Next goal:** none pinned yet. \`${ctx.config.prefix}goal\` picks three.` : null; })(),
         (() => { const k = keyFor(ctx.db, guildId, target); return k ? `${emojiOr('key_city', '🔑')} **Key to the City:** ${k.title}` : null; })(),
         cols.length ? `**Collectibles:** ${cols.map((c) => COLLECTIBLES[c]!.emoji).join(' ')}` : null,
         st.pin && COLLECTIBLES[st.pin] ? `**Pinned:** ${itemE(st.pin, COLLECTIBLES[st.pin]!.emoji)} ${COLLECTIBLES[st.pin]!.name}` : null,

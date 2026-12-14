@@ -1,4 +1,5 @@
 // Who answers each kind of session: button presses, and typed answers where the kind takes them.
+import { CATCHUP_KIND, onCatchupButton } from './room';
 import type { Session } from '../core/sessions';
 import { onLeasesButton } from './property';
 import { onCrewButton } from './crews';

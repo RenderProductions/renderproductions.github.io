@@ -45,7 +45,7 @@ function helpPage(ctx: Ctx, page: System | 'home' | 'start', sessionId: string):
     lines = [
       'Choose a section below, or look up one command with `' + p + 'help <command>`.',
       '',
-      `${emojiOr('start', '🧭')} **Start here:** \`${p}start\` for the Tour, \`${p}board\` for small jobs, \`${p}job\` for a steady job, and \`${p}daily\` every day.`,
+      `${emojiOr('start', '🌱')} **Start here:** \`${p}start\` for the Tour, \`${p}board\` for small jobs, \`${p}job\` for a steady job, and \`${p}daily\` every day.`,
       '',
       ...systems.map((s) => `${sectionE(s, SECTIONS[s].emoji)} **${SECTIONS[s].label}**: ${((n) => `${n} ${n === 1 ? "command" : "commands"}`)(cmds.filter((c) => c.system === s).length)}`),
       '',
@@ -53,7 +53,7 @@ function helpPage(ctx: Ctx, page: System | 'home' | 'start', sessionId: string):
       `📖 How everything works, with every number: [the Rend-Conomy Wiki](${SITE}/wiki/)`
     ];
   } else if (page === 'start') {
-    lines = [`${emojiOr('start', '🧭')} **Start here**`, 'New to the city? These come first, in this order.', '',
+    lines = [`${emojiOr('start', '🌱')} **Start here**`, 'New to the city? These come first, in this order.', '',
       ...START.map((n) => cmds.find((c) => c.name === n)).filter((c): c is Command => !!c).map((c) => line(c, p))];
   } else {
     lines = [`${sectionE(page, SECTIONS[page].emoji)} **${SECTIONS[page].label}**`, ...cmds.filter((c) => c.system === page).map((c) => line(c, p))];
@@ -62,7 +62,7 @@ function helpPage(ctx: Ctx, page: System | 'home' | 'start', sessionId: string):
   }
   // a dropdown of sections (An Update Sized Update), with the overview a button away
   const menu: Button = { label: 'Sections', id: sessions.buttonId(sessionId, 'sec'), placeholder: 'Pick a section…',
-    options: [{ label: 'Start here', value: 'start', emoji: emojiOr('start', '🧭'), description: 'The first commands to learn', default: page === 'start' },
+    options: [{ label: 'Start here', value: 'start', emoji: emojiOr('start', '🌱'), description: 'The first commands to learn', default: page === 'start' },
       ...systems.map((s) => ({ label: SECTIONS[s].label, value: s, emoji: sectionE(s, SECTIONS[s].emoji), description: `${cmds.filter((c) => c.system === s).length} commands`, default: s === page }))] };
   const rows: Button[][] = [[menu], [{ label: 'Overview', id: sessions.buttonId(sessionId, 'home'), style: page === 'home' ? 'primary' : 'secondary', disabled: page === 'home' }]];
   return { card: true, embeds: [embed(page === 'home' || page === 'start' ? 'general' : page, `${ctx.config.name} commands`, lines)], buttons: rows, session: sessionId };

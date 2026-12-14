@@ -1,5 +1,6 @@
 // RendConomy: starts the bot.
 import { setPlayerDm } from './room/notify';
+import { backfillTour } from './room/tour';
 import { bankState } from './core/bank';
 import { voteOnSuggestion } from './discord/suggestions';
 import { setSuggestionPoster } from './commands/suggestions';
@@ -236,6 +237,16 @@ async function main(): Promise<void> {
       }
       if (owed.length) console.log(`[${config.name}] completions caught up for ${owed.length} players`);
     } catch (e) { console.error('[completions]', e); }
+    // Read the Room: Learned the Ropes for players who had already done the Tour's steps before it existed (once)
+    try {
+      const ropes = db.tx(() => backfillTour(db, Date.now()));
+      for (const o of ropes) {
+        const server = c.guilds.cache.get(o.guildId)?.name;
+        const text = `🌱 **You already knew your way around before the Tour existed, so it counts as done.**\n\n${o.line}${server ? `\n-# ${server}` : ''}`;
+        addInbox(db, o.userId, o.guildId, 'Achievements', text.replace(/<a?:\w+:\d+>\s*/g, ''));
+      }
+      if (ropes.length) console.log(`[${config.name}] Learned the Ropes backfilled for ${ropes.length} players`);
+    } catch (e) { console.error('[tour backfill]', e); }
     setLotteryAnnouncer((guildId, ...texts) => {
       const chId = db.meta(`lottery.channel:${guildId}`);
       if (!chId) return;
