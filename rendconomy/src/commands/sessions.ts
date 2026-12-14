@@ -12,6 +12,7 @@ import { onEightBallButton } from './fun';
 import { onPokerButton } from './poker';
 import { onTourneyButton } from './tourney';
 import * as shift from '../work/shift';
+import { PAYSLIP_KIND, onPayslipButton } from '../room/payslip';
 import { onWipeButton } from './admin';
 import { onAchievementsButton } from './achievements';
 import { onLeaderboardButton } from './social';
@@ -41,6 +42,7 @@ export interface SessionHandler {
 export const handlers: Record<string, SessionHandler> = {
   [shift.KIND]: { onButton: shift.onButton, onText: shift.onText },
   [shift.LATE_KIND]: { onButton: shift.onLateButton as SessionHandler['onButton'] },
+  [PAYSLIP_KIND]: { onButton: onPayslipButton as SessionHandler['onButton'] },
   jobcard: { onButton: onJobCardButton as SessionHandler['onButton'] },
   interview: { onButton: onInterviewButton as SessionHandler['onButton'] },
   hiring: { onButton: onHiringButton as SessionHandler['onButton'] },

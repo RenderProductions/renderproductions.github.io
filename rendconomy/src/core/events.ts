@@ -19,6 +19,10 @@ export interface GameEvents {
   'store.sold': { guildId: string; userId: string; buyerId: string; item: string; qty: number; cents: number; sales: number; emptied: number };
   'gift.sent': { guildId: string; fromId: string; toId: string; cents: number };
   'mod.action': { guildId: string; modId: string; action: string; targetId?: string; cents?: number; reason?: string };
+  // Read the Room: the first week's Tour counts these too
+  'fish.cast': { guildId: string; userId: string };
+  'errands.done': { guildId: string; userId: string; streak: number };
+  'goal.pinned': { guildId: string | null; userId: string; id: string };
 }
 
 type Listener<K extends keyof GameEvents> = (e: GameEvents[K]) => void;

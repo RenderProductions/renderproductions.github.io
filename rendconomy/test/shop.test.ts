@@ -93,7 +93,8 @@ test('using items: coffee resets work, overtime doubles a shift, stopwatch adds 
   const s = sessions.active<WorkState>(db, KIND, G, A, noon)!;
   assert.equal(s.state.task.limitSec, 30);
   const out = typedAnswer(ctx(), 'wrong')!.reply;
-  assert.match(text(out), /Overtime: pay doubled/);
+  const breakdown = out.buttons!.flat().find((b) => b.label === 'Breakdown')!;   // Read the Room: short payslips
+  assert.match(press(ctx(), breakdown.id).notice!, /Overtime: pay doubled/);
   WORK.kind = undefined;
 });
 

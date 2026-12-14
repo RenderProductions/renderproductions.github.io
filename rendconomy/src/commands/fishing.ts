@@ -9,6 +9,7 @@ import { workBonus } from '../city/state';
 import { economy } from '../config';
 import { payFromReserve, payoutFactor } from '../core/economy';
 import { GameError } from '../core/errors';
+import { emit } from '../core/events';
 import { RESERVE, balance, transfer } from '../core/ledger';
 import { format, polygons } from '../core/money';
 import * as sessions from '../core/sessions';
@@ -130,6 +131,7 @@ function castLine(ctx: Ctx, g: string, words: string[]): ReplyObject {
     cond.luck += petBuff(ctx.db, g, ctx.user.id, 'fishing', ctx.now);   // Loose Ends: a pet
     let r = cast(place, (frenzy || beacon) && bait === 'bait' ? 'lure' : bait, cond, ctx.rng);
     errandProgress(ctx.db, g, ctx.user.id, 'fish', 1, ctx.now);
+    emit('fish.cast', { guildId: g, userId: ctx.user.id });
     // a birthday party: Chuck's Party Fish turns up anywhere, now and then
     if (r.kind === 'fish' && isParty(ctx.now) && ctx.rng.chance(BIRTHDAY.partyFishChance)) r = { kind: 'fish', id: 'partyfish', ...rollWeight(SPECIES.partyfish!, ctx.rng) };
     // Fih doesn't bite. Fih calls.

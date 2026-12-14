@@ -4,7 +4,7 @@
 import type { Db } from '../core/db';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
-import { on } from '../core/events';
+import { emit, on } from '../core/events';
 import { wallet } from '../core/ledger';
 import { format, polygons, type Cents } from '../core/money';
 import { currentRequest } from '../core/request';
@@ -87,6 +87,7 @@ export function errandProgress(db: Db, g: string | null, u: string, id: string, 
   const paid = payFromReserve(db, economy.reserveStart, { to: wallet(g, u), cents: errandPay(streak), reason: 'errands', guildId: g, actorId: u, now });
   const gift = streak % 7 === 0 ? ERRAND.weeklyGift : null;
   if (gift) addItem(db, g, u, gift[0], gift[1]);
+  emit('errands.done', { guildId: g, userId: u, streak });
   notes?.push(`📋 **All of today's errands are done!** +${format(paid)}${streak >= 2 ? ` (a ${streak}-day errand streak)` : ''}.${gift ? ' 🎁 A week of errands: a Mystery box is in your inventory.' : ''}`);
 }
 
