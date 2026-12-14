@@ -27,7 +27,7 @@ export const UG = {
   fenceFresh: 0.5, fenceCool: 0.9, coolDays: 3, fenceHeat: 5, launderHeat: 3, launderMs: DAY,
   smuggleMin: polygons(500), smuggleMax: polygons(10_000), smuggleMs: 2 * HOUR, smuggleHeat: 10, smuggleCaughtHeat: 20,
   snitchCost: polygons(250), snitchReward: polygons(500), snitchShare: 0.1, snitchMiss: 30, snitchStars: 3,
-  diceGames: 5, diceCatch: 0.1, diceSave: 0.3, lockpickOdds: 0.15, rumor: 0.03,
+  diceGames: 5, diceCatch: 0.1, diceSave: 0.3, lockpickOdds: 0.15, rumor: 0.03, rumorCooldownMs: 3 * DAY,
   crewBelow: 75, crewCooldown: 3 * DAY,
   cleanHands: polygons(50_000),
   policeRadius: 1, alleyHeat: 1.5

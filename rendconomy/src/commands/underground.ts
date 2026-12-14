@@ -168,7 +168,10 @@ function buy(ctx: Ctx, g: string, w: string, n: Night, raw: string, extra: strin
   if (id === 'insider_tip') {
     const t = (args[0] ?? TICKERS[Math.floor(ctx.rng.next() * TICKERS.length)]!).toUpperCase();
     if (!TICKERS.includes(t)) throw new GameError('ug.ticker', `He only has tips on ${TICKERS.join(', ')}.`);
+    const tipKey = `ug.tip:${g}:${ctx.user.id}`;
+    if (ctx.db.meta(tipKey) === dayKey(ctx.now)) throw new GameError('ug.tip.used', `*"One envelope a night. Come back tomorrow."* You can buy one Insider Tip a day.`);
     pay(ctx, g, w, c.price, 'ug.buy');
+    ctx.db.setMeta(tipKey, dayKey(ctx.now));
     const state = JSON.parse(ctx.db.meta(MARKET_KEY.state) ?? '{}') as { co?: Record<string, { trend?: number; mood?: { name?: string; trend?: number } }> };
     const s = state.co?.[t];
     let up = ((s?.mood?.trend ?? 0) + (s?.trend ?? 0)) >= 0;
@@ -179,9 +182,10 @@ function buy(ctx: Ctx, g: string, w: string, n: Night, raw: string, extra: strin
     const t = (args[0] ?? '').toUpperCase(), dir = (args[1] ?? '').toLowerCase();
     if (!TICKERS.includes(t) || !/^(up|down)$/.test(dir)) throw new GameError('ug.rumor', `\`${P}ug buy rumor <${TICKERS.join('|')}> <up|down>\``);
     const key = `ug.rumor:${g}:${t}`;
-    if (ctx.db.meta(key) === dayKey(ctx.now)) throw new GameError('ug.rumor.used', `*"Somebody already started a rumor about ${t} today. Two's suspicious."*`);
+    const last = Number(ctx.db.meta(key) ?? NaN);
+    if (ctx.db.meta(key) === dayKey(ctx.now) || ctx.now - last < UG.rumorCooldownMs) throw new GameError('ug.rumor.used', `*"Somebody started a rumor about ${t} not long ago. Another one this soon is suspicious."* A company can be hit by one Rumor Mill every 3 days.`);
     pay(ctx, g, w, c.price, 'ug.buy');
-    ctx.db.setMeta(key, dayKey(ctx.now));
+    ctx.db.setMeta(key, String(ctx.now));
     nudge(ctx.db, t, dir === 'up' ? UG.rumor : -UG.rumor);
     lines.push(`${emojiOr('rumor_mill', '📰')} *"Consider it whispered."* A rumor about **${t}** is going around. It'll move ${dir} on the next tick.`);
   } else if (id === 'squatter_crew') {
