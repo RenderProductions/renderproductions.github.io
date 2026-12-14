@@ -92,12 +92,13 @@ function bought(ctx: Ctx, g: string, r: Bought): string {
   receipt(ctx.db, g, ctx.user.id, `Bought ${r.qty > 1 ? `${r.qty} × ` : 'a '}${r.item.name}`, [
     ['Item', `${itemE(r.item.id, r.item.emoji)} ${r.item.name}`], ['Quantity', String(r.qty)],
     r.quote.each !== r.quote.base ? ['Each', `${format(r.quote.each)} (${breakdown(r.quote, ctx.now)})`] : null,
+    r.voucher ? ['Voucher', format(r.voucher), '-'] : null,
     r.tax ? ['Sales tax', format(r.tax), '-'] : null,
     ['Price', format(r.cost), '-'], ['Balance', format(r.cash)]
   ]);
   return [
     `${emojiOr('marquez', '🏪')} *${marquez('thanks', ctx.rng)}*`,
-    `${r.qty} × ${itemE(r.item.id, r.item.emoji)} ${r.item.name}: ${format(r.cost)}${r.tax ? ` (with ${format(r.tax)} tax)` : ''}${r.quote.sale ? ` · ${saleLabel(r.quote.sale, ctx.now)}` : ''}${r.fromBack ? ` · ${r.fromBack} from the back room` : ''}`,
+    `${r.qty} × ${itemE(r.item.id, r.item.emoji)} ${r.item.name}: ${format(r.cost)}${r.tax ? ` (with ${format(r.tax)} tax)` : ''}${r.voucher ? ` · ${format(r.voucher)} paid with your voucher` : ''}${r.quote.sale ? ` · ${saleLabel(r.quote.sale, ctx.now)}` : ''}${r.fromBack ? ` · ${r.fromBack} from the back room` : ''}`,
     r.level ? `${levelE(r.level)} Marquez punches your card: you're **${r.level.name}** now (${Math.round(r.level.off * 100)}% off${r.level.perk && r.level.off ? `, and ${r.level.perk}` : ''}).` : null,
     r.wished ? '-# It was on your wishlist, so it\'s off it now.' : null,
     `Balance: ${format(r.cash)}`,

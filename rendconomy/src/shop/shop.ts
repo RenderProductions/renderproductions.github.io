@@ -6,6 +6,7 @@ import { GameError } from '../core/errors';
 import { emit } from '../core/events';
 import { award } from '../achievements/achievements';
 import { RESERVE, balance, transfer, wallet, ensureAccount, storeAccount } from '../core/ledger';
+import { spendVoucher, voucherOf } from '../room/voucher';
 import { BANK } from '../core/economy';
 import { moodNow } from '../core/bank';
 import { cityAccount, shopTax } from '../city/state';
@@ -167,7 +168,7 @@ export type BuyFail = 'unknown' | 'unavailable' | 'soldOut' | 'broke' | 'once' |
 export class ShopError extends GameError { constructor(readonly why: BuyFail, message: string) { super(`shop.${why}`, message); } }
 
 /** Buys `qty` of an item. Throws a ShopError (with Marquez's reason) if it can't. */
-export interface Bought { item: Item; qty: number; cost: Cents; tax: Cents; cash: Cents; quote: Quote; fromBack: number; level: Level | null; wished: boolean }
+export interface Bought { item: Item; qty: number; cost: Cents; tax: Cents; voucher?: Cents; cash: Cents; quote: Quote; fromBack: number; level: Level | null; wished: boolean }
 export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: string, qty: number, now = Date.now()): Bought {
   restock(db, rng, guildId, now);
   const it = anyItem(id);
@@ -220,11 +221,15 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
     // Loose Ends: a Coupon takes 25% off one purchase (up to ⬡2,500)
     const coupon = regular(it) && charges(db, guildId, userId, 'coupon') > 0 ? Math.min(Math.floor(cost * COUPON.off), COUPON.max) : 0;
     cost -= coupon;
+    // Read the Room: a daily taken as a Marquez voucher comes off his regular stock
+    const voucher = regular(it) ? Math.min(voucherOf(db, guildId, userId), cost) : 0;
+    cost -= voucher;
     // Under New Management: the mayor's sales tax, on top, into the city treasury
     const tax = Math.floor(cost * shopTax(db, guildId, now));
     if (balance(db, w) < cost + tax) throw new ShopError('broke', `${qty} × ${it.name} costs ${format(cost)}${tax ? ` plus ${format(tax)} sales tax` : ''}. The balance is ${format(balance(db, w))}.`);
     if (coupon) useEffect(db, guildId, userId, 'coupon');
-    transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty, ...(coupon ? { coupon } : {}) } });
+    if (voucher) spendVoucher(db, guildId, userId, voucher);
+    if (cost > 0) transfer(db, { from: w, to: RESERVE, cents: cost, reason: 'shop', guildId, actorId: userId, now, note: { item: id, qty, ...(coupon ? { coupon } : {}) } });
     if (q.relief) transfer(db, { from: cityAccount(guildId), to: RESERVE, cents: q.relief * qty, reason: 'city.relief', guildId, actorId: userId, now, note: { item: id, qty } });
     // Marquez keeps his share of the sale; the rest stays with the Bank of Render Vision
     const keep = Math.floor((cost + (q.relief ?? 0) * qty) * BANK.marquez);
@@ -244,6 +249,6 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
     if (wished) award1('worth_the_wait');
     if (fromBack) award1('in_the_back');
     emit('shop.bought', { guildId, userId, item: id, qty, cents: cost, sale: q.sale?.why ?? null, level: level?.id ?? null, wished, fromBack });
-    return { item: it, qty, cost: cost + tax, tax, cash: balance(db, w), quote: q, fromBack, level, wished };
+    return { item: it, qty, cost: cost + tax, tax, ...(voucher ? { voucher } : {}), cash: balance(db, w), quote: q, fromBack, level, wished };
   });
 }

@@ -15,12 +15,8 @@
     "rate": 0.2
    },
    {
-    "upTo": 1000000,
-    "rate": 0.35
-   },
-   {
     "upTo": null,
-    "rate": 0.5
+    "rate": 0.35
    }
   ],
   "startingPrices": {
@@ -233,7 +229,13 @@
    "description": "Collect your daily allowance (resets at 12 AM Eastern)",
    "section": "wallet",
    "slash": "/daily",
-   "options": []
+   "options": [
+    {
+     "name": "take",
+     "description": "cash (default), voucher (20% more at Marquez's) or bundle (Lures and seeds)",
+     "required": false
+    }
+   ]
   },
   {
    "name": "errands",
@@ -394,7 +396,7 @@
     },
     {
      "name": "rate",
-     "description": "Interest per day, 0 to 25% (default 5)",
+     "description": "Interest per day, 0 to 10% (default 5)",
      "required": false
     }
    ]
@@ -1518,7 +1520,7 @@
    "options": [
     {
      "name": "percent",
-     "description": "0 to 3 (0 stops it)",
+     "description": "0 to 2 (0 stops it)",
      "required": true
     }
    ]
@@ -3171,7 +3173,7 @@
   "mythic": {
    "label": "Mythic",
    "emoji": "🌈",
-   "pay": 250000
+   "pay": 100000
   }
  },
  "achievements": [
@@ -5442,19 +5444,19 @@
  },
  "savings": {
   "plans": {
-   "3": 200,
+   "3": 300,
    "7": 600,
-   "14": 1500
+   "14": 1000
   },
   "min": 100,
-  "maxTotal": 50000,
+  "maxTotal": 250000,
   "maxAccounts": 3
  },
  "loans": {
   "toddLend": 500,
   "toddOwe": 600,
   "toddBelow": 100,
-  "maxRate": 25,
+  "maxRate": 10,
   "termDays": 7,
   "garnish": 0.5
  },
@@ -5471,7 +5473,7 @@
    "playerMax": 40
   },
   "brokers": {
-   "cap": 25,
+   "cap": 250,
    "traits": [
     {
      "label": "Steady",
@@ -6878,7 +6880,7 @@
    "id": "snow_day",
    "emoji": "❄️",
    "name": "Snow Day",
-   "desc": "The roads are closed. **No work today**, but chat pay is **doubled**. Go build a snowman."
+   "desc": "The roads are closed. The offices are shut, so shifts are worked **from home at half pay**, and chat pay is **doubled**. Go build a snowman."
   },
   {
    "id": "rain",

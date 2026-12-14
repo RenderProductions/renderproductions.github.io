@@ -8,7 +8,7 @@ import { discordTime } from '../core/time';
 import { embed } from '../discord/style';
 import { emoji } from '../discord/emoji';
 import { KEY, current, quote, tick } from '../market/market';
-import { BROKERS, ORDERS, TRAITS, brokerOf, brokerRow, cancelOrder, candidates, coverShort, describeOrder, dismissBroker, hireBroker, listOrders, listShorts, openShort, placeOrder, setBrokerRule, settlePrice, shortPnl, signOnBonus, SHORTS, type Rule, type Trait } from '../market/schemes';
+import { ORDERS, brokerCap, TRAITS, brokerOf, brokerRow, cancelOrder, candidates, coverShort, describeOrder, dismissBroker, hireBroker, listOrders, listShorts, openShort, placeOrder, setBrokerRule, settlePrice, shortPnl, signOnBonus, SHORTS, type Rule, type Trait } from '../market/schemes';
 import { quoteAny, tradableAny } from '../market/venue';
 import { me } from './shared';
 import type { Command, Ctx, SessionReply } from './types';
@@ -88,7 +88,7 @@ export const broker: Command = {
       if (q.player && q.owner === ctx.user.id) throw new GameError('co.own', 'A broker cannot trade your own company.');
       const price = parseAmount(w[3]);
       setBrokerRule(ctx.db, b, q.id, field[w[0]!]!, price);
-      return { embeds: [embed('market', 'Broker rule set', [`${b.name}: ${w[0] === 'buy' ? `buy ${q.id} while it is ${format(price)} or less (up to ${BROKERS.cap} shares)` : w[0] === 'sell' ? `sell ${q.id} once it reaches ${format(price)}` : `sell ${q.id} if it falls to ${format(price)}`}.`])] };
+      return { embeds: [embed('market', 'Broker rule set', [`${b.name}: ${w[0] === 'buy' ? `buy ${q.id} while it is ${format(price)} or less (up to ${brokerCap(ctx.db, b.guild_id, b.user_id, ctx.now)} shares at your standing)` : w[0] === 'sell' ? `sell ${q.id} once it reaches ${format(price)}` : `sell ${q.id} if it falls to ${format(price)}`}.`])] };
     }
     const t = TRAITS[b.trait];
     const rules = Object.entries(b.rules).map(([tk, r]) => `**${tk}** · ${[r.buyUntil !== undefined && `buy until ${format(r.buyUntil)}`, r.sellAt !== undefined && `sell at ${format(r.sellAt)}`, r.stopAt !== undefined && `stop at ${format(r.stopAt)}`].filter(Boolean).join(' · ')}`);

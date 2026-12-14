@@ -11,6 +11,7 @@
 //
 //  All three work on player companies too (the Exchange), through venue.ts. A player company's price moves with
 //  each trade, so orders and brokers check the price the trade would actually fill at.
+import { standingOf } from '../room/standing';
 import { emoji } from '../discord/emoji';
 import { award } from '../achievements/achievements';
 import { economy } from '../config';
@@ -108,7 +109,8 @@ export function checkOrders(db: Db, m: MarketData, now = Date.now()): Order[] {
 
 // ================================================================ brokers
 
-export const BROKERS = { cap: 25, baseBonus: polygons(1000), growth: 1.25, logSize: 8, profitAchievement: polygons(10_000) };
+/** cap is the most a broker manages per company at the top standing; each player's own cap comes from their standing (25 to 250) */
+export const BROKERS = { cap: 250, baseBonus: polygons(1000), growth: 1.25, logSize: 8, profitAchievement: polygons(10_000) };
 export const TRAITS = {
   steady: { emoji: '😐', label: 'Steady', salary: polygons(100), cut: 0.10, perTick: 5, everyOther: false, wild: 0, desc: 'Does exactly what you say. No surprises.' },
   cautious: { emoji: '🐢', label: 'Cautious', salary: polygons(75), cut: 0.08, perTick: 3, everyOther: true, wild: 0, desc: 'Cheaper, but only acts every other tick, so trades land a little late.' },
@@ -172,7 +174,11 @@ export function dismissBroker(db: Db, b: Broker, why: string): void {
 const blog = (b: Broker, line: string) => b.log.unshift(line);
 
 /** One tick of a broker's work: payday, then the rules, then (gamblers) the odd surprise. */
+/** The most shares of one company this player's broker will hold, from their standing. */
+export const brokerCap = (db: Db, guildId: string, userId: string, now = Date.now()): number => standingOf(db, guildId, userId, now).broker;
+
 export function brokerTick(db: Db, b: Broker, m: MarketData, now: number, rng: Rng): void {
+  const cap = brokerCap(db, b.guild_id, b.user_id, now);
   const tr = TRAITS[b.trait];
   const w = wallet(b.guild_id, b.user_id);
   if (now - b.paid_at >= DAY) {
@@ -201,8 +207,8 @@ export function brokerTick(db: Db, b: Broker, m: MarketData, now: number, rng: R
     const sellAll = (why: string) => brokerSell(db, b, m, q, h.shares, why, now);
     if (h.shares > 0 && rule.stopAt !== undefined && q.priceCents <= rule.stopAt) sellAll('stop');
     else if (h.shares > 0 && rule.sellAt !== undefined && fillPrice(db, q, 'sell', h.shares) >= rule.sellAt) sellAll('target');
-    else if (rule.buyUntil !== undefined && h.shares < BROKERS.cap) {
-      let qty = Math.min(tr.perTick, BROKERS.cap - h.shares);
+    else if (rule.buyUntil !== undefined && h.shares < cap) {
+      let qty = Math.min(tr.perTick, cap - h.shares);
       while (qty > 0 && (fillPrice(db, q, 'buy', qty) > rule.buyUntil || qty * fillPrice(db, q, 'buy', qty) > balance(db, w))) qty--;
       if (qty > 0) { try { brokerBuy(db, b, m, q, qty, now); } catch (e) { blog(b, `Could not buy ${t}: ${(e as Error).message}`); } }
     }
@@ -213,7 +219,7 @@ export function brokerTick(db: Db, b: Broker, m: MarketData, now: number, rng: R
     if (q && q.priceCents > 0 && q.status !== 'bankrupt') {
       const h = (b.holdings[t] ??= { shares: 0, cost: 0 });
       if (h.shares > 0 && rng.chance(0.5)) brokerSell(db, b, m, q, Math.min(h.shares, rng.int(1, 3)), 'hunch', now);
-      else { const qty = Math.min(rng.int(1, 3), BROKERS.cap - h.shares, Math.floor(balance(db, w) / q.priceCents)); if (qty > 0) brokerBuy(db, b, m, q, qty, now, 'hunch'); }
+      else { const qty = Math.min(rng.int(1, 3), cap - h.shares, Math.floor(balance(db, w) / q.priceCents)); if (qty > 0) brokerBuy(db, b, m, q, qty, now, 'hunch'); }
     }
   }
   for (const t of Object.keys(b.holdings)) if (!b.holdings[t]!.shares) delete b.holdings[t];

@@ -72,8 +72,8 @@ test('savings: deposit, close early without interest, mature with interest', asy
   const id = db.get<{ id: number }>('SELECT id FROM savings WHERE days = 7')!.id;
   assert.match(text(await run('savings', { action: `withdraw #${id}` })), /closed early\. ⬡200\.00 returned, without interest/);
   later(3 * DAY);
-  assert.match(text(await run('savings')), /3-day account has matured: ⬡100\.00 returned with ⬡2\.00 interest/);
-  assert.equal(balance(db, wallet(G, A)), polygons(502));
+  assert.match(text(await run('savings')), /3-day account has matured: ⬡100\.00 returned with ⬡3\.00 interest/);
+  assert.equal(balance(db, wallet(G, A)), polygons(503));
   assert.ok(audit(db).ok);
 });
 

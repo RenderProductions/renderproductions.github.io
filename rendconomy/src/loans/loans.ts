@@ -2,6 +2,7 @@
 //   TODD: borrow ⬡500 when broke, owe ⬡600. No gambling or gifting until he's repaid.
 //   Players: a loan at up to 25% a day, compounding daily for 7 days. After that interest stops and half
 //   of the borrower's earnings (shifts, gigs, daily, dividends) go to the lender until it's paid.
+import { standingOf } from '../room/standing';
 import { BANK_MOODS, moodNow } from '../core/bank';
 import { addGamblingGate } from '../casino/core';
 import { economy } from '../config';
@@ -16,7 +17,7 @@ import { addWorthPart } from '../social/worth';
 
 export const LOANS = {
   todd: { lend: polygons(500), owe: polygons(600), brokeBelow: polygons(100) },
-  maxRate: 25,
+  maxRate: 10,
   termMs: 7 * DAY,
   garnishShare: 0.5,
   requestMs: 10 * 60_000,
@@ -36,7 +37,7 @@ export function bailout(db: Db, guildId: string, userId: string, worth: Cents, n
   if (debt > 0) throw new GameError('todd.owed', `TODD: "MORE?!? You STILL owe me ${format(debt)}! Pay up first!"`);
   if (worth >= LOANS.todd.brokeBelow) throw new GameError('todd.notbroke', `TODD: "You're NOT broke! You're worth ${format(worth)}! TODD is NOT a CHARITY!!"`);
   return db.tx(() => {
-    const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: LOANS.todd.lend, reason: 'todd.bailout', guildId, actorId: userId, now });
+    const paid = payFromReserve(db, economy.reserveStart, { to: wallet(guildId, userId), cents: standingOf(db, guildId, userId, now).todd, reason: 'todd.bailout', guildId, actorId: userId, now });
     if (paid <= 0) throw new GameError('reserve.empty', 'TODD: "The Bank is EMPTY. Even I can\'t print Polygons. ...Yet."');
     // TODD's markup follows the Bank of Render Vision's mood (20% normally: lend ⬡500, owe ⬡600)
     const markup = BANK_MOODS.on ? moodNow(db, now).todd : LOANS.todd.owe / LOANS.todd.lend - 1;

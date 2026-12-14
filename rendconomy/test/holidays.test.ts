@@ -131,7 +131,7 @@ test('Secret Santa: sign up, draw a loop, wrap gifts, delivered on Christmas mor
   assert.ok(audit(db).ok);
 });
 
-test('Secret Santa needs 3 people; Snow Day closes the office and doubles chat pay', async () => {
+test('Secret Santa needs 3 people; Snow Day sends work home at half pay and doubles chat pay', async () => {
   const { db, run, set, now } = setup('2026-12-02T12:00');
   for (const p of [A, B]) { await run('balance', {}, p); await run('santa', { action: 'join' }, p); }
   set('2026-12-16T12:00');
@@ -140,7 +140,7 @@ test('Secret Santa needs 3 people; Snow Day closes the office and doubles chat p
   assert.equal(dms.length, 2);
   assert.match(dms[0]!, /needs at least 3 people/);
   assert.match(text(await run('santa', {}, A)), /off in this server/);
-  assert.match(describeEvent(startEvent(db, 'snow_day', undefined, now())), /Snow Day.*No work today/);
+  assert.match(describeEvent(startEvent(db, 'snow_day', undefined, now())), /Snow Day.*from home at half pay/);
   await run('apply', { ticker: 'RRM' });
-  assert.match(text(await run('work')), /Snow Day!.*office is closed/);
+  assert.doesNotMatch(text(await run('work')), /office is closed/, 'the shift starts: it is worked from home');
 });

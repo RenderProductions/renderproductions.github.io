@@ -1,6 +1,7 @@
 // A shift (or a gig): hand out a task, wait for the answer (buttons or typing), grade it, pay.
 // The task waits in a stored session, so a restart mid-task doesn't break its buttons, and exactly
 // one answer is ever graded (sessions.end only succeeds once).
+import { payLift, standingNote, standingOf } from '../room/standing';
 import { petBuff } from '../social/pets';
 import { museumPay } from '../museum/museum';
 import { CAREER, bumpShiftStreak, countWeekShift, settleWeeks, streakBonus } from './career';
@@ -19,7 +20,7 @@ import { COMPANIES, JOB_RULES, RANK_PAY, clampRank, rankName, shiftPay, type Car
 import { isRight, makeTask, type Task } from './tasks';
 import { takeItem, useEffect } from '../shop/inventory';
 import { CO, addRevenue, getCompany, levelOf, payFactor } from '../companies/companies';
-import { shiftMultiplier } from '../events/world';
+import { SNOW_DAY_PAY, isEvent, shiftMultiplier } from '../events/world';
 import { diffBlock, type DiffRow } from '../discord/diff';
 import { workBonus } from '../city/state';
 import { embed } from '../discord/style';
@@ -131,7 +132,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
 
   // ---------------- gigs ----------------
   if (st.mode === 'gig') {
-    const pay = Math.round(JOB_RULES.basePay * JOB_RULES.gigShare * (result === 'pass' ? 1 : JOB_RULES.missShare) * shiftMultiplier(ctx.db, null, ctx.now));
+    const pay = Math.round(JOB_RULES.basePay * JOB_RULES.gigShare * (result === 'pass' ? 1 : JOB_RULES.missShare) * shiftMultiplier(ctx.db, null, ctx.now) * standingOf(ctx.db, guildId, ctx.user.id, ctx.now).board);   // Read the Room: Job Board pay grows with standing
     const tip = Math.round(pay * speed);
     const paid = payFromReserve(ctx.db, economy.reserveStart, { to: w, cents: pay + tip, reason: 'work.gig', guildId, actorId: ctx.user.id, now: ctx.now });
     emit('work.gig', { guildId, userId: ctx.user.id, result, cents: paid });
@@ -152,6 +153,8 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
   const pc = COMPANIES[ticker] ? null : getCompany(ctx.db, ticker);
   let pay = payFor(ctx.db, ticker, career.rank, q?.priceCents);
   const extras: string[] = [];
+  const tier = standingOf(ctx.db, guildId, ctx.user.id, ctx.now);   // Read the Room: base pay grows with standing
+  if (payLift(tier) > 1) { pay = Math.round(pay * payLift(tier)); extras.push(standingNote(tier, payLift(tier))); }
   let tip = 0, team = 0;
 
   if (st.rush > 0) {
@@ -161,6 +164,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     else if (result !== 'pass') pay = Math.round(pay * JOB_RULES.missShare);
     if (useEffect(ctx.db, guildId, ctx.user.id, 'overtime')) { pay *= 2; extras.push('Overtime: pay doubled'); }
     if (st.scab) { pay = Math.round(pay * 0.9); extras.push('Crossed the picket line: -10%'); }
+    if (isEvent(ctx.db, 'snow_day', undefined, ctx.now)) { pay = Math.round(pay * SNOW_DAY_PAY); extras.push('❄️ Snow Day, worked from home: half pay'); }   // Read the Room
     const world = shiftMultiplier(ctx.db, ticker, ctx.now);
     if (world > 1) { pay = Math.round(pay * world); extras.push(`World event: pay ${world}x`); }
     const civic = workBonus(ctx.db, guildId, 'shifts', ctx.now);   // Under New Management: a public work

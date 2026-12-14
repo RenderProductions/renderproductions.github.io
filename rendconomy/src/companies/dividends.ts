@@ -1,4 +1,4 @@
-// Player company dividends. The CEO sets a rate (a day, as a share of the price, up to BSTG's 3%); while the market
+// Player company dividends. The CEO sets a rate (a day, as a share of the price, up to 2%, the cap for every company since Read the Room); while the market
 // is open each public company's dividend index grows by price x rate, the same as the house companies'. Holders'
 // earnings are worked out whenever their holding changes (setHolding) or they collect, and paid from the company's
 // treasury. If the treasury can't cover a day of dividends, they pause and the CEO hears about it.
@@ -8,7 +8,7 @@ import { format } from '../core/money';
 import { addInbox } from '../social/inbox';
 import { addNews, getCompany, listCompanies, sharesHeld, treasury, type Company } from './companies';
 
-export const MAX_RATE = 0.03;
+export const MAX_RATE = 0.02;   // Read the Room: was 3%
 const OPEN_MS_PER_DAY = 18 * 3_600_000;   // the market is open 3 AM to 9 PM Eastern (engine.js OPEN_HOUR / CLOSE_HOUR)
 const MAX_ACCRUE_MS = 15 * 60_000;        // a late tick adds at most this much (as the engine does)
 const AT = 'co.div.at';

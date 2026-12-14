@@ -37,7 +37,7 @@ test('payouts no longer shrink or stop when the Bank is low', () => real(() => {
 test('site cash-outs: brackets, counted over the whole day so splitting doesn\'t help', () => {
   assert.equal(siteSlice(polygons(1_000)), polygons(100), '10% up to ⬡10,000');
   assert.equal(siteSlice(polygons(50_000)), polygons(1_000 + 8_000), '20% from ⬡10,000 to ⬡100,000');
-  assert.equal(siteSlice(polygons(2_000_000)), polygons(1_000 + 18_000 + 315_000 + 500_000), '35% to ⬡1M, then half');
+  assert.equal(siteSlice(polygons(2_000_000)), polygons(1_000 + 18_000 + 665_000), '35% above ⬡100,000 (Read the Room took away the 50% bracket)');
   const db = freshDb(), now = eastern('2026-12-07T12:00', -5);
   let split = 0;
   for (let i = 0; i < 10; i++) split += siteCut(db, A, polygons(5_000), now);

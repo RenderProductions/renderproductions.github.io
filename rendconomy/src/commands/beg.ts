@@ -1,6 +1,7 @@
 // Refined Everything! (NachoBellGrande1065's idea): r!beg. Every so often, ask around for spare change: a few
 // Polygons, a trinket off Marquez's cheap shelf, or nothing at all. The richer you are, the likelier someone
 // notices you've got a fortune in the bank: TODD fines you, or Marquez gives you a talking-to.
+import { standingOf } from '../room/standing';
 import { award, bump } from '../achievements/achievements';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
@@ -67,7 +68,7 @@ export const beg: Command = {
       }
       const r = ctx.rng.next(), who = ctx.rng.pick(GIVERS);
       if (r < BEG.chances.coins) {
-        const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: polygons(ctx.rng.int(BEG.coins[0], BEG.coins[1])), reason: 'beg', guildId, actorId: ctx.user.id, now: ctx.now });
+        const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: Math.round(polygons(ctx.rng.int(BEG.coins[0], BEG.coins[1])) * standingOf(ctx.db, guildId, ctx.user.id, ctx.now).board), reason: 'beg', guildId, actorId: ctx.user.id, now: ctx.now });
         return { embeds: [embed('work', '🥺 Spare change?', [`${who} drops **${format(paid)}** in your cup.`, `-# Again ${discordTime(ctx.now + BEG.cooldownMs)}.`])] };
       }
       if (r < BEG.chances.coins + BEG.chances.trinket) {
