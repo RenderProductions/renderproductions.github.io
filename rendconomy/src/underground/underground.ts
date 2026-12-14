@@ -6,6 +6,7 @@
 // Everything shady adds Heat (0–100, shown as five stars). Heat cools by 10 a day, but every piece of hot loot
 // you hold adds 5. Each shady action can bring a TODD raid, likelier the hotter you are: contraband and hot loot
 // confiscated, a fine to the Reserve, Heat back to two stars. Hit 100 and you're locked out for two nights.
+import { GameError } from '../core/errors';
 import { award } from '../achievements/achievements';
 import { economy } from '../config';
 import type { Db } from '../core/db';
@@ -13,7 +14,7 @@ import { payFromReserve } from '../core/economy';
 import { RESERVE, balance, transfer, wallet } from '../core/ledger';
 import { addMoment } from '../core/moments';
 import { polygons, type Cents } from '../core/money';
-import { DAY, HOUR, dayKey, easternAt, easternHour, nextDay, previousDay } from '../core/time';
+import { DAY, HOUR, ZONE, nextDay, previousDay, zonedAt, zonedDay, zonedHour } from '../core/time';
 import { TILES, around, lotsOf } from '../estate/estate';
 import { roll } from '../farming/farming';
 
@@ -27,7 +28,7 @@ export const UG = {
   fenceFresh: 0.5, fenceCool: 0.9, coolDays: 3, fenceHeat: 5, launderHeat: 3, launderMs: DAY,
   smuggleMin: polygons(500), smuggleMax: polygons(10_000), smuggleMs: 2 * HOUR, smuggleHeat: 10, smuggleCaughtHeat: 20,
   snitchCost: polygons(250), snitchReward: polygons(500), snitchShare: 0.1, snitchMiss: 30, snitchStars: 3,
-  diceGames: 5, diceCatch: 0.1, diceSave: 0.3, lockpickOdds: 0.15, rumor: 0.03,
+  diceGames: 5, diceCatch: 0.1, diceSave: 0.3, lockpickOdds: 0.15, rumor: 0.03, rumorCooldownMs: 3 * DAY,
   crewBelow: 75, crewCooldown: 3 * DAY,
   cleanHands: polygons(50_000),
   policeRadius: 1, alleyHeat: 1.5
@@ -64,20 +65,52 @@ export const PASSWORDS = ['velvet', 'deadbolt', 'whiteeye', 'hooded', 'sidedoor'
   'blackcat', 'tincan', 'nightjar', 'backroom', 'redrobe', 'gutterball', 'quietcoin', 'smokestack', 'bricklayer', 'coldcase', 'oneeye', 'neonrat'];
 
 // ---------------------------------------------------------------- the night
-/** The night this instant belongs to (the date it started on), or null between 4 AM and 10 PM. */
-export function nightKey(now: number): string | null {
-  const h = easternHour(now);
-  if (h >= UG.opens) return dayKey(now);
-  if (h < UG.closes) return previousDay(dayKey(now));
+/** The night this instant belongs to (the date it started on), or null between 4 AM and 10 PM in the server's hours. */
+export function nightKey(now: number, zone: string = ZONE): string | null {
+  const h = zonedHour(now, zone);
+  if (h >= UG.opens) return zonedDay(now, zone);
+  if (h < UG.closes) return previousDay(zonedDay(now, zone));
   return null;
 }
-export const nightOpens = (night: string): number => easternAt(night, UG.opens);
-export const nightCloses = (night: string): number => easternAt(nextDay(night), UG.closes);
+export const nightOpens = (night: string, zone: string = ZONE): number => zonedAt(night, UG.opens, zone);
+export const nightCloses = (night: string, zone: string = ZONE): number => zonedAt(nextDay(night), UG.closes, zone);
 /** When the Underground next opens (now, if it's open). */
-export function nextOpen(now: number): number {
-  const n = nightKey(now);
-  if (n) return nightOpens(n);
-  return nightOpens(dayKey(now));
+export function nextOpen(now: number, zone: string = ZONE): number {
+  const n = nightKey(now, zone);
+  if (n) return nightOpens(n, zone);
+  return nightOpens(zonedDay(now, zone), zone);
+}
+
+// ---------------------------------------------------------------- Read the Room: a server's own hours
+/** The time zones a server's moderators can move Mr. Glaz's hours to (his six hours stay 10 PM to 4 AM there). */
+export const UG_ZONES: Record<string, { zone: string; label: string }> = {
+  eastern: { zone: ZONE, label: 'Eastern' },
+  central: { zone: 'America/Chicago', label: 'Central' },
+  mountain: { zone: 'America/Denver', label: 'Mountain' },
+  arizona: { zone: 'America/Phoenix', label: 'Arizona' },
+  pacific: { zone: 'America/Los_Angeles', label: 'Pacific' },
+  alaska: { zone: 'America/Anchorage', label: 'Alaska' },
+  hawaii: { zone: 'Pacific/Honolulu', label: 'Hawaii' },
+  atlantic: { zone: 'America/Halifax', label: 'Atlantic' },
+  brazil: { zone: 'America/Sao_Paulo', label: 'Brasília' },
+  uk: { zone: 'Europe/London', label: 'UK' },
+  europe: { zone: 'Europe/Paris', label: 'Central European' },
+  easteurope: { zone: 'Europe/Athens', label: 'Eastern European' },
+  india: { zone: 'Asia/Kolkata', label: 'India' },
+  singapore: { zone: 'Asia/Singapore', label: 'Singapore and the Philippines' },
+  japan: { zone: 'Asia/Tokyo', label: 'Japan and Korea' },
+  sydney: { zone: 'Australia/Sydney', label: 'Sydney' },
+  newzealand: { zone: 'Pacific/Auckland', label: 'New Zealand' }
+};
+/** The time zone a server's Underground runs on (Eastern unless its moderators moved it). */
+export const ugZone = (db: Db, guildId: string): string => db.meta(`ug.zone:${guildId}`) || ZONE;
+export const ugZoneLabel = (db: Db, guildId: string): string => Object.values(UG_ZONES).find((z) => z.zone === ugZone(db, guildId))?.label ?? ugZone(db, guildId);
+/** Moves a server's Underground hours. Takes a name from UG_ZONES. */
+export function setUgZone(db: Db, guildId: string, name: string): { zone: string; label: string } {
+  const z = UG_ZONES[name.toLowerCase().replace(/[^a-z]/g, '')];
+  if (!z) throw new GameError('ug.zone', `Pick one of: ${Object.keys(UG_ZONES).join(', ')}.`);
+  db.setMeta(`ug.zone:${guildId}`, z.zone === ZONE ? '' : z.zone);
+  return z;
 }
 
 const seedOf = (s: string): number => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -97,7 +130,8 @@ export interface Night { night: string; lot: number; where: 'condemned' | 'rundo
  * always a password that night, and every deal there brings extra Heat.
  */
 export function tonight(db: Db, guildId: string, now: number): Night | null {
-  const night = nightKey(now);
+  const zone = ugZone(db, guildId);
+  const night = nightKey(now, zone);
   if (!night) return null;
   if (Number(db.meta(`city.crackdown:${guildId}`) ?? 0) > now) return null;   // the mayor's crackdown: he stays away
   const saved = db.meta(`ug.night:${guildId}`);
@@ -118,7 +152,7 @@ export function tonight(db: Db, guildId: string, now: number): Night | null {
     lot = pick(owned.filter((l) => l.condition === worst), 'lot').lot; where = 'rundown';
     // the owner loses half that day's rent (estate.ts checks ug.hosts)
     const hosts = hostsOf(db, guildId).filter((h) => h.until > now - 7 * DAY);
-    hosts.push({ lot, from: nightOpens(night), until: nightCloses(night) });
+    hosts.push({ lot, from: nightOpens(night, zone), until: nightCloses(night, zone) });
     db.setMeta(`ug.hosts:${guildId}`, JSON.stringify(hosts));
   } else if (empty.length) { lot = pick(empty, 'lot'); where = 'empty'; }
   else where = 'alley';
@@ -145,9 +179,10 @@ export function markPosted(db: Db, guildId: string, n: Night): void {
 }
 /** Is there a password tonight that hasn't been posted yet? (From 8 PM, so it goes out before he opens.) */
 export function passwordToPost(db: Db, guildId: string, now: number): Night | null {
-  const h = easternHour(now);
+  const zone = ugZone(db, guildId);
+  const h = zonedHour(now, zone);
   const early = h >= 20 && h < UG.opens;
-  const at = early ? nightOpens(dayKey(now)) + 1 : now;   // before 10 PM, look ahead to tonight
+  const at = early ? nightOpens(zonedDay(now, zone), zone) + 1 : now;   // before 10 PM, look ahead to tonight
   const n = tonight(db, guildId, at);
   return n && n.password && !n.posted ? n : null;
 }
@@ -188,9 +223,10 @@ export function addHeat(db: Db, g: string, u: string, amount: number, now: numbe
   if (stars(heat) >= 5) award(db, g, u, 'most_wanted', now);
   if (heat >= 100 && before < 100) {
     // tonight (or the night that's on) counts as the first of the two
-    let n = nightKey(now) ?? dayKey(now);
+    const zone = ugZone(db, g);
+    let n = nightKey(now, zone) ?? zonedDay(now, zone);
     for (let i = 1; i < UG.lockoutNights; i++) n = nextDay(n);
-    const until = nightCloses(n);
+    const until = nightCloses(n, zone);
     db.run('UPDATE underground SET locked_until = ? WHERE guild_id = ? AND user_id = ?', until, g, u);
     out.push('**You\'re too hot.** Mr. Glaz won\'t deal with you for two nights.');
   }

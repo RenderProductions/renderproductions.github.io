@@ -1,10 +1,11 @@
 // Daily errands (An Update Sized Update, December 2026): three small goals a day, drawn from across the game,
 // so everyone has a reason to try the corners they skip. Finish all three for a bonus that grows with an
 // errand streak. Progress comes from game events (a shift, a purchase, a gift...) and from commands run.
+import { standingOf } from '../room/standing';
 import type { Db } from '../core/db';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
-import { on } from '../core/events';
+import { emit, on } from '../core/events';
 import { wallet } from '../core/ledger';
 import { format, polygons, type Cents } from '../core/money';
 import { currentRequest } from '../core/request';
@@ -84,9 +85,10 @@ export function errandProgress(db: Db, g: string | null, u: string, id: string, 
   const prev = db.get<{ last_day: string | null; streak: number }>('SELECT last_day, streak FROM errand_streaks WHERE guild_id = ? AND user_id = ?', g, u);
   const streak = prev?.last_day === previousDay(t.day) ? prev.streak + 1 : 1;
   db.run('INSERT INTO errand_streaks (guild_id, user_id, last_day, streak) VALUES (?, ?, ?, ?) ON CONFLICT(guild_id, user_id) DO UPDATE SET last_day = excluded.last_day, streak = excluded.streak', g, u, t.day, streak);
-  const paid = payFromReserve(db, economy.reserveStart, { to: wallet(g, u), cents: errandPay(streak), reason: 'errands', guildId: g, actorId: u, now });
+  const paid = payFromReserve(db, economy.reserveStart, { to: wallet(g, u), cents: Math.round(errandPay(streak) * standingOf(db, g, u, now).board), reason: 'errands', guildId: g, actorId: u, now });
   const gift = streak % 7 === 0 ? ERRAND.weeklyGift : null;
   if (gift) addItem(db, g, u, gift[0], gift[1]);
+  emit('errands.done', { guildId: g, userId: u, streak });
   notes?.push(`📋 **All of today's errands are done!** +${format(paid)}${streak >= 2 ? ` (a ${streak}-day errand streak)` : ''}.${gift ? ' 🎁 A week of errands: a Mystery box is in your inventory.' : ''}`);
 }
 

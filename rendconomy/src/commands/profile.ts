@@ -1,3 +1,4 @@
+import { goalLine, goalProgress, pinnedGoal } from '../room/goal';
 import { itemE } from '../discord/icons';
 import { eotwCount, shiftStreak } from '../work/career';
 import { emojiOr } from '../discord/emoji';
@@ -19,12 +20,13 @@ import { houseProfile, isHouse } from './house';
 import type { Command } from './types';
 import { trophyOf } from '../fishing/docks';
 import { SPECIES, fmtLb } from '../fishing/fishing';
+import { setSlipMode, slipMode } from '../room/payslip';
 
 const SITE = 'https://renderproductions.github.io/profile/';
 
 export const profile: Command = {
   name: 'profile', aliases: ['p', 'me', 'card'], description: 'Your profile (or another player\'s), and customizing it', system: 'social', guildOnly: true,
-  options: [{ name: 'action', type: 'string', description: '@player to view, or: color, theme, banner, frame, pin, reset, private on|off' }],
+  options: [{ name: 'action', type: 'string', description: '@player to view, or: color, theme, banner, frame, pin, reset, private on|off, payslips short|full' }],
   run(ctx, args) {
     const raw = String(args.action ?? '').trim();
     const [verb, ...rest] = raw.split(/\s+/);
@@ -46,6 +48,15 @@ export const profile: Command = {
       const on = (rest[0] ?? 'on').toLowerCase() !== 'off';
       ctx.db.setMeta(`private:${ctx.user.id}`, on ? '1' : '0');
       return { content: on ? 'Your profile is now hidden from the site.' : 'Your profile is now shown on the site.', ephemeral: true };
+    }
+    if (v === 'payslips' || v === 'payslip') {   // Read the Room: short payslips, or the full slip every time
+      const { guildId } = me(ctx);
+      const want = (rest[0] ?? '').toLowerCase();
+      if (want !== 'short' && want !== 'full') {
+        return { content: `Your payslips are **${slipMode(ctx.db, guildId, ctx.user.id)}**. Use \`${ctx.config.prefix}profile payslips short\` for one line with a Breakdown button, or \`${ctx.config.prefix}profile payslips full\` for every bonus on its own line.`, ephemeral: true };
+      }
+      setSlipMode(ctx.db, guildId, ctx.user.id, want);
+      return { content: want === 'full' ? 'Payslips set to **Full**: every bonus, and the Bank\'s slice, on its own line.' : 'Payslips set to **Short**: one line, with the full slip behind the Breakdown button.', ephemeral: true };
     }
     if (v === 'looks' || v === 'styles') {
       return { content: [`**Themes:** ${Object.entries(PRESETS).map(([k, x]) => `${k} (${x.label})`).join(', ')}`, `**Paints:** ${Object.entries(PAINTS).map(([k, x]) => `${x.emoji} ${k}`).join(', ')}`,
@@ -77,6 +88,7 @@ export const profile: Command = {
         p.job ? `**Job:** ${rankName(p.job, career?.rank ?? 0)} at ${COMPANIES[p.job]?.name ?? p.job}` : '**Job:** none',
         `**Shifts worked:** ${shifts}${streak >= 2 ? ` · 🔥 ${streak}-day streak` : ''}${crowns ? ` · 🏅 Employee of the Week ×${crowns}` : ''} · **Best Rend-Sino hit:** ${format(best)}`,
         `**Achievements:** ${ach.length} of ${ACHIEVEMENTS.length}`,
+        (() => { const g = pinnedGoal(ctx.db, target); return g ? `🏆 **Next goal:** ${goalLine(g)}${g.need ? ` *${goalProgress(g)}*` : ''}` : target === ctx.user.id ? `🏆 **Next goal:** none pinned yet. \`${ctx.config.prefix}goal\` picks three.` : null; })(),
         (() => { const k = keyFor(ctx.db, guildId, target); return k ? `${emojiOr('key_city', '🔑')} **Key to the City:** ${k.title}` : null; })(),
         cols.length ? `**Collectibles:** ${cols.map((c) => COLLECTIBLES[c]!.emoji).join(' ')}` : null,
         st.pin && COLLECTIBLES[st.pin] ? `**Pinned:** ${itemE(st.pin, COLLECTIBLES[st.pin]!.emoji)} ${COLLECTIBLES[st.pin]!.name}` : null,

@@ -1,4 +1,6 @@
 import { emoji, emojiOr } from '../discord/emoji';
+import { nameFlags } from '../companies/namefilter';
+import { debtOf } from '../core/bank';
 import { CONTRACT, closeContract, deliver, goodInfo, goodOf, haveOf, openContracts, postContract, type Contract } from '../companies/contracts';
 import { CROPS } from '../farming/farming';
 import { errandProgress } from '../social/errands';
@@ -36,6 +38,7 @@ const card = (ctx: Ctx, t: string) => {
     c.blurb ? `> ${c.blurb.split('\n').filter(Boolean).slice(0, 4).join('\n> ')}` : null,
     c.status === 'public' ? `Price: **${format(Math.round(c.price * 100))}** ${emoji(change(c) >= 0 ? 'up' : 'down')} ${Math.abs(change(c)).toFixed(1)}% ${spark(c.history)} · ${CO.float - sharesHeld(ctx.db, c.ticker)} public shares available` : null,
     `Treasury: ${format(treasury(ctx.db, c))} · worth ${format(worthOf(ctx.db, c))} · upkeep ${format(lv.upkeep)}/day${c.strikes ? ` · **${c.strikes} missed upkeep${c.strikes > 1 ? 's' : ''}**` : ''}`,
+    ((owed) => owed > 0 ? `🏦 **Owes the Bank of Render Vision:** ${format(owed)}. Half of its revenue goes to the debt until it is paid.` : null)(debtOf(ctx.db, c.ticker, ctx.now)),
     c.status === 'public' ? (c.div_rate ? `Dividend: **${Math.round(c.div_rate * 10000) / 100}%** a day (${format(Math.round(c.price * c.div_rate * 100))} a share)` : 'Dividend: none') : null,
     `Employees: ${employees(ctx.db, c.ticker)} (pay ${lv.payMult}x) · Staff: ${staffOf(ctx.db, c.ticker).length} of ${capOf(c)}${staffOf(ctx.db, c.ticker).length ? ` (${staffOf(ctx.db, c.ticker).map((w) => moodEmoji(w.mood)).join('')})` : ''}`,
     frozenUntil(ctx.db, ctx.guildId, c.ticker, ctx.now) > ctx.now ? `🏛️ **Trading frozen by City Hall** until ${discordTime(frozenUntil(ctx.db, ctx.guildId, c.ticker, ctx.now))}.` : null,
@@ -93,20 +96,29 @@ function profile(ctx: Ctx, word: string, rest: string): ReplyObject {
 }
 
 export const found: Command = {
-  name: 'found', aliases: ['startup'], description: `Found a player company (${'⬡2,500'}; approved by moderators)`, system: 'market', guildOnly: true,
+  name: 'found', aliases: ['startup'], description: `Found a player company (${'⬡2,500'}; most names open at once)`, system: 'market', guildOnly: true,
   options: [{ name: 'ticker', type: 'string', description: '2 to 5 letters, e.g. MEOW (or leave both blank for a form)' }, { name: 'name', type: 'string', description: 'The company name' }],
   run(ctx, args) {
     const { guildId } = me(ctx);
     if (!String(args.ticker ?? '').trim() || !String(args.name ?? '').trim()) {   // nothing typed: a button that opens a form
       const s = sessions.create(ctx.db, { kind: 'foundform', guildId, channelId: ctx.channelId, userId: ctx.user.id, state: {}, ttlMs: 15 * 60_000, now: ctx.now });
       return { card: true, session: s.id, embeds: [embed('market', 'Start a company', [
-        `Founding costs **${format(LEVELS[0]!.cost)}**, which goes into its treasury. A moderator approves the name; if it's rejected, you get it all back.`,
+        `Founding costs **${format(LEVELS[0]!.cost)}**, which goes into its treasury. Most names open at once. A name the automatic check flags waits for a moderator; if it's rejected, you get it all back.`,
         `-# Or type it: \`${ctx.config.prefix}found MEOW Cat Corp\``])],
         buttons: [[{ label: 'Start a company…', emoji: emoji('stonks'), id: sessions.buttonId(s.id, 'open'), style: 'success' }]] };
     }
     const c = foundCo(ctx.db, guildId, ctx.user.id, ctx.user.name, String(args.ticker ?? '').trim().toUpperCase(), cleanName(String(args.name ?? '')), TICKERS, ctx.now);
-    emit('mod.action', { guildId, modId: ctx.user.id, action: `company founded: ${c.ticker} (${c.name}), awaiting approval` });
-    return { embeds: [embed('market', `Founded: ${c.name} (${c.ticker})`, [`${format(LEVELS[0]!.cost)} is in the treasury. The company is awaiting approval; if the name is rejected, it is refunded in full.`])] };
+    // Read the Room: a clean name opens at once; a flagged one waits for a moderator, as every name used to
+    const flags = nameFlags(c.name, c.ticker);
+    if (!flags.length) {
+      approveCo(ctx.db, c.ticker, ctx.now);
+      ctx.db.setMeta(`co.auto:${c.ticker}`, String(ctx.now));
+      emit('mod.action', { guildId, modId: ctx.user.id, action: `company founded and opened: ${c.ticker} (${c.name}). The name passed the automatic check; approvers can still reject it for ${AUTO_REVIEW_HOURS} hours.` });
+      return { embeds: [embed('market', `Founded: ${c.name} (${c.ticker})`, [`${format(LEVELS[0]!.cost)} is in the treasury, and **${c.name} is open for business**. The name passed the automatic check.`, `-# See it with \`${ctx.config.prefix}company\`.`])] };
+    }
+    ctx.db.setMeta(`co.flags:${c.ticker}`, flags.join(', '));
+    emit('mod.action', { guildId, modId: ctx.user.id, action: `company founded: ${c.ticker} (${c.name}), awaiting approval (flagged for ${flags.join(', ')})` });
+    return { embeds: [embed('market', `Founded: ${c.name} (${c.ticker})`, [`${format(LEVELS[0]!.cost)} is in the treasury. The name needs a moderator's look before the company opens; if it's rejected, everything is refunded.`])] };
   }
 };
 
@@ -389,12 +401,15 @@ export const sellcompany: Command = {
   }
 };
 
+/** How long approvers can still reject a name that opened automatically. */
+export const AUTO_REVIEW_HOURS = 24;
+
 export const review: Command = {
   name: 'review', description: 'Approvers: companies awaiting approval', system: 'admin',
   run(ctx) {
     if (!canApprove(ctx)) throw new GameError('co.approver', 'Company approvals are restricted to the bot owner and the home server\'s moderators.');
     const list = listCompanies(ctx.db, ['pending']);
-    return { embeds: [embed('admin', 'Companies awaiting approval', list.length ? list.map((c) => `**${c.ticker}** · ${c.name} · <@${c.owner_id}> · ${discordTime(c.created_at)}`) : ['None.'],
+    return { embeds: [embed('admin', 'Companies awaiting approval', list.length ? list.map((c) => `**${c.ticker}** · ${c.name} · <@${c.owner_id}> · ${discordTime(c.created_at)}${ctx.db.meta(`co.flags:${c.ticker}`) ? ` · flagged for ${ctx.db.meta(`co.flags:${c.ticker}`)}` : ''}`) : ['None.'],
       { footer: { text: `${ctx.config.prefix}approve <TICKER> · ${ctx.config.prefix}reject <TICKER> <reason>` } })] };
   }
 };
@@ -417,7 +432,11 @@ export const reject: Command = {
   run(ctx, args) {
     if (!canApprove(ctx)) throw new GameError('co.approver', 'Company approvals are restricted to the bot owner and the home server\'s moderators.');
     const c = getCompany(ctx.db, String(args.ticker ?? ''));
-    if (!c || c.status !== 'pending') throw new GameError('co.pending', 'No company with that ticker is awaiting approval.');
+    // Read the Room: a name that opened automatically can still be rejected for a day, while nobody else holds shares
+    const auto = c ? Number(ctx.db.meta(`co.auto:${c.ticker}`) ?? 0) : 0;
+    const lateOk = !!c && c.status === 'private' && auto > 0 && ctx.now - auto < AUTO_REVIEW_HOURS * 3_600_000
+      && !ctx.db.get('SELECT 1 FROM company_holdings WHERE ticker = ? AND user_id != ? AND shares > 0', c.ticker, c.owner_id);
+    if (!c || (c.status !== 'pending' && !lateOk)) throw new GameError('co.pending', `No company with that ticker is awaiting approval. (One that opened automatically can be rejected for ${AUTO_REVIEW_HOURS} hours, while only its founder holds shares.)`);
     rejectCo(ctx.db, c, String(args.reason ?? ''), ctx.now);
     return { embeds: [embed('admin', 'Company rejected', [`${c.name} (${c.ticker}). The founding cost was refunded.`])] };
   }

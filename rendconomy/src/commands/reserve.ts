@@ -1,7 +1,7 @@
 import { awardHere, bump } from '../achievements/achievements';
 import { GameError } from '../core/errors';
 import { BANK } from '../core/economy';
-import { MOODS, bankState, debts } from '../core/bank';
+import { MOODS, bankState, debts, moodEffects } from '../core/bank';
 import { RESERVE, balance, transfer } from '../core/ledger';
 import { format, parseAmount, polygons } from '../core/money';
 import { embed } from '../discord/style';
@@ -73,6 +73,7 @@ export const reserve: Command = {
         `**${format(left)}** in the vault`,
         `${st.info.emoji} **${st.info.name}**: ${st.info.line}`,
         `-# The vault holds ${Math.round(st.share * 100)}% of all the money (the rest is in wallets and savings).${st.mood === 'crisis' ? '' : ` Below ${Math.round(MOODS[st.mood].min * 100)}% it turns ${MOODS[next].name}.`}`,
+        '', '**What the mood is changing**', ...((fx) => fx.length ? fx.map((x) => `▫️ ${x}`) : ['▫️ Nothing right now: pay, Marquez\'s prices, savings and TODD are all at their usual levels.'])(moodEffects(st.info)), '',
         `📈 **The Bank's rate:** ${(st.info.rate * 100).toFixed(1).replace(/\.0$/, '')}% a day on company loans · TODD charges ${Math.round(st.info.todd * 100)}%`,
         ...(owed.length ? ['', '**Companies in debt to the Bank**', ...owed.slice(0, 5).map((d) => `▫️ **${d.ticker}** owes ${format(d.owed)}`), '-# Half of a company\'s revenue goes to its debt until it\'s paid.'] : []),
         '',

@@ -1,5 +1,6 @@
 // Connections pt. 2: the inbox (the site's bell), the achievement showcase, trade offers between players,
 // and odd jobs (quick tasks for a little pay, a few a day). All of these work in chat and from the site.
+import { standingOf } from '../room/standing';
 import { errandProgress } from '../social/errands';
 import { emojiOr } from '../discord/emoji';
 import { ACHIEVEMENTS } from '../achievements/list';
@@ -235,7 +236,7 @@ function gradeJob(ctx: Ctx, cur: sessions.Session<Job>, text: string): ReplyObje
   sessions.end(ctx.db, cur.id);
   errandProgress(ctx.db, guildId, ctx.user.id, 'oddjob', 1, ctx.now);
   if (text.trim().toLowerCase().replace(/\s+/g, '') !== cur.state.answer) return { embeds: [embed('work', '🧰 Odd job', [`${emoji('no')} Not quite: it was **${cur.state.answer}**. No pay this time.`, `-# Another? \`${P}oddjob\``])] };
-  const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: cur.state.pay, reason: 'oddjob', guildId, actorId: ctx.user.id, now: ctx.now });
+  const paid = payFromReserve(ctx.db, economy.reserveStart, { to: wallet, cents: Math.round(cur.state.pay * standingOf(ctx.db, guildId, ctx.user.id, ctx.now).board), reason: 'oddjob', guildId, actorId: ctx.user.id, now: ctx.now });
   setProgress(ctx.db, ctx.user.id, 'oddjobs_day', today); setProgress(ctx.db, ctx.user.id, 'oddjobs_today', done + 1);
   if (bump(ctx.db, ctx.user.id, 'oddjobs') >= 50) awardHere('odd_one_out');
   return { embeds: [embed('work', '🧰 Odd job done', [`${emoji('yes')} Right! You earn **${format(paid)}**.`, `-# ${done + 1}/${ODDJOBS.perDay} today · Balance ${format(balance(ctx.db, wallet))} · Another? \`${P}oddjob\``])] };

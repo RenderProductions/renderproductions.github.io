@@ -25,22 +25,35 @@
 <div class="crumbs"><a href="/wiki/">Wiki</a> / Systems / Everyday money</div>
 <header class="ahead"><img src="/bot/emojis/rc_daily.png" alt=""><div><h1>Everyday money</h1><div class="meta"><code>r!daily</code></div></div></header>
 <div class="layout">
-<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#daily">The daily allowance</a><a href="#chat">Chat pay and drop-ins</a><a href="#savings">Savings</a><a href="#loans">Loans</a><a href="#gifts">Gifts and trades</a><a href="#errands">Errands</a><a href="#item-gifts">Gifting items</a><a href="#inbox">Your inbox</a><a href="#profile">Profile and leaderboards</a><a href="#site">Playing from the site</a><hr><div class="lbl">See also</div><a href="/wiki/first-day/">Your first day</a><a href="/wiki/reserve/">The Bank of Render Vision</a><a href="/wiki/glossary/">Glossary</a></nav>
+<nav class="toc" aria-label="On this page"><div class="lbl">On this page</div><a href="#daily">The daily allowance</a><a href="#standing">Standing</a><a href="#chat">Chat pay and drop-ins</a><a href="#savings">Savings</a><a href="#loans">Loans</a><a href="#gifts">Gifts and trades</a><a href="#errands">Errands</a><a href="#item-gifts">Gifting items</a><a href="#inbox">Your inbox</a><a href="#profile">Profile and leaderboards</a><a href="#site">Playing from the site</a><hr><div class="lbl">See also</div><a href="/wiki/first-day/">Your first day</a><a href="/wiki/reserve/">The Bank of Render Vision</a><a href="/wiki/glossary/">Glossary</a></nav>
 <article>
 <h2 id="daily"><img class="hi" src="/bot/emojis/rc_daily.png" alt="">The daily allowance</h2>
-<p><code>r!daily</code> pays <span data-v="economy.daily">⬡250</span> once per day; the day turns over at midnight Eastern. Claim it every day to build a streak: each day in a row adds 5% on top, up to +50%, and milestone days bring a gift (a Mystery box at 7 days, 3 Coffees at 14, a Title at 30, then 3 Mystery boxes every 30 days). Miss a day and the streak starts over.</p>
+<p><code>r!daily</code> pays <span data-v="economy.daily">⬡250</span> once per day, more as your standing grows (below); the day turns over at midnight Eastern. Claim it every day to build a streak: each day in a row adds 5% on top, up to +50%, and milestone days bring a gift (a Mystery box at 7 days, 3 Coffees at 14, a Title at 30, then 3 Mystery boxes every 30 days).</p>
+<p>Instead of cash you can take it as a <strong>Marquez voucher</strong> worth 20% more (<code>r!daily voucher</code>), which comes off your next purchases of his regular stock, or as a <strong>bundle</strong> of Lures and Corn Seeds (<code>r!daily bundle</code>).</p>
+<p><strong>Rest day:</strong> miss one day and the streak carries on; that day just pays nothing. You get one rest day every 7 days. Miss two days in a row and the streak starts over.</p>
+
+<h2 id="standing">Standing</h2>
+<p>Your <strong>standing</strong> follows your net worth, and it keeps the highest step you reached in the last 7 days, so a bad few days don't knock you down. It sets your daily, your base shift pay, Job Board pay, TODD's bailout, how much you can keep in savings and how many shares of one company your broker will hold.</p>
+<div class="tbl" data-table><table><thead><tr><th>Standing</th><th>Net worth</th><th>Daily</th><th>Base shift pay</th><th>Job Board pay</th><th>TODD's bailout</th><th>Savings cap</th><th>Broker limit</th></tr></thead><tbody>
+<tr><td>Newcomer</td><td>under ⬡10,000</td><td>⬡250</td><td>⬡35</td><td>×1</td><td>⬡500</td><td>⬡50,000</td><td>25</td></tr>
+<tr><td>Regular</td><td>⬡10,000</td><td>⬡450</td><td>⬡60</td><td>×1.5</td><td>⬡1,000</td><td>⬡75,000</td><td>50</td></tr>
+<tr><td>Established</td><td>⬡100,000</td><td>⬡700</td><td>⬡85</td><td>×2</td><td>⬡2,000</td><td>⬡100,000</td><td>100</td></tr>
+<tr><td>Well Off</td><td>⬡1,000,000</td><td>⬡950</td><td>⬡115</td><td>×2.5</td><td>⬡3,500</td><td>⬡150,000</td><td>175</td></tr>
+<tr><td>Tycoon</td><td>⬡10,000,000</td><td>⬡1,250</td><td>⬡150</td><td>×3</td><td>⬡5,000</td><td>⬡250,000</td><td>250</td></tr>
+</tbody></table></div>
+<p>Streak and rank bonuses multiply on top. Job Board pay covers gigs, errands, odd jobs and begging.</p>
 
 <h2 id="chat"><img class="hi" src="/bot/emojis/rc_megaphone.png" alt="">Chat pay and drop-ins</h2>
 <p>Talking in the server pays <span data-v="chatter.min">⬡5</span> to <span data-v="chatter.max">⬡15</span> a message, once a minute, up to <span data-v="chatter.perDay">⬡300</span> a day. Very short messages don't count. Now and then <strong>TODD drops in</strong> with a question and a pot of Polygons. Press an answer: the first right one wins, and a wrong guess sits you out for that question. A Mansion party, the Stadium landmark and the Gossip Hour event all raise chat pay.</p>
 
 <h2 id="savings"><img class="hi" src="/bot/emojis/rc_savings.png" alt="">Savings</h2>
-<p>Lock Polygons away and get them back with interest: <code>r!savings deposit 1000 7</code>. Up to <span data-v="savings.maxAccounts" data-f="raw">3</span> accounts and <span data-v="savings.maxTotal">⬡50,000</span> in all, from <span data-v="savings.min">⬡100</span> each. A Bank Branch on the city map adds 25% per level to your interest.</p>
+<p>Lock Polygons away and get them back with interest: <code>r!savings deposit 1000 7</code>. Up to <span data-v="savings.maxAccounts" data-f="raw">3</span> accounts, from <span data-v="savings.min">⬡100</span> each, and between ⬡50,000 and <span data-v="savings.maxTotal">⬡250,000</span> in all, depending on your <a href="#standing">standing</a>. Money above ⬡50,000 in one account earns half the rate. A Bank Branch on the city map adds 25% per level to your interest.</p>
 <div data-table="savings"></div>
 
 <h2 id="loans"><img class="hi" src="/bot/emojis/rc_loan.png" alt="">Loans</h2>
 <ul>
-<li><strong>From TODD:</strong> <code>r!bailout</code> when you're nearly broke: <span data-v="loans.toddLend">⬡500</span> now, <span data-v="loans.toddOwe">⬡600</span> owed. No gambling until it's paid (<code>r!repay</code>).</li>
-<li><strong>From another player:</strong> <code>r!loan @player 1000 5</code> asks for ⬡1,000 at 5% a day (up to 25%); they accept or decline. Loans are due in a week. Overdue, and half of what you earn from work, dailies and dividends goes to the lender until it's paid. <code>r!loans</code> lists yours; a lender can <code>r!forgive</code>.</li>
+<li><strong>From TODD:</strong> <code>r!bailout</code> when you're nearly broke: <span data-v="loans.toddLend">⬡500</span> now, <span data-v="loans.toddOwe">⬡600</span> owed, and more at a higher <a href="#standing">standing</a> (up to ⬡5,000), with his usual markup. No gambling until it's paid (<code>r!repay</code>).</li>
+<li><strong>From another player:</strong> <code>r!loan @player 1000 5</code> asks for ⬡1,000 at 5% a day (up to 10%); they accept or decline. Loans are due in a week. Overdue, and half of what you earn from work, dailies and dividends goes to the lender until it's paid. <code>r!loans</code> lists yours; a lender can <code>r!forgive</code>.</li>
 <li><strong>Collections:</strong> <span data-v="refined.collect.graceDays" data-f="num">?</span> days after the due date, the lender can run <code>r!collect @borrower</code>. TODD takes what's owed, plus a <span data-v="refined.collect.fee" data-f="pct">?</span> collection fee for the city treasury (the <a href="/wiki/city-hall/#powers">mayor</a> can set it between 5% and 20%, and the grace period between 1 and 5 days), from the borrower's wallet, then their savings (closed early, no interest), their shares at the market price, then their shop items at Marquez's buy-back price. Never buildings, companies or collectibles. The lender only gets what they're owed. Borrowers get a DM when the loan goes overdue and again when it can be collected.</li>
 </ul>
 

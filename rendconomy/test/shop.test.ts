@@ -93,7 +93,8 @@ test('using items: coffee resets work, overtime doubles a shift, stopwatch adds 
   const s = sessions.active<WorkState>(db, KIND, G, A, noon)!;
   assert.equal(s.state.task.limitSec, 30);
   const out = typedAnswer(ctx(), 'wrong')!.reply;
-  assert.match(text(out), /Overtime: pay doubled/);
+  const breakdown = out.buttons!.flat().find((b) => b.label === 'Breakdown')!;   // Read the Room: short payslips
+  assert.match(press(ctx(), breakdown.id).notice!, /Overtime: pay doubled/);
   WORK.kind = undefined;
 });
 
@@ -147,7 +148,7 @@ test('profiles: the kit and paints unlock looks for good; the profile shows the 
   assert.equal(card.embeds![0]!.color, 0x33ff66);
   // the site's customizer learns what this player may pick, and where to send changes
   const u = profilesSnapshot(db).users[A] as unknown as { looks: { kit: boolean; paints: string[]; legendary: boolean }; guild: string; style: { theme: string } };
-  assert.deepEqual(u.looks, { kit: true, paints: ['terminal'], legendary: false, staff: false });
+  assert.deepEqual(u.looks, { kit: true, paints: ['terminal'], legendary: false, mythic: false, staff: false });
   assert.equal(u.guild, G);
   assert.equal(u.style.theme, 'terminal');
   // the page sends plain command lines through the relay; they parse like typed commands
@@ -229,13 +230,13 @@ test('fishing: needs a rod, costs bait, fills the bag, reels in the big ones, se
   assert.ok(caught > 10, `caught ${caught} in 40 casts`);
   assert.ok(fights >= 0);
   const bag = text(await run('fish', { action: 'bag' }));
-  assert.match(bag, /🎣 Your catch[\s\S]*lb[\s\S]*would all sell for \*\*⬡[\s\S]*\d+ \/ 50 in your bag/, 'r!fish bag lists the catch with weights');
+  assert.match(bag, /🎣 Your catch[\s\S]*lb[\s\S]*would all sell for \*\*⬡[\s\S]*\d+ \/ 100 in your bag/, 'r!fish bag lists the catch with weights');
   const inv = text(await run('inventory'));
-  assert.match(inv, /Fishing bag\*\* \(\d+\/50\)/, 'the inventory shows one bag line');
+  assert.match(inv, /Fishing bag\*\* \(\d+\/100\)/, 'the inventory shows one bag line');
   assert.doesNotMatch(inv, /Minnow|Bluegill|Soggy Boot/, 'fish are not listed one by one');
   assert.match(text(await run('sellfish')), /Catch sold[\s\S]*He pays \*\*⬡/);
   assert.match(text(await run('sellfish')), /bag is empty/);
-  assert.match(text(await run('fish', { action: 'bag' })), /No fish yet[\s\S]*0 \/ 50 in your bag/);
-  assert.match(text(await run('inventory')), /Fishing bag\*\* \(0\/50\)/, 'a rod owner still sees the empty bag');
+  assert.match(text(await run('fish', { action: 'bag' })), /No fish yet[\s\S]*0 \/ 100 in your bag/);
+  assert.match(text(await run('inventory')), /Fishing bag\*\* \(0\/100\)/, 'a rod owner still sees the empty bag');
   assert.ok(audit(db).ok);
 });

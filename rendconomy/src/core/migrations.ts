@@ -864,5 +864,14 @@ export const MIGRATIONS: readonly string[] = [
   CREATE TABLE pets (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, level INTEGER NOT NULL DEFAULT 1,
     full REAL NOT NULL DEFAULT 100, mood REAL NOT NULL DEFAULT 100, at INTEGER NOT NULL, petted_at INTEGER NOT NULL DEFAULT 0, played_at INTEGER NOT NULL DEFAULT 0,
     adopted_at INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id));
+    `,
+
+  /* v37: Read the Room: the first week's Tour, last seen (for the Catch-Up), Out of Office days and the times away. */ `
+  CREATE TABLE room (guild_id TEXT NOT NULL, user_id TEXT NOT NULL, seen_at INTEGER NOT NULL DEFAULT 0, tour TEXT NOT NULL DEFAULT '{}', tour_owed INTEGER NOT NULL DEFAULT 0,
+    tour_done INTEGER NOT NULL DEFAULT 0, tour_hidden INTEGER NOT NULL DEFAULT 0, tour_nudged TEXT, away_banked INTEGER NOT NULL DEFAULT 0, away_counted INTEGER NOT NULL DEFAULT 0,
+    away_last INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, user_id));
+  CREATE TABLE away (id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, from_at INTEGER NOT NULL, until_at INTEGER NOT NULL, ended_at INTEGER);
+  CREATE INDEX away_who ON away (guild_id, user_id);
+  INSERT OR IGNORE INTO meta (key, value) VALUES ('room.since', CAST(CAST(strftime('%s', 'now') AS INTEGER) * 1000 AS TEXT));
   `
 ];

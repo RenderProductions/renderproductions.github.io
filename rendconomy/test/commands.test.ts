@@ -43,7 +43,8 @@ test('daily pays 250 once per Eastern day, and streaks count yesterday', async (
   assert.equal(balance(db, wallet(G, 'alice')), polygons(750), 'no second payout');
 
   assert.match(text(await run('r!daily', 'alice', eastern('2026-11-14T00:00', -5))), /Streak: \*\*2 days/, 'midnight is a new day');
-  assert.match(text(await run('r!daily', 'alice', eastern('2026-11-16T12:00', -5))), /Streak: \*\*1 day/, 'a missed day resets it');
+  assert.match(text(await run('r!daily', 'alice', eastern('2026-11-16T12:00', -5))), /rest day[\s\S]*Streak: \*\*3 days/, 'one missed day is the week\'s rest day');
+  assert.match(text(await run('r!daily', 'alice', eastern('2026-11-19T12:00', -5))), /Streak: \*\*1 day/, 'two missed days reset it');
   assert.ok(audit(db).ok);
 });
 

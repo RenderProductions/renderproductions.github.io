@@ -20,7 +20,7 @@ import {
 
 export const CITY = {
   run: { activeDays: 3, accountAgeMs: 7 * DAY, maxConsecutive: 2, sloganMax: 80 },
-  freeze: { perTerm: 2, ms: DAY },
+  freeze: { perTerm: 1, ms: DAY },
   fine: { perTerm: 3, share: 0.15, max: polygons(20_000) },
   investigateMs: 7 * DAY,
   taxMax: { shop: 0.15, property: 0.03, casino: 0.15 },
@@ -238,7 +238,7 @@ export function freeze(db: Db, g: string, u: string, ticker: string, reason: str
   if (c.status !== 'public') throw new GameError('city.freeze', `${c.ticker} isn't publicly traded, so there's nothing to freeze.`);
   noStake(db, g, u, c);
   const why = needReason(reason);
-  if (used(db, g, 'freeze', term.starts_at) >= CITY.freeze.perTerm) throw new GameError('city.limit', `City Hall has used its ${CITY.freeze.perTerm} freezes this term.`);
+  if (used(db, g, 'freeze', term.starts_at) >= CITY.freeze.perTerm) throw new GameError('city.limit', `City Hall has used its ${CITY.freeze.perTerm} ${CITY.freeze.perTerm === 1 ? 'freeze' : 'freezes'} this term.`);
   const until = now + CITY.freeze.ms;
   db.setMeta(`city.freeze:${c.ticker}`, String(until));
   addInbox(db, c.owner_id, c.owner_guild, 'Trading frozen', `The mayor froze trading in ${c.ticker} until <t:${Math.floor(until / 1000)}:F>. Reason: ${why}`, now);

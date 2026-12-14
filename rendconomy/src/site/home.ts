@@ -28,7 +28,7 @@ export interface Home {
 }
 
 export function homeStatus(db: Db, g: string, u: string, player: Player, wallet: string, now: number): Home {
-  const d = checkDaily(player.daily_day, player.daily_streak, now);
+  const d = checkDaily(player.daily_day, player.daily_streak, now, db.meta(`rest:${g}:${u}`) ?? null);
   const p = petOf(db, g, u, now);
   const handUntil = db.get<{ farmhand_until: number | null }>('SELECT farmhand_until FROM farms WHERE guild_id = ? AND user_id = ?', g, u)?.farmhand_until ?? 0;
   const env = { hand: handUntil > now, greenhouse: count(db, g, u, 'greenhouse') > 0, scarecrow: count(db, g, u, 'scarecrow') > 0, weather: weatherLog(db) };

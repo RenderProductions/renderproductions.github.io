@@ -11,7 +11,7 @@ import { isHoliday } from '../holidays/holidays';
 
 export const EVENTS: Record<string, { emoji: string; name: string; desc: (t?: string) => string }> = {
   labor_shortage: { emoji: '👷', name: 'Labor Shortage', desc: () => 'Nobody wants to work. Shifts and gigs pay **1.5x**.' },
-  snow_day: { emoji: '❄️', name: 'Snow Day', desc: () => 'The roads are closed. **No work today**, but chat pay is **doubled**. Go build a snowman.' },
+  snow_day: { emoji: '❄️', name: 'Snow Day', desc: () => 'The roads are closed. The offices are shut, so shifts are worked **from home at half pay**, and chat pay is **doubled**. Go build a snowman.' },
   rain: { emoji: '🌧️', name: 'Rain', desc: () => 'Rain over every farm. Crops are **watered for free** while it lasts.' },
   storm: { emoji: '⛈️', name: 'Storm', desc: () => 'A storm rolls in. Crops outside a **Greenhouse** can be flattened.' },
   fish_frenzy: { emoji: '🎣', name: 'Fish Frenzy', desc: () => 'The fish are biting. Cast every **90 seconds**, and plain bait works like a lure.' },
@@ -30,6 +30,8 @@ const write = (db: Db, e: WorldEvent) => db.setMeta('world.event', JSON.stringif
 
 export function activeEvent(db: Db, now = Date.now()): WorldEvent | null { const s = read(db); return s.id && (s.until ?? 0) > now ? s : null; }
 export const isEvent = (db: Db, id: string, ticker?: string, now = Date.now()): boolean => { const e = activeEvent(db, now); return !!e && e.id === id && (!ticker || e.ticker === ticker); };
+/** Read the Room: on a Snow Day the offices close, but a shift can be worked from home for this share of the pay. */
+export const SNOW_DAY_PAY = 0.5;
 const EVENT_EMOJI: Record<string, string> = { snow_day: 'snowday', rain: 'rain', storm: 'storm', fish_frenzy: 'fishing', chatty: 'social' };
 export const describeEvent = (e: WorldEvent): string => { const E = EVENTS[e.id!]!; return `${EVENT_EMOJI[e.id!] ? emojiOr(EVENT_EMOJI[e.id!]!, E.emoji) : E.emoji} **${E.name}**: ${E.desc(e.ticker)}`; };
 

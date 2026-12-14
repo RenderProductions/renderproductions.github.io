@@ -1,6 +1,7 @@
 // A shift (or a gig): hand out a task, wait for the answer (buttons or typing), grade it, pay.
 // The task waits in a stored session, so a restart mid-task doesn't break its buttons, and exactly
 // one answer is ever graded (sessions.end only succeeds once).
+import { payLift, standingNote, standingOf } from '../room/standing';
 import { petBuff } from '../social/pets';
 import { museumPay } from '../museum/museum';
 import { CAREER, bumpShiftStreak, countWeekShift, settleWeeks, streakBonus } from './career';
@@ -19,10 +20,11 @@ import { COMPANIES, JOB_RULES, RANK_PAY, clampRank, rankName, shiftPay, type Car
 import { isRight, makeTask, type Task } from './tasks';
 import { takeItem, useEffect } from '../shop/inventory';
 import { CO, addRevenue, getCompany, levelOf, payFactor } from '../companies/companies';
-import { shiftMultiplier } from '../events/world';
+import { SNOW_DAY_PAY, isEvent, shiftMultiplier } from '../events/world';
 import { diffBlock, type DiffRow } from '../discord/diff';
 import { workBonus } from '../city/state';
 import { embed } from '../discord/style';
+import { breakdownButton, payMoodLine, shortSlip, slipMode } from '../room/payslip';
 
 export const KIND = 'work';
 const FORM = '__form', TYPED = '__typed';
@@ -130,12 +132,16 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
 
   // ---------------- gigs ----------------
   if (st.mode === 'gig') {
-    const pay = Math.round(JOB_RULES.basePay * JOB_RULES.gigShare * (result === 'pass' ? 1 : JOB_RULES.missShare) * shiftMultiplier(ctx.db, null, ctx.now));
+    const pay = Math.round(JOB_RULES.basePay * JOB_RULES.gigShare * (result === 'pass' ? 1 : JOB_RULES.missShare) * shiftMultiplier(ctx.db, null, ctx.now) * standingOf(ctx.db, guildId, ctx.user.id, ctx.now).board);   // Read the Room: Job Board pay grows with standing
     const tip = Math.round(pay * speed);
     const paid = payFromReserve(ctx.db, economy.reserveStart, { to: w, cents: pay + tip, reason: 'work.gig', guildId, actorId: ctx.user.id, now: ctx.now });
     emit('work.gig', { guildId, userId: ctx.user.id, result, cents: paid });
-    return { embeds: [embed('work', `${emoji('gig')} Gig complete`, [slip(verdict, [['Gig pay', pay], ['Speed bonus', tip]], paid, balance(ctx.db, w)) + shortfall,
-      `-# For steady pay, apply for a job with \`${ctx.config.prefix}apply <ticker>\`.`])] };
+    const cash = balance(ctx.db, w), mood = payMoodLine(ctx.db, ctx.now);
+    const full = slip(verdict, [['Gig pay', pay], ['Speed bonus', tip]], paid, cash) + (mood ? `\n-# ${mood}` : '');
+    const tail = `-# For steady pay, apply for a job with \`${ctx.config.prefix}apply <ticker>\`.`;
+    if (slipMode(ctx.db, guildId, ctx.user.id) === 'full') return { embeds: [embed('work', `${emoji('gig')} Gig complete`, [full + shortfall, tail])] };
+    return { embeds: [embed('work', `${emoji('gig')} Gig complete`, [`${verdict}\n${shortSlip('Gig', paid, Math.min(tip, paid), cash)}${mood ? `\n-# ${mood}` : ''}`, tail])],
+      buttons: [[breakdownButton(ctx, guildId, s.channel_id, full)]] };
   }
 
   // ---------------- shifts ----------------
@@ -147,6 +153,8 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
   const pc = COMPANIES[ticker] ? null : getCompany(ctx.db, ticker);
   let pay = payFor(ctx.db, ticker, career.rank, q?.priceCents);
   const extras: string[] = [];
+  const tier = standingOf(ctx.db, guildId, ctx.user.id, ctx.now);   // Read the Room: base pay grows with standing
+  if (payLift(tier) > 1) { pay = Math.round(pay * payLift(tier)); extras.push(standingNote(tier, payLift(tier))); }
   let tip = 0, team = 0;
 
   if (st.rush > 0) {
@@ -156,6 +164,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     else if (result !== 'pass') pay = Math.round(pay * JOB_RULES.missShare);
     if (useEffect(ctx.db, guildId, ctx.user.id, 'overtime')) { pay *= 2; extras.push('Overtime: pay doubled'); }
     if (st.scab) { pay = Math.round(pay * 0.9); extras.push('Crossed the picket line: -10%'); }
+    if (isEvent(ctx.db, 'snow_day', undefined, ctx.now)) { pay = Math.round(pay * SNOW_DAY_PAY); extras.push('❄️ Snow Day, worked from home: half pay'); }   // Read the Room
     const world = shiftMultiplier(ctx.db, ticker, ctx.now);
     if (world > 1) { pay = Math.round(pay * world); extras.push(`World event: pay ${world}x`); }
     const civic = workBonus(ctx.db, guildId, 'shifts', ctx.now);   // Under New Management: a public work
@@ -188,6 +197,7 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
 
   let review = '';
   let reviewBonus = 0;
+  let breakdown = null as Button | null;   // short payslips: the full one, a press away
   const reply = ctx.db.tx(() => {
     const raw = pay + tip + team + streakPay;
     const paid = raw > 0 ? payFromReserve(ctx.db, economy.reserveStart, { to: w, cents: raw, reason: st.rush ? 'work.rush' : 'work.shift', guildId, actorId: ctx.user.id, now: ctx.now, note: { ticker, result } }) : 0;
@@ -227,14 +237,22 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     if (st.rush === 0) hint(ctx, 'work');
 
     const cash = balance(ctx.db, w);
+    const mood = paid > 0 ? payMoodLine(ctx.db, ctx.now) : null;
     let content: string, title: string;
     if (st.rush > 0) {
       title = result === 'pass' ? '⚡ Rush order cleared!' : '⚡ Rush order missed';
       content = result === 'pass' ? `${verdict}\nBonus: **+${format(paid)}**\n-# Balance: ${format(cash)}` : `${verdict}\nNo bonus is paid.`;
     } else {
       title = `${emoji('work')} Shift complete · ${companyName(ctx, ticker)}`;
-      content = slip(verdict, [['Shift pay', pay], ['Speed bonus', tip], ['Team bonus', team], ['Streak bonus', streakPay], ['Review bonus', reviewBonus]], paid + reviewBonus, cash);
-      if (extras.length) content += `\n-# ${extras.join(' · ')}`;
+      let full = slip(verdict, [['Shift pay', pay], ['Speed bonus', tip], ['Team bonus', team], ['Streak bonus', streakPay], ['Review bonus', reviewBonus]], paid + reviewBonus, cash);
+      if (extras.length) full += `\n-# ${extras.join(' · ')}`;
+      if (mood) full += `\n-# ${mood}`;
+      if (slipMode(ctx.db, guildId, ctx.user.id) === 'full') content = full;
+      else {
+        const bonuses = Math.min(tip + team + streakPay + reviewBonus, paid + reviewBonus);
+        content = `${verdict}\n${shortSlip(`${st.late ? 'Late shift' : 'Shift'} at ${companyName(ctx, ticker)}`, paid + reviewBonus, bonuses, cash)}${mood ? `\n-# ${mood}` : ''}`;
+        breakdown = breakdownButton(ctx, guildId, s.channel_id, `**${title}**\n${full}`);
+      }
     }
     if (review) content += `\n\n${review}`;
     return embed('work', title, [content + shortfall]);
@@ -245,24 +263,28 @@ export function grade(ctx: Ctx, s: sessions.Session<WorkState>, answer: string):
     const n = st.rush + 1;
     const nextTask = startTask(ctx, { mode: 'work', ticker, style: st.style, rush: n, tier: st.tier,
       intro: `**Rush order #${n}.** Another task has arrived. Bonus pay applies if it is completed correctly.` });
-    return { ...nextTask, embeds: [reply, ...(nextTask.embeds ?? [])], later: nextTask.later && { ...nextTask.later, edit: { ...nextTask.later.edit, embeds: [reply, ...(nextTask.later.edit.embeds ?? [])] } } };
+    const withSlip = (rows: Button[][] | undefined): Button[][] | undefined => breakdown && rows && rows.length < 5 ? [...rows, [breakdown]] : rows;
+    return { ...nextTask, buttons: withSlip(nextTask.buttons), embeds: [reply, ...(nextTask.embeds ?? [])],
+      later: nextTask.later && { ...nextTask.later, edit: { ...nextTask.later.edit, buttons: withSlip(nextTask.later.edit.buttons), embeds: [reply, ...(nextTask.later.edit.embeds ?? [])] } } };
   }
   // Sometimes, after a right answer, you can stay late for one more task at 1.5× pay
   if (result === 'pass' && st.rush === 0 && !st.late && ctx.rng.chance(CAREER.late.chance)) {
-    const late = sessions.create(ctx.db, { kind: LATE_KIND, guildId, channelId: s.channel_id, userId: ctx.user.id, state: { ticker, style: st.style, tier: st.tier }, ttlMs: CAREER.late.offerMs, now: ctx.now });
-    return { embeds: [reply], card: true, session: late.id, buttons: [[{ label: `Stay late (${CAREER.late.mult}× pay)`, emoji: '🌙', id: sessions.buttonId(late.id, 'go'), style: 'primary' }, { label: 'Clock out', id: sessions.buttonId(late.id, 'no'), style: 'secondary' }]] };
+    const late = sessions.create(ctx.db, { kind: LATE_KIND, guildId, channelId: s.channel_id, userId: ctx.user.id, state: { ticker, style: st.style, tier: st.tier, slip: breakdown?.id }, ttlMs: CAREER.late.offerMs, now: ctx.now });
+    return { embeds: [reply], card: true, session: late.id, buttons: [[{ label: `Stay late (${CAREER.late.mult}× pay)`, emoji: '🌙', id: sessions.buttonId(late.id, 'go'), style: 'primary' }, { label: 'Clock out', id: sessions.buttonId(late.id, 'no'), style: 'secondary' }, ...(breakdown ? [breakdown] : [])]] };
   }
-  return { embeds: [reply], card: true };
+  return { embeds: [reply], card: true, ...(breakdown ? { buttons: [[breakdown]] } : {}) };
 }
 
 export const LATE_KIND = 'late';
 /** "Stay late?" after a shift: one more task now, or clock out. */
-export function onLateButton(ctx: Ctx, s: sessions.Session<{ ticker: string; style: string; tier: number }>, value: string): SessionReply {
+export function onLateButton(ctx: Ctx, s: sessions.Session<{ ticker: string; style: string; tier: number; slip?: string }>, value: string): SessionReply {
   if (ctx.user.id !== s.user_id) return { notice: 'That offer is for someone else.' };
   sessions.end(ctx.db, s.id);
-  if (value !== 'go') return { update: { buttons: [] } };
-  if (sessions.active(ctx.db, KIND, s.guild_id!, ctx.user.id, ctx.now)) return { update: { buttons: [] }, notice: 'Finish the task you have first.' };
-  return { update: { buttons: [] }, followUp: startTask(ctx, { mode: 'work', ticker: s.state.ticker, style: s.state.style, tier: s.state.tier, late: true, intro: 'You stay late. One more task, and it pays 1.5× if you get it right.' }) };
+  // the payslip's Breakdown button stays when the offer goes
+  const left: Button[][] = s.state.slip ? [[{ label: 'Breakdown', emoji: '🧾', id: s.state.slip, style: 'secondary' }]] : [];
+  if (value !== 'go') return { update: { buttons: left } };
+  if (sessions.active(ctx.db, KIND, s.guild_id!, ctx.user.id, ctx.now)) return { update: { buttons: left }, notice: 'Finish the task you have first.' };
+  return { update: { buttons: left }, followUp: startTask(ctx, { mode: 'work', ticker: s.state.ticker, style: s.state.style, tier: s.state.tier, late: true, intro: 'You stay late. One more task, and it pays 1.5× if you get it right.' }) };
 }
 
 const interviewOf = (ctx: Ctx, g: string, ticker: string): number =>

@@ -72,11 +72,11 @@ test('December, start to finish', async () => {
   assert.match(text(await run('santa', { action: 'gift', polygons: 'coffee' }, B)), /wrap .*Coffee/);
   assert.match(text(await run('santa', { action: 'gift', polygons: '100' })), /already wrapped/);
 
-  // a Snow Day: no work, double chat pay
+  // a Snow Day: work from home at half pay, double chat pay
   await run('apply', { ticker: 'RRM' }, C);
   startEvent(db, 'snow_day', undefined, now);
   assert.equal(activeEvent(db, now)?.id, 'snow_day');
-  assert.match(text(await run('work', {}, C)), /Snow|snow|closed/);
+  assert.doesNotMatch(text(await run('work', {}, C)), /office is closed/, 'the shift is worked from home');
 
   // Christmas morning: everything's delivered once, and the forgotten one hears from Marquez
   set('2026-12-25T08:00');

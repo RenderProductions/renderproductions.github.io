@@ -66,10 +66,10 @@ test('a net never brings up junk or legends, and stops when the bag is full', as
   const t = setup();
   await t.run('daily');
   addItem(t.db, G, A, 'rod'); addItem(t.db, G, A, 'net');
-  for (let i = 0; i < 49; i++) t.db.run('INSERT INTO fish_bag (guild_id, user_id, species, lb, value, caught_at) VALUES (?, ?, ?, ?, ?, ?)', G, A, 'minnow', 0.1, 600, 0);
+  for (let i = 0; i < 99; i++) t.db.run('INSERT INTO fish_bag (guild_id, user_id, species, lb, value, caught_at) VALUES (?, ?, ?, ?, ?, ?)', G, A, 'minnow', 0.1, 600, 0);
   const r = await t.run('fish', { action: 'net' });
   assert.match(text(r), /1 fish/); assert.match(text(r), /2 more slipped back out/);
-  assert.equal(bagOf(t.db, G, A).length, 50);
+  assert.equal(bagOf(t.db, G, A).length, 100);
 });
 
 test('the net is on the tackle shelf, and r!use net says how to cast it', async () => {

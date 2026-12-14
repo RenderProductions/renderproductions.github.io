@@ -55,7 +55,7 @@ export const ITEMS: Record<string, Item> = Object.fromEntries([
   item('rod_fiberglass', '🎣', 'Fiberglass Rod', 2_500, 0, 'tackle', 'Opens the River. Bigger fish a bit more often, and it holds more tension.', { passive: true, ready: false }),
   item('rod_carbon', '🎣', 'Carbon Rod', 10_000, 0, 'tackle', 'Opens the Pier. Better again.', { passive: true, ready: false }),
   item('rod_polygon', '🎣', 'Polygon Rod', 50_000, 0, 'tackle', 'The best odds and the most tension.', { passive: true, ready: false }),
-  item('cooler', '🧊', 'Cooler', 3_000, 0, 'tackle', 'Your fish bag holds 100 instead of 50.', { passive: true, ready: false }),
+  item('cooler', '🧊', 'Cooler', 3_000, 0, 'tackle', 'Your fish bag holds 200 instead of 100.', { passive: true, ready: false }),
   item('boat', '🛥️', 'Boat', 25_000, 0, 'tackle', 'Takes you out to the Deep.', { passive: true, ready: false }),
   item('worm', '🪱', 'Worm', 5, 0, 'tackle', 'Bait that small and medium fish love. Compost junk to get some: r!farm compost.', { ready: false }),
   item('lure', '🪝', 'Lure', 300, 4, 'tackle', 'No bait needed for 25 casts, and bigger fish bite more often.'),

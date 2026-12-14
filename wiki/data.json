@@ -15,12 +15,8 @@
     "rate": 0.2
    },
    {
-    "upTo": 1000000,
-    "rate": 0.35
-   },
-   {
     "upTo": null,
-    "rate": 0.5
+    "rate": 0.35
    }
   ],
   "startingPrices": {
@@ -45,7 +41,7 @@
   "work": {
    "label": "Work",
    "emoji": "💼",
-   "count": 8
+   "count": 9
   },
   "market": {
    "label": "Stock market",
@@ -80,7 +76,7 @@
   "general": {
    "label": "General",
    "emoji": "ℹ️",
-   "count": 10
+   "count": 13
   },
   "admin": {
    "label": "Moderators",
@@ -89,6 +85,79 @@
   }
  },
  "commands": [
+  {
+   "name": "start",
+   "aliases": [
+    "tour"
+   ],
+   "description": "The Tour: seven things to try in your first week, with a reward for new players",
+   "section": "general",
+   "slash": "/start",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank for the Tour, or: hide (stop the reminder line), show",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "board",
+   "aliases": [
+    "smalljobs",
+    "sidejobs"
+   ],
+   "description": "The Job Board: errands, odd jobs, gigs and begging on one card",
+   "section": "work",
+   "slash": "/board",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank for the board, or: gig, errands, oddjob, beg",
+     "required": false
+    },
+    {
+     "name": "details",
+     "description": "What follows it (an odd job's answer)",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "goal",
+   "aliases": [
+    "goals",
+    "nextgoal"
+   ],
+   "description": "Next Goal: the three achievements you are closest to, and the one you pin",
+   "section": "general",
+   "slash": "/goal",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank to see them, or: pin <1-3 or a name>, unpin",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "away",
+   "aliases": [
+    "ooo",
+    "vacation",
+    "outofoffice"
+   ],
+   "description": "Out of Office: step away for a few days without your pet, streaks or buildings running down",
+   "section": "general",
+   "slash": "/away",
+   "options": [
+    {
+     "name": "days",
+     "description": "How many days (1 to 14), or \"end\" to come back early",
+     "required": false
+    }
+   ]
+  },
   {
    "name": "wiki",
    "aliases": [
@@ -160,7 +229,13 @@
    "description": "Collect your daily allowance (resets at 12 AM Eastern)",
    "section": "wallet",
    "slash": "/daily",
-   "options": []
+   "options": [
+    {
+     "name": "take",
+     "description": "cash (default), voucher (20% more at Marquez's) or bundle (Lures and seeds)",
+     "required": false
+    }
+   ]
   },
   {
    "name": "errands",
@@ -172,7 +247,7 @@
    ],
    "description": "Today's three errands: finish them all for a bonus and an errand streak",
    "section": "wallet",
-   "slash": "/errands",
+   "slash": "/board errands",
    "options": []
   },
   {
@@ -269,7 +344,7 @@
    "options": [
     {
      "name": "action",
-     "description": "@player to view, or: color, theme, banner, frame, pin, reset, private on|off",
+     "description": "@player to view, or: color, theme, banner, frame, pin, reset, private on|off, payslips short|full",
      "required": false
     }
    ]
@@ -321,7 +396,7 @@
     },
     {
      "name": "rate",
-     "description": "Interest per day, 0 to 25% (default 5)",
+     "description": "Interest per day, 0 to 10% (default 5)",
      "required": false
     }
    ]
@@ -892,7 +967,7 @@
    ],
    "description": "A quick odd job for a little pay (up to 10 a day)",
    "section": "work",
-   "slash": "/oddjob",
+   "slash": "/board oddjob",
    "options": [
     {
      "name": "answer",
@@ -1009,7 +1084,7 @@
    "options": [
     {
      "name": "action",
-     "description": "Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat",
+     "description": "Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat, hours",
      "required": false
     },
     {
@@ -1122,7 +1197,7 @@
    ],
    "description": "A quick paid task, no job needed (every 10 minutes)",
    "section": "work",
-   "slash": "/gig",
+   "slash": "/board gig",
    "options": []
   },
   {
@@ -1133,7 +1208,7 @@
    ],
    "description": "Ask around for spare change (once an hour; getting caught while rich costs you)",
    "section": "work",
-   "slash": "/beg",
+   "slash": "/board beg",
    "options": []
   },
   {
@@ -1358,7 +1433,7 @@
    "aliases": [
     "startup"
    ],
-   "description": "Found a player company (⬡2,500; approved by moderators)",
+   "description": "Found a player company (⬡2,500; most names open at once)",
    "section": "market",
    "slash": "/company found",
    "options": [
@@ -1445,7 +1520,7 @@
    "options": [
     {
      "name": "percent",
-     "description": "0 to 3 (0 stops it)",
+     "description": "0 to 2 (0 stops it)",
      "required": true
     }
    ]
@@ -3098,7 +3173,7 @@
   "mythic": {
    "label": "Mythic",
    "emoji": "🌈",
-   "pay": 250000
+   "pay": 100000
   }
  },
  "achievements": [
@@ -3162,6 +3237,14 @@
    "id": "diversified",
    "name": "Diversified",
    "desc": "Own shares in all five companies at once",
+   "category": "Getting started",
+   "rarity": "rare",
+   "secret": false
+  },
+  {
+   "id": "learned_the_ropes",
+   "name": "Learned the Ropes",
+   "desc": "Finish all seven steps of the Tour",
    "category": "Getting started",
    "rarity": "rare",
    "secret": false
@@ -3559,7 +3642,7 @@
    "secret": false
   },
   {
-   "id": "secret-57",
+   "id": "secret-58",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Fishing",
@@ -3759,7 +3842,7 @@
    "secret": false
   },
   {
-   "id": "secret-82",
+   "id": "secret-83",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "City Hall",
@@ -3823,7 +3906,7 @@
    "secret": false
   },
   {
-   "id": "secret-90",
+   "id": "secret-91",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Main Street",
@@ -4439,7 +4522,7 @@
    "secret": false
   },
   {
-   "id": "secret-167",
+   "id": "secret-168",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "No Questions Asked",
@@ -4535,19 +4618,11 @@
    "secret": false
   },
   {
-   "id": "secret-179",
-   "name": "???",
-   "desc": "A secret. Keep playing.",
-   "category": "Secret",
-   "rarity": "common",
-   "secret": true
-  },
-  {
    "id": "secret-180",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4571,7 +4646,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "common",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4587,7 +4662,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "common",
    "secret": true
   },
   {
@@ -4595,7 +4670,7 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "epic",
+   "rarity": "rare",
    "secret": true
   },
   {
@@ -4603,11 +4678,19 @@
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
-   "rarity": "rare",
+   "rarity": "epic",
    "secret": true
   },
   {
    "id": "secret-188",
+   "name": "???",
+   "desc": "A secret. Keep playing.",
+   "category": "Secret",
+   "rarity": "rare",
+   "secret": true
+  },
+  {
+   "id": "secret-189",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "Secret",
@@ -4655,7 +4738,7 @@
    "secret": false
   },
   {
-   "id": "secret-194",
+   "id": "secret-195",
    "name": "???",
    "desc": "A secret. Keep playing.",
    "category": "On the site",
@@ -4711,7 +4794,7 @@
    "secret": false
   },
   {
-   "id": "secret-201",
+   "id": "secret-202",
    "name": "???",
    "desc": "The front door doesn't always open to the front.",
    "category": "Backstage",
@@ -4719,7 +4802,7 @@
    "secret": true
   },
   {
-   "id": "secret-202",
+   "id": "secret-203",
    "name": "???",
    "desc": "Not every page has a link.",
    "category": "Backstage",
@@ -4727,7 +4810,7 @@
    "secret": true
   },
   {
-   "id": "secret-203",
+   "id": "secret-204",
    "name": "???",
    "desc": "It's never in the same place twice.",
    "category": "Backstage",
@@ -4735,7 +4818,7 @@
    "secret": true
   },
   {
-   "id": "secret-204",
+   "id": "secret-205",
    "name": "???",
    "desc": "Someone's broadcasting.",
    "category": "Backstage",
@@ -4743,7 +4826,7 @@
    "secret": true
   },
   {
-   "id": "secret-205",
+   "id": "secret-206",
    "name": "???",
    "desc": "Leave no frequency unheard.",
    "category": "Backstage",
@@ -4751,7 +4834,7 @@
    "secret": true
   },
   {
-   "id": "secret-206",
+   "id": "secret-207",
    "name": "???",
    "desc": "Some names aren't said out loud.",
    "category": "Backstage",
@@ -4759,7 +4842,7 @@
    "secret": true
   },
   {
-   "id": "secret-207",
+   "id": "secret-208",
    "name": "???",
    "desc": "The bot knows a number. So does the radio.",
    "category": "Backstage",
@@ -4767,7 +4850,7 @@
    "secret": true
   },
   {
-   "id": "secret-208",
+   "id": "secret-209",
    "name": "???",
    "desc": "An old trick still works here.",
    "category": "Backstage",
@@ -4775,7 +4858,7 @@
    "secret": true
   },
   {
-   "id": "secret-209",
+   "id": "secret-210",
    "name": "???",
    "desc": "They peek. You click.",
    "category": "Backstage",
@@ -4783,7 +4866,7 @@
    "secret": true
   },
   {
-   "id": "secret-210",
+   "id": "secret-211",
    "name": "???",
    "desc": "It's ticklish, until it isn't.",
    "category": "Backstage",
@@ -4791,7 +4874,7 @@
    "secret": true
   },
   {
-   "id": "secret-211",
+   "id": "secret-212",
    "name": "???",
    "desc": "It notices when you leave.",
    "category": "Backstage",
@@ -4799,7 +4882,7 @@
    "secret": true
   },
   {
-   "id": "secret-212",
+   "id": "secret-213",
    "name": "???",
    "desc": "Finders keepers.",
    "category": "Backstage",
@@ -4807,7 +4890,7 @@
    "secret": true
   },
   {
-   "id": "secret-213",
+   "id": "secret-214",
    "name": "???",
    "desc": "A place for everything.",
    "category": "Backstage",
@@ -4815,7 +4898,7 @@
    "secret": true
   },
   {
-   "id": "secret-214",
+   "id": "secret-215",
    "name": "???",
    "desc": "Have you tried shaking it?",
    "category": "Backstage",
@@ -4823,7 +4906,7 @@
    "secret": true
   },
   {
-   "id": "secret-215",
+   "id": "secret-216",
    "name": "???",
    "desc": "Two old things make a new one.",
    "category": "Backstage",
@@ -4831,7 +4914,7 @@
    "secret": true
   },
   {
-   "id": "secret-216",
+   "id": "secret-217",
    "name": "???",
    "desc": "Every lock has a key somewhere.",
    "category": "Backstage",
@@ -4839,7 +4922,7 @@
    "secret": true
   },
   {
-   "id": "secret-217",
+   "id": "secret-218",
    "name": "???",
    "desc": "He wasn't always called that.",
    "category": "Backstage",
@@ -4847,7 +4930,7 @@
    "secret": true
   },
   {
-   "id": "secret-218",
+   "id": "secret-219",
    "name": "???",
    "desc": "Manners cost nothing.",
    "category": "Backstage",
@@ -4855,7 +4938,7 @@
    "secret": true
   },
   {
-   "id": "secret-219",
+   "id": "secret-220",
    "name": "???",
    "desc": "Everyone has a limit.",
    "category": "Backstage",
@@ -4863,7 +4946,7 @@
    "secret": true
   },
   {
-   "id": "secret-220",
+   "id": "secret-221",
    "name": "???",
    "desc": "Don't start what you can't finish.",
    "category": "Backstage",
@@ -4871,7 +4954,7 @@
    "secret": true
   },
   {
-   "id": "secret-221",
+   "id": "secret-222",
    "name": "???",
    "desc": "Play it back.",
    "category": "Backstage",
@@ -4879,7 +4962,7 @@
    "secret": true
   },
   {
-   "id": "secret-222",
+   "id": "secret-223",
    "name": "???",
    "desc": "The terminal hides more than it lists.",
    "category": "Backstage",
@@ -4887,7 +4970,7 @@
    "secret": true
   },
   {
-   "id": "secret-223",
+   "id": "secret-224",
    "name": "???",
    "desc": "Shine a light in the corner.",
    "category": "Backstage",
@@ -5150,7 +5233,7 @@
    "activeDays": 3,
    "accountAgeDays": 7,
    "maxConsecutive": 2,
-   "freezes": 2,
+   "freezes": 1,
    "fines": 3,
    "fineShare": 0.15,
    "fineMax": 20000,
@@ -5361,19 +5444,19 @@
  },
  "savings": {
   "plans": {
-   "3": 200,
+   "3": 300,
    "7": 600,
-   "14": 1500
+   "14": 1000
   },
   "min": 100,
-  "maxTotal": 50000,
+  "maxTotal": 250000,
   "maxAccounts": 3
  },
  "loans": {
   "toddLend": 500,
   "toddOwe": 600,
   "toddBelow": 100,
-  "maxRate": 25,
+  "maxRate": 10,
   "termDays": 7,
   "garnish": 0.5
  },
@@ -5390,7 +5473,7 @@
    "playerMax": 40
   },
   "brokers": {
-   "cap": 25,
+   "cap": 250,
    "traits": [
     {
      "label": "Steady",
@@ -5653,8 +5736,8 @@
   "cooldownMinutes": 3,
   "bait": 5,
   "lureCasts": 25,
-  "bagMax": 50,
-  "coolerMax": 100,
+  "bagMax": 100,
+  "coolerMax": 200,
   "sizes": [
    "Junk",
    "Small",
@@ -6238,7 +6321,7 @@
     "id": "cooler",
     "name": "Cooler",
     "price": 3000,
-    "desc": "Your fish bag holds 100 instead of 50."
+    "desc": "Your fish bag holds 200 instead of 100."
    },
    {
     "id": "boat",
@@ -6797,7 +6880,7 @@
    "id": "snow_day",
    "emoji": "❄️",
    "name": "Snow Day",
-   "desc": "The roads are closed. **No work today**, but chat pay is **doubled**. Go build a snowman."
+   "desc": "The roads are closed. The offices are shut, so shifts are worked **from home at half pay**, and chat pay is **doubled**. Go build a snowman."
   },
   {
    "id": "rain",

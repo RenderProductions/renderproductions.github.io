@@ -19,9 +19,10 @@ export const PAINTS: Record<string, { label: string; hex: string; emoji: string 
   static: { label: 'Static', hex: '#b8c4d6', emoji: '📺' }
 };
 export const BANNERS: Record<string, string> = { gradient: 'Gradient', scanlines: 'Scanlines', honeycomb: 'Honeycomb', grid: 'Grid', stars: 'Stars', crown: 'Crown (legendary achievements)' };
-export const FRAMES: Record<string, string> = { none: 'None', glow: 'Glow (legendary achievements)', fire: 'Fire (the bot\'s owners and admins)' };
+export const FRAMES: Record<string, string> = { none: 'None', glow: 'Glow (legendary achievements)', prism: 'Prism (mythic achievements)', fire: 'Fire (the bot\'s owners and admins)' };
 const STAFF_ONLY = new Set(['fire']);
 const LEGENDARY_ONLY = new Set(['crown', 'glow']);
+const MYTHIC_ONLY = new Set(['prism']);   // Read the Room: a mythic achievement's own frame
 
 export interface Style { theme?: string; color?: string; banner?: string; frame?: string; pin?: string }
 
@@ -32,10 +33,11 @@ export const ownsPaint = (db: Db, userId: string, id: string): boolean => getPro
 export const unlockKit = (db: Db, userId: string): void => setProgress(db, userId, 'customizer', 1);
 export const unlockPaint = (db: Db, userId: string, id: string): void => setProgress(db, userId, `paint_${id}`, 1);
 const legendary = (db: Db, userId: string) => unlocked(db, userId).some((r) => ['legendary', 'mythic'].includes(BY_ID[r.id]?.rarity ?? ''));
+const mythic = (db: Db, userId: string) => unlocked(db, userId).some((r) => BY_ID[r.id]?.rarity === 'mythic');
 
 /** What a player may pick from, for the site's customizer. */
-export function looksFor(db: Db, userId: string): { kit: boolean; paints: string[]; legendary: boolean; staff: boolean } {
-  return { kit: hasKit(db, userId), paints: Object.keys(PAINTS).filter((id) => ownsPaint(db, userId, id)), legendary: legendary(db, userId), staff: isStaff(db, userId) };
+export function looksFor(db: Db, userId: string): { kit: boolean; paints: string[]; legendary: boolean; mythic: boolean; staff: boolean } {
+  return { kit: hasKit(db, userId), paints: Object.keys(PAINTS).filter((id) => ownsPaint(db, userId, id)), legendary: legendary(db, userId), mythic: mythic(db, userId), staff: isStaff(db, userId) };
 }
 
 /** The accent color as a number, for embeds. */
@@ -55,6 +57,11 @@ export function setStyle(db: Db, userId: string, what: string, value: string, pr
     if (!isStaff(db, userId)) throw new Error('The Fire frame is reserved for the bot\'s owners and admins.');
     s.frame = v; save(db, userId, s);
     return `Your profile frame is now **${FRAMES[v]}**. 🔥`;
+  }
+  if (what === 'frame' && MYTHIC_ONLY.has(v)) {   // Read the Room: a mythic achievement earns the Prism frame, kit or not
+    if (!mythic(db, userId)) throw new Error('The Prism frame is reserved for players with a mythic achievement.');
+    s.frame = v; save(db, userId, s);
+    return `Your profile frame is now **${FRAMES[v]}**. 🌈`;
   }
   if (!hasKit(db, userId)) throw new Error(`A Profile Customizer Kit is required. Marquez sells them: \`${prefix}shop profile\`.`);
   if (what === 'color') {

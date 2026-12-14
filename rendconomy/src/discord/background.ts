@@ -48,7 +48,7 @@ import { settleServer } from '../commands/property';
 import { roleStats } from '../site/roles';
 import { KINDS, SIZE, crewOf, lotAt, lotsOf, tileName, trainsOf } from '../estate/estate';
 import { current as currentLandmark, finished as finishedLandmarks } from '../estate/landmarks';
-import { nextOpen, nightCloses, tonight } from '../underground/underground';
+import { nextOpen, nightCloses, tonight, ugZone } from '../underground/underground';
 import { cryptoRng } from '../core/rng';
 import { handSettings, runShift } from '../farming/farmhand';
 import { collectTerms } from '../loans/collect';
@@ -319,9 +319,9 @@ function undergroundSnapshot(db: Db): Record<string, { open: boolean; lot?: numb
   const now = Date.now(), out: ReturnType<typeof undergroundSnapshot> = {};
   for (const g of mapGuilds(db)) {
     const n = tonight(db, g, now);
-    if (!n) { out[g] = { open: false, opens: nextOpen(now) }; continue; }
+    if (!n) { out[g] = { open: false, opens: nextOpen(now, ugZone(db, g)) }; continue; }
     const l = n.lot ? lotAt(lotsOf(db, g), n.lot) : undefined;
-    out[g] = { open: true, lot: n.lot, tile: n.lot ? tileName(n.lot) : 'the alley', kind: l ? KINDS[l.kind].name : n.where === 'alley' ? 'Alley' : 'Empty lot', where: n.where, passwordNight: !!n.password, until: nightCloses(n.night) };
+    out[g] = { open: true, lot: n.lot, tile: n.lot ? tileName(n.lot) : 'the alley', kind: l ? KINDS[l.kind].name : n.where === 'alley' ? 'Alley' : 'Empty lot', where: n.where, passwordNight: !!n.password, until: nightCloses(n.night, ugZone(db, g)) };
   }
   return out;
 }

@@ -1,4 +1,6 @@
 // RendConomy: starts the bot.
+import { setPlayerDm } from './room/notify';
+import { backfillTour } from './room/tour';
 import { bankState } from './core/bank';
 import { voteOnSuggestion } from './discord/suggestions';
 import { setSuggestionPoster } from './commands/suggestions';
@@ -24,6 +26,7 @@ import { on } from './core/events';
 import { startPublishing } from './site/publish';
 import { setNotifier } from './market/schemes';
 import { setEventAnnouncer } from './events/install';
+import { moodChange, moodNews } from './core/bank';
 import { setBirthdayAnnouncer } from './birthday/install';
 import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
@@ -210,6 +213,12 @@ async function main(): Promise<void> {
         footer: { text: `${server ? `${server} · ` : ''}Turn these off with ${config.prefix}receipts off` }, timestamp: new Date().toISOString()
       }], allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
     });
+    setPlayerDm((guildId, userId, text) => {
+      if (db.meta(`receipts.off:${userId}`) === '1') return;
+      const server = c.guilds.cache.get(guildId)?.name;
+      const content = `${text}\n-# ${server ? `${server} · ` : ''}Turn these off with ${config.prefix}receipts off`;
+      c.users.fetch(userId).then((u) => u.send({ content, allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+    });
     setNotifier((guildId, userId, text) => {
       addInbox(db, userId, guildId, 'Market', text.replace(/<a?:\w+:\d+>\s*/g, ''));
       if (db.meta(`receipts.off:${userId}`) === '1') return;
@@ -228,6 +237,16 @@ async function main(): Promise<void> {
       }
       if (owed.length) console.log(`[${config.name}] completions caught up for ${owed.length} players`);
     } catch (e) { console.error('[completions]', e); }
+    // Read the Room: Learned the Ropes for players who had already done the Tour's steps before it existed (once)
+    try {
+      const ropes = db.tx(() => backfillTour(db, Date.now()));
+      for (const o of ropes) {
+        const server = c.guilds.cache.get(o.guildId)?.name;
+        const text = `🌱 **You already knew your way around before the Tour existed, so it counts as done.**\n\n${o.line}${server ? `\n-# ${server}` : ''}`;
+        addInbox(db, o.userId, o.guildId, 'Achievements', text.replace(/<a?:\w+:\d+>\s*/g, ''));
+      }
+      if (ropes.length) console.log(`[${config.name}] Learned the Ropes backfilled for ${ropes.length} players`);
+    } catch (e) { console.error('[tour backfill]', e); }
     setLotteryAnnouncer((guildId, ...texts) => {
       const chId = db.meta(`lottery.channel:${guildId}`);
       if (!chId) return;
@@ -318,6 +337,19 @@ async function main(): Promise<void> {
     startLiveFeed(db);
     startApi(db, c);
     startStatus(db, c);
+    // Read the Room: the Bank's mood changing is news, in the market news and the updates channel
+    moodChange(db);   // remember the mood at startup, so a restart isn't news
+    setInterval(() => {
+      const ch = moodChange(db);
+      if (!ch) return;
+      const text = moodNews(ch);
+      for (const hook of config.newsWebhook.split(/[\s,]+/).filter(Boolean)) {
+        postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: 'The Bank of Render Vision', description: text, color: 0xd4af37 }] }).catch((e: unknown) => console.error('[bank mood]', e));
+      }
+      if (config.updatesChannelId) c.channels.fetch(config.updatesChannelId)
+        .then(async (u) => { if (u && u.isSendable()) await u.send({ content: text, allowedMentions: { parse: [] } }); })
+        .catch((e: unknown) => console.error('[bank mood]', e));
+    }, 10 * 60_000).unref?.();
     void registerRoleMetadata(c);
     const dir = {
       serverName: (id: string) => c.guilds.cache.get(id)?.name ?? null,

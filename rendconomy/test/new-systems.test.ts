@@ -1,4 +1,5 @@
 // An Update Sized Update, part two: errands, contracts, city bonds, RCX, crews, leases, item gifts, achievement rewards.
+import { standingOf } from '../src/room/standing';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eastern, freshDb } from './helpers';
@@ -52,14 +53,16 @@ test('errands: three a day, counted from commands and events; all three pay and 
   const before = balance(db, wallet(G, A));
   for (const e of t.list) errandProgress(db, G, A, e.id, e.n, noon);
   assert.ok(todays(db, G, A, noon).done);
-  assert.equal(balance(db, wallet(G, A)) - before, ERRAND.pay);
+  const lift = standingOf(db, G, A, noon).board;   // rich() lifts A's standing, which lifts errand pay
+  assert.ok(lift > 1);
+  assert.equal(balance(db, wallet(G, A)) - before, Math.round(ERRAND.pay * lift));
   assert.match(text(await run('errands')), /All done for today/);
   // the next day, a 2-day streak pays 10% more
   later(DAY);
   const t2 = todays(db, G, A, noon + DAY);
   const b2 = balance(db, wallet(G, A));
   for (const e of t2.list) errandProgress(db, G, A, e.id, e.n, noon + DAY);
-  assert.equal(balance(db, wallet(G, A)) - b2, Math.round(ERRAND.pay * 1.1));
+  assert.equal(balance(db, wallet(G, A)) - b2, Math.round(Math.round(ERRAND.pay * 1.1) * lift));
   // a command counts: the museum visit, if it's one of today's
   assert.ok(audit(db).ok);
 });

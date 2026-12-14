@@ -241,3 +241,34 @@ test('an erased player\'s Heat and loot go too', () => {
   assert.equal(lootOf(db, G, A).length, 0);
   void raid;
 });
+
+test('Read the Room: one Insider Tip a night per player; a company takes one Rumor Mill every 3 days', async () => {
+  const { db, run, fund, setHeat, later, now, ctx } = setup();
+  const buy = (item: string, details: string, user = A) => execute(find('underground')!, ctx(user), { action: 'buy', target: item, details });
+  await run(); await run('', '', '', B); fund(A, 100_000); fund(B, 100_000);
+  let tipNight = false, rumorNight = false;
+  for (let i = 0; i < 60 && !(tipNight && rumorNight); i++, later(DAY)) {
+    db.run("DELETE FROM meta WHERE key LIKE 'ug.password:%'");
+    const n = tonight(db, G, now());
+    if (!n) continue;
+    const stock = stockFor(G, n.night);
+    if (!tipNight && stock.includes('insider_tip')) {
+      setHeat(A, 0);
+      const first = text(await buy('tip', 'RRM'));
+      if (/BUSTED|password/i.test(first)) continue;
+      assert.match(text(await buy('tip', 'RRM')), /one Insider Tip a night/);
+      tipNight = true;
+    }
+    if (!rumorNight && stock.includes('rumor_mill')) {
+      setHeat(B, 0);
+      const first = text(await buy('rumor', 'RRM up', B));
+      if (/BUSTED|password/i.test(first)) continue;
+      db.setMeta(`ug.rumor:${G}:RRM`, String(now() - 2 * DAY));   // as if it was bought two days ago
+      assert.match(text(await buy('rumor', 'RRM down', B)), /one Rumor Mill every 3 days/);
+      db.setMeta(`ug.rumor:${G}:RRM`, String(now() - 3 * DAY - 1));
+      assert.doesNotMatch(text(await buy('rumor', 'RRM down', B)), /every 3 days/);
+      rumorNight = true;
+    }
+  }
+  assert.ok(tipNight && rumorNight, 'both items came up on some night');
+});

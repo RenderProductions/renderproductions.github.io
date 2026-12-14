@@ -16,7 +16,7 @@ import { KINDS, tileName, type Kind } from '../estate/estate';
 
 export const POWERS = {
   pardon: { perTerm: 2 },
-  crackdown: { perTerm: 2, ms: DAY },
+  crackdown: { perTerm: 1, ms: DAY },
   bounty: { open: 3, min: polygons(100), max: polygons(10_000), ms: 7 * DAY },
   key: { perTerm: 1, titleMax: 40 },
   stimulus: { perTerm: 1, min: polygons(1) },
@@ -57,7 +57,7 @@ export function pardon(db: Db, g: string, u: string, target: string, what: 'ban'
 /** For a day: the Connector doesn't open, and raids are twice as likely. */
 export function crackdown(db: Db, g: string, u: string, reason: string, now = Date.now()): number {
   const { term } = authorize(db, g, u, 'crackdown', now);
-  termUse(db, g, 'crackdown', term.starts_at, POWERS.crackdown.perTerm, 'crackdowns');
+  termUse(db, g, 'crackdown', term.starts_at, POWERS.crackdown.perTerm, POWERS.crackdown.perTerm === 1 ? 'crackdown' : 'crackdowns');
   const why = needReason(reason);
   const until = now + POWERS.crackdown.ms;
   db.setMeta(`city.crackdown:${g}`, String(until));

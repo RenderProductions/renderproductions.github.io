@@ -154,6 +154,8 @@ const COMPANIES = [
 
 // Dividends: daily percentage of the share price. Smaller companies pay more.
 const YIELDS = { RRM: 0.005, NACH: 0.015, BLU: 0.01, BNW: 0.025, BSTG: 0.03 };
+// Read the Room: no company pays more than 2% of its price a day, whatever its yield and board rate.
+const DIV_CAP = 0.02;
 // Each company pays its yield times a RATE the board sets: 0% (suspended), 25%, 50%, 75%, 100%, 125%,
 // or 150% as a short boost. Every few hours the board reviews it and moves one step toward what the
 // company's hidden health says it can afford. Failed goals cut it on the spot; wins bring it back.
@@ -1017,7 +1019,7 @@ function tick({ old = {}, state = null, now = Date.now(), rand, nudges = {}, tre
     }
     if (open && x.divRate > 0 && sinceLastTick > 0) {
       const ms = Math.min(sinceLastTick, MAX_ACCRUE_MIN * 60 * 1000);
-      x.divIndex += price * yieldPerDay * x.divRate * (ms / OPEN_MS_PER_DAY);
+      x.divIndex += price * Math.min(DIV_CAP, yieldPerDay * x.divRate) * (ms / OPEN_MS_PER_DAY);
     }
     // the day's revenue, paid in as it builds up (healthier companies earn more; a bankrupt one earns nothing)
     if (T && open && !x.bk && sinceLastTick > 0 && REVENUE[c.id]) {

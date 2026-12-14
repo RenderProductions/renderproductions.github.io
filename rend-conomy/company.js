@@ -689,6 +689,7 @@
     chips.appendChild(el('span', 'tag' + (pub ? ' live' : ''), pub ? 'PUBLIC' : 'PRIVATE'));
     chips.appendChild(el('span', 'tag', String(raw.levelName).toUpperCase()));
     if (raw.strikes > 0) chips.appendChild(el('span', 'tag bk', 'BEHIND ON UPKEEP (' + raw.strikes + ')'));
+    if (raw.debt > 0) chips.appendChild(el('span', 'tag bk', 'IN DEBT TO THE BANK'));
     if (raw.offeringLeft > 0) chips.appendChild(el('span', 'tag', 'IPO SHARES LEFT: ' + raw.offeringLeft));
     if (c.yield) chips.appendChild(el('span', 'tag live', 'PAYS DIVIDENDS'));
     $('.co-sub', top).textContent = 'Updated ' + ago(data.updated) + (pub ? ' · the price is live' : '');
@@ -740,6 +741,7 @@
     box.innerHTML = '';
     box.appendChild(stat('TREASURY', amt(raw.treasury), 'Upkeep ' + amt(raw.upkeep) + ' a day'));
     box.appendChild(stat('WORTH', amt(raw.worth != null ? raw.worth : raw.treasury), 'Treasury + ' + amt(raw.levelValue || 0) + ' for its level'));
+    if (raw.debt > 0) box.appendChild(stat('OWES THE BANK', amt(raw.debt), 'Half of its revenue goes to the debt until it is paid'));
     if (pub) {
       box.appendChild(stat('SHARE VALUE', raw.fair != null ? amt(raw.fair) : '--', 'Worth ÷ ' + (raw.totalShares || 1000) + ' shares; the price drifts toward it'));
       box.appendChild(stat('PUBLIC SHARES', (raw.available != null ? raw.available : '--') + ' / ' + (raw.float || 400), 'still available to buy'));

@@ -2,6 +2,7 @@
 // wants attention, and a pet that's starving or lonely gives less. Feeding, petting and playing all earn it XP, and
 // every level makes its boost bigger. Leave it hungry for three days and it runs off. Then there are the pets that
 // are a little less normal.
+import { awayOverlap } from '../room/away';
 import type { Db } from '../core/db';
 import { GameError } from '../core/errors';
 import { RESERVE, balance, transfer, wallet } from '../core/ledger';
@@ -38,13 +39,15 @@ export function petOf(db: Db, g: string, u: string, now = Date.now()): Pet | nul
   if (!r) return null;
   const k = PETS[r.kind];
   if (!k) return null;
-  const hrs = Math.max(0, now - r.at) / HOUR;
+  // time spent Out of Office doesn't count (Read the Room): the pet waits, fed and happy as it was
+  const elapsed = Math.max(0, now - r.at - awayOverlap(db, g, u, r.at, now));
+  const hrs = elapsed / HOUR;
   const full = k.noNeeds ? 100 : Math.max(0, r.full - hrs * PET.hungerPerHour * (k.hunger ?? 1));
   const mood = k.noNeeds ? 100 : Math.max(0, r.mood - hrs * PET.moodPerHour * (k.needy ?? 1));
-  // the moment it hit empty, and whether it has been empty long enough to leave
-  const emptyAt = k.noNeeds ? Infinity : r.at + (r.full / (PET.hungerPerHour * (k.hunger ?? 1))) * HOUR;
+  // how long it took to hit empty, and whether it has been empty long enough to leave
+  const toEmpty = k.noNeeds ? Infinity : (r.full / (PET.hungerPerHour * (k.hunger ?? 1))) * HOUR;
   const care = Math.min(full, mood);
-  return { ...r, full, mood, k, care, ranOff: now - emptyAt >= PET.runAway };
+  return { ...r, full, mood, k, care, ranOff: elapsed - toEmpty >= PET.runAway };
 }
 function save(db: Db, p: Pet, now: number): void {
   db.run('UPDATE pets SET full = ?, mood = ?, at = ?, xp = ?, level = ?, petted_at = ?, played_at = ?, name = ? WHERE guild_id = ? AND user_id = ?',

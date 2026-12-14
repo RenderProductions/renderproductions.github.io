@@ -4,6 +4,7 @@
 import { award } from '../achievements/achievements';
 import type { Db } from '../core/db';
 import { RESERVE, transfer, wallet } from '../core/ledger';
+import { GameError } from '../core/errors';
 import { addMoment } from '../core/moments';
 import { polygons, type Cents } from '../core/money';
 import { setLandmarkRent } from './estate';
@@ -17,6 +18,8 @@ export const LANDMARKS: Landmark[] = [
 export const STATUE_RENT = 0.05;
 /** The smallest donation (so a cent can't buy Brick by Brick and Ribbon Cutting). */
 export const MIN_DONATION = polygons(100);
+/** No one player can pay more than this share of a landmark (Read the Room), so a server builds it together. */
+export const MAX_SHARE = 0.4;
 export const STADIUM_CHAT = 1.25;
 
 interface Row { guild_id: string; idx: number; funded: number; done_at: number | null }
@@ -51,7 +54,10 @@ export interface Donated { cents: Cents; finished: Landmark | null; idx: number;
 export function donate(db: Db, g: string, u: string, want: Cents, now: number): Donated {
   const c = current(db, g);
   if (!c) return { cents: 0, finished: null, idx: LANDMARKS.length, first: false };
-  const cents = Math.min(want, c.l.cost - c.funded);
+  const mine = db.get<{ cents: number }>('SELECT cents FROM landmark_donors WHERE guild_id = ? AND idx = ? AND user_id = ?', g, c.idx, u)?.cents ?? 0;
+  const room = Math.floor(c.l.cost * MAX_SHARE) - mine;
+  if (room <= 0 && c.funded < c.l.cost) throw new GameError('landmark.share', `You have given 40% of ${c.l.name}, the most one player can give. The rest has to come from other players.`);
+  const cents = Math.min(want, c.l.cost - c.funded, room);
   if (cents <= 0) return { cents: 0, finished: null, idx: c.idx, first: false };
   transfer(db, { from: wallet(g, u), to: RESERVE, cents, reason: 'landmark.donate', guildId: g, actorId: u, now, note: { landmark: c.l.id } });
   const first = !db.get('SELECT 1 FROM landmark_donors WHERE guild_id = ? AND user_id = ? LIMIT 1', g, u);

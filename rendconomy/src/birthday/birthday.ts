@@ -172,13 +172,13 @@ export const YEARS = 5;
 // ---------------------------------------------------------------- the Party shelf
 
 /** What's on Marquez's Party shelf right now: Cake Slices and the Party Hat at every party, plus the numbered
- *  Candle for the age RendConomy is turning on its own birthday. */
+ *  Candles on its own birthday: this year's, and every earlier year's back again for latecomers. */
 export function onPartyShelf(id: string, now = Date.now()): boolean {
   const p = partyOf(now);
   if (!p) return false;
   if (id === 'cake' || id === 'col_partyhat') return true;
   const m = /^col_candle(\d+)$/.exec(id);
-  return !!m && p.kind === 'bot' && Number(m[1]) === p.age;
+  return !!m && p.kind === 'bot' && Number(m[1]) <= p.age;   // Read the Room: earlier years' Candles come back each birthday
 }
 
 // ---------------------------------------------------------------- the cake slice

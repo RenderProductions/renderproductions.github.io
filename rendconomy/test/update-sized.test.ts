@@ -44,7 +44,13 @@ function setup() {
 }
 
 test('shift streaks: back-to-back days add 2% a day to shift pay', async () => {
-  const { run, shift, later } = setup();
+  const { run, shift: work, later, ctx } = setup();
+  // Read the Room: the payslip is one line, the bonuses are behind Breakdown
+  const shift = async (): Promise<ReplyObject> => {
+    const r = await work();
+    const b = r.buttons?.flat().find((x) => x.label === 'Breakdown');
+    return { ...r, content: [r.content, b ? press(ctx(A), b.id).notice : ''].join('\n') };
+  };
   await run('balance');
   await run('apply', { ticker: 'BNW' });
   TUNING.kind = 'math';
@@ -72,7 +78,10 @@ test('stay late: after a right answer, one more task for 1.5x (nothing if wrong)
   const s = sessions.active<WorkState>(db, KIND, G, A, Date.now() * 0 + noon)!;
   assert.equal(s.state.late, true);
   const paid = typedAnswer(ctx(A, noRush), answerOf(s.state))!.reply;
-  assert.match(text(paid), /Stayed late: 1\.5×/);
+  assert.match(text(paid), /Late shift at .* complete/);
+  const breakdown = paid.buttons!.flat().find((b) => b.label === 'Breakdown')!;
+  assert.match(press(ctx(A), breakdown.id).notice!, /Stayed late: 1\.5×/);
+  assert.match(press(ctx(B), breakdown.id).notice!, /belongs to another player/);
   assert.ok(!paid.buttons?.flat().some((b) => /Stay late/.test(b.label)), 'no staying late twice');
   TUNING.kind = undefined;
   assert.ok(audit(db).ok);

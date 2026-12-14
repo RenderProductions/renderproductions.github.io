@@ -55,10 +55,11 @@ import { apply, gig, hiring, job, quit, work } from './work';
 import { beg } from './beg';
 import { wiki } from './wiki';
 import { support } from './support';
+import { installRoom, roomCommands } from './room';
 import type { Command } from './types';
 
 export const commands: Command[] = [];
-commands.push(wiki, support, remind, mydata, daily, errands, bonds, crew, pet, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, poker, tournament, haggleCmd, shopliftCmd, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
+commands.push(...roomCommands, wiki, support, remind, mydata, daily, errands, bonds, crew, pet, money, history, profile, bailout, repay, loan, loans, payback, forgive, collect, mayorCmd, vote, impeachCmd, shop, purchase, inventory, use, sellitem, discard, fish, sellfish, ...farmCommands, ...holidayCommands, ...birthdayCommands, ...museumCommands, ...connectionCommands, ...funCommands, ...propertyCommands, ...undergroundCommands, achievements, gift, leaderboard, savings, work, gig, beg, apply, quit, job, hiring, market, chart, compare, buy, sell, dividends, order, broker, short, cover, found, company, contracts, exchange, invest, payout, upgrade, ipo, salary, closecompany, sellcompany, takeover, merge, event, slots, coinflip, dice, roulette, blackjack, hilo, mines, rocket, vip, table, poker, tournament, haggleCmd, shopliftCmd, bus, derby, lottery, gambling, heist, odds, reserve, receipts, ping, notFound, give, take, giveitem, takeitem, freeze, unfreeze, wipe, botadmin, cleartitle, crash, boost, dropin, suggestions, suggestCmd, review, approve, reject, announce, makeHelp(() => commands));
 
 // Helpers: commands folded under a parent, to keep under Discord's 100 slash commands and keep families together.
 // r!company close runs r!closecompany (which still works); /company action:close does the same.
@@ -67,6 +68,7 @@ const HELPERS: Record<string, Record<string, string>> = {
   market: { chart: 'chart', compare: 'compare', dividends: 'dividends', order: 'order', orders: 'order', broker: 'broker', short: 'short', cover: 'cover', event: 'event' },
   mayor: { vote: 'vote', impeach: 'impeach', bonds: 'bonds' },
   job: { hiring: 'hiring' },
+  board: { gig: 'gig', gigs: 'gig', errands: 'errands', errand: 'errands', chore: 'errands', chores: 'errands', oddjob: 'oddjob', odd: 'oddjob', beg: 'beg' },
   vip: { poker: 'poker', holdem: 'poker', tournament: 'tournament', tourney: 'tournament', odds: 'odds' },
   loans: { pay: 'payback', payback: 'payback', forgive: 'forgive', collect: 'collect' },
   farm: { fertilize: 'fertilize', compost: 'compost' },
@@ -93,6 +95,7 @@ installEstates();
 installCity();
 installErrands();
 installRcx();
+installRoom();
 // Casino Night: abandoned poker tables pay everyone out; the weekend tournament pays its winners
 onTick((db, _m, now) => { sweepPoker(db, now); settleTourneys(db, now); settleTurf(db, now); runAways(db, now); });
 

@@ -65,7 +65,7 @@ export function player(db: Db, guildId: string, userId: string, startingCash: Ce
 export const BANK = {
   slice: 0.1,
   marquez: 0.6,
-  site: [[1_000_000, 0.1], [10_000_000, 0.2], [100_000_000, 0.35], [Infinity, 0.5]] as [Cents, number][]
+  site: [[1_000_000, 0.1], [10_000_000, 0.2], [Infinity, 0.35]] as [Cents, number][]
 };
 
 /**

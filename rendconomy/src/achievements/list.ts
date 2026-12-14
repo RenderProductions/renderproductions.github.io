@@ -8,7 +8,7 @@ export const RARITY: Record<Rarity, { label: string; emoji: string; order: numbe
   rare: { label: 'Rare', emoji: '🔵', order: 1, pay: polygons(1000) },
   epic: { label: 'Epic', emoji: '🟣', order: 2, pay: polygons(2500) },
   legendary: { label: 'Legendary', emoji: '🟡', order: 3, pay: polygons(7500) },
-  mythic: { label: 'Mythic', emoji: '🌈', order: 4, pay: polygons(250_000) }
+  mythic: { label: 'Mythic', emoji: '🌈', order: 4, pay: polygons(100_000) }   // Read the Room: was ⬡250,000, plus the Prism frame now
 };
 
 export const CATEGORIES = {
@@ -46,6 +46,7 @@ const RAW: [string, string, string, Category, Rarity, boolean?][] = [
   ['day_one', 'Day One', 'Claim a daily', 'start', 'common'],
   ['shareholder', 'Shareholder', 'Buy your first share', 'start', 'common'],
   ['diversified', 'Diversified', 'Own shares in all five companies at once', 'start', 'rare'],
+  ['learned_the_ropes', 'Learned the Ropes', 'Finish all seven steps of the Tour', 'start', 'rare'],
 
   ['buy_the_dip', 'Buy the Dip', 'Buy shares during a market crash', 'market', 'rare'],
   ['diamond_hands', 'Diamond Hands', 'Hold shares from before a crash until its recovery is over', 'market', 'epic'],
