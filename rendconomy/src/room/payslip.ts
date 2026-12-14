@@ -4,7 +4,7 @@ import type { Button, Ctx, SessionReply } from '../commands/types';
 import type { Db } from '../core/db';
 import { format, type Cents } from '../core/money';
 import * as sessions from '../core/sessions';
-import { moodNow } from '../core/bank';
+import { moodFooter } from '../core/bank';
 
 export type SlipMode = 'short' | 'full';
 export const PAYSLIP_KIND = 'payslip';
@@ -23,11 +23,7 @@ export function shortSlip(what: string, paid: Cents, bonuses: Cents, cash: Cents
 }
 
 /** A line saying how the Bank's mood changed this pay, or null when it changed nothing. */
-export function payMoodLine(db: Db, now: number): string | null {
-  const m = moodNow(db, now);
-  if (m.pay === 1) return null;
-  return `${m.emoji} The Bank is ${m.name}: payouts are ${Math.round(Math.abs(m.pay - 1) * 100)}% ${m.pay > 1 ? 'higher' : 'lower'} today.`;
-}
+export const payMoodLine = (db: Db, now: number): string | null => moodFooter(db, now, 'pay');
 
 /** Stores the full slip and returns the Breakdown button for it (only its owner can open it). */
 export function breakdownButton(ctx: Ctx, g: string, channelId: string | null, full: string): Button {

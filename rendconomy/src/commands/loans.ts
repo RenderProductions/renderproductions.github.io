@@ -14,6 +14,7 @@ import { economy } from '../config';
 import { me } from './shared';
 import { collect as collectLoan, collectTerms, collectableAt } from '../loans/collect';
 import { emojiOr } from '../discord/emoji';
+import { moodFooter } from '../core/bank';
 import type { Command, Ctx, SessionReply } from './types';
 
 const userArg = (v: unknown, what = 'a player'): string => {
@@ -31,7 +32,8 @@ export const bailout: Command = {
       `TODD: "OH?! BROKE?? DON'T worry, TODD's GOT you!!!"`,
       `**+${format(paid)}**. You now owe TODD **${format(toddDebt(ctx.db, guildId, ctx.user.id))}**.`,
       `Repay with \`${ctx.config.prefix}repay <amount>\`. No gambling or gifts until TODD is repaid.`,
-      `Balance: ${format(balance(ctx.db, wallet))}`
+      `Balance: ${format(balance(ctx.db, wallet))}`,
+      ((f) => f ? `-# ${f}` : null)(moodFooter(ctx.db, ctx.now, 'todd'))
     ])] };
   }
 };

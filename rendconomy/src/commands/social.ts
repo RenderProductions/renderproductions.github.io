@@ -16,6 +16,7 @@ import { dayKey, discordTime, nextReset } from '../core/time';
 import { embed } from '../discord/style';
 import { load as loadMarket } from '../market/market';
 import { SAVINGS, close, collect, deposit, interestOf, list } from '../social/savings';
+import { moodFooter } from '../core/bank';
 import { netWorth } from '../social/worth';
 import { awardHere } from '../achievements/achievements';
 import { charges, useEffect } from '../shop/inventory';
@@ -230,7 +231,8 @@ export const savings: Command = {
       ...(accts.length ? accts.map((x) => `**#${x.id}** · ${format(x.amount)} for ${x.days} days at ${x.rate_bp / 100}% · returns ${format(x.amount + interestOf(x))} ${discordTime(x.ends_at)}`) : ['No savings accounts open.']),
       '',
       `Plans: ${plans}`,
-      `Polys: ${format(balance(ctx.db, w))}`
+      `Polys: ${format(balance(ctx.db, w))}`,
+      ((f) => f ? `-# ${f}` : null)(moodFooter(ctx.db, ctx.now, 'savings'))
     ], { footer: { text: `${ctx.config.prefix}savings deposit <amount> <days> · ${ctx.config.prefix}savings withdraw <#> closes early, without interest` } })] };
   }
 };

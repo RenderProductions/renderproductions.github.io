@@ -269,7 +269,7 @@
    "options": [
     {
      "name": "action",
-     "description": "@player to view, or: color, theme, banner, frame, pin, reset, private on|off",
+     "description": "@player to view, or: color, theme, banner, frame, pin, reset, private on|off, payslips short|full",
      "required": false
     }
    ]

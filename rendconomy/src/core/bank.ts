@@ -104,3 +104,46 @@ export function repayFromRevenue(db: Db, ticker: string, treasury: string, reven
   setDebt(db, ticker, owed - pay, now);
   return pay;
 }
+
+// ---------------------------------------------------------------- Read the Room: the Bank, explained
+
+type Touch = 'pay' | 'prices' | 'savings' | 'todd';
+const pct = (x: number): number => Math.round(Math.abs(x) * 100);
+
+/** What a mood changes from a Steady bank, one line each (empty when it changes nothing). */
+export function moodEffects(m: MoodInfo): string[] {
+  const s = MOODS.steady, out: string[] = [];
+  if (m.pay !== s.pay) out.push(`Payouts are ${pct(m.pay - 1)}% ${m.pay > 1 ? 'higher' : 'lower'} (shifts, gigs, daily, errands and every other payout).`);
+  if (m.prices !== s.prices) out.push(`Marquez's prices are up ${pct(m.prices - 1)}%.`);
+  if (m.savings !== s.savings) out.push(`Savings pay ${pct(m.savings - 1)}% more interest.`);
+  if (m.todd !== s.todd) out.push(`TODD charges ${pct(m.todd)}% on a bailout (${pct(s.todd)}% normally).`);
+  if (m.rate !== s.rate) out.push(`Company loans cost ${(m.rate * 100).toFixed(1).replace(/\.0$/, '')}% a day (${(s.rate * 100).toFixed(1).replace(/\.0$/, '')}% normally).`);
+  return out;
+}
+
+/** One footer line for a payslip, receipt, savings statement or bailout the mood changed, or null. */
+export function moodFooter(db: Db, now: number, touch: Touch): string | null {
+  const m = moodNow(db, now), s = MOODS.steady;
+  if (m[touch] === s[touch]) return null;
+  const what = touch === 'pay' ? `payouts are ${pct(m.pay - 1)}% ${m.pay > 1 ? 'higher' : 'lower'} today`
+    : touch === 'prices' ? `Marquez's prices are up ${pct(m.prices - 1)}% today`
+    : touch === 'savings' ? `savings pay ${pct(m.savings - 1)}% more interest today`
+    : `TODD charges ${pct(m.todd)}% today (${pct(s.todd)}% normally)`;
+  return `${m.emoji} The Bank is ${m.name}: ${what}.`;
+}
+
+/** The mood since the last check, if it changed (for the news and the updates channel). Remembers the new one. */
+export function moodChange(db: Db, now = Date.now()): { from: Mood; to: Mood } | null {
+  if (!BANK_MOODS.on) return null;
+  const to = bankState(db, now).mood, from = db.meta('bank.mood') as Mood | null;
+  if (from === to) return null;
+  db.setMeta('bank.mood', to);
+  return from && MOODS[from] ? { from, to } : null;   // the first check only remembers
+}
+
+/** The news post for a mood change. */
+export function moodNews(c: { from: Mood; to: Mood }): string {
+  const m = MOODS[c.to], fx = moodEffects(m);
+  return [`🏦 **The Bank of Render Vision is now ${m.name}** ${m.emoji} (it was ${MOODS[c.from].name}).`, m.line,
+    fx.length ? fx.map((x) => `▫️ ${x}`).join('\n') : '▫️ Pay, prices, savings and TODD are back to their usual levels.'].join('\n');
+}

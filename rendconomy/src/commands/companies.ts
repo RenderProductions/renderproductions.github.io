@@ -1,4 +1,5 @@
 import { emoji, emojiOr } from '../discord/emoji';
+import { debtOf } from '../core/bank';
 import { CONTRACT, closeContract, deliver, goodInfo, goodOf, haveOf, openContracts, postContract, type Contract } from '../companies/contracts';
 import { CROPS } from '../farming/farming';
 import { errandProgress } from '../social/errands';
@@ -36,6 +37,7 @@ const card = (ctx: Ctx, t: string) => {
     c.blurb ? `> ${c.blurb.split('\n').filter(Boolean).slice(0, 4).join('\n> ')}` : null,
     c.status === 'public' ? `Price: **${format(Math.round(c.price * 100))}** ${emoji(change(c) >= 0 ? 'up' : 'down')} ${Math.abs(change(c)).toFixed(1)}% ${spark(c.history)} · ${CO.float - sharesHeld(ctx.db, c.ticker)} public shares available` : null,
     `Treasury: ${format(treasury(ctx.db, c))} · worth ${format(worthOf(ctx.db, c))} · upkeep ${format(lv.upkeep)}/day${c.strikes ? ` · **${c.strikes} missed upkeep${c.strikes > 1 ? 's' : ''}**` : ''}`,
+    ((owed) => owed > 0 ? `🏦 **Owes the Bank of Render Vision:** ${format(owed)}. Half of its revenue goes to the debt until it is paid.` : null)(debtOf(ctx.db, c.ticker, ctx.now)),
     c.status === 'public' ? (c.div_rate ? `Dividend: **${Math.round(c.div_rate * 10000) / 100}%** a day (${format(Math.round(c.price * c.div_rate * 100))} a share)` : 'Dividend: none') : null,
     `Employees: ${employees(ctx.db, c.ticker)} (pay ${lv.payMult}x) · Staff: ${staffOf(ctx.db, c.ticker).length} of ${capOf(c)}${staffOf(ctx.db, c.ticker).length ? ` (${staffOf(ctx.db, c.ticker).map((w) => moodEmoji(w.mood)).join('')})` : ''}`,
     frozenUntil(ctx.db, ctx.guildId, c.ticker, ctx.now) > ctx.now ? `🏛️ **Trading frozen by City Hall** until ${discordTime(frozenUntil(ctx.db, ctx.guildId, c.ticker, ctx.now))}.` : null,

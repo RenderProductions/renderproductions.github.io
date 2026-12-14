@@ -1,7 +1,7 @@
 // Main Street: Marquez's shop (shelves filled by the delivery truck, prices that move, the daily deal, Black
 // Friday every Friday, his loyalty card and back room), Chuck Alfrey's Bait & Tackle, and player stores in Corner
 // Shops. The hub, every view and the r!shop words live here; the engines are in src/shop/.
-import { moodNow } from '../core/bank';
+import { moodFooter, moodNow } from '../core/bank';
 import { itemE } from '../discord/icons';
 import { earnedTitles } from '../achievements/rewards';
 import { netCast, netPlaces } from './fishing';
@@ -101,6 +101,7 @@ function bought(ctx: Ctx, g: string, r: Bought): string {
     r.level ? `${levelE(r.level)} Marquez punches your card: you're **${r.level.name}** now (${Math.round(r.level.off * 100)}% off${r.level.perk && r.level.off ? `, and ${r.level.perk}` : ''}).` : null,
     r.wished ? '-# It was on your wishlist, so it\'s off it now.' : null,
     `Balance: ${format(r.cash)}`,
+    r.quote.bank ? ((f) => f ? `-# ${f}` : null)(moodFooter(ctx.db, ctx.now, 'prices')) : null,   // Read the Room: the Bank, explained
     r.item.passive ? '-# This item works on its own while it is in your inventory.' : ITEMS[r.item.id] ? `-# Use it with \`${P}use ${r.item.name.toLowerCase()}\`.` : null
   ].filter(Boolean).join('\n');
 }

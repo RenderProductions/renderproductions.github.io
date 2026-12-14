@@ -9,7 +9,7 @@ import type { BotConfig } from '../config';
 import { economy } from '../config';
 import type { Db } from '../core/db';
 import { BANK } from '../core/economy';
-import { bankState, debts } from '../core/bank';
+import { bankState, debtOf, debts } from '../core/bank';
 import { balance, RESERVE } from '../core/ledger';
 import { load as loadMarket } from '../market/market';
 import { COLLECTIBLES } from '../shop/items';
@@ -121,6 +121,7 @@ export function companiesSnapshot(db: Db, now = Date.now()) {
     payMult: levelOf(c).payMult, totalShares: CO.totalShares, float: CO.float,
     fullHistory: c.status === 'public' ? c.history : [],
     divRate: c.status === 'public' ? c.div_rate ?? 0 : 0,
+    debt: debtOf(db, c.ticker, now) / 100,   // Read the Room: what it owes the Bank of Render Vision
     blurb: c.blurb ?? null, color: c.color ?? null, flavor: c.flavor ?? null,   // the owner's own words and page color (the page escapes the words)
     news: newsOf(db, c.ticker).map((n) => ({ time: new Date(n.at).toISOString(), kind: n.kind, headline: n.headline, move: n.move }))
   });

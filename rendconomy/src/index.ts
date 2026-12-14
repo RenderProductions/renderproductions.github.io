@@ -24,6 +24,7 @@ import { on } from './core/events';
 import { startPublishing } from './site/publish';
 import { setNotifier } from './market/schemes';
 import { setEventAnnouncer } from './events/install';
+import { moodChange, moodNews } from './core/bank';
 import { setBirthdayAnnouncer } from './birthday/install';
 import { describeEvent } from './events/world';
 import { setAdPoster } from './shop/use';
@@ -318,6 +319,19 @@ async function main(): Promise<void> {
     startLiveFeed(db);
     startApi(db, c);
     startStatus(db, c);
+    // Read the Room: the Bank's mood changing is news, in the market news and the updates channel
+    moodChange(db);   // remember the mood at startup, so a restart isn't news
+    setInterval(() => {
+      const ch = moodChange(db);
+      if (!ch) return;
+      const text = moodNews(ch);
+      for (const hook of config.newsWebhook.split(/[\s,]+/).filter(Boolean)) {
+        postHook(hook, { username: 'Rend-Conomy News', embeds: [{ title: 'The Bank of Render Vision', description: text, color: 0xd4af37 }] }).catch((e: unknown) => console.error('[bank mood]', e));
+      }
+      if (config.updatesChannelId) c.channels.fetch(config.updatesChannelId)
+        .then(async (u) => { if (u && u.isSendable()) await u.send({ content: text, allowedMentions: { parse: [] } }); })
+        .catch((e: unknown) => console.error('[bank mood]', e));
+    }, 10 * 60_000).unref?.();
     void registerRoleMetadata(c);
     const dir = {
       serverName: (id: string) => c.guilds.cache.get(id)?.name ?? null,
