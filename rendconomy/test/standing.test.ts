@@ -21,6 +21,10 @@ import { brokerCap } from '../src/market/schemes';
 import { award } from '../src/achievements/achievements';
 import { looksFor, setStyle } from '../src/profile/styles';
 import { MAX_RATE } from '../src/companies/dividends';
+import { getCompany } from '../src/companies/companies';
+import { nameFlags } from '../src/companies/namefilter';
+import { newLot, saveLot } from '../src/estate/estate';
+import { nextOpen, nightKey, setUgZone, ugZone } from '../src/underground/underground';
 import { LOANS } from '../src/loans/loans';
 import { RARITY } from '../src/achievements/list';
 
@@ -34,8 +38,9 @@ function setup() {
   let now = noon;
   const ctx = (user = A): Ctx => ({ db, config: botConfig(), rng: seededRng(7), now, guildId: G, channelId: 'c', user: { id: user, name: user }, isOwner: false, isMod: false, notes: [] });
   const run = (name: string, args: Record<string, string> = {}, user = A) => execute(find(name)!, ctx(user), args);
+  const runOwner = (name: string, args: Record<string, string> = {}) => execute(find(name)!, { ...ctx(B), isOwner: true }, args);
   const give = (u: string, n: number) => transfer(db, { from: RESERVE, to: wallet(G, u), cents: polygons(n), reason: 'mod.give' });
-  return { db, run, give, later: (ms: number) => { now += ms; }, now: () => now };
+  return { db, run, runOwner, give, later: (ms: number) => { now += ms; }, now: () => now };
 }
 
 test('standing: five tiers by net worth, and the highest one reached holds for 7 days', async () => {
@@ -110,4 +115,63 @@ test('a mythic achievement pays ⬡100,000 and unlocks the Prism frame', async (
   award(db, G, A, 'the_curator', noon);
   assert.equal(looksFor(db, A).mythic, true);
   assert.doesNotThrow(() => setStyle(db, A, 'frame', 'prism', 'r!'));
+});
+
+test('a rest day: one missed daily a week keeps the streak, a second one does not', async () => {
+  const { run, later } = setup();
+  await run('balance');
+  await run('daily');
+  later(2 * DAY);
+  assert.match(text(await run('daily')), /rest day, so the streak carries on[\s\S]*free from December 23 on[\s\S]*Streak: \*\*2 days\*\*/);
+  later(2 * DAY);
+  assert.match(text(await run('daily')), /Streak: \*\*1 day\*\*/);
+});
+
+test('the last four open tiles are kept for players buying their first property', async () => {
+  const { db, run, give, now } = setup();
+  await run('balance'); await run('balance', {}, B);
+  give(A, 100_000); give(B, 100_000);
+  for (let t = 1; t <= 59; t++) saveLot(db, newLot(G, t, 'shack', B, now(), polygons(1)));
+  assert.match(text(await run('property', { action: 'build', lot: 'D8', details: 'shack' }, B)), /Breaking ground/, 'five open tiles: anyone can build');
+  assert.match(text(await run('property', { action: 'build', lot: 'E8', details: 'shack' }, B)), /last 4 for players buying their first property/);
+  assert.match(text(await run('property', { action: 'build', lot: 'E8', details: 'shack' }, A)), /Breaking ground/, 'a first-time owner can still get a tile');
+  assert.match(text(await run('property', { action: 'build', lot: 'F8', details: 'shack' }, A)), /last 4/);
+  assert.ok(audit(db).ok);
+});
+
+test('a server can move the Underground\'s six hours to its own time zone', async () => {
+  const { db, run } = setup();
+  await run('balance');
+  const elevenEastern = eastern('2026-12-15T23:00', -5);   // 8 PM Pacific
+  assert.equal(nightKey(elevenEastern, ugZone(db, G)), '2026-12-15', 'open at 11 PM Eastern by default');
+  assert.match(text(await run('underground', { action: 'hours', target: 'pacific' })), /Only moderators/);
+  setUgZone(db, G, 'Pacific');
+  assert.equal(ugZone(db, G), 'America/Los_Angeles');
+  assert.equal(nightKey(elevenEastern, ugZone(db, G)), null, 'closed at 8 PM Pacific');
+  assert.equal(nextOpen(elevenEastern, ugZone(db, G)), eastern('2026-12-16T01:00', -5), '10 PM Pacific is 1 AM Eastern');
+  assert.equal(nightKey(eastern('2026-12-16T06:30', -5), ugZone(db, G)), '2026-12-15', 'still open at 3:30 AM Pacific');
+  assert.match(text(await run('underground', { action: 'hours' })), /10 PM to 4 AM Pacific/);
+  assert.throws(() => setUgZone(db, G, 'mars'), /Pick one of/);
+  setUgZone(db, G, 'eastern');
+  assert.equal(ugZone(db, G), 'America/New_York');
+});
+
+test('company names: a clean one opens at once, a flagged one waits, and approvers can still reject for a day', async () => {
+  assert.deepEqual(nameFlags('Cat Corp', 'MEOW'), []);
+  assert.deepEqual(nameFlags('Essex Foods', 'ESX'), []);
+  assert.ok(nameFlags('Marquez Goods', 'MQZ').length);
+  assert.ok(nameFlags('www.join.gg', 'JOIN').length);
+  const { db, run, runOwner, give, later } = setup();
+  await run('balance'); await run('balance', {}, B);
+  give(A, 10_000); give(B, 10_000);
+  assert.match(text(await run('found', { ticker: 'MEOW', name: 'Cat Corp' })), /Cat Corp is open for business/);
+  assert.equal(getCompany(db, 'MEOW')!.status, 'private');
+  assert.match(text(await run('found', { ticker: 'TODD', name: 'TODD Official' }, B)), /needs a moderator's look/);
+  assert.equal(getCompany(db, 'TODD')!.status, 'pending');
+  assert.match(text(await runOwner('review')), /TODD.*flagged for the name of the game's own people or places/);
+  assert.match(text(await runOwner('approve', { ticker: 'TODD' })), /Company approved/);
+  later(2 * 3_600_000);
+  assert.match(text(await runOwner('reject', { ticker: 'MEOW', reason: 'test' })), /Company rejected/);
+  assert.equal(getCompany(db, 'MEOW')!.status, 'rejected');
+  assert.ok(audit(db).ok);
 });

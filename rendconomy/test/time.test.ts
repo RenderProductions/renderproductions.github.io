@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkDaily, cooldown, dayKey, duration, nextReset, previousDay, startCooldown, takeCooldown, MINUTE } from '../src/core/time';
+import { checkDaily, restFreeFrom, cooldown, dayKey, duration, nextReset, previousDay, startCooldown, takeCooldown, MINUTE } from '../src/core/time';
 import { eastern, freshDb } from './helpers';
 
 test('the day follows Eastern time, not UTC', () => {
@@ -30,6 +30,13 @@ test('dailies: once per Eastern day, streaks count yesterday', () => {
 
   const missed = checkDaily('2026-11-12', 7, eastern('2026-11-14T09:00', -5));
   assert.deepEqual([missed.ready, missed.streak], [true, 1], 'skipping a day resets the streak');
+  // Read the Room: one missed day a week is a rest day and keeps the streak
+  const rest = checkDaily('2026-11-12', 7, eastern('2026-11-14T09:00', -5), null);
+  assert.deepEqual([rest.streak, rest.rested], [8, '2026-11-13'], 'one missed day is the rest day');
+  assert.equal(checkDaily('2026-11-12', 7, eastern('2026-11-14T09:00', -5), '2026-11-08').streak, 1, 'only one rest day every 7 days');
+  assert.equal(checkDaily('2026-11-12', 7, eastern('2026-11-14T09:00', -5), '2026-11-06').streak, 8, 'a week later it is free again');
+  assert.equal(checkDaily('2026-11-11', 7, eastern('2026-11-14T09:00', -5), null).streak, 1, 'two missed days still reset it');
+  assert.equal(restFreeFrom('2026-11-13', '2026-11-14'), '2026-11-20');
 });
 
 test('cooldowns are stored and two clicks at once only get one through', () => {

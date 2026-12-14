@@ -7,7 +7,7 @@ import { payFromReserve } from '../core/economy';
 import { emit } from '../core/events';
 import { balance } from '../core/ledger';
 import { format } from '../core/money';
-import { checkDaily, dayKey, discordTime } from '../core/time';
+import { checkDaily, dayKey, discordTime, restFreeFrom } from '../core/time';
 import { embed } from '../discord/style';
 import { addItem, useEffect } from '../shop/inventory';
 import { ITEMS } from '../shop/items';
@@ -40,7 +40,9 @@ export const daily: Command = {
     if (want && take === 'cash' && !/^(c|cash|money|polygons)$/.test(want)) throw new GameError('daily.take', `Take your daily as \`cash\`, a \`voucher\` (20% more, spent at Marquez's) or a \`bundle\` (Lures and seeds): \`${ctx.config.prefix}daily voucher\`.`);
     return ctx.db.tx(() => {
       const { player, wallet, guildId } = me(ctx);
-      const check = checkDaily(player.daily_day, player.daily_streak, ctx.now);
+      const restKey = `rest:${guildId}:${ctx.user.id}`;   // Read the Room: one rest day a week keeps the streak
+      const lastRest = ctx.db.meta(restKey) ?? null;
+      const check = checkDaily(player.daily_day, player.daily_streak, ctx.now, lastRest);
       if (!check.ready) {
         throw new GameError('daily.claimed', `Today's allowance has already been collected. The next is available ${discordTime(check.resetsAt)}.`);
       }
@@ -51,6 +53,7 @@ export const daily: Command = {
         today, check.streak, guildId, ctx.user.id, today
       );
       if (r.changes !== 1) throw new GameError('daily.claimed', "Today's allowance has already been collected.");
+      if (check.rested) ctx.db.setMeta(restKey, check.rested);
 
       const twice = useEffect(ctx.db, guildId, ctx.user.id, 'dailyDouble') || decreeOn(ctx.db, guildId, 'doubledaily', ctx.now); // TODD's Floppy Disk, or the mayor's decree
       // Read the Room: the daily grows with standing, and can be taken as a Marquez voucher or a bundle instead of cash
@@ -89,9 +92,10 @@ export const daily: Command = {
           !taken && paid < base * (twice ? 2 : 1) && `-# ${format(base * (twice ? 2 : 1) - paid)} went to the Bank of Render Vision.`,
           tier.n > 1 && `-# Your standing is **${tier.name}** (${tier.n} of 5), so your daily is ${format(base)}.`,
           `Balance: **${format(balance(ctx.db, wallet))}**`,
+          check.rested && `📅 Yesterday was your rest day, so the streak carries on. It paid nothing. The next rest day is free from ${((k) => k ? new Date(`${k}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : 'today')(restFreeFrom(check.rested, dayKey(ctx.now)))} on.`,
           `${check.streak >= 7 ? '🔥' : '📅'} Streak: **${check.streak} ${check.streak === 1 ? 'day' : 'days'}**${bonus ? ` · streak bonus **+${format(bonus)}** (+${Math.round(pct * 100)}%)` : ' · come back tomorrow for a bonus'}`,
           `-# ${'●'.repeat(Math.min(7, ((check.streak - 1) % 7) + 1))}${'○'.repeat(7 - Math.min(7, ((check.streak - 1) % 7) + 1))}`,
-          gift ? `🎁 **Day ${check.streak} gift:** ${gift[1]} × ${ITEMS[gift[0]]?.emoji ?? '🎁'} ${ITEMS[gift[0]]?.name ?? gift[0]}, in your inventory.` : `-# Next gift at ${nextDay} days: ${nextG[1]} × ${ITEMS[nextG[0]]?.name ?? nextG[0]}. Miss a day and the streak starts over.`,
+          gift ? `🎁 **Day ${check.streak} gift:** ${gift[1]} × ${ITEMS[gift[0]]?.emoji ?? '🎁'} ${ITEMS[gift[0]]?.name ?? gift[0]}, in your inventory.` : `-# Next gift at ${nextDay} days: ${nextG[1]} × ${ITEMS[nextG[0]]?.name ?? nextG[0]}. Miss one day and it counts as your rest day (one a week); miss two and the streak starts over.`,
           `Next allowance: ${discordTime(check.resetsAt)}`,
           !taken && check.streak <= 3 && `-# Tomorrow you can take it as a voucher worth 20% more at Marquez's (\`${ctx.config.prefix}daily voucher\`) or as Lures and seeds (\`${ctx.config.prefix}daily bundle\`).`
         ])]

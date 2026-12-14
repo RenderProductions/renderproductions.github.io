@@ -15,7 +15,7 @@ import { KINDS, hasPerk, lotAt, lotsOf, parseTile, saveLot, tileName } from '../
 import { KEY as MARKET_KEY, TICKERS, nudge } from '../market/market';
 import { addInbox } from '../social/inbox';
 import {
-  ALIASES, CONTRABAND, LOOT, UG, addHeat, charges, fencePrice, heatFor, heatNow, lootOf, markPosted, maybeRaid, nextOpen, nightCloses, nightKey, passwordToPost,
+  ALIASES, CONTRABAND, LOOT, UG, addHeat, charges, fencePrice, heatFor, heatNow, lootOf, markPosted, maybeRaid, nextOpen, nightCloses, nightKey, passwordToPost, setUgZone, ugZone, ugZoneLabel, UG_ZONES,
   raid, row, settlePlayer, stars, stockFor, tonight, type ContrabandId, type Night, type Raid, type Settled
 } from '../underground/underground';
 import { me } from './shared';
@@ -112,7 +112,7 @@ function shopView(ctx: Ctx, g: string, n: Night, extra: string[]): ReplyObject {
   return { embeds: [embed('underground', `${ce()} Mr. Glaz`, [
     ...extra, ...(extra.length ? [''] : []),
     `*"${pick(ctx, WHISPERS)}"*`,
-    where(ctx, g, n) + ` Open until ${discordTime(nightCloses(n.night), 't')}.`,
+    where(ctx, g, n) + ` Open until ${discordTime(nightCloses(n.night, ugZone(ctx.db, g)), 't')}.`,
     '',
     '**Tonight\'s shelf**',
     ...stock.map((id) => { const c = CONTRABAND[id]; return `${emojiOr(id, '📦')} **${c.name}** ${format(c.price)} · +${c.heat} Heat\n-# ${c.desc}`; }),
@@ -130,7 +130,7 @@ function closedView(ctx: Ctx, g: string, extra: string[], why: string): ReplyObj
 /** Throws unless Mr. Glaz will deal with this player right now. */
 function open(ctx: Ctx, g: string): Night {
   const n = tonight(ctx.db, g, ctx.now);
-  if (!n) throw new GameError('ug.closed', `The lot's empty. Mr. Glaz comes back ${discordTime(nextOpen(ctx.now))}.`);
+  if (!n) throw new GameError('ug.closed', `The lot's empty. Mr. Glaz comes back ${discordTime(nextOpen(ctx.now, ugZone(ctx.db, g)))}.`);
   const r = row(ctx.db, g, ctx.user.id, ctx.now);
   if (r.locked_until > ctx.now) throw new GameError('ug.locked', `The door stays shut. You're too hot. Come back ${discordTime(r.locked_until)}.`);
   if (n.password && r.entered !== n.night) throw new GameError('ug.password', `A slot in the door slides open. One white eye, open too wide. *"Password."*\n-# \`${ctx.config.prefix}underground <password>\``);
@@ -169,9 +169,10 @@ function buy(ctx: Ctx, g: string, w: string, n: Night, raw: string, extra: strin
     const t = (args[0] ?? TICKERS[Math.floor(ctx.rng.next() * TICKERS.length)]!).toUpperCase();
     if (!TICKERS.includes(t)) throw new GameError('ug.ticker', `He only has tips on ${TICKERS.join(', ')}.`);
     const tipKey = `ug.tip:${g}:${ctx.user.id}`;
-    if (ctx.db.meta(tipKey) === dayKey(ctx.now)) throw new GameError('ug.tip.used', `*"One envelope a night. Come back tomorrow."* You can buy one Insider Tip a day.`);
+    const tipNight = nightKey(ctx.now, ugZone(ctx.db, g)) ?? dayKey(ctx.now);   // the night, so midnight doesn't make it two
+    if (ctx.db.meta(tipKey) === tipNight) throw new GameError('ug.tip.used', `*"One envelope a night. Come back tomorrow."* You can buy one Insider Tip a night.`);
     pay(ctx, g, w, c.price, 'ug.buy');
-    ctx.db.setMeta(tipKey, dayKey(ctx.now));
+    ctx.db.setMeta(tipKey, tipNight);
     const state = JSON.parse(ctx.db.meta(MARKET_KEY.state) ?? '{}') as { co?: Record<string, { trend?: number; mood?: { name?: string; trend?: number } }> };
     const s = state.co?.[t];
     let up = ((s?.mood?.trend ?? 0) + (s?.trend ?? 0)) >= 0;
@@ -223,7 +224,7 @@ export const underground: Command = {
   name: 'underground', aliases: ['ug', 'glaz', 'mrglaz', 'connector', 'blackmarket', 'bm', 'nqa'], system: 'underground', guildOnly: true,
   description: 'No Questions Asked: Mr. Glaz\'s black market (10 PM to 4 AM Eastern)',
   options: [
-    { name: 'action', type: 'string', description: 'Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat' },
+    { name: 'action', type: 'string', description: 'Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat, hours' },
     { name: 'target', type: 'string', description: 'An item, a loot #, an amount, or a player' },
     { name: 'details', type: 'string', description: 'More for the item (a ticker, up/down, a lot)' }
   ],
@@ -237,9 +238,18 @@ export const underground: Command = {
     return ctx.db.tx(() => {
       const done = settledLines(settlePlayer(ctx.db, g, ctx.user.id, ctx.now));
 
+      // Read the Room: moderators can move Mr. Glaz's six hours to the server's own time zone
+      if (verb === 'hours' || verb === 'timezone' || verb === 'zone') {
+        if (target && !ctx.isMod) throw new GameError('mod.only', 'Only moderators (Manage Server) can move the Underground\'s hours.');
+        const z = target ? setUgZone(ctx.db, g, target) : null;
+        return { embeds: [embed('underground', 'The Underground\'s hours', [
+          z ? `Mr. Glaz now keeps **10 PM to 4 AM ${z.label}** time in this server.` : `Mr. Glaz keeps **10 PM to 4 AM ${ugZoneLabel(ctx.db, g)}** time in this server.`,
+          `-# Moderators can move them: \`${P}underground hours <zone>\`. Zones: ${Object.keys(UG_ZONES).join(', ')}.`
+        ])] };
+      }
       if (!action || verb === 'look' || verb === 'heat' || verb === 'me') {
         const n = tonight(ctx.db, g, ctx.now);
-        if (!n) return closedView(ctx, g, done, `The lot's empty. Mr. Glaz comes back ${discordTime(nextOpen(ctx.now))} (10 PM to 4 AM Eastern), somewhere condemned.`);
+        if (!n) return closedView(ctx, g, done, `The lot's empty. Mr. Glaz comes back ${discordTime(nextOpen(ctx.now, ugZone(ctx.db, g)))} (10 PM to 4 AM ${ugZoneLabel(ctx.db, g)} time), somewhere condemned.`);
         const r = row(ctx.db, g, ctx.user.id, ctx.now);
         if (r.locked_until > ctx.now) return closedView(ctx, g, done, `${where(ctx, g, n)} The door stays shut for you: you're too hot. Come back ${discordTime(r.locked_until)}.`);
         if (n.password && r.entered !== n.night) return closedView(ctx, g, done, `${where(ctx, g, n)}\nA slot in the door slides open. One white eye, open too wide. *"Password."*\n-# \`${P}underground <password>\` (it's out there somewhere tonight)`);
@@ -272,7 +282,7 @@ export const underground: Command = {
       if (!known.includes(verb)) {
         // a password?
         const n = tonight(ctx.db, g, ctx.now);
-        if (!n) throw new GameError('ug.closed', `The lot's empty. Mr. Glaz comes back ${discordTime(nextOpen(ctx.now))}.`);
+        if (!n) throw new GameError('ug.closed', `The lot's empty. Mr. Glaz comes back ${discordTime(nextOpen(ctx.now, ugZone(ctx.db, g)))}.`);
         if (!n.password) throw new GameError('ug.nopw', `*"No password tonight. Just come in."* \`${P}underground\``);
         if (verb !== n.password) throw new GameError('ug.wrongpw', 'The slot slams shut.');
         const r = row(ctx.db, g, ctx.user.id, ctx.now);

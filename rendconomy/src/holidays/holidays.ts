@@ -3,8 +3,9 @@
 //    opened late, any time in December.
 //  - Secret Santa (per server): sign up until Dec 14, pairs are drawn on Dec 15, gifts are held in escrow
 //    and delivered on Christmas morning. Anyone whose Santa forgot gets a small present from Marquez.
-//  - Limited collectibles and paints at Marquez's, gone after New Year (owned ones stay).
-//  - Snow Day, a world event: no work, double chat pay.
+//  - Limited collectibles and paints at Marquez's, off the shelf after New Year (owned ones stay) and back
+//    every December, one of each per customer per season.
+//  - Snow Day, a world event: shifts from home at half pay, double chat pay.
 import { museumAdvent } from '../museum/museum';
 import { economy } from '../config';
 import type { Db } from '../core/db';

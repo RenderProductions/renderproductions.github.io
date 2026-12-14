@@ -3,7 +3,7 @@
 import { zonesOf } from '../city/powers';
 import { LEASABLE, LEASE, leasesOf, listLease, rent } from '../estate/leases';
 import { addMoment, compact } from '../core/moments';
-import { award, awardHere, bump } from '../achievements/achievements';
+import { award, awardHere, bump, has } from '../achievements/achievements';
 import { alive, getCompany } from '../companies/companies';
 import { economy } from '../config';
 import { payFromReserve } from '../core/economy';
@@ -126,6 +126,16 @@ function threeInARow(mine: Lot[]): boolean {
 }
 
 /** The ownership achievements, for whoever just gained or finished a building. */
+/** Read the Room: the last few open tiles on a map are kept for players who have never owned property. */
+export const STARTER_TILES = 4;
+export const everOwned = (db: Ctx['db'], guildId: string, userId: string): boolean =>
+  db.meta(`estate.ever:${guildId}:${userId}`) === '1' || has(db, userId, 'first_home');
+/** Tiles with nothing on them that a building can still go on (not a park, not zoned against all building). */
+export const openTiles = (db: Ctx['db'], guildId: string, lots: { lot: number }[]): number[] => {
+  const banned = new Set(zonesOf(db, guildId).filter((z) => z.ban === 'park' || z.ban === 'any').map((z) => z.tile));
+  return Array.from({ length: TILES }, (_, i) => i + 1).filter((t) => !lots.some((l) => l.lot === t) && !banned.has(t));
+};
+
 export function checkOwnership(db: Ctx['db'], guildId: string, userId: string, now = Date.now()): string[] {
   const lots = lotsOf(db, guildId);
   const mine = ownedBy(lots, userId);
@@ -133,6 +143,7 @@ export function checkOwnership(db: Ctx['db'], guildId: string, userId: string, n
   const notes: string[] = [];
   const give = (id: string) => { const s = award(db, guildId, userId, id, now); if (s) notes.push(s); };
   if (mine.length >= 1) give('first_home');
+  if (mine.length >= 1) db.setMeta(`estate.ever:${guildId}:${userId}`, '1');   // Read the Room: no longer a first-time owner here
   if (mine.length >= 3) give('landlord');
   if (mine.length >= 10) give('urban_sprawl');
   if (mine.length >= 16) give('monopoly');
@@ -439,6 +450,8 @@ export const property: Command = {
         if (k === 'lighthouse' && !isEdge(t)) throw new GameError('estate.edge', 'A Lighthouse has to go on the edge of the map (column A or H, or row 1 or 8).');
         if (k === 'casino' && lots.some((x) => x.kind === 'casino' && x.lot !== t)) throw new GameError('estate.casino', 'This server already has its Casino. There\'s only room for one house.');
         if (k === 'barn' && ownedBy(lots, ctx.user.id).some((x) => x.kind === 'barn')) throw new GameError('estate.barn', 'You already have a Barn. One is all a farm needs.');
+        const open = openTiles(ctx.db, guildId, lots);
+        if (open.length <= STARTER_TILES && everOwned(ctx.db, guildId, ctx.user.id)) throw new GameError('estate.starter', `Only ${open.length} open ${open.length === 1 ? 'tile is' : 'tiles are'} left, and the city keeps the last ${STARTER_TILES} for players buying their first property. Make an owner an offer instead: \`${P}property bid <tile> <amount>\`.`);
         const cost = KINDS[k].price + ESTATE.land;
         if (balance(ctx.db, wallet) < cost) throw new GameError('funds.short', `A ${KINDS[k].name} on ${tileName(t)} costs ${format(cost)} (${format(KINDS[k].price)} + ${format(ESTATE.land)} for the land). You have ${format(balance(ctx.db, wallet))}.`);
         transfer(ctx.db, { from: wallet, to: RESERVE, cents: cost, reason: 'estate.build', guildId, actorId: ctx.user.id, now: ctx.now, note: { lot: t, kind: k } });

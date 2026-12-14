@@ -77,7 +77,7 @@ test('Birthday Bash: a bonus on dailies; Year One and Party Guest just for showi
   assert.ok(has(db, A, 'year_1'));
 });
 
-test('the Party shelf: cake slices, one Party Hat per party, and the candle for the age it\'s turning', async () => {
+test('the Party shelf: cake slices, one Party Hat per party, and the candle for the age it\'s turning, and earlier candles back each year', async () => {
   const { db, run, now, set } = setup('2027-11-11T12:00');
   await run('balance');
   db.run('UPDATE accounts SET balance = 100000000 WHERE id = ?', wallet(G, A));
@@ -92,6 +92,11 @@ test('the Party shelf: cake slices, one Party Hat per party, and the candle for 
   assert.ok(!onPartyShelf('col_candle1', now()), 'no numbered candle on Render Vision\'s birthday');
   set('2027-12-01T12:00');
   assert.throws(() => buy(db, seededRng(1), G, A, 'cake', 1, now()), /party stock/);
+  // Read the Room: a year later, last year's Candle is back beside the new one, once per customer per party
+  set('2028-11-11T12:00');
+  assert.ok(onPartyShelf('col_candle1', now()) && onPartyShelf('col_candle2', now()));
+  buy(db, seededRng(1), G, A, 'col_candle1', 1, now());
+  assert.throws(() => buy(db, seededRng(1), G, A, 'col_candle1', 1, now()), /already have/);
 });
 
 test('Party Animal: a slice, a drop-in and a Party Fish in the same party', () => {

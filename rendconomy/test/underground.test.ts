@@ -256,7 +256,7 @@ test('Read the Room: one Insider Tip a night per player; a company takes one Rum
       setHeat(A, 0);
       const first = text(await buy('tip', 'RRM'));
       if (/BUSTED|password/i.test(first)) continue;
-      assert.match(text(await buy('tip', 'RRM')), /one Insider Tip a day/);
+      assert.match(text(await buy('tip', 'RRM')), /one Insider Tip a night/);
       tipNight = true;
     }
     if (!rumorNight && stock.includes('rumor_mill')) {

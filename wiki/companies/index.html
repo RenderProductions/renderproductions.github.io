@@ -30,7 +30,7 @@
 <div class="lede">
 <p>Any player can found a company. It has a treasury, levels up as you invest, and at level <span data-v="companies.ipoLevel" data-f="raw">3</span> it can go public: other players can buy its shares, and it gets its own page on <a href="/rend-conomy/exchange/">the exchange</a>.</p>
 <div class="glance"><div class="lbl">At a glance</div>
-<div><span>Founding</span><span>⬡2,500, approved by mods</span></div>
+<div><span>Founding</span><span>⬡2,500, most names open at once</span></div>
 <div><span>Go public at</span><span>level 3</span></div>
 <div><span>Listing fee</span><span data-v="companies.listingFee">⬡2,000</span></div>
 <div><span>Shares</span><span><span data-v="companies.totalShares" data-f="num">1,000</span> (<span data-v="companies.float" data-f="num">400</span> for sale)</span></div>
@@ -38,7 +38,7 @@
 </div>
 
 <h2 id="founding"><img class="hi" src="/bot/emojis/rc_company.png" alt="">Founding one</h2>
-<p><code>r!found TICK Your Company Name</code> sends it to the server's moderators for approval; if the name is rejected you get your money back. Once approved, that money becomes the company's treasury. See it with <code>r!company</code>.</p>
+<p><code>r!found TICK Your Company Name</code> starts it, and the founding money becomes the company's treasury. An automatic check reads the name: a clean one opens for business at once, and one it flags (a blocked word, a link, a mention, the name of the game's own people or places, or mostly symbols) waits for a moderator. If a name is rejected you get your money back. Moderators can still reject a name that opened automatically for 24 hours, while only its founder holds shares. See it with <code>r!company</code>.</p>
 <p>The treasury grows when you invest (<code>r!invest</code>), when players work there (every shift adds half the worker's pay, and anyone can <code>r!apply TICK</code>), and from share sales after it goes public.</p>
 
 <h2 id="levels"><img class="hi" src="/bot/emojis/rc_up.png" alt="">Levels</h2>

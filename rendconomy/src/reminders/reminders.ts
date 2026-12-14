@@ -5,12 +5,12 @@
 import { getProgress } from '../achievements/achievements';
 import { freeSpinsLeft, vipOf } from '../casino/core';
 import type { Db } from '../core/db';
-import { cooldown, dayKey, nextDay, nextReset } from '../core/time';
+import { cooldown, dayKey, nextDay, nextReset, zonedDay } from '../core/time';
 import { lastShipment, perkLevel } from '../estate/estate';
 import { ESTATE } from '../estate/estate';
 import { playerCooldown } from '../heists/heists';
 import { openedDoors } from '../holidays/holidays';
-import { nightKey, nightOpens } from '../underground/underground';
+import { nightKey, nightOpens, ugZone } from '../underground/underground';
 
 export interface Timer {
   id: string;
@@ -52,9 +52,10 @@ export const TIMERS: Timer[] = [
     readyAt: (db, g, u, now) => {
       const last = db.get<{ smuggle_night: string | null }>('SELECT smuggle_night FROM underground WHERE guild_id = ? AND user_id = ?', g, u)?.smuggle_night;
       if (!last) return null;   // only for players who've run one
-      const open = nightKey(now);
-      if (open) return last === open ? nightOpens(nextDay(open)) : now;
-      return nightOpens(dayKey(now));   // daytime: tonight at 10 PM
+      const zone = ugZone(db, g);
+      const open = nightKey(now, zone);
+      if (open) return last === open ? nightOpens(nextDay(open), zone) : now;
+      return nightOpens(zonedDay(now, zone), zone);   // daytime: tonight at 10 PM
     } },
   { id: 'advent', name: 'Advent door', icon: 'advent_open', fallback: '🌟', cmd: 'advent', codes: ['advent.opened'],
     readyAt: (db, g, u, now) => {

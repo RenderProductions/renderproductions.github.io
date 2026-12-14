@@ -1084,7 +1084,7 @@
    "options": [
     {
      "name": "action",
-     "description": "Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat",
+     "description": "Blank to look, a password, or: buy, fence, launder, smuggle, snitch, heat, hours",
      "required": false
     },
     {
@@ -1433,7 +1433,7 @@
    "aliases": [
     "startup"
    ],
-   "description": "Found a player company (⬡2,500; approved by moderators)",
+   "description": "Found a player company (⬡2,500; most names open at once)",
    "section": "market",
    "slash": "/company found",
    "options": [
