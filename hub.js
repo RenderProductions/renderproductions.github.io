@@ -18,7 +18,7 @@
     ['Home', '/'], ['Play', '/activity/'],
     ['Rend-Conomy', '/rend-conomy/', [['Market', '/rend-conomy/'], ['Exchange', '/rend-conomy/exchange/'], ['City map', '/rend-conomy/map/'],
       ['Museum', '/museum/'], ['The bot', '/bot/'], ['Players', '/profile/']]],
-    ['Varandia', '/varandia/'], ['Games', '/games/'], ['Wiki', '/wiki/'], ['Updates', '/patch-notes/']
+    ['Varandia', '/varandia/'], ['Games', '/games/'], ['Music', '/music/'], ['Wiki', '/wiki/'], ['Updates', '/patch-notes/']
   ];
   var RC = /^\/(rend-conomy|museum|bot|profile)\//;
   var store = {

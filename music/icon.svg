@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- a cassette, in pixels -->
+  <path fill="#ff6a2b" d="M1 3h14v10H1z"/>
+  <path fill="#170b07" d="M2 4h12v6H2z"/>
+  <path fill="#ff6a2b" d="M4 6h2v2H4zM10 6h2v2h-2z"/>
+  <path fill="#ffb38f" d="M6 7h4v1H6z"/>
+  <path fill="#9c4019" d="M4 11h8v2H4z"/>
+  <path fill="#170b07" d="M5 12h1v1H5zM10 12h1v1h-1z"/>
+</svg>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="music">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music | Render Productions</title>
+<meta name="description" content="Every Render Productions track and album, from SoundCloud: the Hatty Hunt soundtrack, VERSUS TODD and more.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Render Productions">
+<meta property="og:title" content="Music | Render Productions">
+<meta property="og:description" content="Every Render Productions track and album, from SoundCloud.">
+<meta property="og:url" content="https://renderproductions.github.io/music/">
+<meta property="og:image" content="https://renderproductions.github.io/og/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff6a2b">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="music.css">
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="/">RENDER PRODUCTIONS</a>
+    <ul>
+      <li><a href="/activity/">Play</a></li>
+      <li class="menu"><a href="/rend-conomy/" aria-haspopup="true">Rend-Conomy</a><div class="menu-list" role="menu"><a href="/rend-conomy/">Market</a><a href="/rend-conomy/exchange/">Exchange</a><a href="/rend-conomy/map/">City map</a><a href="/museum/">Museum</a><a href="/bot/">The bot</a><a href="/profile/">Players</a></div></li>
+      <li><a href="/varandia/">Varandia</a></li>
+      <li><a href="/games/">Games</a></li>
+      <li><a href="/music/" aria-current="page">Music</a></li>
+      <li><a href="/wiki/">Wiki</a></li>
+      <li><a href="/patch-notes/">Updates</a></li>
+    </ul>
+  </nav>
+
+  <header class="hero mu-hero">
+    <p class="mu-kicker"><span class="lamp" id="lamp" aria-hidden="true"></span><span id="lamp-text">OFF AIR</span> &nbsp;//&nbsp; AUDIO ARCHIVE</p>
+    <h1>MUSIC</h1>
+    <p class="tagline">Soundtracks and songs from Render Productions projects, played straight from SoundCloud.</p>
+  </header>
+
+  <!-- The deck: the site's own controls. The SoundCloud player under it does the playing. -->
+  <section class="deck" aria-label="Player">
+    <div class="deck-screen">
+      <div class="monitor"><img id="d-art" src="icon.svg" alt=""></div>
+      <div class="readout">
+        <p class="d-src" id="d-src">STANDBY</p>
+        <p class="d-title" id="d-title" aria-live="polite">Pick a track</p>
+        <svg class="scope" id="scope" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12 Q 10 2 20 12 T 40 12 T 60 12 T 80 12 T 100 12 T 120 12 T 140 12 T 160 12 T 180 12 T 200 12"/></svg>
+        <p class="d-time"><span id="d-pos">00:00</span> / <span id="d-dur">00:00</span></p>
+      </div>
+    </div>
+    <div class="wave" id="wave" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <div class="deck-keys">
+      <button type="button" class="key" id="k-prev" aria-label="Previous track">&#9198;</button>
+      <button type="button" class="key big" id="k-play" aria-label="Play">&#9654;</button>
+      <button type="button" class="key" id="k-next" aria-label="Next track">&#9197;</button>
+      <label class="vol"><span>VOL</span><input type="range" id="k-vol" min="0" max="100" value="80" aria-label="Volume"></label>
+    </div>
+    <p class="hint" id="hint" hidden>Your browser wants the first press on SoundCloud's player: tap its play button just below.</p>
+    <div class="strip">
+      <span class="strip-label">VIA SOUNDCLOUD</span>
+      <iframe id="sc" title="SoundCloud player" width="100%" height="20" scrolling="no" frameborder="no" allow="autoplay"
+        src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/renderproductions&amp;color=%23ff6a2b&amp;auto_play=false&amp;show_user=true"></iframe>
+    </div>
+  </section>
+
+  <section aria-labelledby="albums-title">
+    <div class="section-head"><h2 id="albums-title">Albums</h2><span id="albums-note">Loading from SoundCloud…</span></div>
+    <div class="carts" id="albums"></div>
+  </section>
+
+  <section aria-labelledby="singles-title">
+    <div class="section-head"><h2 id="singles-title">Singles</h2></div>
+    <div class="carts" id="singles"></div>
+  </section>
+
+  <p class="follow"><a class="btn primary" href="https://soundcloud.com/renderproductions">Follow Render Productions on SoundCloud</a></p>
+
+  <footer class="footer">
+    <span>Render Productions</span>
+    <span>Music hosted on SoundCloud</span>
+  </footer>
+
+</div>
+<!-- hidden: reads each album's track list from SoundCloud, then leaves -->
+<iframe id="sc-read" title="" aria-hidden="true" tabindex="-1" width="1" height="1" frameborder="no" style="position:absolute;left:-9999px;top:0"></iframe>
+<script src="https://w.soundcloud.com/player/api.js"></script>
+<script src="music.js" defer></script>
+<script src="/face/popup.js" data-odds="10"></script>
+<script src="/holiday.js" defer></script>
+<script src="/birthday.js" defer></script>
+<script src="/rv.js" defer></script>
+</body>
+</html>

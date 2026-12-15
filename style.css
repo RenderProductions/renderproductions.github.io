@@ -38,6 +38,7 @@
 [data-theme="bot"]    { --accent-rgb: 140, 155, 255; --bright: #8c9bff; --lime: #7a89e6; --dim: #5260a8; --grey: #9095b5; --bg: #05060f; --panel: #0b0d1f; --panel-2: #10132b; }
 [data-theme="games"]  { --accent-rgb: 255, 79, 216;  --bright: #ff4fd8; --lime: #e044bd; --dim: #9c2e83; --grey: #ab8fa8; --bg: #0b0410; --panel: #14081c; --panel-2: #1c0c27; }
 [data-theme="notes"]  { --accent-rgb: 56, 225, 255;  --bright: #38e1ff; --lime: #31c4de; --dim: #22869a; --grey: #87a3ab; --bg: #030a0e; --panel: #071318; --panel-2: #0b1b22; }
+[data-theme="music"]  { --accent-rgb: 255, 106, 43;  --bright: #ff6a2b; --lime: #e05d25; --dim: #9c4019; --grey: #ab9289; --bg: #0e0604; --panel: #170b07; --panel-2: #1f100a; }
 html { background: var(--bg); }
 
 html { scroll-behavior: smooth; }
