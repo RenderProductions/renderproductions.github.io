@@ -30,6 +30,9 @@
   .lkbox .chip { min-height: 32px; font-size: 14px; }
   .lkseen { color: var(--red); font: 15px/1 var(--sc); }
   .npcs .bdmg.amb { border-color: #b08a2e; color: #8a6a1a; }
+  .rollfeed { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; border-top: 1px dashed rgba(42, 29, 18, 0.35); }
+  .rollfeed li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 2px; border-bottom: 1px dashed rgba(42, 29, 18, 0.25); font-size: 16px; }
+  .rollfeed small { font: 13px/1 var(--sc); color: var(--faded); white-space: nowrap; }
   .hblist { display: flex; flex-direction: column; gap: 8px; }
   .hbcard summary { cursor: pointer; padding: 8px 12px; font-size: 18px; }
   .hbcard summary b { font: 400 19px/1.2 var(--fell); }
@@ -208,7 +211,7 @@
           <p style="margin: 0">Log in to open this campaign.</p>
           <button type="button" class="btn ink" id="login">Log in with Discord</button>
         </div>
-        <div id="pL" class="col"><p class="pencil">opening the campaign…</p></div></div><span class="folio">— 19 —</span></section>
+        <div id="pL" class="col"><p class="pencil">opening the campaign…</p></div><div id="pRolls" class="col"></div></div><span class="folio">— 19 —</span></section>
     <section class="page right"><div class="leaf" style="gap: 20px"><div id="pR" class="col"></div></div><span class="folio">— 20 —</span></section>
   </div>
   <div class="spread" id="npcs" role="tabpanel" aria-labelledby="tab-npcs" hidden>
@@ -271,7 +274,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215e"></script>
+<script src="/varandia/tome.js?v=20261215f"></script>
 <script>
 (function () {
   var T = Tome, D = null, BASE = null, relabelOff = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
@@ -1086,6 +1089,17 @@
     }
   });
 
+  // the party's rolls, everyone's together (NPCs and the GM screen keep theirs)
+  function ago(t) { var m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.floor(m / 60) + 'h ago' : Math.floor(m / 1440) + 'd ago'; }
+  function rollFeed(pcs) {
+    var all = [];
+    pcs.forEach(function (ch) { (Array.isArray(ch.data.rolls) ? ch.data.rolls : []).forEach(function (r) { if (r && r.line && r.t) all.push({ t: r.t, line: r.line, who: ch.data.name || ch.name }); }); });
+    all.sort(function (a, b) { return b.t - a.t; });
+    var line = function (r) { var l = D.framework ? T.relabelText(r.line, D.labels) : r.line; return l.indexOf(r.who) === 0 ? l : r.who + ': ' + l; };
+    return '<div><h3 style="margin-bottom:6px">Rolls</h3>' + (all.length ? '<ul class="rollfeed">' + all.slice(0, 25).map(function (r) {
+      return '<li><span>' + T.esc(line(r)) + '</span><small>' + ago(r.t) + '</small></li>';
+    }).join('') + '</ul>' : '<p class="pencil" style="margin:0">no rolls yet: they show up here from everyone\u2019s sheets</p>') + '</div>';
+  }
   function show(id) {
     open = id; drawCamps();
     history.replaceState(null, '', location.pathname + '?c=' + id + location.hash);
@@ -1108,6 +1122,7 @@
         (c.isGm ? '<div><h3 id="introT" style="margin-bottom:2px">The story so far</h3><textarea class="lined" id="intro" rows="8" maxlength="8000" aria-labelledby="introT" placeholder="what your players read before the first session…">' + T.esc(c.intro) + '</textarea>' +
                   '<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><button type="button" class="btn small" id="saveIntro">Save</button><span class="pencil" id="iNote" aria-live="polite"></span></div></div>'
                 : (c.intro ? '<div><h3 style="margin-bottom:6px">The story so far</h3><div style="white-space:pre-wrap;font-size:17px">' + T.esc(c.intro) + '</div></div>' : ''));
+      P.pRolls = rollFeed(pcs);
       P.pR = '<div><h3 style="margin-bottom:10px">The party</h3>' + (pcs.length ? cards(pcs, c.isGm) : '<p class="pencil" style="margin:0">no one has joined yet</p>') + '</div>';
       if (c.isGm) { GV.pcs = r.chars; P.pR += gvHTML(r.chars); }
       // NPCs

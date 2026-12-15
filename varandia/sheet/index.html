@@ -157,7 +157,10 @@
     .bundle input { width: 120px; font: inherit; font-size: 17px; padding: 0 10px; border: 1.5px solid var(--ink, #2b2116); background: transparent; color: inherit; border-radius: 3px; }
     .castat { display: inline-flex; align-items: center; gap: 6px; margin: 0 10px 10px 0; font-size: 16px; }
     .castat select { font: inherit; font-size: 16px; background: transparent; color: inherit; border: 1.5px solid var(--ink, #2b2116); padding: 2px 6px; }
-  </style>
+    .rolltoast { position: fixed; left: 50%; bottom: 28px; z-index: 60; max-width: min(92vw, 640px); padding: 12px 20px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: #f1e3c0; color: var(--ink); border: 1.6px solid var(--ink); border-radius: 3px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font: 20px/1.3 var(--hand); transition: opacity .25s, transform .25s; }
+  .rolltoast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
 </head>
 <body class="tome">
 
@@ -302,7 +305,6 @@
           <p class="pencil" id="condNote" style="margin: 4px 0 0; font-size: 17px"></p>
         </div>
 
-        <div class="inked thin rolls" aria-live="polite"><span style="font: 14px/1.2 var(--sc); color: var(--faded)">Rolls</span><div class="last" data-last>no rolls yet</div><div data-log></div></div>
         <div id="campBox" hidden style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: -10px">
           <span class="pencil" id="campName" style="font-size: 18px"></span>
           <button type="button" class="chip" id="postRolls" aria-pressed="false" hidden>post rolls to Discord</button>
@@ -333,7 +335,6 @@
     <section class="page right" aria-label="Spell details and rolls">
       <div class="leaf" style="gap: 20px">
         <div id="spellCard"></div>
-        <div class="inked thin rolls" aria-live="polite"><span style="font: 14px/1.2 var(--sc); color: var(--faded)">Rolls</span><div class="last" data-last>no rolls yet</div><div data-log></div></div>
         <p style="margin: auto 0 0; font-size: 12px; line-height: 1.4; color: var(--faded)">D&amp;D spells are from the <a href="https://www.dndbeyond.com/srd" style="color: inherit">System Reference Document 5.2</a> by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode" style="color: inherit">CC BY 4.0</a>. <span id="srdWhy"> Sorted into elements and given Varandia costs.</span></p>
       </div>
       <span class="folio">— 4 —</span>
@@ -465,7 +466,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215e"></script>
+<script src="/varandia/tome.js?v=20261215f"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -580,7 +581,9 @@
   }
   function logLine(line, inf) {
     if (D.framework) { line = T.relabelText(line, D.labels); if (inf) inf = JSON.parse(T.relabelText(JSON.stringify(inf), D.labels)); inf = Object.assign(inf || {}, { staName: D.labels.sta }); }
-    c.log.unshift(line); c.log = c.log.slice(0, 8); drawLog(); save();
+    c.log.unshift(line); c.log = c.log.slice(0, 8);
+    c.rolls = [{ t: Date.now(), line: line }].concat(Array.isArray(c.rolls) ? c.rolls : []).slice(0, 20);   // for the party's roll log
+    toast(line); save();
     if (!(camp && camp.hasWebhook && c.postRolls)) return;
     var dv2 = T.derive(c, D);
     var post = Object.assign({ kind: 'note', title: line }, inf || {}, { hp: c.hp, maxHp: dv2.hp, sta: c.sta, maxSta: dv2.stamina, exhaustion: c.exhaustion || 0, taint: c.taint || 0 });
@@ -588,9 +591,14 @@
   }
   function gold() { return Math.max(0, Math.floor(+c.gold || 0)); }
   function drawGold() { T.$('#goldText').textContent = gold().toLocaleString() + ' gold'; T.$('#goldNote').textContent = ''; }
-  function drawLog() {
-    T.$$('[data-last]').forEach(function (e) { e.textContent = c.log[0] || 'no rolls yet'; });
-    T.$$('[data-log]').forEach(function (e) { e.innerHTML = c.log.slice(1, 5).map(function (l) { return '<span>' + T.esc(l) + '</span>'; }).join(''); });
+  // rolls pop up on the sheet for a moment; the party reads them all on the campaign page
+  var toastT = null;
+  function drawLog() {}
+  function toast(line) {
+    var el = T.$('#rollToast');
+    if (!el) { el = document.createElement('div'); el.id = 'rollToast'; el.className = 'rolltoast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    el.textContent = line; el.classList.remove('gone'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 5000);
   }
 
   // ---------------------------------------------------------------- health & stamina
