@@ -1,0 +1,104 @@
+/* Music page: a tape deck on top, album cartridges under it. Colors come from data-theme="music" in /style.css. */
+
+.btn.primary:hover { background: #ff8f5e; }
+
+.mu-kicker { display: flex; align-items: center; gap: .5rem; font-size: 12px; letter-spacing: 2px; color: var(--grey); margin-bottom: .6rem; }
+.lamp { width: 10px; height: 10px; border-radius: 50%; background: #3a1a0e; box-shadow: inset 0 0 0 1px var(--dim); transition: background .2s, box-shadow .2s; }
+.on-air .lamp { background: var(--bright); box-shadow: 0 0 10px var(--bright), 0 0 2px #fff inset; }
+.on-air #lamp-text { color: var(--bright); }
+
+/* ---------- Deck ---------- */
+.deck {
+  position: relative; margin-bottom: 2.5rem; padding: 1.25rem;
+  border: 1px solid var(--line-strong); background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.deck::before, .deck::after { content: ''; position: absolute; width: 12px; height: 12px; border: 0 solid var(--bright); }
+.deck::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.deck::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+.deck-screen { display: grid; grid-template-columns: 132px 1fr; gap: 1.25rem; align-items: center;
+  background: #080302; border: 1px solid var(--line); padding: 1rem; }
+.monitor { width: 132px; height: 132px; border: 1px solid var(--line-strong); background: #000; display: grid; place-items: center; overflow: hidden; }
+.monitor img { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.monitor img[src$=".svg"] { width: 60%; height: 60%; image-rendering: pixelated; opacity: .7; }
+.readout { min-width: 0; }
+.d-src { font-size: 12px; letter-spacing: 2px; color: var(--dim); }
+.d-title { font-family: var(--display); font-size: clamp(28px, 5vw, 44px); line-height: 1; color: var(--bright);
+  text-shadow: 0 0 12px rgba(var(--accent-rgb), .45); margin: .35rem 0 .5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-time { font-family: var(--display); font-size: 24px; color: var(--lime); letter-spacing: 1px; }
+.scope { display: block; width: 100%; height: 24px; }
+.scope path { fill: none; stroke: var(--dim); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.on-air .scope path { stroke: var(--bright); animation: scope .5s linear infinite; }
+@keyframes scope { from { transform: translateX(0); } to { transform: translateX(-40px); } }
+.scope { overflow: hidden; }
+
+/* the seek bar: a row of blocks, lit up to where the track is */
+.wave { display: flex; align-items: center; gap: 2px; height: 46px; margin: 1rem 0 .75rem; cursor: pointer; touch-action: none; }
+.wave i { flex: 1; min-width: 1px; background: rgba(var(--accent-rgb), .22); transition: background .15s; }
+.wave i.lit { background: var(--bright); box-shadow: 0 0 6px rgba(var(--accent-rgb), .5); }
+.wave:hover i:not(.lit) { background: rgba(var(--accent-rgb), .35); }
+
+.deck-keys { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.key { min-width: 48px; height: 44px; padding: 0 .9rem; font: 600 18px/1 var(--mono); color: var(--bright);
+  background: var(--panel-2); border: 1px solid var(--line-strong); cursor: pointer; }
+.key:hover { background: rgba(var(--accent-rgb), .14); border-color: var(--bright); }
+.key.big { min-width: 64px; background: var(--bright); color: var(--on-accent); border-color: var(--bright); }
+.key.big:hover { background: #ff8f5e; }
+.key:disabled { opacity: .4; cursor: default; }
+.vol { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: 12px; letter-spacing: 2px; color: var(--grey); }
+.vol input { width: 140px; accent-color: var(--bright); }
+.hint { margin-top: .75rem; font-size: 13px; color: var(--bright); border-left: 2px solid var(--bright); padding-left: .6rem; }
+
+.strip { display: grid; grid-template-columns: auto 1fr; gap: .75rem; align-items: center; margin-top: 1rem; padding-top: .75rem; border-top: 1px dashed var(--line); }
+.strip-label { font-size: 11px; letter-spacing: 2px; color: var(--dim); }
+.strip iframe { display: block; height: 20px; }
+
+/* ---------- Cartridges (albums and singles) ---------- */
+.carts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; margin-bottom: 2.5rem; }
+.cart { position: relative; border: 1px solid var(--line); background: var(--panel); }
+.cart::before { content: ''; position: absolute; top: 0; left: 18%; right: 18%; height: 4px; background: var(--line-strong); }   /* the cartridge's grip */
+.cart.playing { border-color: var(--bright); }
+.cart-head { display: grid; grid-template-columns: 96px 1fr; gap: 1rem; padding: 1.1rem 1.1rem .9rem; align-items: center; }
+.cart-head img { width: 96px; height: 96px; object-fit: cover; border: 1px solid var(--line-strong); background: #000; }
+.cart-head h3 { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1; color: var(--bright); }
+.cart-head p { font-size: 12px; letter-spacing: 1px; color: var(--grey); margin-top: .3rem; }
+.cart-head .play-all { margin-top: .6rem; font: 600 12px/1 var(--mono); padding: 8px 12px; cursor: pointer;
+  color: var(--on-accent); background: var(--bright); border: 1px solid var(--bright); }
+.cart-head .play-all:hover { background: #ff8f5e; }
+
+.tracks { list-style: none; border-top: 1px solid var(--line); }
+.tracks li + li { border-top: 1px solid rgba(var(--accent-rgb), .08); }
+.tracks button { width: 100%; display: grid; grid-template-columns: 2.2em 1fr auto; gap: .6rem; align-items: baseline;
+  padding: .6rem 1.1rem; min-height: 44px; text-align: left; font: 14px/1.3 var(--mono); color: var(--lime);
+  background: none; border: 0; cursor: pointer; }
+.tracks button:hover { background: rgba(var(--accent-rgb), .07); color: var(--bright); }
+.tracks .n { color: var(--dim); }
+.tracks .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tracks .t::after { content: ' ........................................................................'; color: var(--dim); opacity: .5; }
+.tracks .d { color: var(--grey); font-variant-numeric: tabular-nums; }
+.tracks button[aria-current] { color: var(--bright); background: rgba(var(--accent-rgb), .1); }
+.tracks button[aria-current] .n { color: var(--bright); }
+.tracks button[aria-current] .n::before { content: '\25B6'; }
+.tracks button[aria-current] .n span { display: none; }
+
+.follow { margin-bottom: 1rem; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  .deck { padding: .9rem; }
+  .deck-screen { grid-template-columns: 84px 1fr; gap: .8rem; padding: .75rem; }
+  .monitor { width: 84px; height: 84px; }
+  .d-time { font-size: 20px; }
+  .wave { height: 40px; gap: 1px; }
+  .deck-keys { gap: .5rem; }
+  .vol { margin-left: 0; flex-basis: 100%; }
+  .vol input { flex: 1; width: auto; }
+  .strip { grid-template-columns: 1fr; gap: .35rem; }
+  .cart-head { grid-template-columns: 72px 1fr; }
+  .cart-head img { width: 72px; height: 72px; }
+  .cart-head h3 { font-size: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .on-air .scope path { animation: none; }
+}
