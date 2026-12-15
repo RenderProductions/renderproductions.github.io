@@ -76,6 +76,7 @@
     "sta": "6–9"
    },
    "text": "It survived being Erased. Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past them. They only stir when disturbed.",
+   "unarmed": true,
    "attacks": [
     {
      "name": "Out of Mind",

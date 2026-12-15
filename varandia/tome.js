@@ -535,10 +535,25 @@
   // ---------------------------------------------------------------- Bestiary creatures on the GM screen
   var beastP = null;
   Tome.bestiary = function () {
-    if (!beastP) beastP = fetch('/varandia/bestiary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (b) {
+    if (!beastP) beastP = Promise.all([fetch('/varandia/bestiary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }), Tome.data()]).then(function (res) {
+      var b = res[0]; Tome.withUnarmed(b, res[0] && res[1]);
       b.byKey = {}; b.creatures.forEach(function (c) { b.byKey[c.key] = c; }); return b;
     });
     return beastP;
+  };
+  /** Creatures marked "unarmed": true get the whole unarmed strike: Strike, and the contested Grapple, Push, Trip and Disarm. */
+  Tome.withUnarmed = function (b, d) {
+    var U = d && d.unarmed; if (!U) return b;
+    b.creatures.forEach(function (c) {
+      if (!c.unarmed || c.unarmedDone) return;
+      c.unarmedDone = true;
+      U.moves.forEach(function (m) {
+        c.attacks.push(m.key === 'strike'
+          ? { name: 'Unarmed ' + m.name, dice: U.dice + ' ' + U.type, text: 'Melee attack, reach 5 ft. d20 + half Strength to hit.', unarmed: true }
+          : { name: m.name, dice: '', contest: m.what, text: 'd20 + half Strength ' + m.what + '; the target resists with Athletics or Acrobatics, their choice. ' + m.note.charAt(0).toUpperCase() + m.note.slice(1) + '.', unarmed: true });
+      });
+    });
+    return b;
   };
   // "38–59" rolls somewhere in the range; "12" is just 12
   Tome.inRange = function (v) {
@@ -568,6 +583,7 @@
     var wantDmg = mode !== 'hit' && (mode === 'dmg' || !dm || save || atk.noHit);
     var dmg = dm && wantDmg ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
     if (mode === 'dmg') return out;
+    if (atk.contest) { out.hit = Tome.roll(Tome.half(npc.str || 1)); out.hitWith = 'Strength'; out.what = atk.contest; out.note = 'they resist with Athletics or Acrobatics'; return out; }
     if (atk.hit != null && dm) { out.hit = Tome.roll(atk.hit); out.hitWith = 'its bonus'; if (!dm) out.note = dice; return out; }
     if (!save && dm && !atk.noHit) {
       var ranged = /^ranged|speed to hit/i.test(text), bonus = Tome.half(ranged ? (npc.spd || 1) : (npc.str || 1));
