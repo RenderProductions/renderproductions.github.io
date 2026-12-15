@@ -429,7 +429,10 @@
   /** The rules a page should play by: Varandia's (rules null), or a campaign's own laid over the shared parts. */
   Tome.withRules = function (d, rules) {
     var o = Object.assign({}, d);
+    o.labels = { hp: 'Health', sta: 'Stamina', def: 'Defense' }; o.conds = Tome.CONDS.slice();
     if (!rules || !Array.isArray(rules.stats) || !rules.stats.length) { o.uses = Object.assign({}, VAR_USES); o.framework = false; o.bookName = 'Story of Varandia'; return o; }
+    Object.keys(o.labels).forEach(function (k) { if (rules.labels && rules.labels[k]) o.labels[k] = rules.labels[k]; });
+    (rules.conds || []).forEach(function (n) { if (o.conds.indexOf(n) < 0) o.conds.push(n); });
     o.framework = true; o.rules = rules; o.bookName = rules.name || 'House rules';
     o.stats = rules.stats.map(function (s) { return { key: s.key, name: s.name, short: s.short || s.name.slice(0, 3).toUpperCase(), hint: s.hint || '', text: s.text || '' }; });
     var keys = o.stats.map(function (s) { return s.key; }), has = function (k) { return keys.indexOf(k) >= 0; };
@@ -446,22 +449,69 @@
     o.weapons = Object.assign({}, d.weapons, { melee: u.attack, ranged: u.aim });
     o.creation = Object.assign({}, d.creation, { startingDie: Math.max(1, Math.min(20, +rules.die || 6)), points: Math.max(0, Math.min(200, rules.points == null ? 20 : +rules.points)) });
     o.elements = d.elements.filter(function (e) { return e.key !== 'evil'; });
-    o.classes = rules.classes === false ? [] : d.classes.map(function (k) { return Object.assign({}, k, { leans: (k.leans || []).filter(has), saves: null }); });
+    o.classes = rules.classes === false ? []
+      : rules.classes === 'own' ? (rules.myClasses || []).map(function (k) { return { key: 'h-' + k.key, name: k.name, text: k.text || '', hpPerLevel: k.hpPerLevel || 0, leans: (k.leans || []).filter(has), saves: (k.saves || []).filter(has), caster: false, custom: true }; })
+      : d.classes.map(function (k) { return Object.assign({}, k, { leans: (k.leans || []).filter(has), saves: null }); });
     o.death = Object.assign({}, d.death);
     return o;
   };
   /** Spells and items for these rules: a campaign's own rules leave out Varandia's Evil and Varandian spells, and its lore items. */
   Tome.spellsFor = function (S, d) {
     if (!d || !d.framework) return S;
-    var o = Object.assign({}, S); o.all = S.all.filter(function (x) { return !x.own && !x.varandia; });
+    var els = {}; (d.elements || []).forEach(function (e) { els[e.key] = 1; });
+    var mine = ((d.rules && d.rules.spells) || []).map(function (x) { return Object.assign({ classes: [], school: 'Homebrew', time: 'Action', range: '', duration: '' }, x, { key: 'h-' + x.key, custom: true, element: els[x.element] ? x.element : 'chaotic' }); });
+    var o = Object.assign({}, S); o.all = mine.concat(S.all.filter(function (x) { return !x.own && !x.varandia; }));
     o.byKey = {}; o.all.forEach(function (x) { o.byKey[x.key] = x; }); return o;
   };
   Tome.itemsFor = function (X, d) {
     if (!d || !d.framework) return X;
-    var o = Object.assign({}, X); o.all = X.all.filter(function (i) { return !LORE_ITEMS[i.group]; });
+    var GROUP = { weapon: 'weapon', armor: 'armor', potion: 'healing', gear: 'gear' };
+    var mine = ((d.rules && d.rules.items) || []).map(function (x) {
+      var i = { key: 'h-' + x.key, name: x.name, group: GROUP[x.kind] || 'gear', kind: x.kind === 'potion' ? 'Potion' : 'Homebrew', text: x.text || '', custom: true };
+      if (x.kind === 'weapon') { i.dice = x.dice; i.type = x.type; i.ranged = !!x.ranged; i.props = []; }
+      if (x.kind === 'armor') i.defense = x.defense || 0;
+      if (x.kind === 'potion') { i.heal = String(x.heal || '1d4').replace(/\s+[A-Za-z].*$/, ''); i.rules = ['Drink it to regain ' + x.heal + ' ' + d.labels.hp + '.']; }
+      return i;
+    });
+    var o = Object.assign({}, X); o.all = mine.concat(X.all.filter(function (i) { return !LORE_ITEMS[i.group]; }));
     o.byKey = {}; o.byName = {}; o.all.forEach(function (i) { o.byKey[i.key] = i; if (!o.byName[i.name.toLowerCase()]) o.byName[i.name.toLowerCase()] = i; });
-    o.find = function (text) { var it = X.find(text); return it && !LORE_ITEMS[it.group] ? it : null; };
+    o.find = function (text) { var it = o.byName[String(text || '').trim().toLowerCase()]; if (it) return it; it = X.find(text); return it && !LORE_ITEMS[it.group] ? it : null; };
     return o;
+  };
+  /** The GM's own creatures, in the Bestiary's shape (they only reach the GM). */
+  Tome.homebrewBeasts = function (d) {
+    return ((d && d.framework && d.rules && d.rules.creatures) || []).map(function (x) {
+      return { key: 'h-' + x.key, name: x.name, kind: x.kind || 'Homebrew', custom: true, srd: true, health: x.health, stamina: x.stamina, defense: x.defense, init: x.init || 0, speed: x.speed, text: x.text,
+        traits: [], stats: {}, attacks: (x.attacks || []).map(function (a) { return { name: a.name, dice: a.dice || '', hit: a.hit, noHit: a.hit == null, text: a.text || (a.hit != null ? T_SIGN(a.hit) + ' to hit' : '') }; }) };
+    });
+  };
+  function T_SIGN(n) { return n > 0 ? '+' + n : n < 0 ? '\u2212' + Math.abs(n) : '+0'; }
+  /** Swaps Health, Stamina and Defense for a campaign's own words in what's shown inside root (text, labels, tooltips). */
+  function relabelFn(labels) {
+    var pairs = [['Health', labels.hp], ['Stamina', labels.sta], ['Defense', labels.def]].filter(function (p) { return p[1] && p[1] !== p[0]; });
+    if (!pairs.length) return null;
+    var re = new RegExp('\\b(' + pairs.map(function (p) { return p[0]; }).join('|') + '|' + pairs.map(function (p) { return p[0].toLowerCase(); }).join('|') + ')\\b', 'g');
+    var to = {}; pairs.forEach(function (p) { to[p[0]] = p[1]; to[p[0].toLowerCase()] = p[1].toLowerCase(); });
+    return function (t) { return String(t).replace(re, function (m) { return to[m]; }); };
+  }
+  Tome.relabelText = function (t, labels) { var f = labels && relabelFn(labels); return f ? f(t) : t; };
+  Tome.relabel = function (roots, labels) {
+    var pairs = [['Health', labels.hp], ['Stamina', labels.sta], ['Defense', labels.def]].filter(function (p) { return p[1] && p[1] !== p[0]; });
+    if (!pairs.length) return function () {};
+    var re = new RegExp('\\b(' + pairs.map(function (p) { return p[0]; }).join('|') + '|' + pairs.map(function (p) { return p[0].toLowerCase(); }).join('|') + ')\\b', 'g');
+    var to = {}; pairs.forEach(function (p) { to[p[0]] = p[1]; to[p[0].toLowerCase()] = p[1].toLowerCase(); });
+    var fix = function (t) { return t.replace(re, function (m) { return to[m]; }); };
+    var busy = false;
+    function walk(n) {
+      if (n.nodeType === 3) { var v = fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
+      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT)$/.test(n.tagName) || (n.closest && n.closest('[data-norelabel]'))) return;
+      ['title', 'aria-label', 'placeholder'].forEach(function (a) { var v = n.getAttribute(a); if (v) { var w = fix(v); if (w !== v) n.setAttribute(a, w); } });
+      for (var c = n.firstChild; c; c = c.nextSibling) walk(c);
+    }
+    var list = (Array.isArray(roots) ? roots : [roots]).filter(Boolean);
+    var mo = new MutationObserver(function (ms) { if (busy) return; busy = true; ms.forEach(function (m) { if (m.type === 'characterData') walk(m.target); else m.addedNodes.forEach(walk); }); busy = false; });
+    list.forEach(function (r) { walk(r); mo.observe(r, { childList: true, subtree: true, characterData: true }); });
+    return function () { mo.disconnect(); };
   };
   /** The stat a worked-out number comes from ('' if these rules leave it out). */
   Tome.uses = function (d, what) { return (d.uses || VAR_USES)[what] || ''; };
@@ -506,7 +556,9 @@
     var used = function (n) { return (taken || []).some(function (x) { return String(x).toLowerCase() === n.toLowerCase(); }); };
     if (many) { i = 1; name = base + ' 1'; while (used(name)) { i++; name = base + ' ' + i; } }   // a pack: Hattian 1, Hattian 2…
     else if (used(name)) { do { i++; name = base + ' ' + i; } while (used(name)); }
-    return { name: name, hp: hp, maxHp: hp, sta: sta, maxSta: sta, ini: Tome.half(spd), beast: cr.key, str: num('str'), spd: spd, def: Tome.inRange(cr.defense) };
+    var x = { name: name, hp: hp, maxHp: hp, sta: sta, maxSta: sta, ini: cr.custom ? cr.init || 0 : Tome.half(spd), beast: cr.key, str: num('str'), spd: spd, def: Tome.inRange(cr.defense) };
+    if (cr.custom) x.spd = cr.init || 0;
+    return x;
   };
   // one of its attacks: mode 'hit' rolls to hit (d20 + half Strength, or half Speed for ranged); mode 'dmg' rolls its damage
   Tome.beastAttack = function (npc, atk, mode) {
@@ -516,6 +568,7 @@
     var wantDmg = mode !== 'hit' && (mode === 'dmg' || !dm || save || atk.noHit);
     var dmg = dm && wantDmg ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
     if (mode === 'dmg') return out;
+    if (atk.hit != null && dm) { out.hit = Tome.roll(atk.hit); out.hitWith = 'its bonus'; if (!dm) out.note = dice; return out; }
     if (!save && dm && !atk.noHit) {
       var ranged = /^ranged|speed to hit/i.test(text), bonus = Tome.half(ranged ? (npc.spd || 1) : (npc.str || 1));
       out.hit = Tome.roll(bonus); out.hitWith = ranged ? 'Speed' : 'Strength';

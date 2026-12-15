@@ -465,11 +465,11 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215b"></script>
+<script src="/varandia/tome.js?v=20261215c"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
-  var CONDS = T.CONDS;
+  var relabelOff = null;   // a custom campaign's own words for Health, Stamina and Defense
   var PIPS_UP_TO = 40;
 
   function blank() {
@@ -579,6 +579,7 @@
     return Object.assign(o, more || {});
   }
   function logLine(line, inf) {
+    if (D.framework) { line = T.relabelText(line, D.labels); if (inf) inf = JSON.parse(T.relabelText(JSON.stringify(inf), D.labels)); inf = Object.assign(inf || {}, { staName: D.labels.sta }); }
     c.log.unshift(line); c.log = c.log.slice(0, 8); drawLog(); save();
     if (!(camp && camp.hasWebhook && c.postRolls)) return;
     var dv2 = T.derive(c, D);
@@ -756,7 +757,7 @@
 
   // ---------------------------------------------------------------- conditions
   function drawConds() {
-    T.$('#conds').innerHTML = CONDS.map(function (n) { return '<button type="button" class="chip" data-cond="' + n + '" aria-pressed="' + !!c.conds[n] + '">' + n + '</button>'; }).join('');
+    T.$('#conds').innerHTML = D.conds.concat(Object.keys(c.conds || {}).filter(function (k) { return c.conds[k] && D.conds.indexOf(k) < 0; })).map(function (n) { return '<button type="button" class="chip" data-cond="' + n + '" aria-pressed="' + !!c.conds[n] + '">' + n + '</button>'; }).join('');
     T.$('#exVal').textContent = c.exhaustion; T.$('#tVal').textContent = c.taint;
     T.$('#exDown').disabled = !c.exhaustion; T.$('#tDown').disabled = !c.taint;
     var notes = [];
@@ -1055,6 +1056,7 @@
   function setRules() { D = T.withRules(BASE[0], c.rules); S = T.spellsFor(BASE[1], D); X = T.itemsFor(BASE[2], D); }
   function takeRules(rules, campId) {
     var want = rules ? Object.assign({ id: campId }, rules) : (c.rules && c.rules.id === campId ? null : c.rules || null);
+    if (want) delete want.creatures;   // the GM's monsters never ride along on a character
     if (JSON.stringify(want) === JSON.stringify(c.rules || null)) return;
     if (want) c.rules = want; else delete c.rules;
     setRules(); paintAll(); save();
@@ -1073,6 +1075,8 @@
     T.$('#srdWhy').textContent = D.framework ? '' : ' Sorted into elements and given Varandia costs.';
     drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog();
     drawGold(); drawList('items'); drawList('cardinal'); drawChecks();
+    if (relabelOff) relabelOff();
+    relabelOff = D.framework ? T.relabel(T.$('main'), D.labels) : null;
   }
   Promise.all([T.data(), T.spells(), T.items()]).then(function (res) {
     BASE = res; setRules();

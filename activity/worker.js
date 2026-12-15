@@ -598,11 +598,45 @@ function vRulesIn(r) {
   }).filter(Boolean);
   const uses = {}; V_USES.forEach((k) => { uses[k] = r.uses && sk.indexOf(r.uses[k]) >= 0 ? r.uses[k] : ''; });
   const die = Math.max(1, Math.min(20, Math.round(Number(r.die)) || 6)), points = Math.max(0, Math.min(200, Math.round(Number(r.points)) || 0));
-  return { name: txt(r.name, 60) || 'House rules', stats, checks, races, uses, die, points, classes: r.classes !== false };
+  // homebrew: the GM's own words for Health, Stamina and Defense, conditions, creatures, items and spells
+  const dice = (v) => { const t = txt(v, 40); return /^\d{1,2}d\d{1,3}(\s*[+-]\s*\d{1,3})?(\s+[A-Za-z][\w ]{0,20})?$/.test(t) ? t : ''; };
+  const num = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) && String(v).trim() !== '' ? Math.max(lo, Math.min(hi, n)) : null; };
+  const labels = {}; ['hp', 'sta', 'def'].forEach((k) => { const t = txt(r.labels && r.labels[k], 20); if (t) labels[k] = t; });
+  const conds = [...new Set((Array.isArray(r.conds) ? r.conds : []).map((x) => txt(x, 20).replace(/[^\w ']/g, '')).filter(Boolean))].slice(0, 20);
+  const bu = new Set(), iu = new Set(), pu = new Set();
+  const creatures = (Array.isArray(r.creatures) ? r.creatures : []).slice(0, 40).map((x) => {
+    const name = txt(x && x.name, 40); if (!name) return null;
+    const attacks = (Array.isArray(x.attacks) ? x.attacks : []).slice(0, 6).map((a) => { const an = txt(a && a.name, 30); if (!an) return null; return { name: an, hit: num(a.hit, -20, 30), dice: dice(a.dice), text: txt(a.text, 200) }; }).filter(Boolean);
+    return { key: keyOf(x.key, bu), name, kind: txt(x.kind, 40), health: num(x.health, 1, 9999) || 1, stamina: num(x.stamina, 0, 9999) || 0, defense: num(x.defense, 0, 99) || 0, init: num(x.init, -20, 30) || 0, speed: txt(x.speed, 40), text: txt(x.text, 600), attacks };
+  }).filter(Boolean);
+  const ku = new Set(), pick = (a, n) => (Array.isArray(a) ? a : []).filter((k) => sk.indexOf(k) >= 0).slice(0, n);
+  const myClasses = (Array.isArray(r.myClasses) ? r.myClasses : []).slice(0, 20).map((x) => {
+    const name = txt(x && x.name, 30); if (!name) return null;
+    return { key: keyOf(x.key, ku), name, text: txt(x.text, 400), hpPerLevel: num(x.hpPerLevel, 0, 5) || 0, leans: pick(x.leans, 2), saves: pick(x.saves, 2) };
+  }).filter(Boolean);
+  const KINDS = ['weapon', 'armor', 'potion', 'gear'];
+  const items = (Array.isArray(r.items) ? r.items : []).slice(0, 60).map((x) => {
+    const name = txt(x && x.name, 40); if (!name) return null;
+    const kind = KINDS.indexOf(x.kind) >= 0 ? x.kind : 'gear', o = { key: keyOf(x.key, iu), name, kind, text: txt(x.text, 300) };
+    if (kind === 'weapon') { const d = dice(x.dice).match(/^(\S+)\s*(.*)$/); o.dice = d ? d[1] : '1d6'; o.type = txt(x.type, 20) || (d && d[2]) || 'Bludgeoning'; o.ranged = !!x.ranged; }
+    if (kind === 'armor') o.defense = num(x.defense, 0, 20) || 0;
+    if (kind === 'potion') o.heal = dice(x.heal) || '1d4';
+    return o;
+  }).filter(Boolean);
+  const spells = (Array.isArray(r.spells) ? r.spells : []).slice(0, 60).map((x) => {
+    const name = txt(x && x.name, 40); if (!name) return null;
+    const o = { key: keyOf(x.key, pu), name, level: num(x.level, 0, 9) || 0, element: txt(x.element, 20).toLowerCase().replace(/[^a-z]/g, '') || 'chaotic', text: txt(x.text, 500) };
+    if (x.heal) { o.heal = dice(x.heal); if (!o.heal) delete o.heal; } else { o.damage = dice(x.damage); if (!o.damage) delete o.damage; }
+    return o;
+  }).filter(Boolean);
+  return { name: txt(r.name, 60) || 'House rules', stats, checks, races, uses, die, points, classes: r.classes === 'own' ? 'own' : r.classes !== false, myClasses, labels, conds, creatures, items, spells };
 }
-async function vRulesOf(env, campId) {
+async function vRulesOf(env, campId, gm) {
   const row = await env.DB.prepare('SELECT data FROM v_rules WHERE camp = ?').bind(campId).first();
-  return row ? JSON.parse(row.data) : null;
+  if (!row) return null;
+  const r = JSON.parse(row.data);
+  if (!gm) delete r.creatures;   // the GM's monsters stay behind the screen
+  return r;
 }
 // handouts: letters, notes and lore the GM writes ahead and reveals when the moment comes
 function vHandoutsIn(list) {
@@ -677,7 +711,7 @@ function vEmbed(i, line, campName, pic) {
   if (kind === 'spell') {
     e.fields.push(i.ok ? { name: 'Cast!', value: '✅ ' + (i.effect ? vClean(i.effect, 200) : i.damage ? 'Damage: ' + vClean(i.damage, 40) : 'It works.'), inline: true }
                        : { name: 'Fizzled', value: '💨 ' + (vClean(i.fail, 80) || 'The magic slips away.'), inline: true });
-    e.fields.push({ name: 'Cost', value: vSeal('sta') + ' ' + (vNum(i.stamina) || 0) + ' Stamina' + (vNum(i.blood) ? '\n' + vSeal('blood') + ' ' + vNum(i.blood) + ' blood' : ''), inline: true });
+    e.fields.push({ name: 'Cost', value: vSeal('sta') + ' ' + (vNum(i.stamina) || 0) + ' ' + (vClean(i.staName, 20) || 'Stamina') + (vNum(i.blood) ? '\n' + vSeal('blood') + ' ' + vNum(i.blood) + ' blood' : ''), inline: true });
     if (i.surge && typeof i.surge === 'object') { e.fields.push({ name: 'CHAOS SURGE (' + (vNum(i.surge.n) ?? '?') + ')', value: vSeal('surge') + ' ' + (vClean(i.surge.text, 200) || '…'), inline: false }); }
   }
   // the big portrait for the big moments
@@ -685,7 +719,7 @@ function vEmbed(i, line, campName, pic) {
   // the state of things, at the bottom of the post (footers can't show custom emoji)
   const st = [];
   if (vNum(i.hp) != null) st.push(vSeal('health') + ' ' + vNum(i.hp) + '/' + (vNum(i.maxHp) ?? '?'));
-  if (vNum(i.sta) != null) st.push(vSeal('sta') + ' ' + vNum(i.sta) + '/' + (vNum(i.maxSta) ?? '?') + ' Stamina');
+  if (vNum(i.sta) != null) st.push(vSeal('sta') + ' ' + vNum(i.sta) + '/' + (vNum(i.maxSta) ?? '?') + ' ' + (vClean(i.staName, 20) || 'Stamina'));
   if (vNum(i.exhaustion)) st.push('Exhaustion ' + vNum(i.exhaustion));
   if (vNum(i.taint)) st.push(vSeal('taint') + ' Taint ' + vNum(i.taint));
   if (st.length) lines.push('-# ' + st.join(' · '));
@@ -825,7 +859,7 @@ async function varandia(req, env, path, out) {
         checks = checks.filter(forMe);
         handouts = handouts.filter((x) => x.shown && forMe(x)).map((x) => ({ id: x.id, title: x.title, text: x.text, at: x.at }));
       }
-      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks, handouts, rules: await vRulesOf(env, c.id) });
+      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks, handouts, rules: await vRulesOf(env, c.id, isGm) });
     }
     if (!isGm) return out({ error: 'only the GM can do that' }, 403);
     if (req.method === 'PUT' && body.handouts !== undefined) {
@@ -901,7 +935,7 @@ async function varandia(req, env, path, out) {
     const q = new URL(req.url).searchParams;
     const c = q.get('camp') ? await camp(String(q.get('camp'))) : await env.DB.prepare('SELECT * FROM v_camps WHERE code = ?').bind(String(q.get('code') || '').trim().toUpperCase()).first();
     if (!c || (q.get('camp') && c.gm !== u.id)) return out({ error: 'no campaign has that code' }, 404);
-    return out({ camp: c.id, name: c.name, rules: await vRulesOf(env, c.id) });
+    return out({ camp: c.id, name: c.name, rules: await vRulesOf(env, c.id, c.gm === u.id) });
   }
   if (path === '/api/v/leave' && req.method === 'POST') {
     const row = await charRow(String(body.char || ''));
