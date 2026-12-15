@@ -24,7 +24,7 @@
   .camps small { font: 14px/1 var(--sc); color: var(--faded); white-space: nowrap; }
   .lkbox { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 10px; margin: 2px 0; border: 1.4px dashed rgba(110, 31, 23, 0.55); border-radius: 3px; font-size: 15px; }
   .lkbox select { font: inherit; background: transparent; border: 0; border-bottom: 1.4px solid var(--ink); }
-  .lkbox input[type="range"] { width: 110px; vertical-align: middle; accent-color: var(--red); }
+  .tome .lkbox input[type="number"] { width: 3.4em !important; min-width: 0 !important; padding: 2px !important; font: 18px/1.1 var(--hand) !important; text-align: center; background: transparent; border: 0; border-bottom: 1.4px solid var(--ink); -moz-appearance: textfield; }
   .lkbox .lkst { flex-basis: 100%; font-size: 12px; }
   .lkbox .lkbtns { display: flex; flex-wrap: wrap; gap: 6px; }
   .lkbox .chip { min-height: 32px; font-size: 14px; }
@@ -414,9 +414,12 @@
   }
   function attacksOf(x, cr) { return isLk(x) && x.target ? lkAttacks(x) : (cr && cr.attacks) || []; }
   function lkBox(x, i) {
-    var pcs = (F.chars || []).filter(function (ch) { return !ch.data.npc; }), t = lkTarget(x);
-    return '<div class="lkbox"><label><span class="sc faded">Copying</span> <select data-lkt="' + i + '"><option value="">nobody yet</option>' + pcs.map(function (ch) { return '<option value="' + ch.id + '"' + (ch.id === x.target ? ' selected' : '') + '>' + T.esc(ch.data.name || ch.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label><span class="sc faded">Learned</span> <input type="range" min="0" max="100" step="10" data-lkl="' + i + '" value="' + (x.learn || 0) + '" aria-label="How well it has learned its target"> <b>' + (x.learn || 0) + '%</b></label>' +
+    var t = lkTarget(x), all = F.chars || [];
+    var opt = function (ch) { return '<option value="' + ch.id + '"' + (ch.id === x.target ? ' selected' : '') + '>' + T.esc(ch.data.name || ch.name) + '</option>'; };
+    var group = function (label, list) { return list.length ? '<optgroup label="' + label + '">' + list.map(opt).join('') + '</optgroup>' : ''; };   // the party, and NPCs seen or not
+    return '<div class="lkbox"><label><span class="sc faded">Copying</span> <select data-lkt="' + i + '"><option value="">nobody yet</option>' +
+      group('The party', all.filter(function (ch) { return !ch.data.npc; })) + group('NPCs players have seen', all.filter(function (ch) { return ch.data.npc && !ch.data.hidden; })) + group('Hidden NPCs', all.filter(function (ch) { return ch.data.npc && ch.data.hidden; })) + '</select></label>' +
+      '<label><span class="sc faded">Learned</span> <input type="number" inputmode="numeric" min="0" max="100" data-lkl="' + i + '" value="' + (x.learn || 0) + '" aria-label="How well it has learned its target, in percent"> %</label>' +
       (t ? '<span class="lkst sc faded">' + D.stats.map(function (q) { return q.short + ' ' + lkStat(x, q.key); }).join(' · ') + '</span>' : '') +
       (x.spotted ? '<span class="lkseen">👁 seen through</span>'
         : '<span class="lkbtns"><button type="button" class="chip" data-lkdec="' + i + '" title="Its Deception, against a player’s Insight">Roll its Deception</button>' +
@@ -427,7 +430,7 @@
   function lkJoin(x) {   // a second entry with its target's name and face; only the GM knows which one it is
     var t = lkTarget(x); if (!t || !F.fight) return;
     var id = 'c' + Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8);
-    F.fight.list = place(F.fight.list, { id: id, kind: 'pc', char: t.id, name: t.data.name || t.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0, twin: true });
+    F.fight.list = place(F.fight.list, { id: id, kind: t.data.npc ? 'npc' : 'pc', char: t.id, name: t.data.name || t.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0, twin: true });
     x.fightId = id;
   }
   function lkReveal(x) {
@@ -545,7 +548,7 @@
   T.$('#gNpcs').addEventListener('change', function (e) {
     var t = e.target.closest('[data-lkt],[data-lkl]'); if (!t) return;
     var x = screen.npcs[+(t.dataset.lkt || t.dataset.lkl)];
-    if (t.dataset.lkt != null) x.target = t.value || null; else x.learn = +t.value;
+    if (t.dataset.lkt != null) x.target = t.value || null; else x.learn = Math.max(0, Math.min(100, Math.round(+t.value) || 0));
     lkSync(x); t.blur(); drawNpcs(); saveScreen();
   });
   T.$('#gNpcs').addEventListener('click', function (e) {
