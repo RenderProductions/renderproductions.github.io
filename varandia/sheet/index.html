@@ -126,6 +126,12 @@
   .weapons button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 10px; background: transparent; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.35); text-align: left; font-size: 18px; }
   .weapons button:hover { background: rgba(110, 31, 23, 0.08); }
   .weapons button span:last-child { font: 22px/1 var(--hand); color: var(--red); }
+  .weapons .wrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+  .weapons .wrow > button:first-child span:last-child { font-size: 19px; color: var(--faded); }
+  .weapons .dmgb { display: block; min-width: 72px; padding: 0 12px; border-left: 1px dashed rgba(42, 29, 18, 0.35) !important; font: 22px/1 var(--hand) !important; color: var(--red); text-align: center; }
+  .weapons .dmgb.crit { background: rgba(241, 196, 15, 0.22); }
+  .unarmed .dmgb { font: 20px/1 var(--hand); color: var(--red); }
+  .unarmed .dmgb.crit { background: rgba(241, 196, 15, 0.22); }
   .gone { text-align: center; display: flex; flex-direction: column; gap: 18px; align-items: center; padding-top: 120px; }
   @media (max-width: 1020px) {
     .book.sheet { margin-right: auto; margin-top: 64px; }
@@ -328,7 +334,7 @@
       <div class="leaf" style="gap: 20px">
         <div id="spellCard"></div>
         <div class="inked thin rolls" aria-live="polite"><span style="font: 14px/1.2 var(--sc); color: var(--faded)">Rolls</span><div class="last" data-last>no rolls yet</div><div data-log></div></div>
-        <p style="margin: auto 0 0; font-size: 12px; line-height: 1.4; color: var(--faded)">D&amp;D spells are from the <a href="https://www.dndbeyond.com/srd" style="color: inherit">System Reference Document 5.2</a> by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode" style="color: inherit">CC BY 4.0</a>. Sorted into elements and given Varandia costs.</p>
+        <p style="margin: auto 0 0; font-size: 12px; line-height: 1.4; color: var(--faded)">D&amp;D spells are from the <a href="https://www.dndbeyond.com/srd" style="color: inherit">System Reference Document 5.2</a> by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode" style="color: inherit">CC BY 4.0</a>. <span id="srdWhy"> Sorted into elements and given Varandia costs.</span></p>
       </div>
       <span class="folio">— 4 —</span>
     </section>
@@ -459,7 +465,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261212d"></script>
+<script src="/varandia/tome.js?v=20261215b"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -612,20 +618,20 @@
     box.hidden = false;
     box.classList.toggle('gone', reaped);
     if (reaped) { box.innerHTML = '<button type="button" class="linkish" id="azBack">bring them back (the GM\u2019s call)</button>'; return; }
-    var b = T.sign(saveBonus('per'));
-    box.innerHTML = '<h3>Azrael\u2019s pull</h3>' +
+    var b = T.sign(saveBonus(T.uses(D, 'sense')));
+    box.innerHTML = '<h3>' + AZ() + '\u2019s pull</h3>' +
       '<div class="tally"><span>Resisted' + dots(c.death.s, R.resists) + '</span><span class="pull">Pulled' + dots(c.death.f, R.pulls) + '</span></div>' +
-      '<div class="row"><button type="button" class="btn ink" id="azResist">Resist (Wisdom save ' + b + ' against ' + R.need + ')</button>' +
+      '<div class="row"><button type="button" class="btn ink" id="azResist">Resist (' + SENSE().name + ' save ' + b + ' against ' + R.need + ')</button>' +
       '<button type="button" class="linkish" id="azHit">hurt while down (a pull)</button></div>';
   }
   function azraelCheck(how) {
     var R = deathRules(), n = c.name || 'They';
     if (c.death.s >= R.resists) {
       c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false };
-      logLine(n + ' beat Azrael and came back with ' + R.comeBackWith + ' Health', info('note', n + ' beat Azrael', null, { text: 'Back with ' + R.comeBackWith + ' Health' }));
+      logLine(n + ' beat ' + AZ() + ' and came back with ' + R.comeBackWith + ' Health', info('note', n + ' beat ' + AZ(), null, { text: 'Back with ' + R.comeBackWith + ' Health' }));
     } else if (c.death.f >= R.pulls) {
       c.death.dead = true;
-      logLine('Azrael has reaped ' + n + '\u2019s soul', info('note', 'Azrael has reaped ' + n + '\u2019s soul', null, { text: how || '' }));
+      logLine(AZ() + ' has reaped ' + n + '\u2019s soul', info('note', AZ() + ' has reaped ' + n + '\u2019s soul', null, { text: how || '' }));
     }
   }
   function drawVitals() {
@@ -648,7 +654,7 @@
     drawAzrael();
     var SR = (D.rest && D.rest.short) || { perLong: 2 };
     T.$('#shortRest').disabled = c.hp === 0 || (c.shortRests || 0) >= SR.perLong;
-    T.$('#shortRest').title = c.hp === 0 ? 'Not while Azrael is pulling at you' : (c.shortRests || 0) >= SR.perLong ? 'No more short rests until a long rest' : (SR.perLong - (c.shortRests || 0)) + ' left before a long rest';
+    T.$('#shortRest').title = c.hp === 0 ? 'Not while ' + AZ() + ' is pulling at you' : (c.shortRests || 0) >= SR.perLong ? 'No more short rests until a long rest' : (SR.perLong - (c.shortRests || 0)) + ' left before a long rest';
     T.$('#level').textContent = c.level || 1;
     T.$('#lvDown').disabled = (c.level || 1) <= 1;
     T.$('#lvUp').disabled = (c.level || 1) >= D.leveling.maxLevel;
@@ -670,7 +676,10 @@
     }).join('');
     drawSaves(); drawChecks();
   }
-  function saveProf(k) { var cl = T.cls(D, c.cls); return !!(cl && cl.saves && cl.saves.indexOf(k) >= 0); }
+  // a campaign's own rules have no class saves: players mark their own, like checks
+  function saveProf(k) { var cl = T.cls(D, c.cls); return !!(k && ((cl && cl.saves && cl.saves.indexOf(k) >= 0) || (D.framework && c.saveProfs && c.saveProfs[k]))); }
+  function AZ() { return D.framework ? 'Death' : 'Azrael'; }   // Varandia's God of Death stays in Varandia
+  function SENSE() { var k = T.uses(D, 'sense'); return D.stats.filter(function (s) { return s.key === k; })[0] || { key: '', name: 'Plain' }; }
   function saveBonus(k) { return T.half(T.stat(c, k, D)) + (saveProf(k) ? T.prof(D, c.level || 1) : 0); }
   function drawSaves() {
     T.$('#saves').innerHTML = D.stats.map(function (s) {
@@ -714,7 +723,8 @@
   function drawUnarmed(dv) {
     T.$('#unarmed').innerHTML = '<span class="sc">Unarmed strike</span>' + D.unarmed.moves.map(function (m) {
       return '<button type="button" class="btn' + (m.key === 'strike' ? ' ink' : '') + '" data-un="' + m.key + '"' + (m.note ? ' title="' + T.esc(m.note) + '"' : '') + '>' +
-        m.name + (m.key === 'strike' ? ' (' + T.sign(dv.attack) + ', ' + D.unarmed.dice + ')' : '') + '</button>';
+        m.name + (m.key === 'strike' ? ' (' + T.sign(dv.attack) + ')' : '') + '</button>' +
+        (m.key === 'strike' ? '<button type="button" class="btn dmgb' + (critNext.un ? ' crit' : '') + '" data-un="strike-dmg" title="Roll damage' + (critNext.un ? ' (critical: dice doubled)' : '') + '">' + (critNext.un ? '2×' : '') + D.unarmed.dice + '</button>' : '');
     }).join('');
   }
   function statShort(k) { return D.stats.filter(function (x) { return x.key === k; })[0].short; }
@@ -791,9 +801,24 @@
       (sp.own ? '' : '<p class="faded" style="margin:0 0 10px;font-size:15px">' + T.esc(sp.time) + ' · ' + T.esc(sp.range) + ' · ' + T.esc(sp.duration) + (cc.dice ? ' · ' + (cc.dice.heal ? 'restores ' : '') + T.esc(cc.dice.expr + ' ' + cc.dice.what) : sp.damage ? ' · ' + T.esc(sp.damage) : '') + '</p>') +
       (picker || self ? '<div>' + picker + self + '</div>' : '') +
       '<div class="spelltext" style="max-height:420px;overflow-y:auto;padding-right:6px">' + para(sp.text) + '</div>' +
-      '<button type="button" class="btn ink" data-cast="' + sp.key + '" data-at="' + cc.at + '" style="margin-top:10px"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : '') + ' (' + cc.stamina + ' Stamina)</button>';
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ink" data-cast="' + sp.key + '" data-at="' + cc.at + '"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : '') + ' (' + cc.stamina + ' Stamina)</button>' +
+      (spellNext && spellNext.key === sp.key ? '<button type="button" class="btn" data-spelldmg="1" style="border-color:var(--red);color:var(--red)">' + (spellNext.heal ? 'Roll healing' : 'Roll damage') + ' (' + T.esc(spellNext.expr + ' ' + spellNext.what) + ')</button>' : '') + '</div>';
     var pick = T.$('#castAt'); if (pick) pick.onchange = function () { castAt[sp.key] = +pick.value; drawSpellCard(); };
     var me = T.$('#onSelf'); if (me) me.onchange = function () { onSelf = me.checked; };
+  }
+  var spellNext = null;   // the last spell that landed, waiting for its damage or healing roll
+  function spellEffect() {
+    var n = spellNext; if (!n) return;
+    var dr = T.rollExpr(n.expr); if (!dr) return;
+    spellNext = null;
+    if (n.heal) {
+      var dvh = T.derive(c, D);
+      if (onSelf && /stamina/i.test(n.what)) c.sta = Math.min(dvh.stamina, c.sta + dr.total);
+      else if (onSelf && /health|hit point/i.test(n.what)) c.hp = Math.min(dvh.hp, c.hp + dr.total);
+      drawVitals(); save();
+      logLine(n.name + ': ' + (onSelf ? 'regains ' : 'restores ') + dr.total + ' ' + n.what + ' (' + dr.said + ')', info('heal', n.name, null, { total: dr.total, what: n.what, dice: n.expr }));
+    } else damagePost(n.name, dr.total, n.what, dr.said, false);
+    drawSpellCard();
   }
   function cast(key, at) {
     var sp = S.byKey[key], cc = T.spellCost(sp, D, c, at || castAt[key]), blood = cc.blood;
@@ -835,17 +860,9 @@
     }
     // it worked: roll its dice (damage, or what it restores), bigger when cast at a higher level
     var effect = '';
-    if (ok && cc.dice) {
-      var dr = T.rollExpr(cc.dice.expr);
-      if (dr) {
-        if (cc.dice.heal) {
-          var dvh = T.derive(c, D), self = onSelf;
-          if (self && /stamina/i.test(cc.dice.what)) c.sta = Math.min(dvh.stamina, c.sta + dr.total);
-          else if (self && /health|hit point/i.test(cc.dice.what)) c.hp = Math.min(dvh.hp, c.hp + dr.total);
-          effect = (self ? 'regains ' : 'restores ') + dr.total + ' ' + cc.dice.what + ' (' + dr.said + ')';
-        } else effect = dr.total + ' ' + cc.dice.what + ' damage (' + dr.said + ')';
-      }
-    }
+    // the spell's damage or healing is its own roll, from the button the cast leaves on the card
+    spellNext = ok && cc.dice ? { key: sp.key, name: sp.name, expr: cc.dice.expr, what: cc.dice.what, heal: !!cc.dice.heal } : null;
+    if (spellNext) effect = (spellNext.heal ? 'roll its healing: ' : 'roll its damage: ') + cc.dice.expr + ' ' + cc.dice.what;
     if (sp.own) c.taint += 1;
     var surge = '', surgeInfo = null;
     if (cc.chaotic && r.die <= D.spells.chaotic.surgeOn) {
@@ -857,7 +874,7 @@
     drawVitals(); drawConds(); drawKnown(); drawSpellCard();
     var title = sp.name + (cc.at > sp.level ? ' (' + T.levelName(cc.at) + ')' : '');
     logLine(lineFor(w.label + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : ''), r) + ' vs ' + cc.need + (ok ? ' — cast!' + (effect ? ' ' + effect : '') : ' — fizzled' + extra) + (blood ? ' (' + blood + ' blood)' : '') + surge,
-      info('spell', title, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && !effect && sp.damage ? String(sp.damage) : '', effect: effect, surge: surgeInfo }));
+      info('spell', title, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && !spellNext && sp.damage ? String(sp.damage) : '', effect: effect, surge: surgeInfo }));
   }
 
   // ---------------------------------------------------------------- lists
@@ -1000,38 +1017,74 @@
     T.$$('#forgeStyle [data-style]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.style === forgeOpen.style)); });
   }
   function closeForge() { forgeOpen = null; T.$('#forgePanel').hidden = true; }
+  // damage is its own roll: after the attack lands, or the GM says it hits
+  var critNext = {};
+  function damagePost(name, total, type, said, crit) {
+    logLine(name + ' damage: ' + total + (type ? ' ' + type : '') + ' (' + said + ')' + (crit ? ' (critical)' : ''),
+      info('damage', name, null, { total: total, what: type || 'damage', rolled: /rolled/.test(said) ? said : 'rolled ' + said, crit: !!crit }));
+  }
+  function weaponDamage(wi) {
+    var w = gearAt('items', wi), rn = runeAt('items', wi), re = rn ? elOf(rn.el) : null; if (!w) return;
+    var chaos = rn && rn.el === 'chaotic', crit = !!critNext['w' + wi];
+    var sets = (chaos ? 2 : 1) * (crit ? 2 : 1), dmg = w.plus || 0, rolls = [];
+    for (var n = 0; n < sets; n++) { var one = T.dice(w.dice); dmg += one; rolls.push(one); }
+    var extraDie = rn && rn.temp && !chaos ? infuseDie() : '', extra = 0;
+    if (extraDie) { extra = T.dice(extraDie) + (crit ? T.dice(extraDie) : 0); dmg += extra; }
+    var dtype = (w.type || '').toLowerCase() + (re ? ' + ' + re.name.toLowerCase() : '');
+    var said = (sets > 1 ? sets + '×' : '') + w.dice + ' = ' + rolls.join(' + ') + (extraDie ? ', ' + (crit ? '2×' : '') + extraDie + ' ' + re.name.toLowerCase() + ' = ' + extra : '') + (w.plus ? ', + ' + w.plus : '') + (chaos ? ', chaos doubles the dice' : '');
+    critNext['w' + wi] = false; drawWeapons();
+    damagePost(shownName('items', wi), dmg, dtype, said, crit);
+  }
   function drawWeapons() {
     if (!X || !D) return;
     var ws = c.items.map(function (t, i) { var g = gearAt('items', i); return g && g.dice ? { w: g, i: i, r: runeAt('items', i) } : null; }).filter(Boolean);
     T.$('#weaponsBox').hidden = !ws.length;
     T.$('#weapons').innerHTML = ws.map(function (x) {
       var w = x.w, e = x.r ? elOf(x.r.el) : null;
-      return '<button type="button" data-attack="' + x.i + '"><span>' + T.esc(shownName('items', x.i)) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' · ' + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</span></button>';
+      var crit = critNext['w' + x.i];
+      return '<div class="wrow"><button type="button" data-attack="' + x.i + '"><span>' + T.esc(shownName('items', x.i)) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' to hit</span></button>' +
+        '<button type="button" class="dmgb' + (crit ? ' crit' : '') + '" data-wdmg="' + x.i + '" title="Roll damage' + (crit ? ' (critical: dice doubled)' : '') + '">' + (crit ? '2×' : '') + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</button></div>';
     }).join('');
     var worn = (c.worn || []).map(function (w) { return w.name; });
     T.$('#defNote').textContent = worn.length ? 'wearing ' + worn.join(' & ') : '';
   }
 
   // ---------------------------------------------------------------- start
-  Promise.all([T.data(), T.spells(), T.items()]).then(function (res) {
-    D = res[0]; S = res[1]; X = res[2];
-    if (!Array.isArray(c.worn)) c.worn = [];
+  // the rules this character plays by: Varandia's, or the campaign's own (kept on the character so it opens offline too)
+  var BASE = null;
+  function setRules() { D = T.withRules(BASE[0], c.rules); S = T.spellsFor(BASE[1], D); X = T.itemsFor(BASE[2], D); }
+  function takeRules(rules, campId) {
+    var want = rules ? Object.assign({ id: campId }, rules) : (c.rules && c.rules.id === campId ? null : c.rules || null);
+    if (JSON.stringify(want) === JSON.stringify(c.rules || null)) return;
+    if (want) c.rules = want; else delete c.rules;
+    setRules(); paintAll(); save();
+  }
+  function paintAll() {
     var r = T.race(D, c.race);
-    document.title = c.name + ' | Story of Varandia';
+    document.title = c.name + ' | ' + D.bookName;
+    T.$('#cls').textContent = (T.cls(D, c.cls) || {}).name || '—';
+    T.$('#race').textContent = r ? r.name : '—';
+    T.$('#reaped').textContent = AZ() + ' has reaped this soul.';
+    T.$('#azrael').setAttribute('aria-label', AZ() + '\u2019s pull');
+    T.$('#itemNames').innerHTML = X.all.filter(function (i) { return i.group !== 'mask'; }).map(function (i) { return '<option value="' + T.esc(i.name) + '"></option>'; }).join('');
+    T.$('#spellNames').innerHTML = S.all.map(function (x) { return '<option value="' + T.esc(x.name) + '"></option>'; }).join('');
+    T.$('#runeEls').innerHTML = D.elements.filter(function (e) { return e.kind !== 'pending'; }).map(function (el) { return '<button type="button" class="chip" data-el="' + el.key + '" aria-pressed="false" style="--c:' + el.color + '"><span class="dot"></span>' + T.esc(el.name) + '</button>'; }).join('');
+    T.$('#tVal').closest('.counter').hidden = D.framework && !c.taint;   // Taint comes from Varandia's Evil spells
+    T.$('#srdWhy').textContent = D.framework ? '' : ' Sorted into elements and given Varandia costs.';
+    drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog();
+    drawGold(); drawList('items'); drawList('cardinal'); drawChecks();
+  }
+  Promise.all([T.data(), T.spells(), T.items()]).then(function (res) {
+    BASE = res; setRules();
+    if (!Array.isArray(c.worn)) c.worn = [];
     T.$('#initial').textContent = c.name.charAt(0);
     drawPortrait();
     T.$('#name').textContent = c.name;
     T.$('#ctitle').textContent = c.title || '';
     T.$('#age').textContent = c.age || '—';
-    T.$('#cls').textContent = (T.cls(D, c.cls) || {}).name || '—';
-    T.$('#race').textContent = r ? r.name : '—';
     T.$('#edit').href = T.$('#edit2').href = '/varandia/builder/?id=' + encodeURIComponent(c.id);
     T.$('#del').hidden = T.$('#del2').hidden = !!c.foreign;   // only the player can tear their character out
-    T.$('#itemNames').innerHTML = X.all.filter(function (i) { return i.group !== 'mask'; }).map(function (i) { return '<option value="' + T.esc(i.name) + '"></option>'; }).join('');
-    T.$('#spellNames').innerHTML = S.all.map(function (x) { return '<option value="' + T.esc(x.name) + '"></option>'; }).join('');
-
-    drawSeven(); drawVitals(); drawConds(); drawKnown(); drawSpellCard(); drawLog();
-    drawGold(); drawList('items'); drawList('cardinal');
+    paintAll();
     tab(location.hash.slice(1));
     if (c.foreign) T.$('#status').textContent = 'you\u2019re editing as the GM';
 
@@ -1044,10 +1097,11 @@
       }).then(function (r) {
         if (!r) return;
         camp = r.camp;
+        takeRules(r.rules, camp.id);
         takeHouseChecks(r.checks);
         setInterval(function () {   // the GM may add or hand out a custom check mid-session
           if (document.hidden) return;
-          T.cloud.call('GET', 'camps/' + camp.id).then(function (q) { if (JSON.stringify(q.checks || []) !== JSON.stringify(lastChecks)) { lastChecks = q.checks || []; takeHouseChecks(lastChecks); } }, function () {});
+          T.cloud.call('GET', 'camps/' + camp.id).then(function (q) { takeRules(q.rules, camp.id); if (JSON.stringify(q.checks || []) !== JSON.stringify(lastChecks)) { lastChecks = q.checks || []; takeHouseChecks(lastChecks); } }, function () {});
         }, 20000);
         var lastChecks = r.checks || [];
         T.$('#campBox').hidden = false;
@@ -1067,7 +1121,7 @@
       if (w.r.die === 20 && !c.marks[s.key]) { c.marks[s.key] = true; drawSeven(); }
       logLine(lineFor(w.label, w.r) + (w.r.die === 20 ? ' — marked for training' : ''), info('stat', s.name + ' check', w, { stat: s.name }));
     });
-    T.$('#checkEdit').onclick = function () { checkEditing = !checkEditing; this.setAttribute('aria-pressed', String(checkEditing)); this.textContent = checkEditing ? 'done' : 'edit checks'; drawChecks(); };
+    T.$('#checkEdit').onclick = function () { checkEditing = !checkEditing; this.setAttribute('aria-pressed', String(checkEditing)); this.textContent = checkEditing ? 'done' : 'edit checks'; drawChecks(); drawSaves(); };
     T.$('#checks').addEventListener('click', function (e) {
       var m = e.target.closest('[data-cmod]');
       if (m) {   // tap ◆ to mark proficient; − and + set an extra bonus (a background, a blessing, the GM's call)
@@ -1086,12 +1140,12 @@
     });
     T.$('#saves').addEventListener('click', function (e) {
       var b = e.target.closest('[data-save]'); if (!b) return;
+      if (checkEditing && D.framework) { c.saveProfs = c.saveProfs || {}; if (c.saveProfs[b.dataset.save]) delete c.saveProfs[b.dataset.save]; else c.saveProfs[b.dataset.save] = true; drawSaves(); save(); return; }
       var s = D.stats.filter(function (x) { return x.key === b.dataset.save; })[0], p = saveProf(s.key);
       var w = rollWith(s.name + ' save', saveBonus(s.key), !p);   // proficient saves already have it; the others can take the "+ proficiency" chip
       if (p) { w.notes.unshift('proficient'); w.label = s.name + ' save (' + w.notes.join(', ') + ')'; }
       logLine(lineFor(w.label, w.r), info('save', s.name + ' save', w, { stat: s.name, what: 'save' }));
     });
-    T.$('#runeEls').innerHTML = D.elements.filter(function (e) { return e.kind !== 'pending'; }).map(function (el) { return '<button type="button" class="chip" data-el="' + el.key + '" aria-pressed="false" style="--c:' + el.color + '"><span class="dot"></span>' + T.esc(el.name) + '</button>'; }).join('');
     T.$('#runePlus').innerHTML = [0, 1, 2, 3].map(function (n) { return '<button type="button" class="chip" data-plus="' + n + '" aria-pressed="false">' + (n ? '+' + n : 'none') + '</button>'; }).join('');
     T.$('#runeEls').addEventListener('click', function (e) { var b = e.target.closest('[data-el]'); if (!b || !runeOpen) return; runeOpen.el = b.dataset.el; paintRune(); });
     T.$('#runePlus').addEventListener('click', function (e) { var b = e.target.closest('[data-plus]'); if (!b || !runeOpen) return; runeOpen.plus = +b.dataset.plus; paintRune(); });
@@ -1136,7 +1190,7 @@
         if (c.sta == null) c.sta = dvi.stamina;
         if (c.sta < cost) { T.$('#status').textContent = 'not enough Stamina to infuse (' + cost + ' needed)'; return; }
         c.sta -= cost;
-        var w = rollWith('Infusing ' + c[k][i] + ' with ' + elOf(el).name, Math.floor(T.stat(c, 'int', D) / 2), false);
+        var w = rollWith('Infusing ' + c[k][i] + ' with ' + elOf(el).name, Math.floor(T.stat(c, T.uses(D, 'mind'), D) / 2), false);
         var ok = w.r.die !== 1 && w.r.total >= need, hurt = 0;
         if (w.r.die === 1) { hurt = T.dice('1d4'); c.hp = Math.max(0, (c.hp == null ? dvi.hp : c.hp) - hurt); }
         if (ok) runeList(k)[i] = { el: el, text: txt, plus: 0, temp: true, cracks: 0 };
@@ -1179,24 +1233,24 @@
     // vitals
     var after = function () { drawVitals(); drawKnown(); drawSpellCard(); save(); };
     T.$('#hurt').onclick = function () {
-      if (c.hp === 0 && c.death && !c.death.dead) { c.death.f += 1; c.metAzrael = true; azraelCheck('hurt while down'); after(); return; }   // hurt while down: Azrael pulls
+      if (c.hp === 0 && c.death && !c.death.dead) { c.death.f += 1; c.metAzrael = true; azraelCheck('hurt while down'); after(); return; }   // hurt while down: a pull
       c.hp = Math.max(0, c.hp - amount('#hpAmt')); after();
     };
     T.$('#azrael').addEventListener('click', function (e) {
       var R = deathRules(), n = c.name || 'They';
-      if (e.target.closest('#azBack')) { c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false }; after(); logLine(n + ' was brought back from Azrael\u2019s domain', info('note', n + ' came back', null, {})); return; }
+      if (e.target.closest('#azBack')) { c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false }; after(); logLine(n + ' was brought back from ' + AZ() + '\u2019s domain', info('note', n + ' came back', null, {})); return; }
       if (e.target.closest('#azHit')) { c.death.f += 1; c.metAzrael = true; azraelCheck('hurt while down'); after(); return; }
       if (!e.target.closest('#azResist')) return;
-      var w = rollWith('Wisdom save against Azrael', saveBonus('per'), !saveProf('per'));
+      var w = rollWith(SENSE().name + ' save against ' + AZ(), saveBonus(T.uses(D, 'sense')), !saveProf(T.uses(D, 'sense')));
       c.metAzrael = true;
       var d = w.r.die, line = lineFor(w.label, w.r);
       if (d === 20) {
         c.hp = R.comeBackWith; c.death = { s: 0, f: 0, dead: false };
-        logLine(line + ' — a natural 20: ' + n + ' tears free of Azrael with ' + R.comeBackWith + ' Health', info('stat', 'Resisting Azrael', w, { stat: 'Wisdom', text: 'Tore free with ' + R.comeBackWith + ' Health' }));
+        logLine(line + ' — a natural 20: ' + n + ' tears free of ' + AZ() + ' with ' + R.comeBackWith + ' Health', info('stat', 'Resisting ' + AZ(), w, { stat: SENSE().name, text: 'Tore free with ' + R.comeBackWith + ' Health' }));
         after(); return;
       }
       if (d === 1) c.death.f += 2; else if (w.r.total >= R.need) c.death.s += 1; else c.death.f += 1;
-      logLine(line + (d === 1 ? ' — a natural 1: two pulls' : w.r.total >= R.need ? ' — resisted' : ' — pulled'), info('stat', 'Resisting Azrael', w, { stat: 'Wisdom', text: 'Resisted ' + c.death.s + ' of ' + R.resists + ' · pulled ' + Math.min(c.death.f, R.pulls) + ' of ' + R.pulls }));
+      logLine(line + (d === 1 ? ' — a natural 1: two pulls' : w.r.total >= R.need ? ' — resisted' : ' — pulled'), info('stat', 'Resisting ' + AZ(), w, { stat: SENSE().name, text: 'Resisted ' + c.death.s + ' of ' + R.resists + ' · pulled ' + Math.min(c.death.f, R.pulls) + ' of ' + R.pulls }));
       azraelCheck('the pull was too strong');
       after();
     });
@@ -1221,21 +1275,28 @@
     };
     T.$('#goldAdd').onclick = function () { c.gold = gold() + amount('#goldAmt'); drawGold(); save(); };
     T.$('#rest').onclick = function () {
-      if (c.hp === 0) { T.$('#status').textContent = 'not while Azrael is pulling at you'; return; }
+      if (c.hp === 0) { T.$('#status').textContent = 'not while ' + AZ() + ' is pulling at you'; return; }
       ['items', 'cardinal'].forEach(function (k) { var a = runeList(k); a.forEach(function (r, j) { if (r && r.temp) a[j] = null; }); drawList(k); }); c.hp = dv.hp; c.sta = dv.stamina; c.exhaustion = 0; c.shortRests = 0; drawConds(); after(); logLine('Long rest: Health and Stamina full, Exhaustion cleared', info('rest', 'Long rest', null, { text: 'Health and Stamina full, Exhaustion cleared' })); };
 
     // rolls
     // unarmed strike: one action, pick what it does
     T.$('#unarmed').addEventListener('click', function (e) {
       var b = e.target.closest('[data-un]'); if (!b) return;
-      var U = D.unarmed, mv = U.moves.filter(function (m) { return m.key === b.dataset.un; })[0], dvu = T.derive(c, D);
-      if (mv.key === 'strike') {
-        var w = rollWith('Unarmed strike', dvu.attack, true), crit = w.r.die === 20, dmg = T.dice(U.dice) + (crit ? T.dice(U.dice) : 0);
-        logLine(lineFor(w.label, w.r) + ' to hit' + (crit ? ' (critical!)' : '') + ', ' + dmg + ' ' + U.type.toLowerCase() + ' damage',
-          info('weapon', 'bare hands', w, { what: 'to hit', dmg: dmg, dmgType: U.type.toLowerCase(), dice: (crit ? '2×' : '') + U.dice, crit: crit }));
+      var U = D.unarmed, dvu = T.derive(c, D);
+      if (b.dataset.un === 'strike-dmg') {
+        var uc = !!critNext.un, r1 = T.dice(U.dice), r2 = uc ? T.dice(U.dice) : 0;
+        critNext.un = false; drawUnarmed(dvu);
+        damagePost('Unarmed strike', r1 + r2, U.type.toLowerCase(), (uc ? '2×' : '') + U.dice + ' = ' + r1 + (uc ? ' + ' + r2 : ''), uc);
         return;
       }
-      var ath = !!(c.checks && c.checks.athletics), bonus = T.half(T.stat(c, 'str', D)) + (ath ? T.prof(D, c.level || 1) : 0) + checkExtra('athletics');
+      var mv = U.moves.filter(function (m) { return m.key === b.dataset.un; })[0];
+      if (mv.key === 'strike') {
+        var w = rollWith('Unarmed strike', dvu.attack, true), crit = w.r.die === 20;
+        critNext.un = crit; drawUnarmed(dvu);
+        logLine(lineFor(w.label, w.r) + ' to hit' + (crit ? ' (critical! roll damage for double dice)' : ''), info('weapon', 'bare hands', w, { what: 'to hit', crit: crit }));
+        return;
+      }
+      var ath = !!(c.checks && c.checks.athletics), bonus = T.half(T.stat(c, T.uses(D, 'attack'), D)) + (ath ? T.prof(D, c.level || 1) : 0) + checkExtra('athletics');
       var w2 = rollWith('Unarmed strike: ' + mv.name, bonus, !ath);
       if (ath) { w2.notes.unshift('Athletics'); w2.label = 'Unarmed strike: ' + mv.name + ' (' + w2.notes.join(', ') + ')'; }
       logLine(lineFor(w2.label, w2.r) + ' — they resist with Athletics or Acrobatics; ' + mv.note,
@@ -1287,6 +1348,7 @@
       if (f) { c.known = c.known.filter(function (k) { return k !== f.dataset.forget; }); if (openSpell === f.dataset.forget) openSpell = null; drawKnown(); drawSpellCard(); save(); return; }
       var o = e.target.closest('[data-open]');
       if (o) { openSpell = o.dataset.open; drawKnown(); drawSpellCard(); return; }
+      if (e.target.closest('[data-spelldmg]')) { spellEffect(); return; }
       var b = e.target.closest('[data-cast]'); if (b) cast(b.dataset.cast, b.dataset.at ? +b.dataset.at : undefined);
     });
 
@@ -1326,16 +1388,14 @@
       });
     });
     T.$('#weapons').addEventListener('click', function (e) {
+      var db = e.target.closest('[data-wdmg]');
+      if (db) { weaponDamage(+db.dataset.wdmg); return; }
       var b = e.target.closest('[data-attack]'); if (!b) return;
       var wi = +b.dataset.attack, w = gearAt('items', wi), rn = runeAt('items', wi), re = rn ? elOf(rn.el) : null;
       if (!w) return;
       var wname = shownName('items', wi), a = rollWith(wname, T.weaponBonus(c, D, w) + (w.plus || 0), true);
       var chaos = rn && rn.el === 'chaotic', crit = a.r.die === 20;
-      var sets = (chaos ? 2 : 1) * (crit ? 2 : 1), dmg = w.plus || 0;   // chaos doubles the dice on every hit; a natural 20 doubles them again
-      for (var n = 0; n < sets; n++) dmg += T.dice(w.dice);
-      var extraDie = rn && rn.temp && !chaos ? infuseDie() : '', extra = 0;
-      if (extraDie) { extra = T.dice(extraDie) + (crit ? T.dice(extraDie) : 0); dmg += extra; }
-      var dtype = (w.type || '').toLowerCase() + (re ? ' + ' + re.name.toLowerCase() : '');
+      critNext['w' + wi] = crit;   // a natural 20 doubles the damage dice of the next damage roll with it
       // raw chaos in a weapon runs wild: a natural 1-3 surges and cracks it
       var surge = null, broke = false;
       if (chaos && a.r.die <= D.spells.chaotic.surgeOn) {
@@ -1348,10 +1408,11 @@
           c.items[wi] = c.items[wi].replace(/\s*\(shattered\)$/, '') + ' (shattered)';
         }
       }
-      logLine(lineFor(a.label, a.r) + ' to hit' + (crit ? ' (critical!)' : '') + ', ' + dmg + ' ' + dtype + ' damage' + (chaos ? ' (chaos doubles the dice)' : '') + (rn && rn.text ? ' — ' + re.name + ' rune: ' + rn.text : '') +
+      logLine(lineFor(a.label, a.r) + ' to hit' + (crit ? ' (critical! roll damage for double dice)' : '') + (rn && rn.text ? ' — ' + re.name + ' rune: ' + rn.text : '') +
         (surge ? ' — SURGE (' + surge.n + ') ' + surge.text + (broke ? ' — and it SHATTERS' : ' — it cracks (' + rn.cracks + '/3)') : ''),
-        info('weapon', wname, a, { what: 'to hit', dmg: dmg, dmgType: dtype, dice: (sets > 1 ? sets + '×' : '') + w.dice + (extraDie ? ' + ' + (crit ? '2×' : '') + extraDie + ' ' + re.name.toLowerCase() : '') + (w.plus ? ' + ' + w.plus : ''), crit: crit, ranged: /ranged/i.test(w.kind || w.cat || ''),
+        info('weapon', wname, a, { what: 'to hit', crit: crit, ranged: /ranged/i.test(w.kind || w.cat || ''),
           rune: re ? { el: re.key, name: re.name, text: rn.text || '', temp: !!rn.temp } : null, surge: surge, cracks: rn && !broke ? rn.cracks || 0 : 0, shattered: broke }));
+      drawWeapons();
       if (surge) { drawList('items'); save(); }
     });
     T.$$('form.adder[data-list]').forEach(function (f) {

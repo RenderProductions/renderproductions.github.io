@@ -397,6 +397,75 @@
 
   Tome.race = function (d, key) { return d.races.filter(function (r) { return r.key === key; })[0] || null; };
 
+  // ---------------------------------------------------------------- the framework: a campaign's own rules
+  // A campaign can swap Varandia's stats, checks and races for its GM's own. Nothing from Varandia's world
+  // comes with them: no Varandian races, Evil or Varandian spells, relics, masks or Bestiary creatures.
+  // `uses` says which stat each worked-out number comes from (a key, or '' for none).
+  Tome.USES = [
+    { key: 'defense', name: 'Defense', what: 'half of it, plus 10' },
+    { key: 'health', name: 'Health', what: 'added to Health, and half of it every level' },
+    { key: 'stamina', name: 'Stamina pool', what: 'twice it, plus 5: what spells cost' },
+    { key: 'speed', name: 'Initiative, movement and actions', what: 'half of it to Initiative' },
+    { key: 'attack', name: 'Melee attacks', what: 'half of it to hit' },
+    { key: 'aim', name: 'Ranged attacks', what: 'half of it to hit' },
+    { key: 'sense', name: 'Death saves', what: 'its save, rolled at 0 Health' },
+    { key: 'mind', name: 'Infusing runes', what: 'half of it to infuse' }
+  ];
+  var VAR_USES = { defense: 'dur', health: 'dur', stamina: 'sta', speed: 'spd', attack: 'str', aim: 'spd', sense: 'per', mind: 'int' };
+  var LORE_ITEMS = { relic: 1, mask: 1, gem: 1, david: 1 };
+  /** A fresh set of rules for a GM to start from: six plain stats, the eighteen usual checks, one race. */
+  Tome.starterRules = function () {
+    var st = [['str', 'Strength', 'STR'], ['dex', 'Dexterity', 'DEX'], ['con', 'Constitution', 'CON'], ['int', 'Intelligence', 'INT'], ['wis', 'Wisdom', 'WIS'], ['cha', 'Charisma', 'CHA']];
+    var ck = [['athletics', 'Athletics', 'str'], ['acrobatics', 'Acrobatics', 'dex'], ['sleight', 'Sleight of Hand', 'dex'], ['stealth', 'Stealth', 'dex'], ['arcana', 'Arcana', 'int'], ['history', 'History', 'int'], ['investigation', 'Investigation', 'int'], ['nature', 'Nature', 'int'], ['religion', 'Religion', 'int'], ['animals', 'Animal Handling', 'wis'], ['insight', 'Insight', 'wis'], ['medicine', 'Medicine', 'wis'], ['perception', 'Perception', 'wis'], ['survival', 'Survival', 'wis'], ['deception', 'Deception', 'cha'], ['intimidation', 'Intimidation', 'cha'], ['performance', 'Performance', 'cha'], ['persuasion', 'Persuasion', 'cha']];
+    return {
+      name: 'House rules',
+      stats: st.map(function (s) { return { key: s[0], name: s[1], short: s[2], hint: '' }; }),
+      checks: ck.map(function (x) { return { key: x[0], name: x[1], stat: x[2] }; }),
+      races: [{ key: 'human', name: 'Human', color: '#5a4632', text: '', mods: {} }],
+      uses: { defense: 'dex', health: 'con', stamina: 'con', speed: 'dex', attack: 'str', aim: 'dex', sense: 'wis', mind: 'int' },
+      die: 6, points: 20, classes: true
+    };
+  };
+  /** The rules a page should play by: Varandia's (rules null), or a campaign's own laid over the shared parts. */
+  Tome.withRules = function (d, rules) {
+    var o = Object.assign({}, d);
+    if (!rules || !Array.isArray(rules.stats) || !rules.stats.length) { o.uses = Object.assign({}, VAR_USES); o.framework = false; o.bookName = 'Story of Varandia'; return o; }
+    o.framework = true; o.rules = rules; o.bookName = rules.name || 'House rules';
+    o.stats = rules.stats.map(function (s) { return { key: s.key, name: s.name, short: s.short || s.name.slice(0, 3).toUpperCase(), hint: s.hint || '', text: s.text || '' }; });
+    var keys = o.stats.map(function (s) { return s.key; }), has = function (k) { return keys.indexOf(k) >= 0; };
+    o.checks = { list: (rules.checks || []).filter(function (x) { return has(x.stat); }).map(function (x) { return { key: x.key, name: x.name, stat: x.stat }; }) };
+    o.races = (rules.races || []).map(function (r) { return { key: r.key, name: r.name, color: r.color || '#5a4632', text: r.text || '', height: r.height || '', mods: r.mods || {}, ability: '' }; });
+    if (!o.races.length) o.races = [{ key: 'person', name: 'Person', color: '#5a4632', text: '', height: '', mods: {}, ability: '' }];
+    var u = {}; Tome.USES.forEach(function (x) { var k = rules.uses && rules.uses[x.key]; u[x.key] = has(k) ? k : ''; });
+    o.uses = u;
+    var dv = JSON.parse(JSON.stringify(d.derived));
+    dv.defense.halfOf = u.defense; dv.hp.plusStat = dv.hp.perLevelHalfOf = u.health;
+    dv.stamina.stat = dv.stamina.perLevelHalfOf = u.stamina; dv.initiative.halfOf = dv.movement.stat = u.speed; dv.attack.halfOf = u.attack;
+    o.derived = dv;
+    o.actions = Object.assign({}, d.actions, { stat: u.speed });
+    o.weapons = Object.assign({}, d.weapons, { melee: u.attack, ranged: u.aim });
+    o.creation = Object.assign({}, d.creation, { startingDie: Math.max(1, Math.min(20, +rules.die || 6)), points: Math.max(0, Math.min(200, rules.points == null ? 20 : +rules.points)) });
+    o.elements = d.elements.filter(function (e) { return e.key !== 'evil'; });
+    o.classes = rules.classes === false ? [] : d.classes.map(function (k) { return Object.assign({}, k, { leans: (k.leans || []).filter(has), saves: null }); });
+    o.death = Object.assign({}, d.death);
+    return o;
+  };
+  /** Spells and items for these rules: a campaign's own rules leave out Varandia's Evil and Varandian spells, and its lore items. */
+  Tome.spellsFor = function (S, d) {
+    if (!d || !d.framework) return S;
+    var o = Object.assign({}, S); o.all = S.all.filter(function (x) { return !x.own && !x.varandia; });
+    o.byKey = {}; o.all.forEach(function (x) { o.byKey[x.key] = x; }); return o;
+  };
+  Tome.itemsFor = function (X, d) {
+    if (!d || !d.framework) return X;
+    var o = Object.assign({}, X); o.all = X.all.filter(function (i) { return !LORE_ITEMS[i.group]; });
+    o.byKey = {}; o.byName = {}; o.all.forEach(function (i) { o.byKey[i.key] = i; if (!o.byName[i.name.toLowerCase()]) o.byName[i.name.toLowerCase()] = i; });
+    o.find = function (text) { var it = X.find(text); return it && !LORE_ITEMS[it.group] ? it : null; };
+    return o;
+  };
+  /** The stat a worked-out number comes from ('' if these rules leave it out). */
+  Tome.uses = function (d, what) { return (d.uses || VAR_USES)[what] || ''; };
+
   // ---------------------------------------------------------------- rules
   Tome.stat = function (c, key, d) {
     var race = d && Tome.race(d, c.race);
@@ -439,12 +508,14 @@
     else if (used(name)) { do { i++; name = base + ' ' + i; } while (used(name)); }
     return { name: name, hp: hp, maxHp: hp, sta: sta, maxSta: sta, ini: Tome.half(spd), beast: cr.key, str: num('str'), spd: spd, def: Tome.inRange(cr.defense) };
   };
-  // one of its attacks: to hit (d20 + half Strength, or half Speed for ranged) and its damage together
-  Tome.beastAttack = function (npc, atk) {
+  // one of its attacks: mode 'hit' rolls to hit (d20 + half Strength, or half Speed for ranged); mode 'dmg' rolls its damage
+  Tome.beastAttack = function (npc, atk, mode) {
     var text = String(atk.text || ''), dice = String(atk.dice || '');
     var dm = dice.match(/^(\d*d\d+(?:\s*[+-]\s*\d+)?)\s*(.*)$/), save = /\bsave\b/i.test(dice + ' ' + text) && !/to hit/i.test(text);
     if (atk.noHit) save = false;
-    var dmg = dm ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
+    var wantDmg = mode !== 'hit' && (mode === 'dmg' || !dm || save || atk.noHit);
+    var dmg = dm && wantDmg ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
+    if (mode === 'dmg') return out;
     if (!save && dm && !atk.noHit) {
       var ranged = /^ranged|speed to hit/i.test(text), bonus = Tome.half(ranged ? (npc.spd || 1) : (npc.str || 1));
       out.hit = Tome.roll(bonus); out.hitWith = ranged ? 'Speed' : 'Strength';

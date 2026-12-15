@@ -157,11 +157,14 @@
             <label class="field"><span>Code</span><input type="text" id="jCode" maxlength="6" autocomplete="off" placeholder="ABC123" style="text-transform: uppercase"></label>
             <label class="field"><span>Character</span><select id="jChar"></select></label>
           </div>
+          <p class="faded" id="jRules" hidden style="margin: 0; font-size: 15px"></p>
           <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap"><button type="submit" class="btn small">Join</button><span class="pencil" id="jNote" aria-live="polite"></span></div>
         </form>
         <form class="inked thin" id="newForm" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
           <h3>Start a campaign (you'll be the GM)</h3>
           <label class="field"><span>Name</span><input type="text" id="nName" maxlength="80" autocomplete="off" placeholder="Varandia – Reborn"></label>
+          <div><span class="sc faded" style="font-size: 13px">Plays by</span><div class="chips" id="nRules" style="margin-top: 6px"><button type="button" class="chip" data-own="0" aria-pressed="true">Story of Varandia</button><button type="button" class="chip" data-own="1" aria-pressed="false">Our own rules</button></div></div>
+          <p class="faded" id="nOwn" hidden style="margin: 0; font-size: 15px">Your own stats, checks and races, set up on the campaign's Rules page. Nothing from Varandia's world comes with them.</p>
           <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap"><button type="submit" class="btn small">Start it</button><span class="pencil" id="nNote" aria-live="polite"></span></div>
         </form>
       </div>
@@ -171,17 +174,35 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261212d"></script>
+<script src="/varandia/tome.js?v=20261215b"></script>
 <script>
 (function () {
   var T = Tome, old = new URLSearchParams(location.search).get('c');
   if (old) { location.replace('/varandia/campaign/?c=' + encodeURIComponent(old)); return; }   // old links to one campaign
   function err(e) { return (e && e.error) || 'couldn\u2019t reach the book (offline?)'; }
   function go(id) { location.href = '/varandia/campaign/?c=' + encodeURIComponent(id); }
+  // a campaign with its own rules only takes characters made for them; anyone can make one from here
+  var jFor = null;   // { code, camp, name, rules } once a whole code is typed
   function drawJoinChars() {
-    var mine = T.chars.list().filter(function (c) { return !c.npc; });
-    T.$('#jChar').innerHTML = mine.length ? mine.map(function (c) { return '<option value="' + c.id + '">' + T.esc(c.name) + '</option>'; }).join('') : '<option value="">make a character first</option>';
+    var code = T.$('#jCode').value.trim().toUpperCase(), fits = jFor && jFor.code === code;
+    var mine = T.chars.list().filter(function (c) { return !c.npc && (!fits || (jFor.rules ? c.rules && c.rules.id === jFor.camp : !c.rules)); });
+    var make = fits ? '<option value="new">✎ make a new character for it</option>' : '';
+    T.$('#jChar').innerHTML = mine.map(function (c) { return '<option value="' + c.id + '">' + T.esc(c.name) + '</option>'; }).join('') + make || '<option value="">make a character first</option>';
+    T.$('#jRules').hidden = !fits;
+    if (fits) T.$('#jRules').textContent = jFor.name + (jFor.rules ? ' plays by its GM\u2019s own rules (' + jFor.rules.name + '), so characters are made for it.' : ' plays by Varandia\u2019s rules.');
   }
+  T.$('#jCode').addEventListener('input', function () {
+    var code = this.value.trim().toUpperCase();
+    if (code.length < 6) { jFor = null; drawJoinChars(); return; }
+    T.cloud.call('GET', 'rules?code=' + encodeURIComponent(code)).then(function (r) { jFor = { code: code, camp: r.camp, name: r.name, rules: r.rules }; drawJoinChars(); }, function () { jFor = null; drawJoinChars(); T.$('#jNote').textContent = 'no campaign has that code'; });
+  });
+  var nOwn = false;
+  T.$('#nRules').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-own]'); if (!b) return;
+    nOwn = b.dataset.own === '1';
+    T.$$('#nRules [data-own]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    T.$('#nOwn').hidden = !nOwn;
+  });
   function draw(camps) {
     T.$('#none').hidden = camps.length > 0;
     var gm = camps.filter(function (c) { return c.isGm; }), joined = camps.filter(function (c) { return !c.isGm; });
@@ -201,12 +222,16 @@
     e.preventDefault();
     var n = T.$('#nName').value.trim(); if (!n) { T.$('#nNote').textContent = 'give it a name'; return; }
     T.$('#nNote').textContent = 'starting…';
-    T.cloud.call('POST', 'camps', { name: n }).then(function (c) { go(c.id); }, function (er) { T.$('#nNote').textContent = err(er); });
+    T.cloud.call('POST', 'camps', { name: n }).then(function (c) {
+      if (!nOwn) return go(c.id);
+      return T.cloud.call('PUT', 'camps/' + c.id, { rules: T.starterRules() }).then(function () { location.href = '/varandia/campaign/?c=' + encodeURIComponent(c.id) + '#rules'; });
+    }).catch(function (er) { T.$('#nNote').textContent = err(er); });
   });
   T.$('#joinForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var code = T.$('#jCode').value.trim().toUpperCase(), ch = T.$('#jChar').value;
     if (!code || !ch) { T.$('#jNote').textContent = 'needs a code and a character'; return; }
+    if (ch === 'new') { location.href = '/varandia/builder/?code=' + encodeURIComponent(code); return; }
     T.$('#jNote').textContent = 'joining…';
     T.cloud.call('PUT', 'chars/' + ch, { data: T.chars.get(ch) }).then(function () { return T.cloud.call('POST', 'join', { code: code, char: ch }); })
       .then(function (r) { go(r.camp.id); }, function (er) { T.$('#jNote').textContent = err(er); });
