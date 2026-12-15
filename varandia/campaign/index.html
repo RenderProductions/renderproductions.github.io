@@ -22,6 +22,16 @@
   .camps button:hover { background: rgba(110, 31, 23, 0.07); }
   .camps button[aria-current="true"] { background: rgba(110, 31, 23, 0.13); }
   .camps small { font: 14px/1 var(--sc); color: var(--faded); white-space: nowrap; }
+  .hblist { display: flex; flex-direction: column; gap: 8px; }
+  .hbcard summary { cursor: pointer; padding: 8px 12px; font-size: 18px; }
+  .hbcard summary b { font: 400 19px/1.2 var(--fell); }
+  .hbbody { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .hbgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+  .hbgrid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hbgrid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rurow.atk { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) 32px; margin-top: 4px; }
+  .hbcheck { display: flex; gap: 8px; align-items: center; font-size: 16px; }
+  .rucopy summary { cursor: pointer; color: var(--faded); }
   .rugrp { display: flex; flex-direction: column; gap: 8px; }
   .rurow { display: grid; gap: 8px; align-items: center; }
   .rurow.st, .ruhead { grid-template-columns: minmax(0, 1.2fr) 70px minmax(0, 1.4fr) 32px; }
@@ -180,6 +190,7 @@
     <button type="button" role="tab" id="tab-combat" aria-controls="combat" aria-selected="false" tabindex="-1">Combat</button>
     <button type="button" role="tab" id="tab-handouts" aria-controls="handouts" aria-selected="false" tabindex="-1">Handouts</button>
     <button type="button" role="tab" id="tab-rules" aria-controls="rules" aria-selected="false" tabindex="-1">Rules</button>
+    <button type="button" role="tab" id="tab-homebrew" aria-controls="homebrew" aria-selected="false" tabindex="-1" hidden>Homebrew</button>
     <button type="button" role="tab" id="tab-settings" aria-controls="settings" aria-selected="false" tabindex="-1">Settings</button>
   </div>
 
@@ -242,16 +253,20 @@
     <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Rules</h2><div id="rL" class="col"></div></div><span class="folio">— 27 —</span></section>
     <section class="page right"><div class="leaf" style="gap: 20px"><div id="rR" class="col"></div></div><span class="folio">— 28 —</span></section>
   </div>
+  <div class="spread" id="homebrew" role="tabpanel" aria-labelledby="tab-homebrew" hidden>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Homebrew</h2><div id="hbL" class="col"></div></div><span class="folio">— 29 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="hbR" class="col"></div></div><span class="folio">— 30 —</span></section>
+  </div>
   <div class="spread" id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Settings</h2><div id="sL" class="col"></div></div><span class="folio">— 29 —</span></section>
-    <section class="page right"><div class="leaf" style="gap: 20px"><div id="sR" class="col"></div></div><span class="folio">— 30 —</span></section>
+    <section class="page left"><div class="leaf" style="gap: 20px"><div class="kicker"><a href="/varandia/campaigns/" style="color: inherit; text-decoration: none">Chapter X · Campaigns</a></div><h2 style="margin:0">Settings</h2><div id="sL" class="col"></div></div><span class="folio">— 31 —</span></section>
+    <section class="page right"><div class="leaf" style="gap: 20px"><div id="sR" class="col"></div></div><span class="folio">— 32 —</span></section>
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215b"></script>
+<script src="/varandia/tome.js?v=20261215c"></script>
 <script>
 (function () {
-  var T = Tome, D = null, BASE = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
+  var T = Tome, D = null, BASE = null, relabelOff = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
   if (!open) { location.replace('/varandia/campaigns/'); return; }
 
   function race(d, k) { var r = T.race(D, k); return r ? r.name : ''; }
@@ -259,9 +274,9 @@
 
   function drawCamps() {}
   var TABS = ['party', 'combat', 'handouts'], showing = null;
-  var ALL_TABS = ['party', 'npcs', 'combat', 'handouts', 'rules', 'settings'];
-  function setTabs(gm, npcs, own) {
-    TABS = gm ? ALL_TABS.slice() : ['party'].concat(npcs ? ['npcs'] : []).concat(['combat', 'handouts']).concat(own ? ['rules'] : []);
+  var ALL_TABS = ['party', 'npcs', 'combat', 'handouts', 'rules', 'homebrew', 'settings'];
+  function setTabs(gm, npcs, own, brew) {
+    TABS = gm ? ALL_TABS.filter(function (k) { return k !== 'homebrew' || brew; }) : ['party'].concat(npcs ? ['npcs'] : []).concat(['combat', 'handouts']).concat(own ? ['rules'] : []);
     ALL_TABS.forEach(function (k) { T.$('#tab-' + k).hidden = TABS.indexOf(k) < 0; });
     T.$('#ctabs').hidden = false;
     if (!showing) tab(location.hash.slice(1));
@@ -322,10 +337,11 @@
     BEASTS = b; drawBeastList(); drawNpcs();
   }, function () {});
   // a campaign with its own rules only gets the Bestiary's ordinary animals, none of Varandia's creatures
-  function beasts() { return BEASTS ? BEASTS.creatures.filter(function (c) { return !(D && D.framework) || c.srd; }) : []; }
+  function beasts() { return T.homebrewBeasts(D).concat(BEASTS ? BEASTS.creatures.filter(function (c) { return !(D && D.framework) || c.srd; }) : []); }
+  function beastByKey(k) { return beasts().filter(function (c) { return c.key === k; })[0] || (BEASTS && BEASTS.byKey[k]) || null; }
   function drawBeastList() {
     var dl = T.$('#gBeastList'); if (!dl || !BEASTS) return;
-    dl.innerHTML = beasts().sort(function (x, y) { return (!!x.srd - !!y.srd) || x.name.localeCompare(y.name); }).map(function (c) { return '<option value="' + T.esc(c.name) + '">'; }).join('');
+    dl.innerHTML = beasts().sort(function (x, y) { return (!x.custom - !y.custom) || (!!x.srd - !!y.srd) || x.name.localeCompare(y.name); }).map(function (c) { return '<option value="' + T.esc(c.name) + '">'; }).join('');
   }
   try { screen.pub = localStorage.getItem('varandia_gm_public') === '1'; } catch (e) {}
   function drawScreen(c) {
@@ -354,15 +370,15 @@
     }).join('');
   }
   function beastLine(x, i) {   // a Bestiary creature's attacks, one tap each
-    var cr = x.beast && BEASTS && BEASTS.byKey[x.beast];
+    var cr = x.beast && beastByKey(x.beast);
     if (!cr) return '';
     var atks = (cr.attacks || []).map(function (a, j) {   // its name rolls to hit; its dice roll damage
       var rolls = /^\d*d\d+/.test(String(a.dice || ''));
       return '<span class="batkp"><button type="button" class="chip batk" data-batk="' + i + ':' + j + '" title="' + T.esc(a.text || '') + '">' + T.esc(a.name) + '</button>' +
         (rolls ? '<button type="button" class="chip bdmg" data-bdmg="' + i + ':' + j + '" title="Roll its damage">' + T.esc(a.dice) + '</button>' : (a.dice ? '<small class="faded">' + T.esc(a.dice) + '</small>' : '')) + '</span>';
     }).join('');
-    return '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1) + '</span>' + atks +
-      '<a href="/varandia/bestiary/?c=' + encodeURIComponent(cr.key) + '" target="_blank" rel="noopener" class="linkish" style="font-size:14px">read entry</a></div>';
+    return '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + (/^h-/.test(x.beast || '') ? 'Initiative ' + T.sign(x.ini || 0) : 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1)) + '</span>' + atks +
+      (cr.custom ? (cr.text ? '<span class="faded" style="font-size:14px">' + T.esc(cr.text) + '</span>' : '') : '<a href="/varandia/bestiary/?c=' + encodeURIComponent(cr.key) + '" target="_blank" rel="noopener" class="linkish" style="font-size:14px">read entry</a>') + '</div>';
   }
   function beastRoll(x, atk, mode) {
     var r = T.beastAttack(x, atk, mode), bits = [];
@@ -452,9 +468,9 @@
   });
   T.$('#gNpcs').addEventListener('click', function (e) {
     var ba = e.target.closest('[data-batk]');
-    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && BEASTS && BEASTS.byKey[bx.beast]; if (bc) beastRoll(bx, bc.attacks[+ij[1]], 'hit'); return; }
+    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && beastByKey(bx.beast); if (bc) beastRoll(bx, bc.attacks[+ij[1]], 'hit'); return; }
     var bd = e.target.closest('[data-bdmg]');
-    if (bd) { var dj = bd.dataset.bdmg.split(':'), dx = screen.npcs[+dj[0]], dc = dx && BEASTS && BEASTS.byKey[dx.beast]; if (dc) beastRoll(dx, dc.attacks[+dj[1]], 'dmg'); return; }
+    if (bd) { var dj = bd.dataset.bdmg.split(':'), dx = screen.npcs[+dj[0]], dc = dx && beastByKey(dx.beast); if (dc) beastRoll(dx, dc.attacks[+dj[1]], 'dmg'); return; }
     var pk = e.target.closest('[data-pick]'), un = e.target.closest('[data-untrack]');
     if (pk) { T.$('#gWho').value = screen.npcs[+pk.dataset.pick].name; T.$('#gWhat').focus(); }
     if (un) { screen.npcs.splice(+un.dataset.untrack, 1); drawNpcs(); saveScreen(); }
@@ -638,7 +654,7 @@
       (src ? '<div class="fxhp"><span class="faded">Health ' + src.hp + ' / ' + src.max + '</span><input type="number" inputmode="numeric" min="0" id="fxAmt" placeholder="0" aria-label="How much damage or healing">' +
         '<button type="button" class="btn small ink" data-fx="dmg" data-fx-id="' + e.id + '">− Damage</button><button type="button" class="btn small" data-fx="heal" data-fx-id="' + e.id + '">+ Heal</button></div>'
            : '<p class="pencil" style="margin:0">no Health tracked for ' + T.esc(e.name) + ' (Track them on the GM screen to keep it)</p>') +
-      '<div class="chips fxconds">' + T.CONDS.map(function (k) { return '<button type="button" class="chip" data-fxc="' + k + '" data-fx-id="' + e.id + '" aria-pressed="' + (on.indexOf(k) >= 0) + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<div class="chips fxconds">' + D.conds.map(function (k) { return '<button type="button" class="chip" data-fxc="' + k + '" data-fx-id="' + e.id + '" aria-pressed="' + (on.indexOf(k) >= 0) + '">' + k + '</button>'; }).join('') + '</div>' +
       '<span class="pencil" id="fxMsg" aria-live="polite"></span></li>';
   }
   function fxApplyHp(e, delta) {
@@ -727,24 +743,29 @@
   });
 
   // ---- Rules: the campaign plays by Varandia's, or by the GM's own stats, checks and races (the framework)
-  var RU = { draft: null, dirty: false };
+  var RU = { draft: null, dirty: false, mine: [] };
   function ruKey() { return Math.random().toString(36).slice(2, 9); }
   function ruStatOpts(sel, none) {
     return (none ? '<option value=""' + (!sel ? ' selected' : '') + '>nothing</option>' : '') + RU.draft.stats.map(function (s) { return '<option value="' + T.esc(s.key) + '"' + (s.key === sel ? ' selected' : '') + '>' + T.esc(s.name || '(unnamed)') + '</option>'; }).join('');
   }
   function ruSaveBar() {
-    return '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ink" id="ruSave"' + (RU.dirty ? '' : ' disabled') + '>Save rules</button>' +
-      (RU.dirty ? '<button type="button" class="linkish" id="ruUndo">never mind</button>' : '') + '<span class="pencil" id="ruNote" aria-live="polite">' + (RU.dirty ? 'not saved yet' : '') + '</span></div>';
+    return '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small ink ruSave"' + (RU.dirty ? '' : ' disabled') + '>Save rules</button>' +
+      '<button type="button" class="linkish ruUndo"' + (RU.dirty ? '' : ' hidden') + '>never mind</button><span class="pencil ruNote" aria-live="polite">' + (RU.dirty ? 'not saved yet' : '') + '</span></div>';
   }
   function ruLeft() {
     var r = RU.draft, own = !!r;
     var h = '<div class="inked thin" id="ruBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:12px"><h3>What this campaign plays by</h3>' +
-      '<div class="chips"><button type="button" class="chip" data-ruuse="var" aria-pressed="' + !own + '">Story of Varandia</button><button type="button" class="chip" data-ruuse="own" aria-pressed="' + own + '">Our own rules</button></div>' +
+      '<div class="chips"><button type="button" class="chip" data-ruuse="var" aria-pressed="' + !own + '">Varandia Base Rules</button><button type="button" class="chip" data-ruuse="own" aria-pressed="' + own + '">Custom Campaign</button></div>' +
       '<p style="margin:0;font-size:15px">' + (own ? 'Your stats, checks and races, with the book’s dice, spells, armory and animals. Nothing from Varandia’s world comes with them: no Varandian races, Evil spells, relics or creatures.'
         : 'Varandia’s seven stats, its checks, races and lore, as the book has them.') + '</p>' + ruSaveBar() +
+      '<details class="rucopy"><summary class="sc" style="font-size:14px">Copy rules from another campaign</summary><div class="ckform" style="margin-top:8px"><label class="field"><span>One of yours, or a join code</span><input type="text" id="ruFrom" list="ruFromList" maxlength="80" autocomplete="off" placeholder="ABC123"></label><button type="button" class="btn small" id="ruCopy" style="align-self:end">Copy</button></div><datalist id="ruFromList">' +
+        RU.mine.filter(function (x) { return x.isGm && x.id !== open; }).map(function (x) { return '<option value="' + T.esc(x.name) + '">'; }).join('') + '</datalist><span class="pencil" id="ruCopyNote" aria-live="polite"></span></details>' +
       (own ? '<p class="faded" style="margin:0;font-size:14px">Sheets in the campaign switch over the next time they open. Players make new characters for it from the Campaigns page with your join code.</p>' : '') + '</div>';
     if (!own) return h;
     h += '<label class="field"><span>Name of your rules</span><input type="text" data-ru="name" maxlength="60" autocomplete="off" value="' + T.esc(r.name) + '" placeholder="House rules"></label>';
+    h += '<div class="rugrp"><h3>Words for</h3><div class="hbgrid three">' + [['hp', 'Health'], ['sta', 'Stamina'], ['def', 'Defense']].map(function (w) {
+      return '<label class="field"><span>' + w[1] + '</span><input type="text" data-ru="labels.' + w[0] + '" maxlength="20" autocomplete="off" value="' + T.esc(r.labels[w[0]] || '') + '" placeholder="' + w[1] + '"></label>';
+    }).join('') + '</div></div>';
     h += '<div class="rugrp"><h3>Stats</h3><div class="ruhead" aria-hidden="true"><span>Name</span><span>Short</span><span>What it’s for</span><span></span></div>' + r.stats.map(function (st, i) {
       return '<div class="rurow st"><input type="text" data-ru="stats.' + i + '.name" maxlength="30" aria-label="Stat ' + (i + 1) + ' name" value="' + T.esc(st.name) + '" placeholder="Strength">' +
         '<input type="text" data-ru="stats.' + i + '.short" maxlength="5" aria-label="' + T.esc(st.name || 'Stat') + ' short name" value="' + T.esc(st.short) + '" placeholder="STR">' +
@@ -754,8 +775,8 @@
     h += '<div class="rugrp"><h3>Making a character</h3><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end">' +
       '<label class="field" style="width:120px"><span>Roll for each stat</span><span style="display:flex;align-items:baseline;gap:4px">d<input type="number" data-ru="die" min="1" max="20" value="' + r.die + '" style="width:64px"></span></label>' +
       '<label class="field" style="width:130px"><span>Points to spend</span><input type="number" data-ru="points" min="0" max="200" value="' + r.points + '"></label></div>' +
-      '<div class="chips" style="margin-top:10px"><button type="button" class="chip" data-ruclasses="1" aria-pressed="' + (r.classes !== false) + '">With classes</button><button type="button" class="chip" data-ruclasses="0" aria-pressed="' + (r.classes === false) + '">No classes</button></div>' +
-      '<p class="faded" style="margin:6px 0 0;font-size:14px">' + (r.classes === false ? 'Characters have no class. ' : 'The book’s twelve classes, for their Health and spell lists. ') + 'Players mark their own save proficiencies on the sheet.</p></div>';
+      '<div class="chips" style="margin-top:10px">' + [['1', 'Book classes', r.classes === true || r.classes == null], ['own', 'Our own classes', r.classes === 'own'], ['0', 'No classes', r.classes === false]].map(function (o) { return '<button type="button" class="chip" data-ruclasses="' + o[0] + '" aria-pressed="' + !!o[2] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="faded" style="margin:6px 0 0;font-size:14px">' + (r.classes === false ? 'Characters have no class. ' : r.classes === 'own' ? 'Make them on the right-hand page. ' : 'The book’s twelve classes, for their Health and spell lists. ') + 'Players can also mark their own save proficiencies on the sheet.</p></div>';
     return h;
   }
   function ruRight() {
@@ -772,6 +793,14 @@
         '<div class="rumods">' + r.stats.map(function (st) { var v = (x.mods || {})[st.key]; return '<label><span>' + T.esc(st.short || st.name) + '</span><input type="number" min="-20" max="20" data-ru="races.' + i + '.mods.' + st.key + '" value="' + (v ? v : '') + '" placeholder="0"></label>'; }).join('') + '</div>' +
         '<input type="text" data-ru="races.' + i + '.text" maxlength="600" aria-label="About ' + T.esc(x.name || 'this race') + '" value="' + T.esc(x.text) + '" placeholder="who they are, in a line or two"></div>';
     }).join('') + (r.races.length < 30 ? '<button type="button" class="linkish" data-ruadd="races">+ add a race</button>' : '') + '</div>';
+    if (r.classes === 'own') h += '<div class="rugrp"><h3>Classes</h3>' + r.myClasses.map(function (x, i) {
+      var p = 'myClasses.' + i + '.', sel = function (f, j, lbl) { return '<label class="field"><span>' + lbl + '</span><select data-ru="' + p + f + '.' + j + '">' + ruStatOpts((x[f] || [])[j] || '', true) + '</select></label>'; };
+      return '<div class="inked thin rurace"><div class="rurow rc" style="grid-template-columns:minmax(0,1fr) 110px 32px"><input type="text" data-ru="' + p + 'name" maxlength="30" aria-label="Class ' + (i + 1) + ' name" value="' + T.esc(x.name) + '" placeholder="Smuggler">' +
+        '<input type="number" data-ru="' + p + 'hpPerLevel" min="0" max="5" aria-label="Extra Health each level" title="extra Health each level" value="' + (x.hpPerLevel || 0) + '">' +
+        '<button type="button" class="linkish x" data-rudel="myClasses.' + i + '" aria-label="Remove ' + T.esc(x.name || 'this class') + '">×</button></div>' +
+        '<div class="hbgrid three">' + sel('leans', 0, 'Leans on') + sel('saves', 0, 'Good save') + sel('saves', 1, 'Good save') + '</div>' +
+        '<input type="text" data-ru="' + p + 'text" maxlength="400" aria-label="About ' + T.esc(x.name || 'this class') + '" value="' + T.esc(x.text) + '" placeholder="what they do, in a line or two"></div>';
+    }).join('') + '<p class="faded" style="margin:0;font-size:14px">The number beside a name is the extra Health it gets every level (0 to 5).</p>' + (r.myClasses.length < 20 ? '<button type="button" class="linkish" data-ruadd="myClasses">+ add a class</button>' : '') + '</div>';
     h += '<div class="rugrp"><h3>Worked out from</h3><div class="ruuses">' + T.USES.map(function (u) {
       return '<label class="field"><span>' + T.esc(u.name) + '</span><select data-ru="uses.' + u.key + '" title="' + T.esc(u.what) + '">' + ruStatOpts(r.uses[u.key], true) + '</select></label>';
     }).join('') + '</div></div>';
@@ -781,8 +810,12 @@
   function ruRead(r, col) {
     if (!r) return '';
     var name = function (k) { return (r.stats.filter(function (s) { return s.key === k; })[0] || {}).name || ''; };
-    if (!col) return '<p style="margin:0">This campaign plays by <b>' + T.esc(r.name) + '</b>, your GM’s own rules.</p><div><h3 style="margin-bottom:6px">Stats</h3><ul class="cklist">' +
+    if (!col) return '<p style="margin:0">A custom campaign: it plays by <b>' + T.esc(r.name) + '</b>, your GM’s own rules.</p><div><h3 style="margin-bottom:6px">Stats</h3><ul class="cklist">' +
       r.stats.map(function (s) { return '<li><div><b>' + T.esc(s.name) + '</b> <span class="sc faded" style="font-size:13px">' + T.esc(s.short) + '</span>' + (s.hint ? '<br><small class="faded">' + T.esc(s.hint) + '</small>' : '') + '</div></li>'; }).join('') + '</ul></div>' +
+      (r.classes === 'own' && (r.myClasses || []).length ? '<div><h3 style="margin-bottom:6px">Classes</h3><ul class="cklist">' + r.myClasses.map(function (x) {
+        var sv = (x.saves || []).map(name).filter(Boolean);
+        return '<li><div><b>' + T.esc(x.name) + '</b> <span class="sc faded" style="font-size:13px">+' + (x.hpPerLevel || 0) + ' ' + T.esc((r.labels && r.labels.hp) || 'Health') + ' a level' + (sv.length ? ' · good ' + T.esc(sv.join(' & ')) + ' saves' : '') + '</span>' + (x.text ? '<br><small>' + T.esc(x.text) + '</small>' : '') + '</div></li>';
+      }).join('') + '</ul></div>' : '') +
       '<p class="faded" style="margin:0;font-size:15px">Characters roll a d' + r.die + ' for each stat and spend ' + r.points + ' points' + (r.classes === false ? ', with no classes' : '') + '.</p>';
     return '<div><h3 style="margin-bottom:6px">Checks</h3>' + (r.checks.length ? '<p style="margin:0;font-size:16px">' + r.checks.map(function (x) { return T.esc(x.name) + ' <span class="sc faded" style="font-size:12px">' + T.esc(name(x.stat)) + '</span>'; }).join(' · ') + '</p>' : '<p class="pencil" style="margin:0">none</p>') + '</div>' +
       '<div><h3 style="margin-bottom:6px">Races</h3><ul class="cklist">' + r.races.map(function (x) {
@@ -791,20 +824,94 @@
       }).join('') + '</ul></div>';
   }
   function ruRedraw(which) {
-    if (which !== 'right') { var l = T.$('#rL'); if (l) l.innerHTML = ruLeft(); }
-    if (which !== 'left') { var rr = T.$('#rR'); if (rr) rr.innerHTML = ruRight(); }
+    var put = function (id, html) { var el = T.$('#' + id); if (el) el.innerHTML = html; };
+    if (which === 'brew') { put('hbL', hbLeft()); put('hbR', hbRight()); return; }
+    if (which !== 'right') put('rL', ruLeft());
+    if (which !== 'left') put('rR', ruRight());
+    if (!which) { put('hbL', hbLeft()); put('hbR', hbRight()); }
   }
-  function ruTouch() { RU.dirty = true; var b = T.$('#ruSave'); if (b) { b.disabled = false; T.$('#ruNote').textContent = 'not saved yet'; } }
+  function ruTouch() { RU.dirty = true; T.$$('.ruSave').forEach(function (b) { b.disabled = false; }); T.$$('.ruUndo').forEach(function (b) { b.hidden = false; }); ruSay('not saved yet'); }
+  function ruSay(t) { T.$$('.ruNote').forEach(function (n) { n.textContent = t; }); }
   function ruSet(path, v) {
     var p = path.split('.'), o = RU.draft;
-    for (var i = 0; i < p.length - 1; i++) { if (o[p[i]] == null) o[p[i]] = {}; o = o[p[i]]; }
+    for (var i = 0; i < p.length - 1; i++) { var k = /^\d+$/.test(p[i]) ? +p[i] : p[i]; if (o[k] == null) o[k] = {}; o = o[k]; }
     o[p[p.length - 1]] = v;
+  }
+  // the draft keeps a spell's dice in one place; the book stores damage or heal
+  function ruIn(r) {
+    var d = JSON.parse(JSON.stringify(r));
+    d.labels = d.labels || {}; ['conds', 'creatures', 'items', 'spells', 'myClasses'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = []; });
+    d.spells.forEach(function (x) { x.effect = x.heal ? 'heal' : 'damage'; x.dice = x.heal || x.damage || ''; delete x.heal; delete x.damage; });
+    return d;
+  }
+  function ruOut(d) {
+    var o = JSON.parse(JSON.stringify(d));
+    o.spells = o.spells.filter(function (x) { return x.name.trim(); }).map(function (x) { var y = Object.assign({}, x); if (x.dice) y[x.effect === 'heal' ? 'heal' : 'damage'] = x.dice; delete y.effect; delete y.dice; return y; });
+    o.myClasses = o.myClasses.filter(function (x) { return x.name.trim(); });
+    o.creatures = o.creatures.filter(function (x) { return x.name.trim(); }); o.items = o.items.filter(function (x) { return x.name.trim(); });
+    return o;
+  }
+  // ---- Homebrew: the GM's own creatures, items, spells and conditions (custom campaigns)
+  var HB = { open: null };
+  function hbField(label, path, val, attrs) { return '<label class="field"><span>' + label + '</span><input ' + (attrs || 'type="text"') + ' data-ru="' + path + '" value="' + T.esc(val == null ? '' : val) + '"></label>'; }
+  function hbCard(id, title, sub, body, del) {
+    return '<details class="inked thin hbcard" data-hbopen="' + id + '"' + (HB.open === id ? ' open' : '') + '><summary><b>' + T.esc(title || 'Unnamed') + '</b> <span class="sc faded" style="font-size:13px">' + T.esc(sub) + '</span></summary><div class="hbbody">' + body +
+      '<div><button type="button" class="linkish" data-rudel="' + del + '" style="color:var(--red)">remove</button></div></div></details>';
+  }
+  function hbLeft() {
+    var r = RU.draft; if (!r) return '';
+    var L = Object.assign({ hp: 'Health', sta: 'Stamina', def: 'Defense' }, r.labels);
+    return '<p class="faded" style="margin:0;font-size:15px">Your own things for this campaign. Creatures stay behind your screen; items and spells show up on players\u2019 sheets. Save with the rules.</p>' + ruSaveBar() +
+      '<div class="rugrp"><h3>Creatures</h3><div class="hblist">' + r.creatures.map(function (x, i) {
+        var p = 'creatures.' + i + '.';
+        return hbCard('c' + i, x.name, [x.kind, x.health + ' ' + L.hp, x.defense + ' ' + L.def].filter(Boolean).join(' · '),
+          '<div class="hbgrid">' + hbField('Name', p + 'name', x.name, 'type="text" maxlength="40" placeholder="Bog Lurker"') + hbField('What it is', p + 'kind', x.kind, 'type="text" maxlength="40" placeholder="Large beast"') + '</div>' +
+          '<div class="hbgrid four">' + hbField(L.hp, p + 'health', x.health, 'type="number" min="1" max="9999"') + hbField(L.sta, p + 'stamina', x.stamina, 'type="number" min="0" max="9999"') + hbField(L.def, p + 'defense', x.defense, 'type="number" min="0" max="99"') + hbField('Initiative', p + 'init', x.init, 'type="number" min="-20" max="30"') + '</div>' +
+          hbField('Speed', p + 'speed', x.speed, 'type="text" maxlength="40" placeholder="30 ft., swim 40 ft."') + hbField('About it', p + 'text', x.text, 'type="text" maxlength="600" placeholder="how it hunts, what it wants"') +
+          '<div><span class="sc faded" style="font-size:13px">Attacks: name, to hit (empty for none), damage</span>' + x.attacks.map(function (a, j) {
+            var q = p + 'attacks.' + j + '.';
+            return '<div class="rurow atk"><input type="text" data-ru="' + q + 'name" maxlength="30" aria-label="Attack name" value="' + T.esc(a.name) + '" placeholder="Bite">' +
+              '<input type="number" data-ru="' + q + 'hit" data-blank="null" min="-20" max="30" aria-label="To hit" title="to hit (leave empty for no roll)" value="' + (a.hit == null ? '' : a.hit) + '" placeholder="hit">' +
+              '<input type="text" data-ru="' + q + 'dice" maxlength="40" aria-label="Damage" value="' + T.esc(a.dice) + '" placeholder="1d8 Piercing">' +
+              '<button type="button" class="linkish x" data-rudel="' + q.slice(0, -1) + '" aria-label="Remove this attack">×</button></div>';
+          }).join('') + (x.attacks.length < 6 ? '<button type="button" class="linkish" data-ruadd="' + p + 'attacks">+ attack</button>' : '') + '</div>', 'creatures.' + i);
+      }).join('') + '</div>' + (r.creatures.length < 40 ? '<button type="button" class="linkish" data-ruadd="creatures">+ new creature</button>' : '') + '</div>';
+  }
+  function hbRight() {
+    var r = RU.draft; if (!r) return '';
+    var L = Object.assign({ hp: 'Health', sta: 'Stamina', def: 'Defense' }, r.labels);
+    var els = (BASE ? BASE.elements : []).filter(function (e) { return e.key !== 'evil'; });
+    var KIND = { weapon: 'Weapon', armor: 'Armor', potion: 'Potion', gear: 'Gear' };
+    var h = '<div class="rugrp"><h3>Items</h3><div class="hblist">' + r.items.map(function (x, i) {
+      var p = 'items.' + i + '.';
+      var extra = x.kind === 'weapon' ? '<div class="hbgrid">' + hbField('Damage dice', p + 'dice', x.dice, 'type="text" maxlength="10" placeholder="1d8"') + hbField('Damage type', p + 'type', x.type, 'type="text" maxlength="20" placeholder="Slashing"') + '</div><label class="hbcheck"><input type="checkbox" data-ru="' + p + 'ranged"' + (x.ranged ? ' checked' : '') + '> ranged</label>'
+        : x.kind === 'armor' ? hbField(L.def + ' it adds', p + 'defense', x.defense, 'type="number" min="0" max="20"')
+        : x.kind === 'potion' ? hbField(L.hp + ' it gives back', p + 'heal', x.heal, 'type="text" maxlength="12" placeholder="2d4+2"') : '';
+      return hbCard('i' + i, x.name, KIND[x.kind] || 'Gear', '<div class="hbgrid">' + hbField('Name', p + 'name', x.name, 'type="text" maxlength="40" placeholder="Bog Lantern"') +
+        '<label class="field"><span>Kind</span><select data-ru="' + p + 'kind">' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '"' + (x.kind === k ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select></label></div>' +
+        extra + hbField('About it', p + 'text', x.text, 'type="text" maxlength="300" placeholder="what it does"'), 'items.' + i);
+    }).join('') + '</div>' + (r.items.length < 60 ? '<button type="button" class="linkish" data-ruadd="items">+ new item</button>' : '') + '</div>';
+    h += '<div class="rugrp"><h3>Spells</h3><div class="hblist">' + r.spells.map(function (x, i) {
+      var p = 'spells.' + i + '.', el = els.filter(function (e) { return e.key === x.element; })[0];
+      return hbCard('s' + i, x.name, (x.level ? 'Level ' + x.level : 'Cantrip') + (el ? ' · ' + el.name : ''), '<div class="hbgrid">' + hbField('Name', p + 'name', x.name, 'type="text" maxlength="40" placeholder="Marsh Light"') + hbField('Level (0 is a cantrip)', p + 'level', x.level, 'type="number" min="0" max="9"') + '</div>' +
+        '<div class="hbgrid"><label class="field"><span>Element</span><select data-ru="' + p + 'element">' + els.map(function (e) { return '<option value="' + e.key + '"' + (x.element === e.key ? ' selected' : '') + '>' + T.esc(e.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field"><span>It</span><select data-ru="' + p + 'effect"><option value="damage"' + (x.effect !== 'heal' ? ' selected' : '') + '>deals damage</option><option value="heal"' + (x.effect === 'heal' ? ' selected' : '') + '>heals</option></select></label></div>' +
+        hbField(x.effect === 'heal' ? L.hp + ' it gives back' : 'Damage', p + 'dice', x.dice, 'type="text" maxlength="30" placeholder="' + (x.effect === 'heal' ? '2d8' : '2d6 Fire') + '"') +
+        hbField('What it does', p + 'text', x.text, 'type="text" maxlength="500" placeholder="what the caster sees happen"'), 'spells.' + i);
+    }).join('') + '</div>' + (r.spells.length < 60 ? '<button type="button" class="linkish" data-ruadd="spells">+ new spell</button>' : '') +
+      '<p class="faded" style="margin:0;font-size:14px">Spells cost ' + T.esc(L.sta) + ' and roll against a Need like the book\u2019s, set by their level and element.</p></div>';
+    h += '<div class="rugrp"><h3>Conditions</h3><div class="chips">' + T.CONDS.map(function (n) { return '<span class="chip" style="opacity:.6">' + n + '</span>'; }).join('') +
+      r.conds.map(function (n, i) { return '<span class="chip house">' + T.esc(n) + ' <button type="button" class="linkish x" data-rudel="conds.' + i + '" aria-label="Remove ' + T.esc(n) + '" style="min-height:0;font-size:16px">×</button></span>'; }).join('') + '</div>' +
+      (r.conds.length < 20 ? '<div class="ckform"><label class="field"><span>New condition</span><input type="text" id="hbCond" maxlength="20" autocomplete="off" placeholder="Soaked"></label><button type="button" class="btn small" data-ruadd="conds" style="align-self:end">Add</button></div>' : '') + '</div>';
+    return h;
   }
   T.$('#detail').addEventListener('input', function (e) {
     var t = e.target.closest('[data-ru]'); if (!t || !RU.draft) return;
     var path = t.dataset.ru, v = t.value;
-    if (t.type === 'number') { v = v === '' ? 0 : Math.round(+v) || 0; if (/\.mods\./.test(path) && !v) { var p = path.split('.'); delete RU.draft.races[+p[1]].mods[p[3]]; ruTouch(); return; } }
+    if (t.type === 'checkbox') v = t.checked;
+    else if (t.type === 'number') { v = v === '' ? (t.dataset.blank === 'null' ? null : 0) : Math.round(+v) || 0; if (/\.mods\./.test(path) && !v) { var p = path.split('.'); delete RU.draft.races[+p[1]].mods[p[3]]; ruTouch(); return; } }
     ruSet(path, v); ruTouch();
+    if (/^(items\.\d+\.kind|spells\.\d+\.effect)$/.test(path)) ruRedraw('brew');   // a different kind asks for different things
   });
   T.$('#detail').addEventListener('change', function (e) {   // a renamed stat shows up in the checks, races and "worked out from"
     var t = e.target.closest('[data-ru]'); if (t && /^stats\./.test(t.dataset.ru)) ruRedraw('right');
@@ -814,23 +921,33 @@
     if (u) {
       var own = u.dataset.ruuse === 'own';
       if (own === !!RU.draft) return;
-      RU.draft = own ? T.starterRules() : null; RU.dirty = true; ruRedraw(); return;
+      RU.draft = own ? ruIn(T.starterRules()) : null; RU.dirty = true; ruRedraw(); setTabs(true, true, false, own); return;
     }
     var cl = e.target.closest('[data-ruclasses]');
-    if (cl && RU.draft) { RU.draft.classes = cl.dataset.ruclasses === '1'; ruTouch(); ruRedraw('left'); return; }
+    if (cl && RU.draft) { var cv = cl.dataset.ruclasses; RU.draft.classes = cv === 'own' ? 'own' : cv === '1'; if (cv === 'own' && !RU.draft.myClasses.length) RU.draft.myClasses.push({ key: ruKey(), name: '', text: '', hpPerLevel: 1, leans: [], saves: [] }); ruTouch(); ruRedraw(); return; }
     var add = e.target.closest('[data-ruadd]');
     if (add && RU.draft) {
       var k = add.dataset.ruadd, r = RU.draft;
       if (k === 'stats') r.stats.push({ key: ruKey(), name: '', short: '', hint: '' });
       if (k === 'checks') r.checks.push({ key: ruKey(), name: '', stat: r.stats[0].key });
       if (k === 'races') r.races.push({ key: ruKey(), name: '', color: '#5a4632', text: '', mods: {} });
+      if (k === 'myClasses') r.myClasses.push({ key: ruKey(), name: '', text: '', hpPerLevel: 1, leans: [], saves: [] });
+      if (k === 'creatures') { r.creatures.push({ key: ruKey(), name: '', kind: '', health: 10, stamina: 0, defense: 10, init: 0, speed: '', text: '', attacks: [{ name: '', hit: 2, dice: '', text: '' }] }); HB.open = 'c' + (r.creatures.length - 1); }
+      if (/^creatures\.\d+\.attacks$/.test(k)) r.creatures[+k.split('.')[1]].attacks.push({ name: '', hit: null, dice: '', text: '' });
+      if (k === 'items') { r.items.push({ key: ruKey(), name: '', kind: 'gear', text: '' }); HB.open = 'i' + (r.items.length - 1); }
+      if (k === 'spells') { r.spells.push({ key: ruKey(), name: '', level: 0, element: 'chaotic', effect: 'damage', dice: '', text: '' }); HB.open = 's' + (r.spells.length - 1); }
+      if (k === 'conds') { var cn = T.$('#hbCond'), nm = cn && cn.value.trim().slice(0, 20); if (!nm || D.conds.concat(r.conds).indexOf(nm) >= 0) return; r.conds.push(nm); }
+      if (/^(creatures|items|spells|conds)/.test(k)) { ruTouch(); ruRedraw('brew'); var nf = T.$('[data-hbopen="' + HB.open + '"] input'); if (nf && k !== 'conds') nf.focus(); return; }
       ruTouch(); ruRedraw(k === 'stats' ? null : 'right');
       var rows = T.$$(k === 'stats' ? '.rurow.st input' : k === 'checks' ? '.rurow.ck input' : '.rurow.rc input[type="text"]'); var f = rows[rows.length - (k === 'stats' ? 3 : 1)]; if (f) f.focus();
       return;
     }
     var del = e.target.closest('[data-rudel]');
     if (del && RU.draft) {
-      var q = del.dataset.rudel.split('.'), r2 = RU.draft, gone = r2[q[0]].splice(+q[1], 1)[0];
+      var q = del.dataset.rudel.split('.'), r2 = RU.draft, arr = r2;
+      for (var qi = 0; qi < q.length - 1; qi++) arr = arr[/^\d+$/.test(q[qi]) ? +q[qi] : q[qi]];
+      var gone = arr.splice(+q[q.length - 1], 1)[0];
+      if (/^(creatures|items|spells|conds)$/.test(q[0])) { ruTouch(); ruRedraw('brew'); return; }
       if (q[0] === 'stats') {   // what used that stat moves to the first one, or to nothing
         r2.checks.forEach(function (x) { if (x.stat === gone.key) x.stat = r2.stats[0].key; });
         r2.races.forEach(function (x) { if (x.mods) delete x.mods[gone.key]; });
@@ -838,16 +955,26 @@
       }
       ruTouch(); ruRedraw(q[0] === 'stats' ? null : 'right'); return;
     }
-    if (e.target.id === 'ruUndo') { RU.dirty = false; show(open); return; }
-    if (e.target.id === 'ruSave') {
+    if (e.target.closest('.ruUndo')) { RU.dirty = false; show(open); return; }
+    if (e.target.id === 'ruCopy') {
+      var from = T.$('#ruFrom').value.trim(), cm = RU.mine.filter(function (x) { return x.isGm && x.name.toLowerCase() === from.toLowerCase(); })[0];
+      if (!from) { T.$('#ruCopyNote').textContent = 'pick a campaign or type a code'; return; }
+      T.$('#ruCopyNote').textContent = 'copying…';
+      T.cloud.call('GET', 'rules?' + (cm ? 'camp=' + encodeURIComponent(cm.id) : 'code=' + encodeURIComponent(from.toUpperCase()))).then(function (q) {
+        if (!q.rules) { T.$('#ruCopyNote').textContent = q.name + ' plays by the Varandia Base Rules: nothing to copy'; return; }
+        RU.draft = ruIn(q.rules); ruTouch(); ruRedraw(); setTabs(true, true, false, true); ruSay('copied from ' + q.name + ': not saved yet');
+      }, function (er) { T.$('#ruCopyNote').textContent = err(er); });
+      return;
+    }
+    if (e.target.closest('.ruSave')) {
       var d = RU.draft;
       if (d) {
         d.stats = d.stats.filter(function (x) { return x.name.trim(); });
-        if (!d.stats.length) { T.$('#ruNote').textContent = 'name at least one stat'; return; }
+        if (!d.stats.length) { ruSay('name at least one stat'); return; }
         d.checks = d.checks.filter(function (x) { return x.name.trim(); }); d.races = d.races.filter(function (x) { return x.name.trim(); });
-      } else if (!confirm('Go back to Varandia’s rules? Characters made for your own rules keep them on their sheets, but new ones will be Varandian.')) return;
-      T.$('#ruNote').textContent = 'saving…';
-      T.cloud.call('PUT', 'camps/' + open, { rules: d }).then(function () { RU.dirty = false; show(open); }, function (er) { T.$('#ruNote').textContent = err(er); });
+      } else if (!confirm('Go back to the Varandia Base Rules? Characters made for your custom rules keep them on their sheets, but new ones will be Varandian.')) return;
+      ruSay('saving…');
+      T.cloud.call('PUT', 'camps/' + open, { rules: d ? ruOut(d) : null }).then(function () { RU.dirty = false; show(open); }, function (er) { ruSay(err(er)); });
       return;
     }
   });
@@ -860,7 +987,10 @@
       var c = r.camp, me = T.cloud.me(), P = {};
       var was = D && D.framework ? JSON.stringify(D.rules) : '';
       D = T.withRules(BASE, r.rules);   // the campaign's own rules, or Varandia's
-      if ((D.framework ? JSON.stringify(D.rules) : '') !== was) { drawBeastList(); var dl0 = T.$('#gvList'); if (dl0) dl0.innerHTML = gvOptions(); }
+      if ((D.framework ? JSON.stringify(D.rules) : '') !== was) {
+        if (relabelOff) relabelOff();
+        relabelOff = D.framework ? T.relabel([T.$('#party'), T.$('#npcs'), T.$('#combat')], D.labels) : null;
+        drawBeastList(); var dl0 = T.$('#gvList'); if (dl0) dl0.innerHTML = gvOptions(); }
       document.title = c.name + ' | ' + D.bookName;
       var pcs = r.chars.filter(function (ch) { return !ch.data.npc; }), npcs = r.chars.filter(function (ch) { return ch.data.npc; });
       var cards = function (list, gm) { return '<div class="party">' + list.map(function (ch) { return pcCard(ch, gm, me); }).join('') + '</div>'; };
@@ -899,16 +1029,19 @@
       if (c.isGm) {
         if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
         CK.pcs = pcs; P.sL = ckHTML();
-        P.sR = '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
+        P.sR = '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Campaign name</h3>' +
+          '<label class="field"><span>Name</span><input type="text" id="cName" maxlength="80" autocomplete="off" value="' + T.esc(c.name) + '"></label>' +
+          '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveName">Rename</button><span class="pencil" id="nmNote" aria-live="polite"></span></div></div>' +
+          '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
           '<p style="margin:0;font-size:15px">Paste a Discord webhook link (Channel settings → Integrations → Webhooks) and players can send their rolls to that channel from their sheets.</p>' +
           '<label class="field"><span>Webhook link</span><input type="text" id="hook" autocomplete="off" value="' + T.esc(c.webhook) + '" placeholder="https://discord.com/api/webhooks/…" style="font-size:16px !important"></label>' +
           '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveCamp">Save</button><span class="pencil" id="cNote" aria-live="polite"></span></div></div>' +
           '<div class="inked dashed" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>End the campaign</h3><p style="margin:0;font-size:15px">Characters stay with their players. This can’t be undone.</p><div><button type="button" class="linkish" id="delCamp" style="color:var(--red)">End this campaign</button></div></div>';
       } else { P.sL = ''; P.sR = c.hasWebhook ? '<p class="pencil" style="margin:0">this campaign has a Discord channel: switch on "post rolls" on your sheet</p>' : ''; }
       // Rules: Varandia's, or the GM's own (the framework)
-      if (c.isGm) { if (!RU.dirty) RU.draft = r.rules ? JSON.parse(JSON.stringify(r.rules)) : null; P.rL = ruLeft(); P.rR = ruRight(); }
+      if (c.isGm) { if (!RU.dirty) RU.draft = r.rules ? ruIn(r.rules) : null; P.rL = ruLeft(); P.rR = ruRight(); P.hbL = hbLeft(); P.hbR = hbRight(); }
       else { P.rL = ruRead(r.rules, 0); P.rR = ruRead(r.rules, 1); }
-      setTabs(c.isGm, npcs.length > 0, !!r.rules);
+      setTabs(c.isGm, npcs.length > 0, !!r.rules, c.isGm && !!RU.draft);
       drawScreen(c);
       Object.keys(P).forEach(function (k) {   // don't redraw a page under someone's fingers
         var el = T.$('#' + k), a = document.activeElement;
@@ -929,6 +1062,14 @@
       T.cloud.call('PUT', 'camps/' + open, { webhook: T.$('#hook').value }).then(function (c) {
         camps = camps.map(function (x) { return x.id === c.id ? c : x; }); T.$('#cNote').textContent = 'saved'; screen.hook = c.hasWebhook; drawMode();
       }, function (er) { T.$('#cNote').textContent = err(er); });
+    }
+    if (e.target.id === 'saveName') {
+      var nm = T.$('#cName').value.trim(); if (!nm) { T.$('#nmNote').textContent = 'it needs a name'; return; }
+      T.$('#nmNote').textContent = 'saving…';
+      T.cloud.call('PUT', 'camps/' + open, { name: nm }).then(function (c) {
+        camps = camps.map(function (x) { return x.id === c.id ? c : x; }); T.$('#nmNote').textContent = 'renamed';
+        var h = T.$('#title'); if (h) h.textContent = c.name; document.title = c.name + ' | ' + D.bookName;
+      }, function (er) { T.$('#nmNote').textContent = err(er); });
     }
     if (e.target.id === 'saveIntro') {
       T.$('#iNote').textContent = 'saving…';
@@ -1008,6 +1149,7 @@
     var me = T.cloud.me();
     T.$('#whoBar').textContent = me ? 'signed in as ' + (me.name || 'you') : '';
     show(open);
+    T.cloud.call('GET', 'camps').then(function (q) { RU.mine = q.camps || []; }, function () {});
   });
 })();
 </script>

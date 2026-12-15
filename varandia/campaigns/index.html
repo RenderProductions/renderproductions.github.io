@@ -163,7 +163,7 @@
         <form class="inked thin" id="newForm" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
           <h3>Start a campaign (you'll be the GM)</h3>
           <label class="field"><span>Name</span><input type="text" id="nName" maxlength="80" autocomplete="off" placeholder="Varandia – Reborn"></label>
-          <div><span class="sc faded" style="font-size: 13px">Plays by</span><div class="chips" id="nRules" style="margin-top: 6px"><button type="button" class="chip" data-own="0" aria-pressed="true">Story of Varandia</button><button type="button" class="chip" data-own="1" aria-pressed="false">Our own rules</button></div></div>
+          <div><span class="sc faded" style="font-size: 13px">Plays by</span><div class="chips" id="nRules" style="margin-top: 6px"><button type="button" class="chip" data-own="0" aria-pressed="true">Varandia Base Rules</button><button type="button" class="chip" data-own="1" aria-pressed="false">Custom Campaign</button></div></div>
           <p class="faded" id="nOwn" hidden style="margin: 0; font-size: 15px">Your own stats, checks and races, set up on the campaign's Rules page. Nothing from Varandia's world comes with them.</p>
           <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap"><button type="submit" class="btn small">Start it</button><span class="pencil" id="nNote" aria-live="polite"></span></div>
         </form>
@@ -174,7 +174,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215b"></script>
+<script src="/varandia/tome.js?v=20261215c"></script>
 <script>
 (function () {
   var T = Tome, old = new URLSearchParams(location.search).get('c');
@@ -189,7 +189,7 @@
     var make = fits ? '<option value="new">✎ make a new character for it</option>' : '';
     T.$('#jChar').innerHTML = mine.map(function (c) { return '<option value="' + c.id + '">' + T.esc(c.name) + '</option>'; }).join('') + make || '<option value="">make a character first</option>';
     T.$('#jRules').hidden = !fits;
-    if (fits) T.$('#jRules').textContent = jFor.name + (jFor.rules ? ' plays by its GM\u2019s own rules (' + jFor.rules.name + '), so characters are made for it.' : ' plays by Varandia\u2019s rules.');
+    if (fits) T.$('#jRules').textContent = jFor.name + (jFor.rules ? ' is a custom campaign (' + jFor.rules.name + '), so characters are made for it.' : ' plays by the Varandia Base Rules.');
   }
   T.$('#jCode').addEventListener('input', function () {
     var code = this.value.trim().toUpperCase();
