@@ -138,6 +138,9 @@
   .order .fxhp { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .order .fxhp input { width: 110px; font-size: 20px !important; }
   .order .fxconds .chip { min-height: 34px; font-size: 15px; padding: 0 10px; }
+  .npcs .batkp { display: inline-flex; }
+  .npcs .batkp .batk { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .npcs .bdmg { min-height: 32px; font: 15px/1 var(--hand); color: var(--red); padding: 0 10px; border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
 </style>
 </head>
 <body class="tome">
@@ -225,7 +228,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261212d"></script>
+<script src="/varandia/tome.js?v=20261215a"></script>
 <script>
 (function () {
   var T = Tome, D = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
@@ -328,23 +331,27 @@
   function beastLine(x, i) {   // a Bestiary creature's attacks, one tap each
     var cr = x.beast && BEASTS && BEASTS.byKey[x.beast];
     if (!cr) return '';
-    var atks = (cr.attacks || []).map(function (a, j) { return '<button type="button" class="chip batk" data-batk="' + i + ':' + j + '" title="' + T.esc(a.text || '') + '">' + T.esc(a.name) + (a.dice ? ' <small>' + T.esc(a.dice) + '</small>' : '') + '</button>'; }).join('');
+    var atks = (cr.attacks || []).map(function (a, j) {   // its name rolls to hit; its dice roll damage
+      var rolls = /^\d*d\d+/.test(String(a.dice || ''));
+      return '<span class="batkp"><button type="button" class="chip batk" data-batk="' + i + ':' + j + '" title="' + T.esc(a.text || '') + '">' + T.esc(a.name) + '</button>' +
+        (rolls ? '<button type="button" class="chip bdmg" data-bdmg="' + i + ':' + j + '" title="Roll its damage">' + T.esc(a.dice) + '</button>' : (a.dice ? '<small class="faded">' + T.esc(a.dice) + '</small>' : '')) + '</span>';
+    }).join('');
     return '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1) + '</span>' + atks +
       '<a href="/varandia/bestiary/?c=' + encodeURIComponent(cr.key) + '" target="_blank" rel="noopener" class="linkish" style="font-size:14px">read entry</a></div>';
   }
-  function beastRoll(x, atk) {
-    var r = T.beastAttack(x, atk), bits = [];
+  function beastRoll(x, atk, mode) {
+    var r = T.beastAttack(x, atk, mode), bits = [];
     if (r.hit) bits.push(r.hit.total + ' to hit (d20 ' + r.hit.die + (r.hit.bonus ? ' + ' + r.hit.bonus : '') + ')' + (r.hit.die === 20 ? ', a natural 20' : r.hit.die === 1 ? ', a natural 1' : ''));
     if (r.dmg != null) bits.push(r.dmg + (r.dmgType ? ' ' + r.dmgType : '') + ' (' + r.dmgSaid + ')' + (r.save ? ', they save' : ''));
     if (r.note) bits.push(r.note);
-    var label = x.name + ' ' + atk.name + ': ' + bits.join(', ');
+    var label = x.name + ' ' + atk.name + (mode === 'dmg' ? ' damage' : '') + ': ' + bits.join(', ');
     var pub = screen.pub && screen.hook;
     screen.log.unshift({ total: r.hit ? r.hit.total : (r.dmg != null ? r.dmg : '·'), label: label, secret: !pub }); screen.log = screen.log.slice(0, 20);
     try { sessionStorage.setItem('varandia_gm_log_' + screen.camp, JSON.stringify(screen.log)); } catch (e) {}
     drawGLog();
     if (!pub) return;
     T.$('#gNote').textContent = 'sending…';
-    var info = { title: x.name + ' ' + atk.name, hp: x.hp, maxHp: x.maxHp, sta: x.sta, maxSta: x.maxSta };
+    var info = { title: x.name + ' ' + atk.name + (mode === 'dmg' ? ' damage' : ''), hp: x.hp, maxHp: x.maxHp, sta: x.sta, maxSta: x.maxSta };
     if (r.hit) { info.total = r.hit.total; info.die = r.hit.die; info.bonus = r.hit.bonus; info.what = 'to hit'; }
     else if (r.dmg != null) { info.total = r.dmg; info.what = (r.dmgType || 'damage') + (r.save ? ' (they save)' : ''); info.rolled = r.dmgSaid; }
     if (r.hit && r.dmg != null) { info.dmg = r.dmg; info.dmgType = r.dmgType; info.dice = r.dmgSaid; }
@@ -420,7 +427,9 @@
   });
   T.$('#gNpcs').addEventListener('click', function (e) {
     var ba = e.target.closest('[data-batk]');
-    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && BEASTS && BEASTS.byKey[bx.beast]; if (bc) beastRoll(bx, bc.attacks[+ij[1]]); return; }
+    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && BEASTS && BEASTS.byKey[bx.beast]; if (bc) beastRoll(bx, bc.attacks[+ij[1]], 'hit'); return; }
+    var bd = e.target.closest('[data-bdmg]');
+    if (bd) { var dj = bd.dataset.bdmg.split(':'), dx = screen.npcs[+dj[0]], dc = dx && BEASTS && BEASTS.byKey[dx.beast]; if (dc) beastRoll(dx, dc.attacks[+dj[1]], 'dmg'); return; }
     var pk = e.target.closest('[data-pick]'), un = e.target.closest('[data-untrack]');
     if (pk) { T.$('#gWho').value = screen.npcs[+pk.dataset.pick].name; T.$('#gWhat').focus(); }
     if (un) { screen.npcs.splice(+un.dataset.untrack, 1); drawNpcs(); saveScreen(); }

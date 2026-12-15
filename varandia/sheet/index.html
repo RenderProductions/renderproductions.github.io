@@ -126,6 +126,12 @@
   .weapons button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 10px; background: transparent; border: 0; border-bottom: 1px dashed rgba(42, 29, 18, 0.35); text-align: left; font-size: 18px; }
   .weapons button:hover { background: rgba(110, 31, 23, 0.08); }
   .weapons button span:last-child { font: 22px/1 var(--hand); color: var(--red); }
+  .weapons .wrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+  .weapons .wrow > button:first-child span:last-child { font-size: 19px; color: var(--faded); }
+  .weapons .dmgb { display: block; min-width: 72px; padding: 0 12px; border-left: 1px dashed rgba(42, 29, 18, 0.35) !important; font: 22px/1 var(--hand) !important; color: var(--red); text-align: center; }
+  .weapons .dmgb.crit { background: rgba(241, 196, 15, 0.22); }
+  .unarmed .dmgb { font: 20px/1 var(--hand); color: var(--red); }
+  .unarmed .dmgb.crit { background: rgba(241, 196, 15, 0.22); }
   .gone { text-align: center; display: flex; flex-direction: column; gap: 18px; align-items: center; padding-top: 120px; }
   @media (max-width: 1020px) {
     .book.sheet { margin-right: auto; margin-top: 64px; }
@@ -459,7 +465,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261212d"></script>
+<script src="/varandia/tome.js?v=20261215a"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -714,7 +720,8 @@
   function drawUnarmed(dv) {
     T.$('#unarmed').innerHTML = '<span class="sc">Unarmed strike</span>' + D.unarmed.moves.map(function (m) {
       return '<button type="button" class="btn' + (m.key === 'strike' ? ' ink' : '') + '" data-un="' + m.key + '"' + (m.note ? ' title="' + T.esc(m.note) + '"' : '') + '>' +
-        m.name + (m.key === 'strike' ? ' (' + T.sign(dv.attack) + ', ' + D.unarmed.dice + ')' : '') + '</button>';
+        m.name + (m.key === 'strike' ? ' (' + T.sign(dv.attack) + ')' : '') + '</button>' +
+        (m.key === 'strike' ? '<button type="button" class="btn dmgb' + (critNext.un ? ' crit' : '') + '" data-un="strike-dmg" title="Roll damage' + (critNext.un ? ' (critical: dice doubled)' : '') + '">' + (critNext.un ? '2×' : '') + D.unarmed.dice + '</button>' : '');
     }).join('');
   }
   function statShort(k) { return D.stats.filter(function (x) { return x.key === k; })[0].short; }
@@ -791,9 +798,24 @@
       (sp.own ? '' : '<p class="faded" style="margin:0 0 10px;font-size:15px">' + T.esc(sp.time) + ' · ' + T.esc(sp.range) + ' · ' + T.esc(sp.duration) + (cc.dice ? ' · ' + (cc.dice.heal ? 'restores ' : '') + T.esc(cc.dice.expr + ' ' + cc.dice.what) : sp.damage ? ' · ' + T.esc(sp.damage) : '') + '</p>') +
       (picker || self ? '<div>' + picker + self + '</div>' : '') +
       '<div class="spelltext" style="max-height:420px;overflow-y:auto;padding-right:6px">' + para(sp.text) + '</div>' +
-      '<button type="button" class="btn ink" data-cast="' + sp.key + '" data-at="' + cc.at + '" style="margin-top:10px"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : '') + ' (' + cc.stamina + ' Stamina)</button>';
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ink" data-cast="' + sp.key + '" data-at="' + cc.at + '"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : '') + ' (' + cc.stamina + ' Stamina)</button>' +
+      (spellNext && spellNext.key === sp.key ? '<button type="button" class="btn" data-spelldmg="1" style="border-color:var(--red);color:var(--red)">' + (spellNext.heal ? 'Roll healing' : 'Roll damage') + ' (' + T.esc(spellNext.expr + ' ' + spellNext.what) + ')</button>' : '') + '</div>';
     var pick = T.$('#castAt'); if (pick) pick.onchange = function () { castAt[sp.key] = +pick.value; drawSpellCard(); };
     var me = T.$('#onSelf'); if (me) me.onchange = function () { onSelf = me.checked; };
+  }
+  var spellNext = null;   // the last spell that landed, waiting for its damage or healing roll
+  function spellEffect() {
+    var n = spellNext; if (!n) return;
+    var dr = T.rollExpr(n.expr); if (!dr) return;
+    spellNext = null;
+    if (n.heal) {
+      var dvh = T.derive(c, D);
+      if (onSelf && /stamina/i.test(n.what)) c.sta = Math.min(dvh.stamina, c.sta + dr.total);
+      else if (onSelf && /health|hit point/i.test(n.what)) c.hp = Math.min(dvh.hp, c.hp + dr.total);
+      drawVitals(); save();
+      logLine(n.name + ': ' + (onSelf ? 'regains ' : 'restores ') + dr.total + ' ' + n.what + ' (' + dr.said + ')', info('heal', n.name, null, { total: dr.total, what: n.what, dice: n.expr }));
+    } else damagePost(n.name, dr.total, n.what, dr.said, false);
+    drawSpellCard();
   }
   function cast(key, at) {
     var sp = S.byKey[key], cc = T.spellCost(sp, D, c, at || castAt[key]), blood = cc.blood;
@@ -835,17 +857,9 @@
     }
     // it worked: roll its dice (damage, or what it restores), bigger when cast at a higher level
     var effect = '';
-    if (ok && cc.dice) {
-      var dr = T.rollExpr(cc.dice.expr);
-      if (dr) {
-        if (cc.dice.heal) {
-          var dvh = T.derive(c, D), self = onSelf;
-          if (self && /stamina/i.test(cc.dice.what)) c.sta = Math.min(dvh.stamina, c.sta + dr.total);
-          else if (self && /health|hit point/i.test(cc.dice.what)) c.hp = Math.min(dvh.hp, c.hp + dr.total);
-          effect = (self ? 'regains ' : 'restores ') + dr.total + ' ' + cc.dice.what + ' (' + dr.said + ')';
-        } else effect = dr.total + ' ' + cc.dice.what + ' damage (' + dr.said + ')';
-      }
-    }
+    // the spell's damage or healing is its own roll, from the button the cast leaves on the card
+    spellNext = ok && cc.dice ? { key: sp.key, name: sp.name, expr: cc.dice.expr, what: cc.dice.what, heal: !!cc.dice.heal } : null;
+    if (spellNext) effect = (spellNext.heal ? 'roll its healing: ' : 'roll its damage: ') + cc.dice.expr + ' ' + cc.dice.what;
     if (sp.own) c.taint += 1;
     var surge = '', surgeInfo = null;
     if (cc.chaotic && r.die <= D.spells.chaotic.surgeOn) {
@@ -857,7 +871,7 @@
     drawVitals(); drawConds(); drawKnown(); drawSpellCard();
     var title = sp.name + (cc.at > sp.level ? ' (' + T.levelName(cc.at) + ')' : '');
     logLine(lineFor(w.label + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : ''), r) + ' vs ' + cc.need + (ok ? ' — cast!' + (effect ? ' ' + effect : '') : ' — fizzled' + extra) + (blood ? ' (' + blood + ' blood)' : '') + surge,
-      info('spell', title, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && !effect && sp.damage ? String(sp.damage) : '', effect: effect, surge: surgeInfo }));
+      info('spell', title, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && !spellNext && sp.damage ? String(sp.damage) : '', effect: effect, surge: surgeInfo }));
   }
 
   // ---------------------------------------------------------------- lists
@@ -1000,13 +1014,33 @@
     T.$$('#forgeStyle [data-style]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.style === forgeOpen.style)); });
   }
   function closeForge() { forgeOpen = null; T.$('#forgePanel').hidden = true; }
+  // damage is its own roll: after the attack lands, or the GM says it hits
+  var critNext = {};
+  function damagePost(name, total, type, said, crit) {
+    logLine(name + ' damage: ' + total + (type ? ' ' + type : '') + ' (' + said + ')' + (crit ? ' (critical)' : ''),
+      info('damage', name, null, { total: total, what: type || 'damage', rolled: /rolled/.test(said) ? said : 'rolled ' + said, crit: !!crit }));
+  }
+  function weaponDamage(wi) {
+    var w = gearAt('items', wi), rn = runeAt('items', wi), re = rn ? elOf(rn.el) : null; if (!w) return;
+    var chaos = rn && rn.el === 'chaotic', crit = !!critNext['w' + wi];
+    var sets = (chaos ? 2 : 1) * (crit ? 2 : 1), dmg = w.plus || 0, rolls = [];
+    for (var n = 0; n < sets; n++) { var one = T.dice(w.dice); dmg += one; rolls.push(one); }
+    var extraDie = rn && rn.temp && !chaos ? infuseDie() : '', extra = 0;
+    if (extraDie) { extra = T.dice(extraDie) + (crit ? T.dice(extraDie) : 0); dmg += extra; }
+    var dtype = (w.type || '').toLowerCase() + (re ? ' + ' + re.name.toLowerCase() : '');
+    var said = (sets > 1 ? sets + '×' : '') + w.dice + ' = ' + rolls.join(' + ') + (extraDie ? ', ' + (crit ? '2×' : '') + extraDie + ' ' + re.name.toLowerCase() + ' = ' + extra : '') + (w.plus ? ', + ' + w.plus : '') + (chaos ? ', chaos doubles the dice' : '');
+    critNext['w' + wi] = false; drawWeapons();
+    damagePost(shownName('items', wi), dmg, dtype, said, crit);
+  }
   function drawWeapons() {
     if (!X || !D) return;
     var ws = c.items.map(function (t, i) { var g = gearAt('items', i); return g && g.dice ? { w: g, i: i, r: runeAt('items', i) } : null; }).filter(Boolean);
     T.$('#weaponsBox').hidden = !ws.length;
     T.$('#weapons').innerHTML = ws.map(function (x) {
       var w = x.w, e = x.r ? elOf(x.r.el) : null;
-      return '<button type="button" data-attack="' + x.i + '"><span>' + T.esc(shownName('items', x.i)) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' · ' + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</span></button>';
+      var crit = critNext['w' + x.i];
+      return '<div class="wrow"><button type="button" data-attack="' + x.i + '"><span>' + T.esc(shownName('items', x.i)) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' to hit</span></button>' +
+        '<button type="button" class="dmgb' + (crit ? ' crit' : '') + '" data-wdmg="' + x.i + '" title="Roll damage' + (crit ? ' (critical: dice doubled)' : '') + '">' + (crit ? '2×' : '') + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</button></div>';
     }).join('');
     var worn = (c.worn || []).map(function (w) { return w.name; });
     T.$('#defNote').textContent = worn.length ? 'wearing ' + worn.join(' & ') : '';
@@ -1228,11 +1262,18 @@
     // unarmed strike: one action, pick what it does
     T.$('#unarmed').addEventListener('click', function (e) {
       var b = e.target.closest('[data-un]'); if (!b) return;
-      var U = D.unarmed, mv = U.moves.filter(function (m) { return m.key === b.dataset.un; })[0], dvu = T.derive(c, D);
+      var U = D.unarmed, dvu = T.derive(c, D);
+      if (b.dataset.un === 'strike-dmg') {
+        var uc = !!critNext.un, r1 = T.dice(U.dice), r2 = uc ? T.dice(U.dice) : 0;
+        critNext.un = false; drawUnarmed(dvu);
+        damagePost('Unarmed strike', r1 + r2, U.type.toLowerCase(), (uc ? '2×' : '') + U.dice + ' = ' + r1 + (uc ? ' + ' + r2 : ''), uc);
+        return;
+      }
+      var mv = U.moves.filter(function (m) { return m.key === b.dataset.un; })[0];
       if (mv.key === 'strike') {
-        var w = rollWith('Unarmed strike', dvu.attack, true), crit = w.r.die === 20, dmg = T.dice(U.dice) + (crit ? T.dice(U.dice) : 0);
-        logLine(lineFor(w.label, w.r) + ' to hit' + (crit ? ' (critical!)' : '') + ', ' + dmg + ' ' + U.type.toLowerCase() + ' damage',
-          info('weapon', 'bare hands', w, { what: 'to hit', dmg: dmg, dmgType: U.type.toLowerCase(), dice: (crit ? '2×' : '') + U.dice, crit: crit }));
+        var w = rollWith('Unarmed strike', dvu.attack, true), crit = w.r.die === 20;
+        critNext.un = crit; drawUnarmed(dvu);
+        logLine(lineFor(w.label, w.r) + ' to hit' + (crit ? ' (critical! roll damage for double dice)' : ''), info('weapon', 'bare hands', w, { what: 'to hit', crit: crit }));
         return;
       }
       var ath = !!(c.checks && c.checks.athletics), bonus = T.half(T.stat(c, 'str', D)) + (ath ? T.prof(D, c.level || 1) : 0) + checkExtra('athletics');
@@ -1287,6 +1328,7 @@
       if (f) { c.known = c.known.filter(function (k) { return k !== f.dataset.forget; }); if (openSpell === f.dataset.forget) openSpell = null; drawKnown(); drawSpellCard(); save(); return; }
       var o = e.target.closest('[data-open]');
       if (o) { openSpell = o.dataset.open; drawKnown(); drawSpellCard(); return; }
+      if (e.target.closest('[data-spelldmg]')) { spellEffect(); return; }
       var b = e.target.closest('[data-cast]'); if (b) cast(b.dataset.cast, b.dataset.at ? +b.dataset.at : undefined);
     });
 
@@ -1326,16 +1368,14 @@
       });
     });
     T.$('#weapons').addEventListener('click', function (e) {
+      var db = e.target.closest('[data-wdmg]');
+      if (db) { weaponDamage(+db.dataset.wdmg); return; }
       var b = e.target.closest('[data-attack]'); if (!b) return;
       var wi = +b.dataset.attack, w = gearAt('items', wi), rn = runeAt('items', wi), re = rn ? elOf(rn.el) : null;
       if (!w) return;
       var wname = shownName('items', wi), a = rollWith(wname, T.weaponBonus(c, D, w) + (w.plus || 0), true);
       var chaos = rn && rn.el === 'chaotic', crit = a.r.die === 20;
-      var sets = (chaos ? 2 : 1) * (crit ? 2 : 1), dmg = w.plus || 0;   // chaos doubles the dice on every hit; a natural 20 doubles them again
-      for (var n = 0; n < sets; n++) dmg += T.dice(w.dice);
-      var extraDie = rn && rn.temp && !chaos ? infuseDie() : '', extra = 0;
-      if (extraDie) { extra = T.dice(extraDie) + (crit ? T.dice(extraDie) : 0); dmg += extra; }
-      var dtype = (w.type || '').toLowerCase() + (re ? ' + ' + re.name.toLowerCase() : '');
+      critNext['w' + wi] = crit;   // a natural 20 doubles the damage dice of the next damage roll with it
       // raw chaos in a weapon runs wild: a natural 1-3 surges and cracks it
       var surge = null, broke = false;
       if (chaos && a.r.die <= D.spells.chaotic.surgeOn) {
@@ -1348,10 +1388,11 @@
           c.items[wi] = c.items[wi].replace(/\s*\(shattered\)$/, '') + ' (shattered)';
         }
       }
-      logLine(lineFor(a.label, a.r) + ' to hit' + (crit ? ' (critical!)' : '') + ', ' + dmg + ' ' + dtype + ' damage' + (chaos ? ' (chaos doubles the dice)' : '') + (rn && rn.text ? ' — ' + re.name + ' rune: ' + rn.text : '') +
+      logLine(lineFor(a.label, a.r) + ' to hit' + (crit ? ' (critical! roll damage for double dice)' : '') + (rn && rn.text ? ' — ' + re.name + ' rune: ' + rn.text : '') +
         (surge ? ' — SURGE (' + surge.n + ') ' + surge.text + (broke ? ' — and it SHATTERS' : ' — it cracks (' + rn.cracks + '/3)') : ''),
-        info('weapon', wname, a, { what: 'to hit', dmg: dmg, dmgType: dtype, dice: (sets > 1 ? sets + '×' : '') + w.dice + (extraDie ? ' + ' + (crit ? '2×' : '') + extraDie + ' ' + re.name.toLowerCase() : '') + (w.plus ? ' + ' + w.plus : ''), crit: crit, ranged: /ranged/i.test(w.kind || w.cat || ''),
+        info('weapon', wname, a, { what: 'to hit', crit: crit, ranged: /ranged/i.test(w.kind || w.cat || ''),
           rune: re ? { el: re.key, name: re.name, text: rn.text || '', temp: !!rn.temp } : null, surge: surge, cracks: rn && !broke ? rn.cracks || 0 : 0, shattered: broke }));
+      drawWeapons();
       if (surge) { drawList('items'); save(); }
     });
     T.$$('form.adder[data-list]').forEach(function (f) {

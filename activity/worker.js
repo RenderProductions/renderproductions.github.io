@@ -597,9 +597,9 @@ const vId = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 
 const vCharOut = (r) => ({ id: r.id, owner: r.owner, ownerName: r.owner_name, name: r.name, campaign: r.campaign, updated: r.updated, data: JSON.parse(r.data) });
 const vCampOut = (c, isGm) => ({ id: c.id, name: c.name, intro: c.intro || '', gm: c.gm, gmName: c.gm_name, isGm, code: isGm ? c.code : undefined, hasWebhook: !!c.webhook, webhook: isGm ? (c.webhook || '') : undefined, created: c.created });
 // ---- how a roll looks in Discord
-const vCol = { gm: 0x8b6b4a, stat: 0x8b6b4a, save: 0x8b6b4a, attack: 0x8f9ba8, weapon: 0x8f9ba8, init: 0x6f7f8f, die: 0x8b6b4a, heal: 0x4caf6a, tonic: 0x3aa6a0, rest: 0x5b6fa8, level: 0xf1c40f, note: 0x6e1f17,
+const vCol = { damage: 0x9b2d20, gm: 0x8b6b4a, stat: 0x8b6b4a, save: 0x8b6b4a, attack: 0x8f9ba8, weapon: 0x8f9ba8, init: 0x6f7f8f, die: 0x8b6b4a, heal: 0x4caf6a, tonic: 0x3aa6a0, rest: 0x5b6fa8, level: 0xf1c40f, note: 0x6e1f17,
   fire: 0xe8642c, water: 0x3b8fd9, ice: 0x9fdcf5, earth: 0x9c7442, air: 0xb4c6d4, lightning: 0xf2c92b, nature: 0x4caf50, poison: 0x8bc34a, light: 0xf7e8a6, dark: 0x5b3f9e, evil: 0x8b0a1a, gravity: 0x5a6178 };
-const vIcon = { gm: '🎲', stat: '🎲', save: '🛡️', attack: '⚔️', weapon: '⚔️', init: '⏱️', die: '🎲', heal: '🧪', tonic: '🧪', rest: '🌙', level: '⭐', note: '📜',
+const vIcon = { damage: '💥', gm: '🎲', stat: '🎲', save: '🛡️', attack: '⚔️', weapon: '⚔️', init: '⏱️', die: '🎲', heal: '🧪', tonic: '🧪', rest: '🌙', level: '⭐', note: '📜',
   fire: '🔥', water: '🌊', ice: '❄️', earth: '🪨', air: '🌪️', lightning: '⚡', nature: '🌿', poison: '☠️', light: '☀️', dark: '🌑', evil: '🩸', gravity: '🪐', chaotic: '🌀' };
 const vClean = (v, n) => String(v == null ? '' : v).replace(/[@`*_~|#<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const vNum = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : Math.round(+v));
@@ -610,7 +610,7 @@ const vSeal = (k) => (vSealIds[k] ? '<:v_' + k + ':' + vSealIds[k] + '>' : /^d\d
 const vStatKey = { Strength: 'str', Durability: 'dur', Speed: 'spd', Charisma: 'cha', Intelligence: 'int', Wisdom: 'per', Perception: 'per', Stamina: 'sta' };   // Perception was renamed Wisdom (Dec 8, 2026)
 function vEmbed(i, line, campName, pic) {
   i = i && typeof i === 'object' ? i : {};
-  const kind = ['stat', 'save', 'attack', 'weapon', 'init', 'die', 'heal', 'tonic', 'rest', 'level', 'spell', 'gm', 'turn'].includes(i.kind) ? i.kind : 'note';
+  const kind = ['stat', 'save', 'attack', 'weapon', 'damage', 'init', 'die', 'heal', 'tonic', 'rest', 'level', 'spell', 'gm', 'turn'].includes(i.kind) ? i.kind : 'note';
   if (kind === 'turn') {
     // the initiative order, with whoever's up marked
     const order = (Array.isArray(i.order) ? i.order : []).slice(0, 30).map((x) => (x && x.cur ? '▶ **' + vClean(x.name, 40) + '**' : '-# ' + vClean(x && x.name, 40)) + (vNum(x && x.init) != null ? ' · ' + vNum(x.init) : ''));
@@ -628,7 +628,8 @@ function vEmbed(i, line, campName, pic) {
   const e = { color, fields: [], timestamp: new Date().toISOString() };
   const lines = [];
   // the headline
-  e.title = kind === 'spell' ? 'Casts ' + title : kind === 'weapon' ? '⚔️ Attacks with ' + title : (lead ? '' : vIcon[kind] + ' ') + title;
+  e.title = kind === 'spell' ? 'Casts ' + title : kind === 'weapon' ? '⚔️ Attacks with ' + title : kind === 'damage' ? '💥 ' + title + ' damage' : (lead ? '' : vIcon[kind] + ' ') + title;
+  if (kind === 'damage' && i.crit) lines.push('### ' + vSeal('nat20') + ' Critical hit · dice doubled');
   if (nat20) { e.color = 0xf1c40f; lines.push('### ' + vSeal('nat20') + ' NATURAL 20' + (kind === 'stat' ? ' · ' + vClean(i.stat, 20) + ' earns a training mark' : kind === 'weapon' ? ' · critical hit, damage dice doubled' : '')); }
   if (nat1) { e.color = 0x2b0f0f; lines.push('### ' + vSeal('nat1') + ' NATURAL 1'); }
   if (total != null && kind !== 'heal' && kind !== 'tonic') {

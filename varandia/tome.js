@@ -439,12 +439,14 @@
     else if (used(name)) { do { i++; name = base + ' ' + i; } while (used(name)); }
     return { name: name, hp: hp, maxHp: hp, sta: sta, maxSta: sta, ini: Tome.half(spd), beast: cr.key, str: num('str'), spd: spd, def: Tome.inRange(cr.defense) };
   };
-  // one of its attacks: to hit (d20 + half Strength, or half Speed for ranged) and its damage together
-  Tome.beastAttack = function (npc, atk) {
+  // one of its attacks: mode 'hit' rolls to hit (d20 + half Strength, or half Speed for ranged); mode 'dmg' rolls its damage
+  Tome.beastAttack = function (npc, atk, mode) {
     var text = String(atk.text || ''), dice = String(atk.dice || '');
     var dm = dice.match(/^(\d*d\d+(?:\s*[+-]\s*\d+)?)\s*(.*)$/), save = /\bsave\b/i.test(dice + ' ' + text) && !/to hit/i.test(text);
     if (atk.noHit) save = false;
-    var dmg = dm ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
+    var wantDmg = mode !== 'hit' && (mode === 'dmg' || !dm || save || atk.noHit);
+    var dmg = dm && wantDmg ? Tome.rollExpr(dm[1]) : null, out = { name: atk.name, dmg: dmg ? dmg.total : null, dmgType: dm ? dm[2] : '', dmgSaid: dmg ? dmg.said : '' };
+    if (mode === 'dmg') return out;
     if (!save && dm && !atk.noHit) {
       var ranged = /^ranged|speed to hit/i.test(text), bonus = Tome.half(ranged ? (npc.spd || 1) : (npc.str || 1));
       out.hit = Tome.roll(bonus); out.hitWith = ranged ? 'Speed' : 'Strength';
