@@ -144,7 +144,8 @@
     cur.id = s.id; cur.dur = s.duration || 0;
     $('d-title').textContent = src.album ? trim(s.title, src.title) : s.title;
     var n = src.sounds.length;
-    $('d-src').textContent = (src.album ? 'ALBUM // ' + src.title.toUpperCase() : 'ALL TRACKS') + (n ? ' · ' + pad(i + 1) + '/' + pad(n) : '');
+    var single = !src.album && s.id && document.querySelector('#singles [data-id="' + s.id + '"]');
+    $('d-src').textContent = single ? 'SINGLE' : (src.album ? 'ALBUM // ' + src.title.toUpperCase() : 'ALL TRACKS') + (n ? ' · ' + pad(i + 1) + '/' + pad(n) : '');
     $('d-dur').textContent = clock(cur.dur);
     $('d-art').src = art(s);
     shape(s.id);
