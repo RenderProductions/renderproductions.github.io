@@ -859,7 +859,12 @@ async function varandia(req, env, path, out) {
         checks = checks.filter(forMe);
         handouts = handouts.filter((x) => x.shown && forMe(x)).map((x) => ({ id: x.id, title: x.title, text: x.text, at: x.at }));
       }
-      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks, handouts, rules: await vRulesOf(env, c.id, isGm) });
+      let fight = f ? JSON.parse(f.data) : null;
+      if (fight && !isGm) {   // the Lookalike in someone's shape: only the one it's copying can tell which is them
+        const mineIds = chars.results.filter((r) => r.owner === u.id).map((r) => r.id);
+        fight = Object.assign({}, fight, { list: fight.list.map((x) => { if (!x.twin) return x; const y = Object.assign({}, x); delete y.twin; if (mineIds.indexOf(x.char) >= 0) y.notYou = true; return y; }) });
+      }
+      return out({ camp: vCampOut(c, isGm), chars: list, fight, checks, handouts, rules: await vRulesOf(env, c.id, isGm) });
     }
     if (!isGm) return out({ error: 'only the GM can do that' }, 403);
     if (req.method === 'PUT' && body.handouts !== undefined) {
@@ -1028,6 +1033,11 @@ async function varandia(req, env, path, out) {
       const npcs = (Array.isArray(body.npcs) ? body.npcs : []).slice(0, 40).map((x) => {
         const o = { name: String(x && x.name || '').slice(0, 60), hp: n(x && x.hp), maxHp: n(x && x.maxHp), sta: n(x && x.sta), maxSta: n(x && x.maxSta), ini: n(x && x.ini) };
         if (x && x.beast) { o.beast = String(x.beast).replace(/[^a-z0-9-]/g, '').slice(0, 60); o.str = n(x.str); o.spd = n(x.spd); o.def = n(x.def); }   // a Bestiary creature: its attacks roll from here
+        if (o.beast === 'lookalike') {   // who it's copying, how well it has learned them, and whether anyone has seen through it
+          o.target = x.target ? String(x.target).replace(/[^a-z0-9]/gi, '').slice(0, 32) : null;
+          o.learn = Math.max(0, Math.min(100, n(x.learn) || 0)); o.ambush = x.ambush !== false; o.spotted = !!x.spotted;
+          o.fightId = x.fightId ? String(x.fightId).replace(/[^a-z0-9]/gi, '').slice(0, 32) : null;
+        }
         return o;
       }).filter((x) => x.name);
       await env.DB.prepare('INSERT INTO v_screens (camp, data, updated) VALUES (?, ?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(c.id, JSON.stringify({ saved, npcs }), Date.now()).run();
@@ -1046,7 +1056,7 @@ async function varandia(req, env, path, out) {
     const list = (Array.isArray(f.list) ? f.list : []).slice(0, 40).map((x) => ({
       id: String(x && x.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 32), kind: ['pc', 'npc', 'extra'].includes(x && x.kind) ? x.kind : 'extra',
       name: String(x && x.name || '').slice(0, 60), char: x && x.char ? String(x.char).replace(/[^a-z0-9]/gi, '').slice(0, 32) : undefined,
-      init: n(x && x.init), spd: n(x && x.spd), out: !!(x && x.out),
+      init: n(x && x.init), spd: n(x && x.spd), out: !!(x && x.out), twin: x && x.twin ? true : undefined,
       conds: Array.isArray(x && x.conds) ? x.conds.map((s) => String(s).replace(/[^\w ]/g, '').slice(0, 20)).filter(Boolean).slice(0, 12) : undefined })).filter((x) => x.id && x.name);
     const fight = { round: Math.max(1, n(f.round) || 1), current: String(f.current || '').slice(0, 32), started: Number.isFinite(+f.started) && +f.started > 0 ? +f.started : Date.now(), list };
     await env.DB.prepare('INSERT INTO v_fights (camp, data, updated) VALUES (?, ?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data, updated = excluded.updated').bind(c.id, JSON.stringify(fight), Date.now()).run();

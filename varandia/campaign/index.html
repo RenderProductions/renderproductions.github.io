@@ -22,6 +22,14 @@
   .camps button:hover { background: rgba(110, 31, 23, 0.07); }
   .camps button[aria-current="true"] { background: rgba(110, 31, 23, 0.13); }
   .camps small { font: 14px/1 var(--sc); color: var(--faded); white-space: nowrap; }
+  .lkbox { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 10px; margin: 2px 0; border: 1.4px dashed rgba(110, 31, 23, 0.55); border-radius: 3px; font-size: 15px; }
+  .lkbox select { font: inherit; background: transparent; border: 0; border-bottom: 1.4px solid var(--ink); }
+  .lkbox input[type="range"] { width: 110px; vertical-align: middle; accent-color: var(--red); }
+  .lkbox .lkst { flex-basis: 100%; font-size: 12px; }
+  .lkbox .lkbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lkbox .chip { min-height: 32px; font-size: 14px; }
+  .lkseen { color: var(--red); font: 15px/1 var(--sc); }
+  .npcs .bdmg.amb { border-color: #b08a2e; color: #8a6a1a; }
   .hblist { display: flex; flex-direction: column; gap: 8px; }
   .hbcard summary { cursor: pointer; padding: 8px 12px; font-size: 18px; }
   .hbcard summary b { font: 400 19px/1.2 var(--fell); }
@@ -263,7 +271,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215d"></script>
+<script src="/varandia/tome.js?v=20261215e"></script>
 <script>
 (function () {
   var T = Tome, D = null, BASE = null, relabelOff = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
@@ -369,29 +377,96 @@
         '<button type="button" class="x" data-untrack="' + i + '" aria-label="Stop tracking ' + T.esc(x.name) + '">×</button>' + beastLine(x, i) + '</li>';
     }).join('');
   }
+  // ---- the Lookalike: it copies one character, and fights in their shape until someone sees through it
+  var LK = { X: null, S: null };
+  Promise.all([T.items(), T.spells()]).then(function (r) { LK.X = r[0]; LK.S = r[1]; drawNpcs(); }, function () {});
+  function isLk(x) { return x && x.beast === 'lookalike'; }
+  function lkTarget(x) { return x && x.target ? (F.chars || []).filter(function (ch) { return ch.id === x.target; })[0] || null : null; }
+  function lkStat(x, k) {   // a flat 1 that grows toward its target's number as it learns them
+    var t = lkTarget(x); if (!t || !k) return 1;
+    return Math.max(1, Math.round(1 + (T.stat(t.data, k, D) - 1) * (x.learn || 0) / 100));
+  }
+  function lkCha() { var s2 = D.stats.filter(function (q) { return q.key === 'cha' || /charisma/i.test(q.name); })[0]; return s2 ? s2.key : ''; }
+  function lkSync(x) {
+    if (!lkTarget(x)) return;
+    x.str = lkStat(x, T.uses(D, 'attack')); x.spd = lkStat(x, T.uses(D, 'aim')); x.ini = T.half(lkStat(x, T.uses(D, 'speed')));
+  }
+  function lkAttacks(x) {   // whatever its target fights with: their weapons, their unarmed strike, their damaging spells
+    var t = lkTarget(x); if (!t) return [];
+    var d = t.data, out = [], seen = {}, X2 = LK.X && T.itemsFor(LK.X, D), S2 = LK.S && T.spellsFor(LK.S, D);
+    var mel = T.half(lkStat(x, T.uses(D, 'attack'))), rng = T.half(lkStat(x, T.uses(D, 'aim')));
+    (d.items || []).forEach(function (nm) {
+      var w = X2 && X2.find(nm); if (!w || !w.dice || seen[w.name]) return; seen[w.name] = 1;
+      var hit = w.props && w.props.indexOf('Finesse') >= 0 ? Math.max(mel, rng) : w.ranged ? rng : mel;
+      out.push({ name: w.name, hit: hit + (w.plus || 0), dice: w.dice + (w.plus ? '+' + w.plus : '') + ' ' + (w.type || ''), text: 'Copied from ' + (d.name || 'its target') + '.' });
+    });
+    var U = D.unarmed;
+    if (U) U.moves.forEach(function (m) {
+      out.push(m.key === 'strike' ? { name: 'Unarmed Strike', hit: mel, dice: U.dice + ' ' + U.type, text: 'Melee attack, reach 5 ft.' }
+        : { name: m.name, dice: '', contest: m.what, text: 'd20 + half Strength ' + m.what + '; the target resists with Athletics or Acrobatics.' });
+    });
+    (d.known || []).forEach(function (k) {
+      var sp = S2 && S2.byKey[k]; if (!sp || !sp.damage) return;
+      var dd = T.spellDice(sp, sp.level, d); if (!dd) return;
+      out.push({ name: sp.name, dice: dd.expr + ' ' + dd.what, noHit: true, text: 'Their spell, cast back at them.' });
+    });
+    return out;
+  }
+  function attacksOf(x, cr) { return isLk(x) && x.target ? lkAttacks(x) : (cr && cr.attacks) || []; }
+  function lkBox(x, i) {
+    var pcs = (F.chars || []).filter(function (ch) { return !ch.data.npc; }), t = lkTarget(x);
+    return '<div class="lkbox"><label><span class="sc faded">Copying</span> <select data-lkt="' + i + '"><option value="">nobody yet</option>' + pcs.map(function (ch) { return '<option value="' + ch.id + '"' + (ch.id === x.target ? ' selected' : '') + '>' + T.esc(ch.data.name || ch.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label><span class="sc faded">Learned</span> <input type="range" min="0" max="100" step="10" data-lkl="' + i + '" value="' + (x.learn || 0) + '" aria-label="How well it has learned its target"> <b>' + (x.learn || 0) + '%</b></label>' +
+      (t ? '<span class="lkst sc faded">' + D.stats.map(function (q) { return q.short + ' ' + lkStat(x, q.key); }).join(' · ') + '</span>' : '') +
+      (x.spotted ? '<span class="lkseen">👁 seen through</span>'
+        : '<span class="lkbtns"><button type="button" class="chip" data-lkdec="' + i + '" title="Its Deception, against a player’s Insight">Roll its Deception</button>' +
+          '<button type="button" class="chip" data-lkspot="' + i + '" title="Someone beat it with Insight: show everyone which one it is">Seen through!</button>' +
+          '<button type="button" class="chip" data-lkamb="' + i + '" aria-pressed="' + !!x.ambush + '" title="Its first hit before anyone sees through it is a critical hit">Ambush</button>' +
+          (t && F.fight && !x.fightId ? '<button type="button" class="chip" data-lkin="' + i + '">Step into the fight as ' + T.esc(t.data.name || t.name) + '</button>' : '') + '</span>') + '</div>';
+  }
+  function lkJoin(x) {   // a second entry with its target's name and face; only the GM knows which one it is
+    var t = lkTarget(x); if (!t || !F.fight) return;
+    var id = 'c' + Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8);
+    F.fight.list = place(F.fight.list, { id: id, kind: 'pc', char: t.id, name: t.data.name || t.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0, twin: true });
+    x.fightId = id;
+  }
+  function lkReveal(x) {
+    x.spotted = true; x.ambush = false;
+    var e = F.fight && F.fight.list.filter(function (q) { return q.id === x.fightId; })[0];
+    if (e) { delete e.twin; delete e.char; e.kind = 'npc'; e.name = x.name; saveFight(); }
+    saveScreen(); drawNpcs();
+    var label = 'The Lookalike is revealed!' + (lkTarget(x) ? ' It was wearing ' + (lkTarget(x).data.name || 'someone') + '’s face.' : '');
+    screen.log.unshift({ total: '👁', label: label, secret: !(screen.pub && screen.hook) }); drawGLog();
+    if (screen.pub && screen.hook) T.cloud.call('POST', 'gmroll', { camp: screen.camp, who: 'The GM', line: label, info: { kind: 'note', title: 'The Lookalike is revealed', text: label } }).catch(function () {});
+  }
+  function twinNpc(e) { return e && e.twin ? screen.npcs.filter(function (n) { return n.fightId === e.id; })[0] || null : null; }
   function beastLine(x, i) {   // a Bestiary creature's attacks, one tap each
     var cr = x.beast && beastByKey(x.beast);
     if (!cr) return '';
-    var atks = (cr.attacks || []).map(function (a, j) {   // its name rolls to hit; its dice roll damage
+    if (isLk(x)) lkSync(x);
+    var amb = isLk(x) && x.ambush && !x.spotted;
+    var atks = attacksOf(x, cr).map(function (a, j) {   // its name rolls to hit; its dice roll damage
       var rolls = /^\d*d\d+/.test(String(a.dice || ''));
       return '<span class="batkp"><button type="button" class="chip batk" data-batk="' + i + ':' + j + '" title="' + T.esc(a.text || '') + '">' + T.esc(a.name) + '</button>' +
-        (rolls ? '<button type="button" class="chip bdmg" data-bdmg="' + i + ':' + j + '" title="Roll its damage">' + T.esc(a.dice) + '</button>' : (a.dice ? '<small class="faded">' + T.esc(a.dice) + '</small>' : '')) + '</span>';
+        (rolls ? '<button type="button" class="chip bdmg' + (amb ? ' amb' : '') + '" data-bdmg="' + i + ':' + j + '" title="Roll its damage' + (amb ? ' (ambush: dice doubled)' : '') + '">' + (amb ? '2×' : '') + T.esc(a.dice) + '</button>' : (a.dice ? '<small class="faded">' + T.esc(a.dice) + '</small>' : '')) + '</span>';
     }).join('');
-    return '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + (/^h-/.test(x.beast || '') ? 'Initiative ' + T.sign(x.ini || 0) : 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1)) + '</span>' + atks +
+    return (isLk(x) ? lkBox(x, i) : '') + '<div class="bline"><span class="sc faded">' + (x.def != null ? '🛡 ' + x.def + ' · ' : '') + (/^h-/.test(x.beast || '') ? 'Initiative ' + T.sign(x.ini || 0) : 'STR ' + (x.str || 1) + ' · SPD ' + (x.spd || 1)) + '</span>' + atks +
       (cr.custom ? (cr.text ? '<span class="faded" style="font-size:14px">' + T.esc(cr.text) + '</span>' : '') : '<a href="/varandia/bestiary/?c=' + encodeURIComponent(cr.key) + '" target="_blank" rel="noopener" class="linkish" style="font-size:14px">read entry</a>') + '</div>';
   }
-  function beastRoll(x, atk, mode) {
-    var r = T.beastAttack(x, atk, mode), bits = [];
+  function beastRoll(x, atk, mode, pre) {
+    var r = pre ? { hit: pre, what: 'for Insight to beat' } : T.beastAttack(x, atk, mode), bits = [];
     if (r.hit) bits.push(r.hit.total + ' ' + (r.what || 'to hit') + ' (d20 ' + r.hit.die + (r.hit.bonus ? ' + ' + r.hit.bonus : '') + ')' + (r.hit.die === 20 ? ', a natural 20' : r.hit.die === 1 ? ', a natural 1' : ''));
     if (r.dmg != null) bits.push(r.dmg + (r.dmgType ? ' ' + r.dmgType : '') + ' (' + r.dmgSaid + ')' + (r.save ? ', they save' : ''));
     if (r.note) bits.push(r.note);
     var label = x.name + ' ' + atk.name + (mode === 'dmg' ? ' damage' : '') + ': ' + bits.join(', ');
-    var pub = screen.pub && screen.hook;
+    var pub = screen.pub && screen.hook && !pre;   // its Deception roll stays behind the screen
     screen.log.unshift({ total: r.hit ? r.hit.total : (r.dmg != null ? r.dmg : '·'), label: label, secret: !pub }); screen.log = screen.log.slice(0, 20);
     try { sessionStorage.setItem('varandia_gm_log_' + screen.camp, JSON.stringify(screen.log)); } catch (e) {}
     drawGLog();
     if (!pub) return;
     T.$('#gNote').textContent = 'sending…';
+    var disguise = isLk(x) && !x.spotted && lkTarget(x);   // in someone's shape, it posts under their name
+    if (disguise) { var tn = disguise.data.name || disguise.name; label = label.replace(x.name, tn); var tdv = T.derive(disguise.data, D); x = Object.assign({}, x, { name: tn, hp: disguise.data.hp == null ? tdv.hp : disguise.data.hp, maxHp: tdv.hp, sta: disguise.data.sta == null ? tdv.stamina : disguise.data.sta, maxSta: tdv.stamina }); }
     var info = { title: x.name + ' ' + atk.name + (mode === 'dmg' ? ' damage' : ''), hp: x.hp, maxHp: x.maxHp, sta: x.sta, maxSta: x.maxSta };
     if (r.hit) { info.total = r.hit.total; info.die = r.hit.die; info.bonus = r.hit.bonus; info.what = r.what || 'to hit'; }
     else if (r.dmg != null) { info.total = r.dmg; info.what = (r.dmgType || 'damage') + (r.save ? ' (they save)' : ''); info.rolled = r.dmgSaid; }
@@ -406,11 +481,12 @@
     var n = Math.max(1, Math.min(12, Math.round(+T.$('#gBeastN').value || 1))), added = [];
     for (var k = 0; k < n; k++) {
       var x = T.spawnBeast(cr, screen.npcs.map(function (y) { return y.name; }), n > 1);
+      if (isLk(x)) { x.target = null; x.learn = 0; x.ambush = true; x.spotted = false; }
       screen.npcs.push(x); added.push(x);
     }
     drawNpcs(); saveScreen();
     if (F.fight) {   // a fight is on: they join it, rolling initiative as they arrive
-      added.forEach(function (x) { F.fight.list = place(F.fight.list, { id: 'b' + Math.random().toString(36).slice(2, 9), kind: 'npc', name: x.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0 }); });
+      added.filter(function (x) { return !isLk(x); }).forEach(function (x) { F.fight.list = place(F.fight.list, { id: 'b' + Math.random().toString(36).slice(2, 9), kind: 'npc', name: x.name, init: T.roll(x.ini || 0).total, spd: x.spd || 0 }); });
       saveFight();
     }
     T.$('#gNote').textContent = 'added ' + (n > 1 ? n + ' × ' : '') + cr.name + (F.fight ? ' to the fight' : '');
@@ -466,11 +542,31 @@
     if ((t.dataset.k === 'maxHp' && x.hp == null) || (t.dataset.k === 'maxSta' && x.sta == null)) { x[t.dataset.k === 'maxHp' ? 'hp' : 'sta'] = v; t.parentNode.querySelector('input').value = v == null ? '' : v; }
     clearTimeout(npcT); npcT = setTimeout(saveScreen, 700);
   });
+  T.$('#gNpcs').addEventListener('change', function (e) {
+    var t = e.target.closest('[data-lkt],[data-lkl]'); if (!t) return;
+    var x = screen.npcs[+(t.dataset.lkt || t.dataset.lkl)];
+    if (t.dataset.lkt != null) x.target = t.value || null; else x.learn = +t.value;
+    lkSync(x); t.blur(); drawNpcs(); saveScreen();
+  });
   T.$('#gNpcs').addEventListener('click', function (e) {
+    var lk = e.target.closest('[data-lkdec],[data-lkspot],[data-lkamb],[data-lkin]');
+    if (lk) {
+      var lx = screen.npcs[+(lk.dataset.lkdec || lk.dataset.lkspot || lk.dataset.lkamb || lk.dataset.lkin)];
+      if (lk.dataset.lkdec != null) { var dr = T.roll(T.half(lkStat(lx, lkCha()))); beastRoll(lx, { name: 'Deception', dice: '', text: '' }, 'note', dr); }
+      if (lk.dataset.lkspot != null) lkReveal(lx);
+      if (lk.dataset.lkamb != null) { lx.ambush = !lx.ambush; saveScreen(); drawNpcs(); }
+      if (lk.dataset.lkin != null) { lkJoin(lx); saveFight(); saveScreen(); drawNpcs(); }
+      return;
+    }
     var ba = e.target.closest('[data-batk]');
-    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && beastByKey(bx.beast); if (bc) beastRoll(bx, bc.attacks[+ij[1]], 'hit'); return; }
+    if (ba) { var ij = ba.dataset.batk.split(':'), bx = screen.npcs[+ij[0]], bc = bx && beastByKey(bx.beast); if (bc) beastRoll(bx, attacksOf(bx, bc)[+ij[1]], 'hit'); return; }
     var bd = e.target.closest('[data-bdmg]');
-    if (bd) { var dj = bd.dataset.bdmg.split(':'), dx = screen.npcs[+dj[0]], dc = dx && beastByKey(dx.beast); if (dc) beastRoll(dx, dc.attacks[+dj[1]], 'dmg'); return; }
+    if (bd) { var dj = bd.dataset.bdmg.split(':'), dx = screen.npcs[+dj[0]], dc = dx && beastByKey(dx.beast); if (dc) { var da = attacksOf(dx, dc)[+dj[1]];
+      if (isLk(dx) && dx.ambush && !dx.spotted) {   // the ambush: its first hit is a critical hit
+        da = Object.assign({}, da, { name: da.name + ' (ambush, dice doubled)', dice: String(da.dice).replace(/^(\d*)d/, function (m, n) { return (2 * (+n || 1)) + 'd'; }) });
+        dx.ambush = false; saveScreen(); drawNpcs();
+      }
+      beastRoll(dx, da, 'dmg'); } return; }
     var pk = e.target.closest('[data-pick]'), un = e.target.closest('[data-untrack]');
     if (pk) { T.$('#gWho').value = screen.npcs[+pk.dataset.pick].name; T.$('#gWhat').focus(); }
     if (un) { screen.npcs.splice(+un.dataset.untrack, 1); drawNpcs(); saveScreen(); }
@@ -592,7 +688,7 @@
   function pullInits() {   // players' initiative rolls from their sheets
     var f = F.fight, changed = false;
     f.list.slice().forEach(function (e) {
-      if (e.kind !== 'pc' || e.init != null) return;
+      if (e.kind !== 'pc' || e.init != null || e.twin) return;
       var ch = charOf(e), ir = ch && ch.data.initRoll;
       if (ir && ir.at >= f.started - 120000) { e.init = ir.total; f.list = place(f.list, e); changed = true; }
     });
@@ -605,6 +701,7 @@
       order: f.list.filter(function (x) { return !x.out; }).map(function (x) { return { name: x.name, init: x.init, cur: x.id === f.current }; }) } }).catch(function () {});
   }
   function hpOf(e) {
+    var tw = twinNpc(e); if (tw) return tw.maxHp != null ? '❤ ' + (tw.hp == null ? tw.maxHp : tw.hp) + '/' + tw.maxHp : '';
     if (e.char) {
       var ch = charOf(e);
       if (!ch || (ch.data.npc && !F.camp.isGm)) return '';   // players don't see an NPC's health
@@ -619,16 +716,16 @@
     var c = F.camp, f = F.fight, gm = c.isGm, me = T.cloud.me();
     if (!f) { box.innerHTML = gm ? '<button type="button" class="btn ink" data-fight="start">⚔️ Roll initiative</button>' : ''; return; }
     var cur = f.list.filter(function (x) { return x.id === f.current; })[0];
-    var mine = cur && cur.kind === 'pc' && charOf(cur) && me && charOf(cur).owner === me.id;
+    var mine = cur && cur.kind === 'pc' && !cur.notYou && !cur.twin && charOf(cur) && me && charOf(cur).owner === me.id;
     var h = '<div class="inked fightbox"><div class="fhead"><h3>Initiative <span class="faded">· Round ' + f.round + '</span></h3>' +
       (gm ? '<span class="fbtns"><button type="button" class="btn ink small" data-fight="next">Next turn</button><button type="button" class="linkish" data-fight="end" style="color:var(--red)">End fight</button></span>' : '') + '</div>' +
       (mine ? '<p class="yourturn">It\u2019s your turn, ' + T.esc(cur.name) + '!</p>' : cur ? '<p class="pencil" style="margin:0">' + T.esc(cur.name) + '\u2019s turn</p>' : '') +
       '<ol class="order">' + f.list.map(function (e, i) {
-        var you = e.kind === 'pc' && charOf(e) && me && charOf(e).owner === me.id;
+        var you = e.kind === 'pc' && !e.notYou && !e.twin && charOf(e) && me && charOf(e).owner === me.id;
         var num = gm ? '<input type="number" inputmode="numeric" data-fi="' + e.id + '" value="' + (e.init == null ? '' : e.init) + '" placeholder="…" aria-label="' + T.esc(e.name) + ' initiative">'
                      : '<span class="ini">' + (e.init == null ? '…' : e.init) + '</span>';
         return '<li class="' + (e.id === f.current ? 'cur ' : '') + (e.out ? 'out ' : '') + (you ? 'you' : '') + '"><span class="mk" aria-hidden="true">' + (e.id === f.current ? '▶' : '') + '</span>' + num +
-          '<span class="who">' + (gm ? '<button type="button" class="fwho" data-fx-open="' + e.id + '" aria-expanded="' + (FX.open === e.id) + '" title="Damage, healing and conditions">' + T.esc(e.name) + '</button>' : T.esc(e.name)) + (you ? ' <small>(you)</small>' : '') + (e.init == null ? ' <small class="faded">waiting for a roll…</small>' : '') +
+          '<span class="who">' + (gm ? '<button type="button" class="fwho" data-fx-open="' + e.id + '" aria-expanded="' + (FX.open === e.id) + '" title="Damage, healing and conditions">' + (e.twin ? '🎭 ' : '') + T.esc(e.name) + (e.twin ? ' <small class="faded">(the Lookalike)</small>' : '') + '</button>' : T.esc(e.name)) + (you ? ' <small>(you)</small>' : '') + (e.init == null ? ' <small class="faded">waiting for a roll…</small>' : '') +
           (condsOf(e).length ? '<small class="fconds">' + T.esc(condsOf(e).join(' · ')) + '</small>' : '') + '</span>' +
           '<span class="hp">' + T.esc(hpOf(e)) + '</span>' +
           (gm ? '<span class="ctl"><button type="button" data-up="' + i + '" aria-label="Move ' + T.esc(e.name) + ' up">↑</button><button type="button" data-down="' + i + '" aria-label="Move ' + T.esc(e.name) + ' down">↓</button><button type="button" data-out="' + e.id + '" aria-label="' + (e.out ? 'Bring back ' : 'Take out ') + T.esc(e.name) + '">' + (e.out ? '↺' : '✕') + '</button></span>' : '') + '</li>' +
@@ -640,11 +737,13 @@
   // ---- in the fight: damage, healing and conditions, from the turn order
   var FX = { open: null };
   function hpSource(e) {   // where this fighter's Health lives: their sheet, a tracked creature, or nowhere
+    var tw = twinNpc(e); if (tw) return tw.hp == null && tw.maxHp == null ? null : { kind: 'npc', n: tw, hp: tw.hp == null ? tw.maxHp : tw.hp, max: tw.maxHp == null ? tw.hp : tw.maxHp };
     if (e.char) { var ch = charOf(e); if (!ch) return null; var dv = T.derive(ch.data, D); return { kind: 'char', ch: ch, hp: ch.data.hp == null ? dv.hp : ch.data.hp, max: dv.hp }; }
     var n = npcOf(e.name); if (n && n.hp != null) return { kind: 'npc', n: n, hp: n.hp, max: n.maxHp == null ? n.hp : n.maxHp };
     return null;
   }
   function condsOf(e) {
+    if (e.twin) return e.conds || [];
     if (e.char) { var ch = charOf(e); return ch && ch.data.conds ? Object.keys(ch.data.conds).filter(function (k) { return ch.data.conds[k]; }) : []; }
     return e.conds || [];
   }
@@ -665,7 +764,7 @@
     T.cloud.call('POST', 'adjust', { char: src.ch.id, hp: to }).then(function () { fxSay(name + ' ' + (delta < 0 ? 'takes ' + -delta : 'heals ' + delta) + ': ' + to + ' / ' + src.max + (to === 0 ? ' · down!' : '')); }, function (er) { fxSay(err(er)); });
   }
   function fxToggleCond(e, k) {
-    if (e.char) {
+    if (e.char && !e.twin) {
       var ch = charOf(e); if (!ch) return;
       if (!ch.data.conds) ch.data.conds = {};
       var now = !ch.data.conds[k]; if (now) ch.data.conds[k] = true; else delete ch.data.conds[k];
@@ -713,8 +812,13 @@
         if (ch.data.npc) list = place(list, { id: 'c' + ch.id, kind: 'npc', name: ch.data.name || ch.name, char: ch.id, init: T.roll(T.derive(ch.data, D).initiative).total, spd: T.stat(ch.data, 'spd', D) });
         else list.push({ id: 'c' + ch.id, kind: 'pc', name: ch.data.name || ch.name, char: ch.id, init: null, spd: T.stat(ch.data, 'spd', D) });
       });
-      screen.npcs.forEach(function (n, k) { list = place(list, { id: 'n' + k + Date.now().toString(36), kind: 'npc', name: n.name, init: T.roll(n.ini || 0).total, spd: n.spd || 0 }); });
       F.fight = { round: 1, started: Date.now(), list: list, current: '' };
+      screen.npcs.forEach(function (n, k) {
+        if (isLk(n) && lkTarget(n) && !n.spotted) { lkSync(n); lkJoin(n); list = F.fight.list; return; }
+        list = place(list, { id: 'n' + k + Date.now().toString(36), kind: 'npc', name: n.name, init: T.roll(n.ini || 0).total, spd: n.spd || 0 });
+        F.fight.list = list;
+      });
+      F.fight.list = list; saveScreen();
       F.fight.current = (list.filter(function (x) { return x.init != null; })[0] || list[0] || {}).id || '';
       pullInits(); saveFight();
       postTurn('Roll initiative!', 'Hit Initiative on your sheets.');
