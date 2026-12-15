@@ -560,23 +560,49 @@ async function vSetup(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_seen (id TEXT PRIMARY KEY, seen INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_checks (camp TEXT PRIMARY KEY, data TEXT NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS v_handouts (camp TEXT PRIMARY KEY, data TEXT NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS v_rules (camp TEXT PRIMARY KEY, data TEXT NOT NULL)'),
   ]);
   vReady = true;
 }
 // a campaign's custom checks: [{ id, name, stat, note, who: 'all' | [character ids] }]. Only the GM makes or assigns them
 const V_STATS = ['str', 'dur', 'spd', 'cha', 'int', 'per', 'sta'];
-function vChecksIn(list) {
+function vChecksIn(list, stats) {
   if (!Array.isArray(list)) return null;
-  const seen = new Set();
+  const seen = new Set(), ok = stats || V_STATS;
   return list.slice(0, 40).map((x) => {
     const name = String((x && x.name) || '').trim().slice(0, 40);
-    if (!name || V_STATS.indexOf(x.stat) < 0) return null;
+    if (!name || ok.indexOf(x.stat) < 0) return null;
     let id = String(x.id || '').replace(/[^a-z0-9]/g, '').slice(0, 12);
     if (!id || seen.has(id)) id = Math.random().toString(36).slice(2, 10);
     seen.add(id);
     const who = Array.isArray(x.who) ? x.who.map((w) => String(w).slice(0, 40)).filter(Boolean).slice(0, 50) : 'all';
     return { id, name, stat: x.stat, note: String(x.note || '').trim().slice(0, 160), who: Array.isArray(who) && !who.length ? 'all' : who };
   }).filter(Boolean);
+}
+// a campaign's own rules (the framework): its stats, checks and races in place of Varandia's. null = Varandia's
+const V_USES = ['defense', 'health', 'stamina', 'speed', 'attack', 'aim', 'sense', 'mind'];
+function vRulesIn(r) {
+  if (r === null) return null;
+  if (!r || typeof r !== 'object' || !Array.isArray(r.stats)) return undefined;
+  const txt = (v, n) => String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, n);
+  const keyOf = (v, used) => { let k = String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); if (!k || used.has(k)) { k = Math.random().toString(36).slice(2, 9); } used.add(k); return k; };
+  const su = new Set();
+  const stats = r.stats.slice(0, 12).map((s) => { const name = txt(s && s.name, 30); if (!name) return null; return { key: keyOf(s.key, su), name, short: txt(s.short, 5) || name.slice(0, 3).toUpperCase(), hint: txt(s.hint, 40), text: txt(s.text, 400) }; }).filter(Boolean);
+  if (!stats.length) return undefined;
+  const sk = stats.map((s) => s.key), cu = new Set(), ru = new Set();
+  const checks = (Array.isArray(r.checks) ? r.checks : []).slice(0, 40).map((x) => { const name = txt(x && x.name, 40); if (!name || sk.indexOf(x.stat) < 0) return null; return { key: keyOf(x.key, cu), name, stat: x.stat }; }).filter(Boolean);
+  const races = (Array.isArray(r.races) ? r.races : []).slice(0, 30).map((x) => {
+    const name = txt(x && x.name, 30); if (!name) return null;
+    const mods = {}; sk.forEach((k) => { const n = Math.round(Number(x.mods && x.mods[k])); if (n && Number.isFinite(n)) mods[k] = Math.max(-20, Math.min(20, n)); });
+    return { key: keyOf(x.key, ru), name, color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : '#5a4632', text: txt(x.text, 600), height: txt(x.height, 30), mods };
+  }).filter(Boolean);
+  const uses = {}; V_USES.forEach((k) => { uses[k] = r.uses && sk.indexOf(r.uses[k]) >= 0 ? r.uses[k] : ''; });
+  const die = Math.max(1, Math.min(20, Math.round(Number(r.die)) || 6)), points = Math.max(0, Math.min(200, Math.round(Number(r.points)) || 0));
+  return { name: txt(r.name, 60) || 'House rules', stats, checks, races, uses, die, points, classes: r.classes !== false };
+}
+async function vRulesOf(env, campId) {
+  const row = await env.DB.prepare('SELECT data FROM v_rules WHERE camp = ?').bind(campId).first();
+  return row ? JSON.parse(row.data) : null;
 }
 // handouts: letters, notes and lore the GM writes ahead and reveals when the moment comes
 function vHandoutsIn(list) {
@@ -799,7 +825,7 @@ async function varandia(req, env, path, out) {
         checks = checks.filter(forMe);
         handouts = handouts.filter((x) => x.shown && forMe(x)).map((x) => ({ id: x.id, title: x.title, text: x.text, at: x.at }));
       }
-      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks, handouts });
+      return out({ camp: vCampOut(c, isGm), chars: list, fight: f ? JSON.parse(f.data) : null, checks, handouts, rules: await vRulesOf(env, c.id) });
     }
     if (!isGm) return out({ error: 'only the GM can do that' }, 403);
     if (req.method === 'PUT' && body.handouts !== undefined) {
@@ -823,8 +849,23 @@ async function varandia(req, env, path, out) {
       }
       return out({ handouts });
     }
+    if (req.method === 'PUT' && body.rules !== undefined) {
+      const rules = vRulesIn(body.rules);
+      if (rules === undefined) return out({ error: 'those rules need at least one stat' }, 400);
+      if (rules) await env.DB.prepare('INSERT INTO v_rules (camp, data) VALUES (?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data').bind(c.id, JSON.stringify(rules)).run();
+      else await env.DB.prepare('DELETE FROM v_rules WHERE camp = ?').bind(c.id).run();
+      // custom checks follow the stats: one whose stat is gone moves to the first stat
+      const ck = await env.DB.prepare('SELECT data FROM v_checks WHERE camp = ?').bind(c.id).first();
+      if (ck) {
+        const sk = rules ? rules.stats.map((s) => s.key) : V_STATS;
+        const fixed = JSON.parse(ck.data).map((x) => sk.indexOf(x.stat) >= 0 ? x : Object.assign({}, x, { stat: sk[0] }));
+        await env.DB.prepare('UPDATE v_checks SET data = ? WHERE camp = ?').bind(JSON.stringify(fixed), c.id).run();
+      }
+      return out({ rules });
+    }
     if (req.method === 'PUT' && body.checks !== undefined) {
-      const checks = vChecksIn(body.checks);
+      const rl = await vRulesOf(env, c.id);
+      const checks = vChecksIn(body.checks, rl ? rl.stats.map((s) => s.key) : null);
       if (!checks) return out({ error: 'bad checks' }, 400);
       await env.DB.prepare('INSERT INTO v_checks (camp, data) VALUES (?, ?) ON CONFLICT(camp) DO UPDATE SET data = excluded.data').bind(c.id, JSON.stringify(checks)).run();
       return out({ checks });
@@ -837,7 +878,7 @@ async function varandia(req, env, path, out) {
       return out(vCampOut(await camp(c.id), true));
     }
     if (req.method === 'DELETE') {
-      await env.DB.batch([env.DB.prepare('UPDATE v_chars SET campaign = NULL WHERE campaign = ?').bind(c.id), env.DB.prepare('DELETE FROM v_camps WHERE id = ?').bind(c.id), env.DB.prepare('DELETE FROM v_checks WHERE camp = ?').bind(c.id), env.DB.prepare('DELETE FROM v_handouts WHERE camp = ?').bind(c.id)]);
+      await env.DB.batch([env.DB.prepare('UPDATE v_chars SET campaign = NULL WHERE campaign = ?').bind(c.id), env.DB.prepare('DELETE FROM v_camps WHERE id = ?').bind(c.id), env.DB.prepare('DELETE FROM v_checks WHERE camp = ?').bind(c.id), env.DB.prepare('DELETE FROM v_handouts WHERE camp = ?').bind(c.id), env.DB.prepare('DELETE FROM v_rules WHERE camp = ?').bind(c.id)]);
       return out({ ok: true });
     }
   }
@@ -849,8 +890,18 @@ async function varandia(req, env, path, out) {
     if (!c || (body.camp && c.gm !== u.id)) return out({ error: 'no campaign has that code' }, 404);
     const row = await charRow(String(body.char || ''));
     if (!row || row.owner !== u.id) return out({ error: 'save that character to your account first' }, 400);
+    {   // a character is made for one set of rules: Varandia's, or one campaign's own
+      const rl = await vRulesOf(env, c.id), made = (JSON.parse(row.data).rules || {}).id || null;
+      if (rl ? made !== c.id : made) return out({ error: rl ? 'this campaign plays by its own rules: make a new character for it' : 'that character was made for another campaign\u2019s rules' }, 400);
+    }
     await env.DB.prepare('UPDATE v_chars SET campaign = ? WHERE id = ?').bind(c.id, row.id).run();
     return out({ camp: vCampOut(c, c.gm === u.id) });
+  }
+  if (path === '/api/v/rules' && req.method === 'GET') {   // a campaign's rules, by its code: to make a character for it before joining
+    const q = new URL(req.url).searchParams;
+    const c = q.get('camp') ? await camp(String(q.get('camp'))) : await env.DB.prepare('SELECT * FROM v_camps WHERE code = ?').bind(String(q.get('code') || '').trim().toUpperCase()).first();
+    if (!c || (q.get('camp') && c.gm !== u.id)) return out({ error: 'no campaign has that code' }, 404);
+    return out({ camp: c.id, name: c.name, rules: await vRulesOf(env, c.id) });
   }
   if (path === '/api/v/leave' && req.method === 'POST') {
     const row = await charRow(String(body.char || ''));

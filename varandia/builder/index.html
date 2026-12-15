@@ -167,12 +167,13 @@
   </form>
 </main>
 
-<script src="/varandia/tome.js?v=20261215a"></script>
+<script src="/varandia/tome.js?v=20261215b"></script>
 <script>
 (function () {
   var T = Tome, D = null, params = new URLSearchParams(location.search);
   var editing = params.get('id') ? T.chars.get(params.get('id')) : null;
   var npcCamp = params.get('npc');   // the GM making an NPC for this campaign
+  var joinCode = params.get('code');   // a player making a character for a campaign, before joining it
   var c = editing || { id: T.chars.newId(), level: 1, race: params.get('race') || 'human', cls: params.get('cls') || '', d6: {}, pts: {}, created: Date.now() };
   if (npcCamp && !editing) { c.npc = true; c.hidden = true; }
   var npc = !!c.npc;   // NPCs: any level, any stats, class optional
@@ -189,7 +190,7 @@
     var r = T.race(D, c.race);
     T.$('#raceText').textContent = r.text || '';
     var mods = D.stats.filter(function (s) { return r.mods[s.key]; }).map(function (s) { return T.modText(r.mods[s.key]) + ' ' + s.short; });
-    T.$('#raceInfo').textContent = (mods.length ? mods.join(', ') : 'No stat changes') + ' · usually ' + r.height + ' tall';
+    T.$('#raceInfo').textContent = (mods.length ? mods.join(', ') : 'No stat changes') + (r.height ? ' · usually ' + r.height + ' tall' : '');
   }
 
   function drawStats() {
@@ -229,8 +230,9 @@
     if (npc) { c.level = Math.max(1, Math.min(D.leveling.maxLevel, parseInt(T.$('#f-level').value, 10) || 1)); T.$('#atLv').textContent = 'At level ' + c.level; }
     T.$('#why').textContent = why;
     T.$('#next').disabled = !!why;
-    T.$('#why2').textContent = c.cls || npc ? '' : 'pick a class';
-    T.$('#save').disabled = !!why || (!c.cls && !npc);
+    var noCls = npc || !D.classes.length;
+    T.$('#why2').textContent = c.cls || noCls ? '' : 'pick a class';
+    T.$('#save').disabled = !!why || (!c.cls && !noCls);
   }
 
   function drawClasses() {
@@ -240,8 +242,9 @@
     }).join('');
     var k = T.cls(D, c.cls);
     T.$('#clsText').textContent = k ? k.text : npc ? 'NPCs don\u2019t need a class. Pick one if they should have its Health and spell lists.' : 'Pick one. You can read about each in the Classes chapter.';
-    T.$('#clsInfo').innerHTML = k ? '+' + k.hpPerLevel + ' Health every level · leans on ' + k.leans.map(function (x) { return D.stats.filter(function (s) { return s.key === x; })[0].name; }).join(' & ') +
-      (k.caster ? ' · its spells are ' + D.classRules.classListNeed + ' easier' : '') + (k.saves ? ' · good at ' + k.saves.map(function (x) { return D.stats.filter(function (s) { return s.key === x; })[0].name; }).join(' & ') + ' saves' : '') + ' · <a href="/varandia/classes/#' + k.key + '" target="_blank" rel="noopener">features</a>' : '';
+    var nm = function (x) { return D.stats.filter(function (s) { return s.key === x; })[0].name; };
+    T.$('#clsInfo').innerHTML = k ? '+' + k.hpPerLevel + ' Health every level' + (k.leans.length ? ' · leans on ' + k.leans.map(nm).join(' & ') : '') +
+      (k.caster ? ' · its spells are ' + D.classRules.classListNeed + ' easier' : '') + (k.saves ? ' · good at ' + k.saves.map(nm).join(' & ') + ' saves' : '') + ' · <a href="/varandia/classes/#' + k.key + '" target="_blank" rel="noopener">features</a>' : '';
   }
   var atStep = 1;
   function step(n) {
@@ -251,8 +254,19 @@
     var h = n === 2 ? T.$('#t2') : T.$('#title'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
 
-  T.data().then(function (d) {
-    D = d;
+  // the rules to build with: the character's own, a campaign's (by its code, or the GM's NPC), or Varandia's
+  var rulesP = c.rules ? Promise.resolve({ rules: c.rules, camp: c.rules.id }) : !(npcCamp || joinCode) ? Promise.resolve(null)
+    : T.cloud.ready.then(function () { return T.cloud.call('GET', 'rules?' + (npcCamp ? 'camp=' + encodeURIComponent(npcCamp) : 'code=' + encodeURIComponent(joinCode))); });
+  Promise.all([T.data(), rulesP]).then(function (res) {
+    var got = res[1];
+    if (got && got.rules && !c.rules) c.rules = Object.assign({ id: got.camp }, got.rules);
+    if (got && got.name && !editing) T.$('.kicker').textContent = 'For ' + got.name;
+    D = T.withRules(res[0], c.rules);
+    document.title = (editing ? 'Rewriting ' + c.name : 'Make a Character') + ' | ' + D.bookName;
+    if (D.framework) {
+      T.$('#classes').closest('div').hidden = !D.classes.length;   // a campaign can play without classes
+      T.$('#f-bg').placeholder = 'a farmhand from the hills';
+    }
     if (!T.race(D, c.race)) c.race = D.races[0].key;
     T.$('#f-name').value = c.name || '';
     T.$('#f-title').value = c.title || '';
@@ -260,7 +274,7 @@
     T.$('#f-height').value = c.height || '';
     if (editing) { T.$('#title').textContent = 'Rewriting ' + c.name; T.$('#save').textContent = 'Save changes'; }
     if (npc) {
-      document.title = 'Making an NPC | Story of Varandia';
+      document.title = 'Making an NPC | ' + D.bookName;
       if (!editing) { T.$('#title').textContent = 'Making an NPC'; T.$('#save').textContent = 'Write them into the campaign'; }
       T.$('.kicker').textContent = 'For the GM';
       T.$('#npcLv').hidden = false; T.$('#f-level').value = c.level || 1;
@@ -334,6 +348,15 @@
         T.cloud.ready.then(function () { return T.cloud.call('PUT', 'chars/' + c.id, { data: copy }); })
           .then(function () { return T.cloud.call('POST', 'join', { camp: npcCamp, char: c.id }); })
           .then(go, function (er) { T.$('#why2').textContent = (er && er.error) || 'couldn\u2019t reach the book: they\u2019re saved here, add them from the campaign page later'; });
+        return;
+      }
+      if (joinCode && !editing) {
+        // a character made for a campaign: put it on the player's account and into the campaign
+        T.$('#why2').textContent = 'joining the campaign…';
+        var mine = Object.assign({}, c); delete mine.portrait;
+        T.cloud.ready.then(function () { return T.cloud.call('PUT', 'chars/' + c.id, { data: mine }); })
+          .then(function () { return T.cloud.call('POST', 'join', { code: joinCode, char: c.id }); })
+          .then(go, function (er) { T.$('#why2').textContent = (er && er.error) || 'couldn\u2019t reach the book: they\u2019re saved here, join from the Campaigns page later'; });
         return;
       }
       go();
