@@ -739,7 +739,7 @@
   function ruLeft() {
     var r = RU.draft, own = !!r;
     var h = '<div class="inked thin" id="ruBox" style="padding:14px 16px;display:flex;flex-direction:column;gap:12px"><h3>What this campaign plays by</h3>' +
-      '<div class="chips"><button type="button" class="chip" data-ruuse="var" aria-pressed="' + !own + '">Story of Varandia</button><button type="button" class="chip" data-ruuse="own" aria-pressed="' + own + '">Our own rules</button></div>' +
+      '<div class="chips"><button type="button" class="chip" data-ruuse="var" aria-pressed="' + !own + '">Varandia Base Rules</button><button type="button" class="chip" data-ruuse="own" aria-pressed="' + own + '">Custom Campaign</button></div>' +
       '<p style="margin:0;font-size:15px">' + (own ? 'Your stats, checks and races, with the book’s dice, spells, armory and animals. Nothing from Varandia’s world comes with them: no Varandian races, Evil spells, relics or creatures.'
         : 'Varandia’s seven stats, its checks, races and lore, as the book has them.') + '</p>' + ruSaveBar() +
       (own ? '<p class="faded" style="margin:0;font-size:14px">Sheets in the campaign switch over the next time they open. Players make new characters for it from the Campaigns page with your join code.</p>' : '') + '</div>';
@@ -781,7 +781,7 @@
   function ruRead(r, col) {
     if (!r) return '';
     var name = function (k) { return (r.stats.filter(function (s) { return s.key === k; })[0] || {}).name || ''; };
-    if (!col) return '<p style="margin:0">This campaign plays by <b>' + T.esc(r.name) + '</b>, your GM’s own rules.</p><div><h3 style="margin-bottom:6px">Stats</h3><ul class="cklist">' +
+    if (!col) return '<p style="margin:0">A custom campaign: it plays by <b>' + T.esc(r.name) + '</b>, your GM’s own rules.</p><div><h3 style="margin-bottom:6px">Stats</h3><ul class="cklist">' +
       r.stats.map(function (s) { return '<li><div><b>' + T.esc(s.name) + '</b> <span class="sc faded" style="font-size:13px">' + T.esc(s.short) + '</span>' + (s.hint ? '<br><small class="faded">' + T.esc(s.hint) + '</small>' : '') + '</div></li>'; }).join('') + '</ul></div>' +
       '<p class="faded" style="margin:0;font-size:15px">Characters roll a d' + r.die + ' for each stat and spend ' + r.points + ' points' + (r.classes === false ? ', with no classes' : '') + '.</p>';
     return '<div><h3 style="margin-bottom:6px">Checks</h3>' + (r.checks.length ? '<p style="margin:0;font-size:16px">' + r.checks.map(function (x) { return T.esc(x.name) + ' <span class="sc faded" style="font-size:12px">' + T.esc(name(x.stat)) + '</span>'; }).join(' · ') + '</p>' : '<p class="pencil" style="margin:0">none</p>') + '</div>' +
@@ -845,7 +845,7 @@
         d.stats = d.stats.filter(function (x) { return x.name.trim(); });
         if (!d.stats.length) { T.$('#ruNote').textContent = 'name at least one stat'; return; }
         d.checks = d.checks.filter(function (x) { return x.name.trim(); }); d.races = d.races.filter(function (x) { return x.name.trim(); });
-      } else if (!confirm('Go back to Varandia’s rules? Characters made for your own rules keep them on their sheets, but new ones will be Varandian.')) return;
+      } else if (!confirm('Go back to the Varandia Base Rules? Characters made for your custom rules keep them on their sheets, but new ones will be Varandian.')) return;
       T.$('#ruNote').textContent = 'saving…';
       T.cloud.call('PUT', 'camps/' + open, { rules: d }).then(function () { RU.dirty = false; show(open); }, function (er) { T.$('#ruNote').textContent = err(er); });
       return;
@@ -899,7 +899,10 @@
       if (c.isGm) {
         if (!(T.$('#ckBox') && T.$('#ckBox').contains(document.activeElement))) { CK.list = r.checks || []; }
         CK.pcs = pcs; P.sL = ckHTML();
-        P.sR = '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
+        P.sR = '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Campaign name</h3>' +
+          '<label class="field"><span>Name</span><input type="text" id="cName" maxlength="80" autocomplete="off" value="' + T.esc(c.name) + '"></label>' +
+          '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveName">Rename</button><span class="pencil" id="nmNote" aria-live="polite"></span></div></div>' +
+          '<div class="inked thin" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><h3>Rolls to Discord</h3>' +
           '<p style="margin:0;font-size:15px">Paste a Discord webhook link (Channel settings → Integrations → Webhooks) and players can send their rolls to that channel from their sheets.</p>' +
           '<label class="field"><span>Webhook link</span><input type="text" id="hook" autocomplete="off" value="' + T.esc(c.webhook) + '" placeholder="https://discord.com/api/webhooks/…" style="font-size:16px !important"></label>' +
           '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button type="button" class="btn small" id="saveCamp">Save</button><span class="pencil" id="cNote" aria-live="polite"></span></div></div>' +
@@ -929,6 +932,14 @@
       T.cloud.call('PUT', 'camps/' + open, { webhook: T.$('#hook').value }).then(function (c) {
         camps = camps.map(function (x) { return x.id === c.id ? c : x; }); T.$('#cNote').textContent = 'saved'; screen.hook = c.hasWebhook; drawMode();
       }, function (er) { T.$('#cNote').textContent = err(er); });
+    }
+    if (e.target.id === 'saveName') {
+      var nm = T.$('#cName').value.trim(); if (!nm) { T.$('#nmNote').textContent = 'it needs a name'; return; }
+      T.$('#nmNote').textContent = 'saving…';
+      T.cloud.call('PUT', 'camps/' + open, { name: nm }).then(function (c) {
+        camps = camps.map(function (x) { return x.id === c.id ? c : x; }); T.$('#nmNote').textContent = 'renamed';
+        var h = T.$('#title'); if (h) h.textContent = c.name; document.title = c.name + ' | ' + D.bookName;
+      }, function (er) { T.$('#nmNote').textContent = err(er); });
     }
     if (e.target.id === 'saveIntro') {
       T.$('#iNote').textContent = 'saving…';

@@ -892,7 +892,7 @@ async function varandia(req, env, path, out) {
     if (!row || row.owner !== u.id) return out({ error: 'save that character to your account first' }, 400);
     {   // a character is made for one set of rules: Varandia's, or one campaign's own
       const rl = await vRulesOf(env, c.id), made = (JSON.parse(row.data).rules || {}).id || null;
-      if (rl ? made !== c.id : made) return out({ error: rl ? 'this campaign plays by its own rules: make a new character for it' : 'that character was made for another campaign\u2019s rules' }, 400);
+      if (rl ? made !== c.id : made) return out({ error: rl ? 'this is a custom campaign: make a new character for it' : 'that character was made for a custom campaign\u2019s rules' }, 400);
     }
     await env.DB.prepare('UPDATE v_chars SET campaign = ? WHERE id = ?').bind(c.id, row.id).run();
     return out({ camp: vCampOut(c, c.gm === u.id) });
