@@ -263,7 +263,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215c"></script>
+<script src="/varandia/tome.js?v=20261215d"></script>
 <script>
 (function () {
   var T = Tome, D = null, BASE = null, relabelOff = null, camps = [], open = new URLSearchParams(location.search).get('c'), timer = null;
@@ -382,7 +382,7 @@
   }
   function beastRoll(x, atk, mode) {
     var r = T.beastAttack(x, atk, mode), bits = [];
-    if (r.hit) bits.push(r.hit.total + ' to hit (d20 ' + r.hit.die + (r.hit.bonus ? ' + ' + r.hit.bonus : '') + ')' + (r.hit.die === 20 ? ', a natural 20' : r.hit.die === 1 ? ', a natural 1' : ''));
+    if (r.hit) bits.push(r.hit.total + ' ' + (r.what || 'to hit') + ' (d20 ' + r.hit.die + (r.hit.bonus ? ' + ' + r.hit.bonus : '') + ')' + (r.hit.die === 20 ? ', a natural 20' : r.hit.die === 1 ? ', a natural 1' : ''));
     if (r.dmg != null) bits.push(r.dmg + (r.dmgType ? ' ' + r.dmgType : '') + ' (' + r.dmgSaid + ')' + (r.save ? ', they save' : ''));
     if (r.note) bits.push(r.note);
     var label = x.name + ' ' + atk.name + (mode === 'dmg' ? ' damage' : '') + ': ' + bits.join(', ');
@@ -393,7 +393,7 @@
     if (!pub) return;
     T.$('#gNote').textContent = 'sending…';
     var info = { title: x.name + ' ' + atk.name + (mode === 'dmg' ? ' damage' : ''), hp: x.hp, maxHp: x.maxHp, sta: x.sta, maxSta: x.maxSta };
-    if (r.hit) { info.total = r.hit.total; info.die = r.hit.die; info.bonus = r.hit.bonus; info.what = 'to hit'; }
+    if (r.hit) { info.total = r.hit.total; info.die = r.hit.die; info.bonus = r.hit.bonus; info.what = r.what || 'to hit'; }
     else if (r.dmg != null) { info.total = r.dmg; info.what = (r.dmgType || 'damage') + (r.save ? ' (they save)' : ''); info.rolled = r.dmgSaid; }
     if (r.hit && r.dmg != null) { info.dmg = r.dmg; info.dmgType = r.dmgType; info.dice = r.dmgSaid; }
     T.cloud.call('POST', 'gmroll', { camp: screen.camp, who: x.name, line: label, info: info })

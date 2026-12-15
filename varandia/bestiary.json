@@ -76,11 +76,12 @@
     "sta": "6–9"
    },
    "text": "It survived being Erased. Erase took its name and its story but not its body, and the Chaos that failed to unmake it twisted what was left.\n\nThe Forgotten are passive and dormant. They sit slumped and still in forgotten places, and most travellers walk right past them. They only stir when disturbed.",
+   "unarmed": true,
    "attacks": [
     {
      "name": "Out of Mind",
-     "dice": "Int save vs 14",
-     "text": "At the end of each of your turns, if you can't see it, make an Intelligence save. On a failure you forget it was ever there: you won't attack it or warn anyone about it until something reminds you."
+     "dice": "Wisdom save vs 14",
+     "text": "At the end of each of your turns, if you can't see it, make a Wisdom save against 14. On a failure you forget it was ever there: you won't attack it or warn anyone about it until something reminds you."
     },
     {
      "name": "Unmaking Touch",
