@@ -6,8 +6,8 @@
 //   · His lid flaps swing on springs (they're physics bones on the avatar too).
 //   · Click him and he's shoved over like a cardboard ragdoll (cannon-es, loaded on the first shove). His joints only
 //     bend as far as a body should and his parts bump into each other, so he never folds through himself; Tiny
-//     Carl hangs on. Once he stops, he gets himself up: rolls onto his front if he landed on his back, pushes up on
-//     those long arms, gets his knees under him and stands, right where he landed.
+//     Carl hangs on. Once he stops, he gets himself up, still a ragdoll: muscles at every joint and a sense of
+//     balance haul him up by whatever reaches the floor, right where he landed.
 (function () {
   'use strict';
   const stage = document.getElementById('stage');
@@ -313,7 +313,8 @@
       body.addShape(new C.Box(new C.Vec3(Math.max(0.5, size.x * 0.45), Math.max(0.5, size.y * 0.45), Math.max(0.5, size.z * 0.45))), new C.Vec3(mid.x, mid.y, mid.z));
       world.addBody(body);
       worldBoxes[n] = wbox.expandByScalar(-0.4);
-      const p = { name: n, g, body, mid, home: { parent: g.parent, pos: g.position.clone(), quat: g.quaternion.clone() } };
+      const big = Math.max(size.x, size.y, size.z);
+      const p = { name: n, g, body, mid, I: Math.max(body.inertia.x, body.inertia.y, body.inertia.z), home: { parent: g.parent, pos: g.position.clone(), quat: g.quaternion.clone() } };
       parts.push(p); byName[n] = p;
     });
     // parts that already touch where he stands (an arm by his side) don't push each other apart
@@ -333,19 +334,24 @@
       const pivot = p.body.position.clone();
       const bone = new THREE.Vector3(p.mid.x, p.mid.y, p.mid.z).applyQuaternion(p.g.getWorldQuaternion(new THREE.Quaternion())).normalize();
       const cone = bend ? bone.clone().multiplyScalar(Math.cos(angle)).addScaledVector(back, bend * Math.sin(angle)).normalize() : bone;
+      p.parentPart = parent;
+      p.restRel = parent.body.quaternion.conjugate().mult(p.body.quaternion);   // the joint's turn when he stands
       world.addConstraint(new C.ConeTwistConstraint(parent.body, p.body, {
         pivotA: parent.body.pointToLocalFrame(pivot), pivotB: new C.Vec3(0, 0, 0),
         axisA: parent.body.vectorToLocalFrame(new C.Vec3(cone.x, cone.y, cone.z)), axisB: p.body.vectorToLocalFrame(new C.Vec3(bone.x, bone.y, bone.z)),
         angle, twistAngle: twist, collideConnected: false }));
     });
     parts.forEach((p) => scene.attach(p.g));   // every part on its own now (the world transform is kept)
-    RAG = { C, world, parts, byName, t: 0, still: 0 };
+    world.defaultContactMaterial.friction = 0.7;   // feet that grip
+    world.addEventListener('preStep', muscles);
+    RAG = { C, world, parts, byName, t: 0, still: 0, phase: 'down', rt: 0, up: 0, mass: parts.reduce((a, p) => a + p.body.mass, 0),
+      tmp: { qe: new C.Quaternion(), qt: new C.Quaternion(), inv: new C.Quaternion(), off: new C.Quaternion(), X: new C.Vec3(1, 0, 0), Y: new C.Vec3(0, 1, 0) } };
     MODE = 'fly';
   }
   async function shove(point, dir, obj) {
-    if (MODE === 'getup') return;
+    if (MODE === 'settle') return;
     if (!CANNON) { try { CANNON = await (loading = loading || import('/games/vendor/cannon-es.min.js')); } catch (e) { return; } }
-    if (MODE === 'getup') return;
+    if (MODE === 'settle') return;
     const C = CANNON, fresh = !RAG;
     if (fresh) startRag(C);
     const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
@@ -354,93 +360,117 @@
     if (fresh) RAG.parts.forEach((p) => { p.body.velocity.set(push.x * 0.55, push.y * 0.55, push.z * 0.55); });
     const p = RAG.parts.find((x) => x.g === partOf(obj)) || RAG.byName.chest;
     p.body.applyImpulse(push.scale(p.body.mass * 0.9), new C.Vec3(point.x, point.y, point.z));
-    RAG.t = 0; RAG.still = 0;
+    RAG.t = 0; RAG.still = 0; RAG.phase = 'down';   // a shove while he's getting up: limp again
   }
   function stepRag(dt, t) {
     const R = RAG;
     R.t += dt;
+    if (R.phase === 'recover') R.rt += dt;
     R.world.step(1 / 120, dt, 8);
+    // a safety net: if the physics ever runs away, he's simply back on his feet where he was
+    if (R.parts.some((p) => !isFinite(p.body.position.y) || p.body.velocity.length() > 2000)) { abandon(); return; }
     R.parts.forEach((p) => { p.g.position.copy(p.body.position); p.g.quaternion.copy(p.body.quaternion); });
-    // the little things keep going as he flies: pupils dazed, fingers splayed, Tiny Carl flailing
-    ['l', 'r'].forEach((s, i) => {
-      moveTo(groups['pupil.eye.' + s], Math.sin(t * 9 + i) * 0.8, Math.cos(t * 9 + i) * 0.2, 0);
-      // fingers splay and flap, toes curl
-      FINGERS.forEach((fn, j) => { turnTo(groups[fn + '.' + s], 0.15 + Math.sin(t * 17 + j + i) * 0.25, 0, 0); turnTo(groups['tip.' + fn + '.' + s], -Math.max(0, Math.sin(t * 17 + j + i)) * 0.3, 0, 0); });
-      turnTo(groups['thumb.' + s], 0, 0, (s === 'r' ? 1 : -1) * -0.3); turnTo(groups['toe.foot.' + s], -0.4, 0, 0);
-      turnTo(groups['tiny_arm.' + s], Math.sin(t * 11 + i * 2) * 0.6, 0, 0);
-      turnTo(groups['tiny_leg.' + s], Math.sin(t * 13 + i * 3) * 0.6, 0, 0);
-    });
     const fastest = Math.max(...R.parts.map((p) => p.body.velocity.length()));
-    R.still = fastest < 10 ? R.still + dt : 0;
-    if (R.still > 0.8 || R.t > 8) getUp();
+    R.lastX = R.byName.hip.body.position.x; R.lastZ = R.byName.hip.body.position.z;
+    if (R.phase === 'down') {
+      // the little things keep going as he flies: pupils dazed, fingers splayed, Tiny Carl flailing
+      ['l', 'r'].forEach((s, i) => {
+        moveTo(groups['pupil.eye.' + s], Math.sin(t * 9 + i) * 0.8, Math.cos(t * 9 + i) * 0.2, 0);
+        FINGERS.forEach((fn, j) => { turnTo(groups[fn + '.' + s], 0.15 + Math.sin(t * 17 + j + i) * 0.25, 0, 0); turnTo(groups['tip.' + fn + '.' + s], -Math.max(0, Math.sin(t * 17 + j + i)) * 0.3, 0, 0); });
+        turnTo(groups['thumb.' + s], 0, 0, (s === 'r' ? 1 : -1) * -0.3); turnTo(groups['toe.foot.' + s], -0.4, 0, 0);
+        turnTo(groups['tiny_arm.' + s], Math.sin(t * 11 + i * 2) * 0.6, 0, 0);
+        turnTo(groups['tiny_leg.' + s], Math.sin(t * 13 + i * 3) * 0.6, 0, 0);
+      });
+      R.still = fastest < 10 ? R.still + dt : 0;
+      if (R.still > 0.6 || R.t > 6) { R.phase = 'recover'; R.rt = 0; R.up = 0; }
+    } else {
+      // getting up: he looks about, his hands brace (fingers flat), Tiny Carl hangs on
+      ['l', 'r'].forEach((s) => {
+        moveTo(groups['pupil.eye.' + s], clamp(-gaze.eyeX, -1, 1) * 0.8, 0.15, 0);
+        FINGERS.forEach((fn) => { turnTo(groups[fn + '.' + s], -0.1, 0, 0); turnTo(groups['tip.' + fn + '.' + s], -0.1, 0, 0); });
+        turnTo(groups['toe.foot.' + s], 0, 0, 0);
+      });
+      tinyIdle(t, 1);
+      // up: chest upright, hips high, nearly still, for a moment (or he's been at it a while) → back to idling
+      const chest = R.byName.chest.body, hip = R.byName.hip.body;
+      const upright = chest.quaternion.vmult(new R.C.Vec3(0, 1, 0)).y;
+      R.up = upright > 0.94 && hip.position.y > 29 && fastest < 30 ? R.up + dt : 0;
+      if (R.up > 0.35 || R.rt > 8) settle();
+    }
   }
 
-  /* ── GETTING UP ── keyframes for a body lying on its front, in degrees: P lean from upright, H hip height,
-     L thigh, K knee, A shoulder, E elbow, F ankle, W wrist (hands flat on the floor), T toes; C finger curl (radians).
-     With arms this long, his hands meet the floor well ahead of him. */
-  const KEY = {
-    flat:   { P: 90, H: 3.5, L: 0, K: 0, A: 0, E: 0, F: 0, W: 0, T: 0, C: 0.6 },
-    push:   { P: 76, H: 8, L: 4, K: 0, A: 146, E: 6, F: 30, W: 14, T: -45, C: 0.05 },
-    knees:  { P: 70, H: 15, L: 70, K: -95, A: 133, E: 8, F: 20, W: 19, T: -55, C: 0.05 },
-    crouch: { P: 35, H: 20, L: 95, K: -112, A: 76, E: 12, F: 50, W: 37, T: -10, C: 0.15 },
-    stand:  { P: 0, H: 32.1667, L: 0, K: 0, A: 0, E: 0, F: 0, W: 0, T: 0, C: 0.45 }
-  };
-  function getUp() {
-    const R = RAG, hip = R.byName.hip.g, chest = R.byName.chest.g, head = R.byName.head.g;
-    // which way up is he (his front is −Z in the model), and which way does his head point?
-    // (measured now, while every part is still on its own in the world)
-    const faceUp = new THREE.Vector3(0, 0, -1).applyQuaternion(chest.quaternion).y > 0;
-    const at = hip.position.clone();
-    const d = head.position.clone().sub(at); d.y = 0;
-    if (d.lengthSq() < 1) d.set(0, 1, 0).applyQuaternion(chest.quaternion).setY(0);
+  /* ── GETTING UP (an active ragdoll) ── he stays a physics body the whole way up. Every joint gets a muscle: a
+     spring pulling it toward his standing pose, bent into a crouch while his hips are low and straightening as
+     they rise. A balancing force (it grows over a second) lifts his chest and hips over his feet and turns him
+     upright, so he hauls himself up by whatever reaches the floor. A shove while he's at it and he goes limp again. */
+  const CROUCH = { 'leg.l': 1.3, 'leg.r': 1.3, 'lower.leg.l': -1.9, 'lower.leg.r': -1.9, 'foot.l': 0.55, 'foot.r': 0.55, spine: -0.35, chest: -0.3,
+    'arm.l': 1.0, 'arm.r': 1.0, 'lower.arm.l': 0.4, 'lower.arm.r': 0.4, 'hand.l': 0.3, 'hand.r': 0.3, head: 0.45 };
+  function muscles() {
+    const R = RAG; if (!R || R.phase !== 'recover') return;
+    const C = R.C, k = ease(clamp(R.rt / 1.1, 0, 1)), hip = R.byName.hip.body, chest = R.byName.chest.body;
+    const crouch = clamp((27 - hip.position.y) / 15, 0, 1);
+    const qe = R.tmp.qe, qt = R.tmp.qt, inv = R.tmp.inv, off = R.tmp.off, X = R.tmp.X;
+    // muscles drive spin, not force: each step, every joint's spin moves part of the way toward "turn back to the
+    // pose", shared between the two parts by how heavy they are (stable however stiff it gets)
+    R.parts.forEach((p) => {
+      if (!p.parentPart) return;
+      const A = p.parentPart.body, B = p.body;
+      off.setFromAxisAngle(X, (CROUCH[p.name] || 0) * crouch);
+      A.quaternion.mult(p.restRel, qt); qt.mult(off, qt);
+      B.quaternion.conjugate(inv); qt.mult(inv, qe);
+      if (qe.w < 0) { qe.x = -qe.x; qe.y = -qe.y; qe.z = -qe.z; qe.w = -qe.w; }
+      const sn = Math.sqrt(Math.max(1e-9, 1 - qe.w * qe.w)), ang = 2 * Math.acos(clamp(qe.w, -1, 1)), g = Math.min(ang, 1.2) * 9 / sn;
+      const ex = qe.x * g - (B.angularVelocity.x - A.angularVelocity.x);
+      const ey = qe.y * g - (B.angularVelocity.y - A.angularVelocity.y);
+      const ez = qe.z * g - (B.angularVelocity.z - A.angularVelocity.z);
+      const beta = 0.3 * k, wa = p.parentPart.I / (p.parentPart.I + p.I), wb = 1 - wa;
+      B.angularVelocity.x += ex * beta * wa; B.angularVelocity.y += ey * beta * wa; B.angularVelocity.z += ez * beta * wa;
+      A.angularVelocity.x -= ex * beta * wb; A.angularVelocity.y -= ey * beta * wb; A.angularVelocity.z -= ez * beta * wb;
+    });
+    // effort: his weight is partly carried while he gets up (not his feet: they need to press on the floor), so
+    // his muscles can move his limbs
+    R.parts.forEach((p) => { if (!p.name.startsWith('foot')) p.body.velocity.y += G_SCALE * 0.7 * k / 120; });
+    // balance: his trunk turns upright and rises to standing height over his feet (again by nudging speed)
+    const fl = R.byName['foot.l'].body.position, fr = R.byName['foot.r'].body.position;
+    const fx = (fl.x + fr.x) / 2, fz = (fl.z + fr.z) / 2;
+    [['hip', 32 - crouch * 12], ['spine', 38.5 - crouch * 13], ['chest', 41.5 - crouch * 14], ['head', 50 - crouch * 16]].forEach(([n, yT]) => {
+      const b = R.byName[n].body, up = b.quaternion.vmult(R.tmp.Y), ax = up.cross(R.tmp.Y);
+      const lean = n === 'hip' ? 1 : 1 - crouch * 0.5;   // crouched, his top half can lean forward
+      b.angularVelocity.x += (ax.x * 6 * lean - b.angularVelocity.x) * 0.2 * k;
+      b.angularVelocity.z += (ax.z * 6 * lean - b.angularVelocity.z) * 0.2 * k;
+      b.angularVelocity.y *= 1 - 0.1 * k;
+      b.velocity.y += (clamp((yT - b.position.y) * 5, -40, 70) - b.velocity.y) * 0.2 * k;
+      b.velocity.x += (clamp((fx - b.position.x) * 3, -35, 35) - b.velocity.x) * 0.1 * k;
+      b.velocity.z += (clamp((fz - b.position.z) * 3, -35, 35) - b.velocity.z) * 0.1 * k;
+    });
+  }
+  function abandon() {
+    const R = RAG;
+    R.parts.slice().reverse().forEach((p) => { p.home.parent.add(p.g); p.g.position.copy(p.home.pos); p.g.quaternion.copy(p.home.quat); });
+    if (isFinite(R.lastX)) carl.position.set(R.lastX, 0, R.lastZ);
+    RAG = null; MODE = 'idle';
+  }
+  // standing: back into one body where he stands, facing where he faces, and blend into idling
+  function settle() {
+    const R = RAG, hip = R.byName.hip.g;
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(hip.quaternion); d.y = 0;
+    if (d.lengthSq() < 1e-4) d.set(0, 0, 1);
     d.normalize();
-    // how the ragdoll lies right now, to blend from
+    const at = hip.position.clone();
     R.parts.forEach((p) => { p.from = { p: p.g.position.clone(), q: p.g.quaternion.clone() }; });
-    // back into one body, where he landed, with his front (model −Z) turned the way his head points
     R.parts.slice().reverse().forEach((p) => { p.home.parent.add(p.g); p.g.position.copy(p.home.pos); p.g.quaternion.copy(p.home.quat); });
     carl.position.set(at.x, 0, at.z);
-    carl.rotation.y = Math.atan2(-d.x, -d.z);
-    // (R is a roll about his own spine: on his back, he rolls over first)
-    const times = faceUp ? [['flat', 0, 180], ['flat', 0.55, 0], ['push', 1.0], ['knees', 1.5], ['crouch', 2.05], ['stand', 2.75]]
-      : [['flat', 0, 0], ['push', 0.45], ['knees', 0.95], ['crouch', 1.5], ['stand', 2.2]];
-    GET = { t: 0, times, parts: R.parts };
-    RAG = null; MODE = 'getup';
-    stepGetUp(0, performance.now() / 1000);   // this frame already shows him as he lay
-  }
-  const qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
-  function poseAt(t, now) {
-    const T = GET.times;
-    let i = 0; while (i < T.length - 2 && t > T[i + 1][1]) i++;
-    const a = T[i], b = T[i + 1], k = ease(clamp((t - a[1]) / (b[1] - a[1]), 0, 1));
-    const A = KEY[a[0]], B = KEY[b[0]], v = (f) => A[f] + (B[f] - A[f]) * k;
-    const roll = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k;
-    const hip = groups.hip;
-    hip.position.set(hip.userData.home.x, v('H'), hip.userData.home.z);
-    // leaning forward tips his top toward −Z (his front); then the roll about his own spine
-    hip.quaternion.copy(qx.setFromAxisAngle(AX, -D(v('P')))).multiply(qy.setFromAxisAngle(AY, D(roll)));
-    ['spine', 'chest', 'neck'].forEach((n) => turnTo(groups[n], 0, 0, 0));
-    turnTo(groups.head, D(v('P')) * 0.55, 0, 0);   // keeps an eye on where he's going
-    ['l', 'r'].forEach((s) => {
-      turnTo(groups['leg.' + s], D(v('L')), 0, 0);
-      turnTo(groups['lower.leg.' + s], D(v('K')), 0, 0);
-      turnTo(groups['foot.' + s], D(v('F')), 0, 0);
-      turnTo(groups['arm.' + s], D(v('A')), 0, 0);
-      turnTo(groups['lower.arm.' + s], D(v('E')), 0, 0);
-      turnTo(groups['hand.' + s], D(v('W')), 0, 0);
-      turnTo(groups['toe.foot.' + s], D(v('T')), 0, 0);
-      FINGERS.forEach((fn) => { turnTo(groups[fn + '.' + s], -v('C'), 0, 0); turnTo(groups['tip.' + fn + '.' + s], -v('C') * 1.2, 0, 0); });
-      turnTo(groups['thumb.' + s], 0, 0, (s === 'r' ? 1 : -1) * v('C') * 0.6);
-      moveTo(groups['pupil.eye.' + s], 0, -0.2, 0);
-    });
-    tinyIdle(now, 1);
-    return t >= T[T.length - 1][1];
+    carl.rotation.y = Math.atan2(-d.x, -d.z);   // his front (model −Z) the way he's facing
+    GET = { t: 0, parts: R.parts };
+    RAG = null; MODE = 'settle';
+    stepSettle(0, performance.now() / 1000);   // this frame already shows him as he stood
   }
   const tmpM = new THREE.Matrix4(), tmpI = new THREE.Matrix4(), tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), tmpS = new THREE.Vector3();
-  function stepGetUp(dt, now) {
+  function stepSettle(dt, now) {
     GET.t += dt;
-    const done = poseAt(GET.t, now);
-    // for the first moments, blend from how the ragdoll lay into the animation (parents first, so children follow)
-    const b = ease(clamp(GET.t / 0.45, 0, 1));
+    idle(now, 0, 0);
+    // blend from how the physics left him into his idle pose (parents first, so children follow)
+    const b = ease(clamp(GET.t / 0.5, 0, 1));
     if (b < 1) {
       carl.updateMatrixWorld(true);
       const want = GET.parts.map((p) => { p.g.getWorldPosition(tmpP); p.g.getWorldQuaternion(tmpQ); return { p: p.from.p.clone().lerp(tmpP, b), q: p.from.q.clone().slerp(tmpQ, b) }; });
@@ -450,8 +480,7 @@
         tmpM.decompose(p.g.position, p.g.quaternion, tmpS);
         p.g.updateMatrixWorld(true);
       });
-    }
-    if (done) { MODE = 'idle'; GET = null; nextFidget = now + 3; }
+    } else { MODE = 'idle'; GET = null; nextFidget = now + 3; }
   }
 
   /* ── EVERY FRAME ── */
@@ -469,7 +498,7 @@
     const y = yaw + spin;
     think(t);
     if (MODE === 'fly') stepRag(dt, t);
-    else if (MODE === 'getup') stepGetUp(dt, t);
+    else if (MODE === 'settle') stepSettle(dt, t);
     else {
       const toCam = Math.atan2(camera.position.x - carl.position.x, camera.position.z - carl.position.z) - carl.rotation.y;
       const faceYaw = Math.atan2(Math.sin(toCam), Math.cos(toCam));
@@ -484,7 +513,7 @@
     camera.lookAt(aim);
     renderer.render(scene, camera);
   }
-  window.CARL = { flaps: FLAPS, get mode() { return MODE; }, groups, camera, carl, stage };   // for poking at from the console
+  window.CARL = { flaps: FLAPS, get mode() { return MODE + (RAG ? ':' + RAG.phase : ''); }, groups, camera, carl, stage };   // for poking at from the console
 
   fetch('carl.json').then((r) => r.json()).then((m) => {
     carl.add(build(m.tree, [0, 0, 0], m.res));
