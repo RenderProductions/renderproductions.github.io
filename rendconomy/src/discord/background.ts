@@ -73,8 +73,8 @@ export function startStreet(db: Db, client: Client, prefix: string, rng: Rng): v
         const server = client.guilds.cache.get(g)?.name;
         for (const n of notes) {
           const what = n.items.map((id) => `${emojiOr(id, anyItem(id)?.emoji ?? '📦')} **${anyItem(id)?.name ?? id}**`).join(', ');
-          addInbox(db, n.userId, g, 'Wishlist restocked', `Marquez's delivery brought ${n.items.map((id) => anyItem(id)?.name ?? id).join(', ')}.`, now);
-          client.users.fetch(n.userId).then((u) => u.send({ content: pixText(`${emojiOr('truck', '🚚')} Marquez's delivery truck just pulled up${server ? ` in **${server}**` : ''} with something off your wishlist: ${what}. \`${prefix}shop\`\n-# Take an item off with \`${prefix}shop want <item>\`.`, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
+          addInbox(db, n.userId, g, 'Wishlist restocked', `Carl's delivery for Marquez brought ${n.items.map((id) => anyItem(id)?.name ?? id).join(', ')}.`, now);
+          client.users.fetch(n.userId).then((u) => u.send({ content: pixText(`${emojiOr('carl', '📦')} Carl just pulled up with Marquez's delivery${server ? ` in **${server}**` : ''}, and it has something off your wishlist: ${what}. \`${prefix}shop\`\n-# Take an item off with \`${prefix}shop want <item>\`.`, 2000), allowedMentions: { parse: [] } })).catch(() => { /* DMs closed */ });
         }
       } catch (e) { console.error('[street]', e); }
     }

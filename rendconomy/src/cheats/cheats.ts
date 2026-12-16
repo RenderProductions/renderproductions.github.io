@@ -80,7 +80,7 @@ export const CHEATS: Record<string, Cheat> = {
     run(db, g) {
       let n = 0;
       for (const it of Object.values(ITEMS)) if (!isCollectible(it.id) && it.ready !== false && it.id !== 'rushorder') n += restockOne(db, g, it.id);
-      return { title: '🚚 Extra Delivery', text: n ? `Marquez's truck makes a surprise stop: **${n}** items back on his shelves, every one of them full again.` : 'Marquez\'s truck makes a surprise stop, but every shelf was already full.', news: 'a surprise delivery to Marquez\'s shelves in their server.' };
+      return { title: '🚚 Extra Delivery', text: n ? `Carl makes a surprise stop with Marquez's truck: **${n}** items back on his shelves, every one of them full again.` : 'Carl makes a surprise stop with Marquez\'s truck, but every shelf was already full.', news: 'a surprise delivery to Marquez\'s shelves in their server.' };
     }
   },
   'lay low': {

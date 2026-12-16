@@ -272,7 +272,7 @@ export function onWholesaleButton(ctx: Ctx, s: sessions.Session<WholesaleState>,
   else if (kind === 'buy' && a && CROPS[a]) {
     const c = CROPS[a]!, lv = perkLevel(ctx.db, g, ctx.user.id, 'warehouse', ctx.now);
     const r = buyWholesale(ctx.db, g, ctx.user.id, c, Math.max(1, Number(b) || 1), lv, ctx.now);
-    st = { guildId: g, pick: a, note: `${emojiOr(`seed_${c.id}`, c.emoji)} A truck backs up to your Warehouse: **${r.qty} ${c.name} Seeds** for **${format(r.cost)}**. They're in your inventory.` };
+    st = { guildId: g, pick: a, note: `${emojiOr(`seed_${c.id}`, c.emoji)} Carl backs the truck up to your Warehouse: **${r.qty} ${c.name} Seeds** for **${format(r.cost)}**. They're in your inventory.` };
   } else return {};
   sessions.save(ctx.db, s.id, st, undefined, ctx.now);
   const { session: _s, ...v } = wholesaleView(ctx, g, st, s.id);
@@ -681,7 +681,7 @@ export const property: Command = {
         if (!(want > 0)) throw new GameError('wholesale.limit', `You've ordered your ${allowance(c, lv)} ${c.name} seeds for today. The supplier restocks you at midnight Eastern.`);
         const r = buyWholesale(ctx.db, guildId, ctx.user.id, c, want, lv, ctx.now);
         return done(`${emojiOr('prop_warehouse', '📦')} Wholesale order`, [
-          `A truck backs up to your Warehouse: **${r.qty} ${c.name} Seeds** ${emojiOr(`seed_${c.id}`, c.emoji)} for **${format(r.cost)}**. They're in your inventory.`,
+          `Carl backs the truck up to your Warehouse: **${r.qty} ${c.name} Seeds** ${emojiOr(`seed_${c.id}`, c.emoji)} for **${format(r.cost)}**. They're in your inventory.`,
           `-# ${r.left} more ${c.name} seeds today. Plant them with \`${P}farm plant\`.`
         ]);
       }

@@ -150,7 +150,7 @@ function hubView(ctx: Ctx, g: string, sid: string, line?: string): ReplyObject {
   const night = tonight(ctx.db, g, ctx.now);
   return {
     embeds: [embed('wallet', '🏙️ Main Street', [
-      line ?? `*${ctx.rng.pick(['Marquez sweeps his front step. Down by the water, Chuck Alfrey is untangling line.', 'A delivery truck rattles past. Shop bells jingle up and down the street.', 'The street smells like coffee and lake water. Somebody\'s haggling at a Corner Shop.', 'Hand-lettered signs in every window. Main Street is open for business.'])}*`, '',
+      line ?? `*${ctx.rng.pick(['Marquez sweeps his front step. Down by the water, Chuck Alfrey is untangling line.', 'Carl\'s delivery truck rattles past. Shop bells jingle up and down the street.', 'The street smells like coffee and lake water. Somebody\'s haggling at a Corner Shop.', 'Hand-lettered signs in every window. Main Street is open for business.'])}*`, '',
       `${emojiOr('marquez', '🏪')} **Marquez's Shop** · next delivery ${discordTime(nextDelivery(ctx.now))}`,
       ...dealLines(ctx, g).map((l) => `-# ${l}`),
       ...((m) => (m.prices > 1 ? [`-# 🏦 Money's ${m.name === 'Crisis' ? 'scarce' : 'tight'} at the Bank of Render Vision, so his prices are up ${Math.round((m.prices - 1) * 100)}%.`] : []))(moodNow(ctx.db, ctx.now)),
@@ -432,8 +432,9 @@ export function truckEmbed(db: Ctx['db'], g: string, now: number, prefix: string
   const deal = ITEMS[dailyDeal(now)]!;
   const movers = Object.values(ITEMS).filter((i) => regular(i)).map((i) => ({ i, q: quote(db, g, i.id, null, now) })).filter((x) => Math.abs(x.q.factor - 1) >= 0.1);
   const up = movers.filter((x) => x.q.factor > 1).sort((a, b) => b.q.factor - a.q.factor)[0], down = movers.filter((x) => x.q.factor < 1).sort((a, b) => a.q.factor - b.q.factor)[0];
-  return embed('wallet', '🚚 Marquez\'s delivery truck just pulled up', [
-    `*${['Marquez props the door open with a crate. Boxes everywhere.', 'The truck backs up to the curb, beeping. Marquez signs for it without looking.', 'Fresh stock, still smelling of cardboard. Marquez starts stacking shelves.'][Math.floor(now / 60_000) % 3]}*`, '',
+  // Cardboard Carl drives the truck (the user, Dec 16): he never says a word, and Tiny Carl rides along
+  return embed('wallet', `${emojiOr('carl', '📦')} Carl just pulled up with Marquez's delivery`, [
+    `*${['Carl backs the truck up to the curb, beeping. Marquez signs for it without looking.', 'Carl props the back door open with a crate. Boxes everywhere, and one of them is waving.', 'Tiny Carl hops down with the clipboard. Carl starts handing Marquez the boxes.', 'Fresh stock, still smelling of cardboard. Carl fits right in.'][Math.floor(now / 60_000) % 4]}*`, '',
     'Every shelf is full again.',
     `${emojiOr('deal', '🏷️')} Today's deal: ${itemE(deal.id, deal.emoji)} **${deal.name}** ${Math.round(STREET.dailyDeal * 100)}% off`,
     isFriday(now) ? `${emojiOr('black_friday', '🖤')} **Black Friday:** ${shelfE(featuredShelf(now))} ${SHELVES[featuredShelf(now)].label} ${Math.round(STREET.friday.featured * 100)}% off, everything else ${Math.round(STREET.friday.rest * 100)}%` : null,
