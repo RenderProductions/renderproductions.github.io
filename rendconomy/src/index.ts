@@ -365,8 +365,9 @@ async function main(): Promise<void> {
       const body: unknown[] = slashBody();
       if (config.devGuildId) await c.application.commands.set(body as never, config.devGuildId);
       else {
-        // An app with an Activity has an Entry Point command (the Launch button). Discord refuses a
-        // bulk update that leaves it out, so carry it over as it is.
+        // An app with Activities switched on has an Entry Point command (the Launch button), and Discord refuses a
+        // bulk update that leaves it out, so it's carried over as it is. The Play Hub's Activity was cut on Dec 16,
+        // 2026: once Activities are off in the Developer Portal there's none, and this does nothing.
         const existing = await c.application.commands.fetch();
         for (const cmd of existing.values()) {
           if (Number(cmd.type) === 4) body.push({ name: cmd.name, description: cmd.description, type: 4, handler: (cmd as unknown as { handler?: number }).handler ?? 2 });

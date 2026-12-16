@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="carl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardboard Carl | Render Productions</title>
+<meta name="description" content="Cardboard Carl, the newest member of the Render Productions family: a cardboard box who got up and walked off, with Tiny Carl riding on his back.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Render Productions">
+<meta property="og:title" content="Cardboard Carl | Render Productions">
+<meta property="og:description" content="A cardboard box who got up and walked off. Tiny Carl came too.">
+<meta property="og:url" content="https://renderproductions.github.io/carl/">
+<meta property="og:image" content="https://renderproductions.github.io/og/home.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#c8955a">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="stylesheet" href="../style.css">
+<style>
+  /* Carl's page: the site's look, in cardboard */
+  .carl-hero h1 { color: #e2b77c; text-shadow: 0 0 14px rgba(226, 183, 124, 0.4); }
+  .carl-hero .tagline { color: #d9c29f; }
+  .stage { position: relative; border: 1px solid var(--line); background:
+      radial-gradient(60% 55% at 50% 62%, rgba(226, 183, 124, 0.16), transparent 70%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 9px), #0b0d14;
+    height: min(72vh, 620px); margin-bottom: 1.25rem; overflow: hidden; touch-action: none; cursor: grab; }
+  .stage.drag { cursor: grabbing; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .stage .hint { position: absolute; left: 12px; bottom: 10px; margin: 0; font-size: 12px; color: var(--grey); pointer-events: none; }
+  .stage .load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--grey); font-size: 13px; }
+  .coats { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 6px; }
+  .coats button { font: inherit; font-size: 12px; padding: 5px 10px; border: 1px solid var(--line); background: rgba(10, 12, 20, 0.8); color: var(--grey); cursor: pointer; }
+  .coats button[aria-pressed="true"] { color: #1a1206; background: #e2b77c; border-color: #e2b77c; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0 0 2rem; }
+  .facts li { border: 1px solid var(--line); background: var(--panel); padding: 0.9rem 1rem; }
+  .facts b { display: block; color: #e2b77c; font-weight: 600; margin-bottom: 0.25rem; }
+  .facts p { margin: 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="/">RENDER PRODUCTIONS</a>
+    <ul>
+      <li><a href="/activity/">Play</a></li>
+      <li class="menu"><a href="/rend-conomy/" aria-haspopup="true">Rend-Conomy</a><div class="menu-list" role="menu"><a href="/rend-conomy/">Market</a><a href="/rend-conomy/exchange/">Exchange</a><a href="/rend-conomy/map/">City map</a><a href="/museum/">Museum</a><a href="/bot/">The bot</a><a href="/profile/">Players</a></div></li>
+      <li><a href="/varandia/">Varandia</a></li>
+      <li><a href="/games/">Games</a></li>
+      <li><a href="/music/">Music</a></li>
+      <li><a href="/wiki/">Wiki</a></li>
+      <li><a href="/patch-notes/">Updates</a></li>
+    </ul>
+  </nav>
+
+  <header class="hero carl-hero">
+    <h1>CARDBOARD CARL</h1>
+    <p class="tagline">The newest member of the family: a cardboard box who got up and walked off. Tiny Carl came too.</p>
+  </header>
+
+  <!-- Carl himself: his Blockbench model (carl.json, made from the .bbmodel), drawn with the site's three.js -->
+  <section class="stage" id="stage" aria-label="Cardboard Carl in 3D. Drag to turn him around; click him to shove him over.">
+    <p class="load" id="load">Unpacking Carl…</p>
+    <p class="hint">Drag to turn him around · click him to give him a shove</p>
+    <div class="coats" role="group" aria-label="Coat">
+      <button type="button" data-coat="brown" aria-pressed="true">Brown</button>
+      <button type="button" data-coat="white" aria-pressed="false">White</button>
+    </div>
+  </section>
+
+  <ul class="facts">
+    <li><b>Handle with care</b><p>He's labelled FRAGILE, THIS SIDE UP, and shipped to himself: 1 Cardboard Lane.</p></li>
+    <li><b>Tiny Carl</b><p>A smaller Carl rides on his back, everywhere he goes.</p></li>
+    <li><b>Long arms</b><p>Longer than his legs, on purpose.</p></li>
+    <li><b>Two coats</b><p>Plain brown cardboard, or white.</p></li>
+    <li><b>Made in Blockbench</b><p>Carl is a VRChat avatar, built box by box.</p></li>
+  </ul>
+
+</div>
+<script src="/games/vendor/three.min.js"></script>
+<script src="carl.js"></script>
+<script src="/face/popup.js" data-odds="10"></script>
+<script src="/holiday.js" defer></script>
+<script src="/birthday.js" defer></script>
+<script src="/rv.js" defer></script>
+</body>
+</html>

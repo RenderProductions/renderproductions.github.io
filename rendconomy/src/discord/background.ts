@@ -208,13 +208,13 @@ export function startFarmhands(db: Db, client: Client, prefix: string, rng: Rng)
   setTimeout(tick, 45_000).unref();
 }
 
-// ---------------------------------------------------------------- the Play Hub (Discord Activity)
+// ---------------------------------------------------------------- the Play Hub (on the site)
 
 const ALLOWED = new Set(['underground', 'property', 'landmark', 'vip', 'use', 'inbox', 'showcase', 'trade', 'oddjob', 'farmhand', 'shop', 'purchase', 'sellitem', 'inventory', 'gift', 'loans', 'portfolio', 'rocket', 'blackjack', 'bus', 'hilo', 'mines', 'derby', 'heist', 'advent', 'santa', 'farm', 'plant', 'water', 'harvest', 'sellcrops', 'fertilize', 'compost', 'buyplot', 'balance', 'buy', 'sell', 'short', 'cover', 'dividends', 'daily', 'savings', 'event', 'leaderboard', 'reserve', 'bank', 'order', 'gambling',
   'coinflip', 'dice', 'roulette', 'slots', 'fish', 'achievements', 'market', 'compare', 'profile', 'history',
   'pet', 'crew', 'sellfish', 'collection', 'help']);
 // ---------------------------------------------------------------- the Play Hub's buttons and live updates
-// The Activity can't receive message edits, so it asks: "__press <button id>" presses a button (at the moment
+// The site can't receive message edits, so it asks: "__press <button id>" presses a button (at the moment
 // the player clicked), and "__poll <key>" fetches the next frame of anything live (the Rocket's multiplier,
 // the Derby race, a heist's countdown). Live updates are kept here in memory for 15 minutes.
 type RelayButton = { label?: string; emoji?: string; id: string; style?: string; disabled?: boolean };
@@ -241,7 +241,7 @@ export function toRelay(reply: ReplyObject, now: number): Relay {
   return r;
 }
 
-/** The next frame of something live, for the Activity. done: nothing more will come. */
+/** The next frame of something live, for the site. done: nothing more will come. */
 export function pollRelay(db: Db, key: string, now: number): { update?: Relay; done: boolean } {
   const e = relayLive.get(key);
   if (!e) return { done: true };
@@ -391,7 +391,7 @@ export function startProfilesFeed(db: Db, dir: Directory): void {
   setTimeout(() => { push(); pushRoles(); }, 10_000).unref();
 }
 
-/** Polls the Cloudflare Worker for commands sent from the Activity, runs them as that player, sends replies back. */
+/** Polls the Cloudflare Worker for commands sent from the site, runs them as that player, sends replies back. */
 /** The bits of a WebSocket the relay uses (Node 22 has one built in). */
 interface LiveSocket {
   send(data: string): void;

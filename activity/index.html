@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rend-Conomy Play Hub</title>
 <meta name="description" content="The Play Hub: play Rend-Conomy in Discord or in your browser. Your desk, the market, the Rend-Sino, your farm, pets, crew, city and more.">
-<!-- The Play Hub (once the Trading Floor). One page in two places: inside Discord as an Activity (served by
-     the Worker in worker.js) and on the site at /activity/ (with the site's Discord login). Everything it does
-     goes through the bot, as you, in your server. -->
+<!-- The Play Hub (once the Trading Floor), at /activity/ with the site's Discord login. It also ran inside
+     Discord as an Activity until Dec 16, 2026 (cut: nobody played it there). Everything it does goes through
+     the bot, as you, in your server. -->
 <link rel="stylesheet" href="fonts.css">
 <style>
   :root {
@@ -539,17 +539,11 @@
 })();
 </script>
 <script type="module">
-import { DiscordSDK } from './sdk.js';
-
 const $ = (id) => document.getElementById(id);
-// The floor runs in two places: inside Discord (an Activity) and on the site in a normal browser.
-// In Discord it talks to the Worker through Discord's proxy and logs in with the Activity; in a browser it
-// uses the site's "Log in with Discord" (rv.js), the Worker's address, and the server the player picks.
-const IN_DISCORD = new URLSearchParams(location.search).has('frame_id');
+// It uses the site's "Log in with Discord" (rv.js), the Worker's address, and the server the player picks.
 const RELAY = 'https://rend-conomy.lowrendergaming.workers.dev';
 const DATA = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data';
-const API = (p) => IN_DISCORD ? '/.proxy/api/' + p
-  : p === 'market' ? DATA + '/prices.json?t=' + Date.now()
+const API = (p) => p === 'market' ? DATA + '/prices.json?t=' + Date.now()
   : p === 'week' ? DATA + '/history-7d.json?t=' + Date.now()
   : RELAY + '/api/' + p;
 let guildId = null;   // the server this floor plays in
@@ -573,7 +567,7 @@ const EVENTS = {
   storm: () => '⛈️ Storm: crops outside a Greenhouse can be flattened',
   snow_day: () => '❄️ Snow Day: no work today, chat pay is doubled'
 };
-let sdk = null, token = null, me = null, market = null, week = null, pick = null, range = 24;
+let token = null, me = null, market = null, week = null, pick = null, range = 24;
 const nameOf = (c) => (market.names && market.names[c.id]) || c.name;
 
 // ---------- Discord's little markdown, for the bot's replies ----------
@@ -610,12 +604,10 @@ function render(result) {
 }
 
 // ---------- talking to the bot (through the Worker) ----------
-let gambling = 0; // when they last played a Rend-Sino game (for Rich Presence)
 async function run(line, quiet) {
-  if (!token || !guildId) { if (!quiet) log(line, { content: IN_DISCORD ? 'Open the Play Hub from Discord to play.' : 'Log in with Discord to play.' }); return null; }
-  if (/^(coinflip|cf|flip|dice|roulette|wheel|rl|slots)\b/i.test(line)) { gambling = Date.now(); presence(); }
+  if (!token || !guildId) { if (!quiet) log(line, { content: 'Log in with Discord to play.' }); return null; }
   const r = await fetch(API('run'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ guild_id: guildId, line }) });
-  if (r.status === 401 && !IN_DISCORD) { try { localStorage.removeItem('rv_token'); } catch (e) {} loginGate('Your login ran out.'); return null; }
+  if (r.status === 401) { try { localStorage.removeItem('rv_token'); } catch (e) {} loginGate('Your login ran out.'); return null; }
   const j = await r.json().catch(() => ({}));
   if (j.status === 'done') { if (!quiet) log(line, j.result); return j.result; }   // live: the reply came with the request
   const { id, error } = j;
@@ -848,7 +840,7 @@ $('pet-rehome').onclick = () => {
 let PLAYERS = null;
 async function fillPlayers() {
   if (!PLAYERS) {
-    const d = await fetch(IN_DISCORD ? API('profiles') : DATA + '/profiles.json?t=' + Date.now()).then((r) => r.json()).catch(() => null);
+    const d = await fetch(DATA + '/profiles.json?t=' + Date.now()).then((r) => r.json()).catch(() => null);
     PLAYERS = d && d.users ? d.users : {};
   }
   const mine = me && me.id;
@@ -994,7 +986,7 @@ function estimate() {
   const q = Math.max(1, Math.floor(Number($('qty').value) || 1));
   $('est').textContent = fmt(q * Number(market.prices[pick] || 0));
 }
-function select(t) { pick = t; drawMarket(); presence(); }
+function select(t) { pick = t; drawMarket(); }
 async function loadMarket() {
   const m = await fetch(API('market')).then((r) => r.json()).catch(() => null);
   if (m && m.companies) market = m;
@@ -1005,28 +997,6 @@ async function loadMarket() {
 }
 
 // ---------- Rich Presence: what your friends see on your profile ----------
-let lastPresence = 0, presenceTimer = null;
-function presence() {
-  if (!sdk || !token) return;
-  const wait = 15000 - (Date.now() - lastPresence); // Discord only takes so many updates
-  clearTimeout(presenceTimer);
-  if (wait > 0) { presenceTimer = setTimeout(presence, wait); return; }
-  lastPresence = Date.now();
-  const c = pick && market && market.companies.find((x) => x.id === pick);
-  const casino = Date.now() - gambling < 5 * 60000; // played in the last 5 minutes
-  const activity = {
-    type: 0,
-    details: casino ? 'At the Rend-Sino' : 'In the Play Hub',
-    state: casino ? 'Feeling lucky' : c ? `Watching ${c.id} at ${fmt(market.prices[c.id])}` : 'Reading the market',
-    timestamps: { start: started },
-    assets: { large_image: 'rend_conomy', large_text: "RendConomy · Rend-Conomy" }
-  };
-  if (casino) Object.assign(activity.assets, { small_image: 'rendsino', small_text: 'The Rend-Sino' });
-  else if (c) Object.assign(activity.assets, { small_image: c.id.toLowerCase(), small_text: nameOf(c) });
-  if (casino) setTimeout(presence, 5 * 60000 + 1000); // back to the Play Hub afterwards
-  sdk.commands.setActivity({ activity }).catch((e) => console.warn('presence', e));
-}
-
 // ---------- buttons and the command line ----------
 const busy = async (fn) => { document.querySelectorAll('.big-btn, .sbtn').forEach((x) => (x.disabled = true)); try { await fn(); } finally { document.querySelectorAll('.big-btn, .sbtn').forEach((x) => (x.disabled = false)); } };
 document.querySelectorAll('.ranges button').forEach((b) => b.addEventListener('click', () => {
@@ -1083,34 +1053,7 @@ function ungate() { const m = $('main'), g = m.querySelector(':scope > .gate'); 
 async function start() {
   loadMarket();
   setInterval(loadMarket, 60000);
-  if (!IN_DISCORD) return startOnSite();
-  try {
-    const cfg = await fetch(API('config')).then((r) => r.json());
-    sdk = new DiscordSDK(cfg.clientId);
-    await sdk.ready();
-    const { code } = await sdk.commands.authorize({ client_id: cfg.clientId, response_type: 'code', state: '', prompt: 'none', scope: ['identify', 'guilds', 'rpc.activities.write'] });
-    const t = await fetch(API('token'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then((r) => r.json());
-    if (!t.access_token) throw new Error('login failed');
-    token = t.access_token;
-    const auth = await sdk.commands.authenticate({ access_token: token });
-    me = auth.user;
-    const name = me.global_name || me.username;
-    $('who').textContent = name;
-    $('who-i').textContent = name.slice(0, 1).toUpperCase();
-    guildId = sdk.guildId;
-    if (!sdk.guildId) { gate('<img src="art-rend-conomy.png" alt=""><b>THE FLOOR IS IN SERVERS</b>Open the Play Hub from a voice channel or chat in a server with Render\'s Vision.'); return; }
-    presence();
-    go(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
-    refreshDesk();
-    setInterval(refreshDesk, 60000);
-    refreshFarm();
-    setInterval(refreshFarm, 120000);
-    log('welcome', { content: "**Welcome to the Play Hub.** Everything you can do is up top: your day on Home, the market, the Rend-Sino, your farm, pets, crew and city. Or type any command below.\n-# Everything here runs through RendConomy, as you, in this server." });
-  } catch (e) {
-    console.error(e);
-    $('who').textContent = 'Could not log in';
-    log('login', { content: "Couldn't log you in. Close the Activity and try again.\n-# " + (e && e.message ? e.message : e) });
-  }
+  return startOnSite();
 }
 // ---------- on the site (a normal browser) ----------
 function loadRv() {

@@ -1,5 +1,5 @@
 // What every command looks like. A command is a plain function from (context, arguments) to a reply,
-// so the same code serves /slash commands, r! messages, tests, and later the site and the Activity.
+// so the same code serves /slash commands, r! messages, tests, and the site.
 import type { APIEmbed } from 'discord.js';
 import type { BotConfig } from '../config';
 import type { Db } from '../core/db';
@@ -75,7 +75,7 @@ export interface ReplyObject {
   /** The session these buttons belong to: the router records which message holds them. */
   session?: string;
   /** A moment of suspense: Discord shows these embeds first ("You cast your line..."), then the reply itself.
-   *  Tests, the Activity and the site get the reply straight away. */
+   *  Tests and the site get the reply straight away. */
   teaser?: Frame & {
     /** More frames after the first, each shown for its own ms: an animation (slot reels stopping). */
     frames?: Frame[];

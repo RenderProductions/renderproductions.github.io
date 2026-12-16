@@ -1,12 +1,9 @@
-// The Rend-Conomy Activity's server: a Cloudflare Worker (Workers Paid plan). GitHub deploys it on its own
+// The site's relay to the bot: a Cloudflare Worker (Workers Paid plan). GitHub deploys it on its own
 // whenever this file or wrangler.toml changes on main (.github/workflows/worker.yml). No more pasting.
+// (It also served the Play Hub inside Discord as an Activity, until that was cut on Dec 16, 2026.)
 //
 // It does these jobs:
-//   1. Serves the Activity itself (the files in /activity in the repo, from the branch in ACTIVITY_BRANCH,
-//      or main)
-//   2. Logs players in: swaps Discord's one-time code for a token (needs the client secret, so it
-//      can't happen in the browser)
-//   3. Passes commands between the site/Activity and the bot. The bot keeps a live connection (a WebSocket)
+//   3. Passes commands between the site and the bot. The bot keeps a live connection (a WebSocket)
 //      open to the Hub below; a command goes straight down it and the reply comes straight back, in the same
 //      request. If the bot isn't connected, the old way still works: the command waits in the D1 database
 //      and the bot picks it up when it next checks.
@@ -23,13 +20,10 @@
 //   DISCORD_CLIENT_ID      text    RendConomy's Application ID
 //   DISCORD_CLIENT_SECRET  secret  from the Developer Portal (OAuth2)
 //   BOT_SECRET             secret  the same value as ACTIVITY_SECRET in the bot's .env
-//   ACTIVITY_BRANCH        text    optional: serve the Activity from a test branch instead of main
 // Bindings (set in wrangler.toml): the D1 database DB, and the Hub (a Durable Object) HUB.
 
 import { DurableObject } from 'cloudflare:workers';
 
-const REPO = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io';
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', svg: 'image/svg+xml', json: 'application/json' };
 const DATA = 'https://raw.githubusercontent.com/RenderProductions/renderproductions.github.io/data';
 const DISCORD = 'https://discord.com/api/v10';
 
@@ -232,22 +226,6 @@ async function linkedRoles(req, env, path, url) {
 
 async function api(req, env, path, cors, ctx) {
   const out = (data, status = 200) => json(data, status, cors);   // only the site gets cross-origin headers
-  // ---- for the Activity ----
-  if (path === '/api/config') return out({ clientId: env.DISCORD_CLIENT_ID });
-
-  if (path === '/api/token' && req.method === 'POST') {
-    const { code } = await req.json().catch(() => ({}));
-    if (!code) return out({ error: 'no code' }, 400);
-    const r = await fetch(`${DISCORD}/oauth2/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code })
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || !data.access_token) return out({ error: 'Discord said no', detail: data.error || r.status }, 400);
-    return out({ access_token: data.access_token });
-  }
-
   // The live feed (prices, changes, the world event), pushed by the bot every 30 seconds. Public.
   if (path === '/api/live') {
     await setup(env);
@@ -264,10 +242,7 @@ async function api(req, env, path, cors, ctx) {
   }
 
   // Public market data (prices, the week's history, the world event), straight from the bot's data branch
-  if (path === '/api/market' || path === '/api/week') {
-    const r = await fetch(`${DATA}/${path === '/api/market' ? 'prices.json' : 'history-7d.json'}?t=${Date.now()}`, { cf: { cacheTtl: 30 } });
-    return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-  }
+
 
   if (path === '/api/run' && req.method === 'POST') {
     const u = await user(req);
@@ -1083,8 +1058,7 @@ async function varandia(req, env, path, out) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    // Discord's proxy may add /.proxy in front of paths
-    const path = url.pathname.replace(/^\/\.proxy/, '') || '/';
+    const path = url.pathname || '/';
     const cors = req.headers.get('Origin') === SITE && (path === '/api/run' || path === '/api/result' || path.startsWith('/api/v/') || path === '/api/wiki' || path.startsWith('/api/wiki/'))
       ? { 'Access-Control-Allow-Origin': SITE, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Vary': 'Origin' }
       : {};
@@ -1098,18 +1072,7 @@ export default {
       }
       if (path === '/linked-roles' || path === '/linked-roles/callback') return await linkedRoles(req, env, path, url);
       if (path.startsWith('/api/') || path.startsWith('/bot/')) return await api(req, env, path, cors, ctx);
-      // The bot's emojis (rc_*.png), for showing them in the Activity
-      if (/^\/emojis\/rc_[a-z0-9_]{1,40}\.png$/.test(path)) {
-        const r = await fetch(`${REPO}/${env.ACTIVITY_BRANCH || 'main'}/bot${path}`, { cf: { cacheTtl: 3600 } });
-        return r.ok ? new Response(r.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } }) : new Response('Not found', { status: 404 });
-      }
-      // Everything else is the Activity's own files, from the repo
-      const file = path === '/' ? '/index.html' : path;
-      if (!/^\/[a-z0-9._-]+$/i.test(file) || file === '/worker.js' || file === '/wrangler.toml') return json({ error: 'not found' }, 404);
-      const r = await fetch(`${REPO}/${env.ACTIVITY_BRANCH || 'main'}/activity${file}`, { cf: { cacheTtl: 60 } });
-      if (!r.ok) return new Response('Not found', { status: 404 });
-      const ext = file.split('.').pop().toLowerCase();
-      return new Response(r.body, { headers: { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': ext === 'html' ? 'no-cache' : 'public, max-age=300' } });
+      return json({ error: 'not found' }, 404);
     } catch (e) {
       return json({ error: 'server error', detail: String(e && e.message || e) }, 500, cors);   // with cors, so the site can show what went wrong
     }
