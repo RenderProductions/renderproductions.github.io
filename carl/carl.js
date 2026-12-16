@@ -144,7 +144,7 @@
 
   /* ── IDLING: all of him ── plus the odd fidget: a toe tap, a shrug, a stretch, a good look round */
   let fidget = null, nextFidget = 4;
-  const FIDGETS = { tap: 1.6, shrug: 1.1, stretch: 2.2, look: 2.4 };
+  const FIDGETS = { tap: 1.6, shrug: 1.1, stretch: 2.2, look: 2.4, flex: 1.8 };
   function idle(t, faceYaw, k) {
     if (!fidget && t > nextFidget && !reduce) { const ks = Object.keys(FIDGETS); fidget = { kind: ks[Math.floor(Math.random() * ks.length)], at: t }; }
     let f = 0, kind = '', age = 0;
@@ -162,14 +162,17 @@
     const eyeX = kind === 'look' ? lookX : gaze.eyeX;
     ['l', 'r'].forEach((s) => moveTo(groups['pupil.eye.' + s], clamp(-eyeX, -1, 1) * 0.8, clamp(-gaze.eyeY, -1, 1) * 0.2, 0));
     // weight shifting from one foot to the other; the free leg's knee softens
-    const w = Math.sin(t * 0.45) * m, wl = Math.max(0, w), wr = Math.max(0, -w);
+    const w = Math.sin(t * 0.6) * m, wl = Math.max(0, w), wr = Math.max(0, -w);
     moveTo(groups.hip, w * 0.7, -Math.abs(w) * 0.25, 0);
     turnTo(groups.hip, 0, Math.sin(t * 0.3) * 0.04 * m, w * 0.035);
     // a toe tap
     const tap = kind === 'tap' ? Math.max(0, Math.sin(age * 22)) * f : 0;
-    turnTo(groups['leg.l'], wr * 0.08, 0, -w * 0.035); turnTo(groups['lower.leg.l'], -wr * 0.16, 0, 0); turnTo(groups['foot.l'], wr * 0.08, 0, 0);
-    turnTo(groups['leg.r'], wl * 0.08, 0, -w * 0.035); turnTo(groups['lower.leg.r'], -wl * 0.16, 0, 0); turnTo(groups['foot.r'], wl * 0.08 + tap * 0.15, 0, 0);
-    turnTo(groups['toe.foot.r'], -tap * 0.5, 0, 0); turnTo(groups['toe.foot.l'], 0, 0, 0);
+    // the free foot comes up onto its toes (heel lifted, toes staying flat on the floor), feet turned out a touch;
+    // a toe tap lifts the front of the foot
+    turnTo(groups['leg.l'], wr * 0.14, 0, -w * 0.035); turnTo(groups['lower.leg.l'], -wr * 0.3, 0, 0);
+    turnTo(groups['foot.l'], -wr * 0.45, 0.12, 0); turnTo(groups['toe.foot.l'], wr * 0.5, 0, 0);
+    turnTo(groups['leg.r'], wl * 0.14, 0, -w * 0.035); turnTo(groups['lower.leg.r'], -wl * 0.3, 0, 0);
+    turnTo(groups['foot.r'], -wl * 0.45 + tap * 0.35, -0.12, 0); turnTo(groups['toe.foot.r'], wl * 0.5 - tap * 0.35, 0, 0);
     // breathing, a slow sway, shoulders that rise with it (and shrug)
     const breath = Math.sin(t * 1.8) * m;
     turnTo(groups.spine, 0, Math.sin(t * 0.35) * 0.03 * m, Math.sin(t * 0.9) * 0.025 * m);
@@ -181,15 +184,19 @@
       const side = s === 'r' ? 1 : -1, ph = i * 1.7;
       turnTo(groups['arm.' + s], Math.sin(t * 0.7 + ph) * 0.05 * m, 0, side * (Math.sin(t * 0.9 + 0.6) * 0.035 * m + st * 1.2 + shrug * 0.08));
       turnTo(groups['lower.arm.' + s], 0.1 + Math.sin(t * 0.9 + ph) * 0.05 * m - st * 0.1, 0, 0);
-      turnTo(groups['hand.' + s], Math.sin(t * 1.1 + ph) * 0.07 * m, 0, side * Math.sin(t * 0.8 + ph) * 0.05 * m);
-      // fingers curl and uncurl, each a little out of step; a stretch spreads them
+      // wrists turn and tip; a flex clenches both fists and shakes them out
+      const flex = kind === 'flex' ? f : 0;
+      turnTo(groups['hand.' + s], Math.sin(t * 1.1 + ph) * 0.22 * m - flex * 0.25, Math.sin(t * 0.6 + ph) * 0.35 * m, side * (Math.sin(t * 0.8 + ph) * 0.15 * m + flex * Math.sin(age * 40) * 0.25));
+      // fingers clench and open, one after another; a stretch spreads them. His palms face back (thumbs toward
+      // his body), so a finger curls toward −x
       FINGERS.forEach((fn, j) => {
-        const curl = (0.25 + Math.sin(t * 0.8 + ph + j * 0.7) * 0.15 * m) * (1 - st);
-        turnTo(groups[fn + '.' + s], curl, 0, 0);
-        turnTo(groups['tip.' + fn + '.' + s], curl * 1.3, 0, 0);
+        const curl = clamp(0.45 + Math.sin(t * 0.9 + ph - j * 0.6) * 0.45 * m + flex * 0.9, 0, 1.4) * (1 - st);
+        turnTo(groups[fn + '.' + s], -curl, 0, 0);
+        turnTo(groups['tip.' + fn + '.' + s], -curl * 1.2, 0, 0);
       });
-      turnTo(groups['thumb.' + s], 0, 0, side * (0.15 + Math.sin(t * 0.7 + ph) * 0.08 * m) * (1 - st));
-      turnTo(groups['tip.thumb.' + s], 0, 0, side * 0.2 * (1 - st));
+      const thumb = (0.25 + Math.sin(t * 0.9 + ph + 1) * 0.25 * m + flex * 0.5) * (1 - st);
+      turnTo(groups['thumb.' + s], 0, 0, side * thumb);
+      turnTo(groups['tip.thumb.' + s], 0, 0, side * thumb * 1.2);
     });
     tinyIdle(t, m);
   }
@@ -268,12 +275,14 @@
   }
 
   /* ── THE RAGDOLL ── each body part is a box (its own cubes' bounds), joined to the part it hangs from */
-  const PARTS = ['hip', 'spine', 'chest', 'head', 'arm.r', 'lower.arm.r', 'arm.l', 'lower.arm.l', 'leg.l', 'lower.leg.l', 'leg.r', 'lower.leg.r', 'tiny_carl'];
+  const PARTS = ['hip', 'spine', 'chest', 'head', 'arm.r', 'lower.arm.r', 'hand.r', 'arm.l', 'lower.arm.l', 'hand.l', 'leg.l', 'lower.leg.l', 'foot.l', 'leg.r', 'lower.leg.r', 'foot.r', 'tiny_carl'];
   // how far each joint swings and twists (radians); knees bend back only, elbows forward only
   const JOINT = { spine: [0.2, 0.08], chest: [0.2, 0.08], head: [0.45, 0.25], 'arm.r': [1.3, 0.3], 'arm.l': [1.3, 0.3], 'leg.l': [0.7, 0.12], 'leg.r': [0.7, 0.12],
-    'lower.arm.r': [0.65, 0.1, -1], 'lower.arm.l': [0.65, 0.1, -1], 'lower.leg.l': [0.6, 0.08, 1], 'lower.leg.r': [0.6, 0.08, 1], tiny_carl: [0.45, 0.2] };
+    'lower.arm.r': [0.65, 0.1, -1], 'lower.arm.l': [0.65, 0.1, -1], 'lower.leg.l': [0.6, 0.08, 1], 'lower.leg.r': [0.6, 0.08, 1], tiny_carl: [0.45, 0.2],
+    'hand.r': [0.75, 0.35], 'hand.l': [0.75, 0.35], 'foot.l': [0.5, 0.12], 'foot.r': [0.5, 0.12] };
   // which parts may bump into each other: anything in a different set
-  const SETS = { hip: 4, spine: 4, chest: 4, head: 4, 'arm.l': 8, 'lower.arm.l': 8, 'arm.r': 16, 'lower.arm.r': 16, 'leg.l': 32, 'lower.leg.l': 32, 'leg.r': 64, 'lower.leg.r': 64, tiny_carl: 128 };
+  const SETS = { hip: 4, spine: 4, chest: 4, head: 4, 'arm.l': 8, 'lower.arm.l': 8, 'arm.r': 16, 'lower.arm.r': 16, 'leg.l': 32, 'lower.leg.l': 32, 'leg.r': 64, 'lower.leg.r': 64, tiny_carl: 128,
+    'hand.l': 8, 'hand.r': 16, 'foot.l': 32, 'foot.r': 64 };
   const G_SCALE = 320;   // gravity in model units (Carl is 64 tall, about 2 m)
   let RAG = null, CANNON = null, loading = null, MODE = 'idle', GET = null;
   const partOf = (o) => { for (let x = o; x; x = x.parent) if (x.userData.part) return x; return null; };
@@ -355,7 +364,9 @@
     // the little things keep going as he flies: pupils dazed, fingers splayed, Tiny Carl flailing
     ['l', 'r'].forEach((s, i) => {
       moveTo(groups['pupil.eye.' + s], Math.sin(t * 9 + i) * 0.8, Math.cos(t * 9 + i) * 0.2, 0);
-      FINGERS.forEach((fn) => { turnTo(groups[fn + '.' + s], -0.1, 0, 0); turnTo(groups['tip.' + fn + '.' + s], 0, 0, 0); });
+      // fingers splay and flap, toes curl
+      FINGERS.forEach((fn, j) => { turnTo(groups[fn + '.' + s], 0.15 + Math.sin(t * 17 + j + i) * 0.25, 0, 0); turnTo(groups['tip.' + fn + '.' + s], -Math.max(0, Math.sin(t * 17 + j + i)) * 0.3, 0, 0); });
+      turnTo(groups['thumb.' + s], 0, 0, (s === 'r' ? 1 : -1) * -0.3); turnTo(groups['toe.foot.' + s], -0.4, 0, 0);
       turnTo(groups['tiny_arm.' + s], Math.sin(t * 11 + i * 2) * 0.6, 0, 0);
       turnTo(groups['tiny_leg.' + s], Math.sin(t * 13 + i * 3) * 0.6, 0, 0);
     });
@@ -365,13 +376,14 @@
   }
 
   /* ── GETTING UP ── keyframes for a body lying on its front, in degrees: P lean from upright, H hip height,
-     L thigh, K knee, A shoulder, E elbow, F ankle. With arms this long, his hands meet the floor well ahead of him. */
+     L thigh, K knee, A shoulder, E elbow, F ankle, W wrist (hands flat on the floor), T toes; C finger curl (radians).
+     With arms this long, his hands meet the floor well ahead of him. */
   const KEY = {
-    flat:   { P: 90, H: 3.5, L: 0, K: 0, A: 0, E: 0, F: 0 },
-    push:   { P: 76, H: 8, L: 4, K: 0, A: 146, E: 6, F: 30 },
-    knees:  { P: 70, H: 15, L: 70, K: -95, A: 133, E: 8, F: 20 },
-    crouch: { P: 35, H: 20, L: 95, K: -112, A: 76, E: 12, F: 50 },
-    stand:  { P: 0, H: 32.1667, L: 0, K: 0, A: 0, E: 0, F: 0 }
+    flat:   { P: 90, H: 3.5, L: 0, K: 0, A: 0, E: 0, F: 0, W: 0, T: 0, C: 0.6 },
+    push:   { P: 76, H: 8, L: 4, K: 0, A: 146, E: 6, F: 30, W: 14, T: -45, C: 0.05 },
+    knees:  { P: 70, H: 15, L: 70, K: -95, A: 133, E: 8, F: 20, W: 19, T: -55, C: 0.05 },
+    crouch: { P: 35, H: 20, L: 95, K: -112, A: 76, E: 12, F: 50, W: 37, T: -10, C: 0.15 },
+    stand:  { P: 0, H: 32.1667, L: 0, K: 0, A: 0, E: 0, F: 0, W: 0, T: 0, C: 0.45 }
   };
   function getUp() {
     const R = RAG, hip = R.byName.hip.g, chest = R.byName.chest.g, head = R.byName.head.g;
@@ -414,7 +426,10 @@
       turnTo(groups['foot.' + s], D(v('F')), 0, 0);
       turnTo(groups['arm.' + s], D(v('A')), 0, 0);
       turnTo(groups['lower.arm.' + s], D(v('E')), 0, 0);
-      FINGERS.forEach((fn) => { turnTo(groups[fn + '.' + s], 0.1, 0, 0); turnTo(groups['tip.' + fn + '.' + s], 0.1, 0, 0); });
+      turnTo(groups['hand.' + s], D(v('W')), 0, 0);
+      turnTo(groups['toe.foot.' + s], D(v('T')), 0, 0);
+      FINGERS.forEach((fn) => { turnTo(groups[fn + '.' + s], -v('C'), 0, 0); turnTo(groups['tip.' + fn + '.' + s], -v('C') * 1.2, 0, 0); });
+      turnTo(groups['thumb.' + s], 0, 0, (s === 'r' ? 1 : -1) * v('C') * 0.6);
       moveTo(groups['pupil.eye.' + s], 0, -0.2, 0);
     });
     tinyIdle(now, 1);
