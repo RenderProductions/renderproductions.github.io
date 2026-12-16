@@ -277,22 +277,26 @@
   /* ── THE RAGDOLL ── each body part is a box (its own cubes' bounds), joined to the part it hangs from */
   const PARTS = ['hip', 'spine', 'chest', 'head', 'arm.r', 'lower.arm.r', 'hand.r', 'arm.l', 'lower.arm.l', 'hand.l', 'leg.l', 'lower.leg.l', 'foot.l', 'leg.r', 'lower.leg.r', 'foot.r', 'tiny_carl'];
   // how far each joint swings and twists (radians); knees bend back only, elbows forward only
-  const JOINT = { spine: [0.2, 0.08], chest: [0.2, 0.08], head: [0.45, 0.25], 'arm.r': [1.3, 0.3], 'arm.l': [1.3, 0.3], 'leg.l': [0.7, 0.12], 'leg.r': [0.7, 0.12],
-    'lower.arm.r': [0.65, 0.1, -1], 'lower.arm.l': [0.65, 0.1, -1], 'lower.leg.l': [0.6, 0.08, 1], 'lower.leg.r': [0.6, 0.08, 1], tiny_carl: [0.45, 0.2],
+  const JOINT = { spine: [0.28, 0.1], chest: [0.28, 0.1], head: [0.55, 0.35], 'arm.r': [1.5, 0.4], 'arm.l': [1.5, 0.4], 'leg.l': [0.9, 0.15], 'leg.r': [0.9, 0.15],
+    'lower.arm.r': [0.75, 0.12, -1], 'lower.arm.l': [0.75, 0.12, -1], 'lower.leg.l': [0.72, 0.1, 1], 'lower.leg.r': [0.72, 0.1, 1], tiny_carl: [0.45, 0.2],
     'hand.r': [0.75, 0.35], 'hand.l': [0.75, 0.35], 'foot.l': [0.5, 0.12], 'foot.r': [0.5, 0.12] };
-  // which parts may bump into each other: anything in a different set
-  const SETS = { hip: 4, spine: 4, chest: 4, head: 4, 'arm.l': 8, 'lower.arm.l': 8, 'arm.r': 16, 'lower.arm.r': 16, 'leg.l': 32, 'lower.leg.l': 32, 'leg.r': 64, 'lower.leg.r': 64, tiny_carl: 128,
-    'hand.l': 8, 'hand.r': 16, 'foot.l': 32, 'foot.r': 64 };
+  // every part collides with every other part (each has its own bit); the two parts a joint connects skip each other
+  const BIT = {}; PARTS.forEach((n, i) => { BIT[n] = 2 << i; });
   const G_SCALE = 320;   // gravity in model units (Carl is 64 tall, about 2 m)
   let RAG = null, CANNON = null, loading = null, MODE = 'idle', GET = null;
+  const R_MAT = {};
   const partOf = (o) => { for (let x = o; x; x = x.parent) if (x.userData.part) return x; return null; };
   function ownMeshes(g) { const out = []; g.traverse((m) => { if (m.isMesh && partOf(m) === g) out.push(m); }); return out; }
   function startRag(C) {
     scene.updateMatrixWorld(true);
     PARTS.forEach((n) => { if (groups[n]) groups[n].userData.part = n; });
     const world = new C.World({ gravity: new C.Vec3(0, -G_SCALE, 0) });
-    world.solver.iterations = 25;
-    const floor = new C.Body({ mass: 0, shape: new C.Plane(), collisionFilterGroup: 1, collisionFilterMask: 0xffff });
+    world.solver.iterations = 30;
+    R_MAT.body = new C.Material('carl'); R_MAT.floor = new C.Material('floor');
+    R_MAT.contact = new C.ContactMaterial(R_MAT.body, R_MAT.floor, { friction: 0.35, restitution: 0.15 });   // slides and bounces as he tumbles
+    world.addContactMaterial(R_MAT.contact);
+    world.addContactMaterial(new C.ContactMaterial(R_MAT.body, R_MAT.body, { friction: 0.3, restitution: 0.05 }));
+    const floor = new C.Body({ mass: 0, shape: new C.Plane(), collisionFilterGroup: 1, collisionFilterMask: 0x7fffffff, material: R_MAT.floor });
     floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(floor);
     const parts = [], byName = {}, worldBoxes = {};
@@ -307,12 +311,12 @@
       if (box.isEmpty()) return;
       const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
       const wp = g.getWorldPosition(new THREE.Vector3()), wq = g.getWorldQuaternion(new THREE.Quaternion());
-      const set = SETS[n] || 4;
-      const body = new C.Body({ mass: Math.max(0.08, size.x * size.y * size.z / 400), position: new C.Vec3(wp.x, wp.y, wp.z), quaternion: new C.Quaternion(wq.x, wq.y, wq.z, wq.w),
-        collisionFilterGroup: set, collisionFilterMask: 0xffff & ~set, linearDamping: 0.05, angularDamping: 0.3 });
-      body.addShape(new C.Box(new C.Vec3(Math.max(0.5, size.x * 0.45), Math.max(0.5, size.y * 0.45), Math.max(0.5, size.z * 0.45))), new C.Vec3(mid.x, mid.y, mid.z));
+      // weights kept close to each other (a feather-light hand on a heavy arm makes joints stretch and jitter)
+      const body = new C.Body({ mass: clamp(size.x * size.y * size.z / 400, 0.35, 1.6), position: new C.Vec3(wp.x, wp.y, wp.z), quaternion: new C.Quaternion(wq.x, wq.y, wq.z, wq.w),
+        collisionFilterGroup: BIT[n], collisionFilterMask: 0x7fffffff & ~BIT[n], linearDamping: 0.01, angularDamping: 0.06, material: R_MAT.body });
+      body.addShape(new C.Box(new C.Vec3(Math.max(0.5, size.x * 0.42), Math.max(0.5, size.y * 0.42), Math.max(0.5, size.z * 0.42))), new C.Vec3(mid.x, mid.y, mid.z));
       world.addBody(body);
-      worldBoxes[n] = wbox.expandByScalar(-0.4);
+      worldBoxes[n] = wbox.expandByScalar(-1.2);
       const big = Math.max(size.x, size.y, size.z);
       const p = { name: n, g, body, mid, I: Math.max(body.inertia.x, body.inertia.y, body.inertia.z), home: { parent: g.parent, pos: g.position.clone(), quat: g.quaternion.clone() } };
       parts.push(p); byName[n] = p;
@@ -320,7 +324,7 @@
     // parts that already touch where he stands (an arm by his side) don't push each other apart
     for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
       const a = parts[i], b = parts[j];
-      if (SETS[a.name] === SETS[b.name] || !worldBoxes[a.name].intersectsBox(worldBoxes[b.name])) continue;
+      if (!worldBoxes[a.name].intersectsBox(worldBoxes[b.name])) continue;
       const c = new C.PointToPointConstraint(a.body, new C.Vec3(), b.body, new C.Vec3());
       c.collideConnected = false; c.disable(); world.addConstraint(c);
     }
@@ -342,7 +346,7 @@
         angle, twistAngle: twist, collideConnected: false }));
     });
     parts.forEach((p) => scene.attach(p.g));   // every part on its own now (the world transform is kept)
-    world.defaultContactMaterial.friction = 0.7;   // feet that grip
+
     world.addEventListener('preStep', capSpeeds);
     world.addEventListener('preStep', muscles);
     RAG = { C, world, parts, byName, t: 0, still: 0, phase: 'down', rt: 0, up: 0, mass: parts.reduce((a, p) => a + p.body.mass, 0),
@@ -360,8 +364,9 @@
     // he's shoved as a whole, the part you hit most of all, and he tumbles
     if (fresh) RAG.parts.forEach((p) => { p.body.velocity.set(push.x * 0.55, push.y * 0.55, push.z * 0.55); });
     const p = RAG.parts.find((x) => x.g === partOf(obj)) || RAG.byName.chest;
-    p.body.applyImpulse(push.scale(p.body.mass * 0.9), new C.Vec3(point.x, point.y, point.z));
-    RAG.t = 0; RAG.still = 0; RAG.phase = 'down';   // a shove while he's getting up: limp again
+    p.body.applyImpulse(push.scale(p.body.mass * 1.2), new C.Vec3(point.x, point.y, point.z));
+    RAG.byName.chest.body.angularVelocity.vadd(new C.Vec3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8), RAG.byName.chest.body.angularVelocity);
+    RAG.t = 0; RAG.still = 0; RAG.phase = 'down'; R_MAT.contact.friction = 0.35;   // a shove while he's getting up: limp again
   }
   function stepRag(dt, t) {
     const R = RAG;
@@ -382,8 +387,8 @@
         turnTo(groups['tiny_arm.' + s], Math.sin(t * 11 + i * 2) * 0.6, 0, 0);
         turnTo(groups['tiny_leg.' + s], Math.sin(t * 13 + i * 3) * 0.6, 0, 0);
       });
-      R.still = fastest < 10 ? R.still + dt : 0;
-      if ((R.still > 0.6 && R.t > 1.2) || R.t > 6) { R.phase = 'recover'; R.rt = 0; R.up = 0; }   // always a moment on the floor first
+      R.still = fastest < 16 ? R.still + dt : 0;
+      if ((R.still > 0.6 && R.t > 1.2) || R.t > 6) { R.phase = 'recover'; R.rt = 0; R.up = 0; R_MAT.contact.friction = 0.9; }   // always a moment on the floor first
     } else {
       // getting up: he looks about, his hands brace (fingers flat), Tiny Carl hangs on
       ['l', 'r'].forEach((s) => {
@@ -438,7 +443,7 @@
     });
     // effort: his weight is partly carried while he gets up (not his feet: they need to press on the floor), so
     // his muscles can move his limbs
-    R.parts.forEach((p) => { if (!p.name.startsWith('foot')) p.body.velocity.y += G_SCALE * 0.7 * k / 120; });
+    R.parts.forEach((p) => { if (!p.name.startsWith('foot')) p.body.velocity.y += G_SCALE * 0.55 * k / 120; });
     // balance: his trunk turns upright and rises to standing height over his feet (again by nudging speed)
     const fl = R.byName['foot.l'].body.position, fr = R.byName['foot.r'].body.position;
     const fx = (fl.x + fr.x) / 2, fz = (fl.z + fr.z) / 2;
@@ -453,10 +458,14 @@
       b.velocity.z += (clamp((fz - b.position.z) * 3, -35, 35) - b.velocity.z) * 0.1 * k;
     });
   }
+  // every part exactly back in its place in the skeleton (physics joints stretch a little, and nothing else would
+  // ever put a part's position back); his idle poses him from here
+  function resetPose() { Object.keys(groups).forEach((n) => { const g = groups[n]; g.position.copy(g.userData.home); g.rotation.copy(g.userData.rest); }); }
   function abandon() {
     const R = RAG;
     R.parts.slice().reverse().forEach((p) => { p.home.parent.add(p.g); p.g.position.copy(p.home.pos); p.g.quaternion.copy(p.home.quat); });
     if (isFinite(R.lastX)) carl.position.set(R.lastX, 0, R.lastZ);
+    resetPose();
     RAG = null; MODE = 'idle';
   }
   // standing: back into one body where he stands, facing where he faces, and blend into idling
@@ -477,6 +486,7 @@
   const tmpM = new THREE.Matrix4(), tmpI = new THREE.Matrix4(), tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), tmpS = new THREE.Vector3();
   function stepSettle(dt, now) {
     GET.t += dt;
+    resetPose();     // pose him cleanly from his skeleton every frame of the blend, never from last frame's blend
     idle(now, 0, 0);
     // blend from how the physics left him into his idle pose (parents first, so children follow)
     const b = ease(clamp(GET.t / 0.5, 0, 1));
