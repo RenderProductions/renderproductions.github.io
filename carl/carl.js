@@ -121,9 +121,32 @@
   scene.add(carl);
   carl.rotation.y = Math.PI;   // Blockbench's front is −Z: turn him to face the camera
 
-  /* ── POSING HELPERS ── every pose is an offset from where the part rests */
-  const turnTo = (g, x, y, z) => { if (!g) return; const r = g.userData.rest; g.rotation.set(r.x + x, r.y + y, r.z + z, 'ZYX'); };
-  const moveTo = (g, x, y, z) => { if (!g) return; const h = g.userData.home; g.position.set(h.x + x, h.y + y, h.z + z); };
+  /* ── POSING HELPERS ── every pose is an offset from where the part rests. While he idles, a pose is only a
+     target: each joint follows its target on a spring (stepSprings), so his arms and hands trail a beat behind,
+     overshoot a touch and settle, and every change eases in instead of snapping. */
+  const turnRaw = (g, x, y, z) => { if (!g) return; const r = g.userData.rest; g.rotation.set(r.x + x, r.y + y, r.z + z, 'ZYX'); };
+  const moveRaw = (g, x, y, z) => { if (!g) return; const h = g.userData.home; g.position.set(h.x + x, h.y + y, h.z + z); };
+  let SMOOTH = false;
+  const springs = new Map();
+  // how quick each joint is (rad/s): pupils dart, fingers are nimble, the trunk is steady, arms and hands trail
+  const quickness = (n) => /pupil/.test(n) ? 30 : /pointer|middle|pinky|thumb|tip|toe/.test(n) ? 12 : /head|neck/.test(n) ? 7 : /arm|hand|tiny/.test(n) ? 5.5 : 8;
+  function spring(g) {
+    let s = springs.get(g);
+    if (!s) { s = { g, w: quickness(g.name || ''), r: [0, 0, 0], rv: [0, 0, 0], tr: null, p: [0, 0, 0], pv: [0, 0, 0], tp: null }; springs.set(g, s); }
+    return s;
+  }
+  const turnTo = (g, x, y, z) => { if (!g) return; if (SMOOTH) spring(g).tr = [x, y, z]; else turnRaw(g, x, y, z); };
+  const moveTo = (g, x, y, z) => { if (!g) return; if (SMOOTH) spring(g).tp = [x, y, z]; else moveRaw(g, x, y, z); };
+  function stepSprings(dt) {
+    springs.forEach((s) => {
+      const w = s.w, h = Math.min(dt, 1.2 / w);   // critically damped, and never a step too big to be stable
+      const run = (val, vel, tgt) => { for (let i = 0; i < 3; i++) { for (let t = 0; t < dt - 1e-9; t += h) { const st = Math.min(h, dt - t); vel[i] += (w * w * (tgt[i] - val[i]) - 2 * w * vel[i]) * st; val[i] += vel[i] * st; } } };
+      if (s.tr) { run(s.r, s.rv, s.tr); turnRaw(s.g, s.r[0], s.r[1], s.r[2]); }
+      if (s.tp) { run(s.p, s.pv, s.tp); moveRaw(s.g, s.p[0], s.p[1], s.p[2]); }
+    });
+  }
+  // straight onto the targets (when he's just been put back together, there's nothing to ease from)
+  function snapSprings() { springs.forEach((s) => { if (s.tr) { s.r = s.tr.slice(); s.rv = [0, 0, 0]; } if (s.tp) { s.p = s.tp.slice(); s.pv = [0, 0, 0]; } }); }
   const FINGERS = ['pointer', 'middle', 'pinky'];
 
   /* ── LOOKING ABOUT ── a gaze point (−1…1 across and up): your pointer when it's over him, otherwise wherever
@@ -131,15 +154,16 @@
   const pointer = { x: 0, y: 0, on: false };
   const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0, eyeX: 0, eyeY: 0 };
   let dragging = null;
-  function think(t) {
+  function think(t, dt) {
     if (pointer.on && !dragging) { gaze.tx = pointer.x; gaze.ty = pointer.y; gaze.next = t + 1.5; }
     else if (t > gaze.next) {
       if (Math.random() < 0.35) { gaze.tx = 0; gaze.ty = 0; }                                        // back to you
       else { gaze.tx = (Math.random() * 2 - 1) * 0.9; gaze.ty = (Math.random() * 2 - 1) * 0.5; }    // something over there
       gaze.next = t + 1.2 + Math.random() * 3;
     }
-    gaze.eyeX += (gaze.tx - gaze.eyeX) * 0.35; gaze.eyeY += (gaze.ty - gaze.eyeY) * 0.35;
-    gaze.x += (gaze.tx - gaze.x) * 0.06; gaze.y += (gaze.ty - gaze.y) * 0.06;
+    const eye = 1 - Math.exp(-dt * 22), head = 1 - Math.exp(-dt * 3.5);   // by time, not by frame
+    gaze.eyeX += (gaze.tx - gaze.eyeX) * eye; gaze.eyeY += (gaze.ty - gaze.eyeY) * eye;
+    gaze.x += (gaze.tx - gaze.x) * head; gaze.y += (gaze.ty - gaze.y) * head;
   }
 
   /* ── IDLING: all of him ── plus the odd fidget: a toe tap, a shrug, a stretch, a good look round */
@@ -234,10 +258,10 @@
       const f = FLAPS[n];
       f.v += (-90 * f.a - 7 * f.v + clamp(push[n] + fling, -12, 12) * 90) * dt; f.a += f.v * dt;
       if (f.a < -0.3 || f.a > 1.6) { f.a = clamp(f.a, -0.3, 1.6); f.v *= -0.3; }   // can't fold into the box, or past flat open
-      if (n === 'lid_flap_front') turnTo(groups[n], -f.a, 0, 0);
-      else if (n === 'lid_flap_back') turnTo(groups[n], f.a, 0, 0);
-      else if (n === 'lid_flap_left') turnTo(groups[n], 0, 0, f.a);
-      else turnTo(groups[n], 0, 0, -f.a);
+      if (n === 'lid_flap_front') turnRaw(groups[n], -f.a, 0, 0);
+      else if (n === 'lid_flap_back') turnRaw(groups[n], f.a, 0, 0);
+      else if (n === 'lid_flap_left') turnRaw(groups[n], 0, 0, f.a);
+      else turnRaw(groups[n], 0, 0, -f.a);
     });
   }
 
@@ -350,7 +374,7 @@
     world.addEventListener('preStep', capSpeeds);
     world.addEventListener('preStep', muscles);
     RAG = { C, world, parts, byName, t: 0, still: 0, phase: 'down', rt: 0, up: 0, mass: parts.reduce((a, p) => a + p.body.mass, 0),
-      tmp: { qe: new C.Quaternion(), qt: new C.Quaternion(), inv: new C.Quaternion(), off: new C.Quaternion(), X: new C.Vec3(1, 0, 0), Y: new C.Vec3(0, 1, 0) } };
+      crouch: 1, tmp: { qe: new C.Quaternion(), qt: new C.Quaternion(), inv: new C.Quaternion(), off: new C.Quaternion(), X: new C.Vec3(1, 0, 0), Y: new C.Vec3(0, 1, 0) } };
     MODE = 'fly';
   }
   async function shove(point, dir, obj) {
@@ -375,7 +399,7 @@
     R.world.step(1 / 120, dt, 8);
     // a safety net, only for physics that has truly broken (not a quick part moving fast): he's back on his feet
     if (R.parts.some((p) => !isFinite(p.body.position.x + p.body.position.y + p.body.position.z) || Math.abs(p.body.position.y) > 20000)) { console.warn('[carl] physics broke; standing him back up'); abandon(); return; }
-    R.parts.forEach((p) => { p.g.position.copy(p.body.position); p.g.quaternion.copy(p.body.quaternion); });
+    R.parts.forEach((p) => { p.g.position.copy(p.body.interpolatedPosition); p.g.quaternion.copy(p.body.interpolatedQuaternion); });
     const fastest = Math.max(...R.parts.map((p) => p.body.velocity.length()));
     R.lastX = R.byName.hip.body.position.x; R.lastZ = R.byName.hip.body.position.z;
     if (R.phase === 'down') {
@@ -422,7 +446,9 @@
   function muscles() {
     const R = RAG; if (!R || R.phase !== 'recover') return;
     const C = R.C, k = ease(clamp(R.rt / 1.1, 0, 1)), hip = R.byName.hip.body, chest = R.byName.chest.body;
-    const crouch = clamp((27 - hip.position.y) / 15, 0, 1);
+    // how crouched to be follows his hip height smoothly (not every wobble of it)
+    R.crouch += (clamp((27 - hip.position.y) / 15, 0, 1) - R.crouch) * 0.04;
+    const crouch = R.crouch;
     const qe = R.tmp.qe, qt = R.tmp.qt, inv = R.tmp.inv, off = R.tmp.off, X = R.tmp.X;
     // muscles drive spin, not force: each step, every joint's spin moves part of the way toward "turn back to the
     // pose", shared between the two parts by how heavy they are (stable however stiff it gets)
@@ -487,9 +513,11 @@
   function stepSettle(dt, now) {
     GET.t += dt;
     resetPose();     // pose him cleanly from his skeleton every frame of the blend, never from last frame's blend
-    idle(now, 0, 0);
+    SMOOTH = true; idle(now, 0, 0); SMOOTH = false;
+    snapSprings(); stepSprings(0);   // the idle pose exactly (the springs pick up from here)
+    springs.forEach((sp) => { if (sp.tr) turnRaw(sp.g, sp.tr[0], sp.tr[1], sp.tr[2]); if (sp.tp) moveRaw(sp.g, sp.tp[0], sp.tp[1], sp.tp[2]); });
     // blend from how the physics left him into his idle pose (parents first, so children follow)
-    const b = ease(clamp(GET.t / 0.5, 0, 1));
+    const k = clamp(GET.t / 0.9, 0, 1), b = k * k * k * (k * (k * 6 - 15) + 10);   // a long, gentle blend
     if (b < 1) {
       carl.updateMatrixWorld(true);
       const want = GET.parts.map((p) => { p.g.getWorldPosition(tmpP); p.g.getWorldQuaternion(tmpQ); return { p: p.from.p.clone().lerp(tmpP, b), q: p.from.q.clone().slerp(tmpQ, b) }; });
@@ -499,7 +527,7 @@
         tmpM.decompose(p.g.position, p.g.quaternion, tmpS);
         p.g.updateMatrixWorld(true);
       });
-    } else { MODE = 'idle'; GET = null; nextFidget = now + 3; }
+    } else { snapSprings(); MODE = 'idle'; GET = null; nextFidget = now + 3; }
   }
 
   /* ── EVERY FRAME ── */
@@ -515,18 +543,19 @@
     const t = now / 1000, dt = Math.min(0.05, prevFrame ? (now - prevFrame) / 1000 : 0.016); prevFrame = now;
     if (!dragging && now - lastMove > 2500 && !reduce && MODE === 'idle') spin += 0.0025;
     const y = yaw + spin;
-    think(t);
+    think(t, dt);
     if (MODE === 'fly') stepRag(dt, t);
     else if (MODE === 'settle') stepSettle(dt, t);
     else {
       const toCam = Math.atan2(camera.position.x - carl.position.x, camera.position.z - carl.position.z) - carl.rotation.y;
       const faceYaw = Math.atan2(Math.sin(toCam), Math.cos(toCam));
-      idle(t, faceYaw, Math.max(0, Math.cos(faceYaw)));
+      SMOOTH = true; idle(t, faceYaw, Math.max(0, Math.cos(faceYaw))); SMOOTH = false;
+      stepSprings(dt);
     }
     stepFlaps(y, dt);
     // the camera keeps him in view wherever he ends up
     (groups.hip || carl).getWorldPosition(hipW);
-    aim.lerp(aimTo.set(hipW.x, clamp(hipW.y + 1, 18, 33), hipW.z), MODE === 'fly' ? 0.12 : 0.06);
+    aim.lerp(aimTo.set(hipW.x, clamp(hipW.y + 1, 18, 33), hipW.z), 1 - Math.exp(-dt * (MODE === 'fly' ? 7 : 3.5)));
     shadow.position.set(hipW.x, 0.05, hipW.z);
     camera.position.set(aim.x + Math.sin(y) * 150 * Math.cos(pitch), aim.y + 1 + Math.sin(pitch) * 150, aim.z + Math.cos(y) * 150 * Math.cos(pitch));
     camera.lookAt(aim);
