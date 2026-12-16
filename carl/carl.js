@@ -267,46 +267,111 @@
 
   /* ── INPUT: drag to turn him (mouse, pen or finger); a click on him is a shove ── */
   let yaw = 0.45, pitch = 0.08, spin = 0, lastMove = -1e9;
+  const hitCarl = (e) => {
+    const r = stage.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    return ray.intersectObjects(RAG ? RAG.parts.map((p) => p.g) : [carl], true)[0] || null;
+  };
   stage.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
-    dragging = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false };
+    const hit = MODE === 'settle' ? null : hitCarl(e);
+    dragging = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false, hit, dir: hit && ray.ray.direction.clone() };
     stage.setPointerCapture(e.pointerId); stage.classList.add('drag');
   });
   stage.addEventListener('pointermove', (e) => {
     const r = stage.getBoundingClientRect();
     pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1; pointer.y = ((e.clientY - r.top) / r.height) * 2 - 1; pointer.on = true;
-    if (!dragging) return;
+    pointer.cx = e.clientX; pointer.cy = e.clientY;
+    if (!dragging) { stage.classList.toggle('over', !!hitCarl(e)); return; }
     const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
     if (Math.hypot(dx, dy) > 4) dragging.moved = true;
+    if (dragging.hit) { if (dragging.moved && !GRAB && !dragging.grabbing) { dragging.grabbing = true; grab(dragging.hit); } return; }   // the physics gun
     yaw = dragging.yaw + dx * 0.01;
     pitch = clamp(dragging.pitch + dy * 0.004, -0.35, 0.6);
     lastMove = performance.now();
   });
-  stage.addEventListener('pointerup', (e) => { if (!dragging) return; if (!dragging.moved) poke(e); dragging = null; stage.classList.remove('drag'); });
-  stage.addEventListener('pointercancel', () => { dragging = null; stage.classList.remove('drag'); });
+  stage.addEventListener('pointerup', () => {
+    if (!dragging) return;
+    if (dragging.hit && !dragging.moved) shove(dragging.hit.point, dragging.dir, dragging.hit.object);
+    if (GRAB) release();
+    dragging = null; stage.classList.remove('drag');
+  });
+  stage.addEventListener('pointercancel', () => { if (GRAB) release(); dragging = null; stage.classList.remove('drag'); });
   stage.addEventListener('pointerleave', () => { pointer.on = false; });
   document.querySelectorAll('.coats button').forEach((b) => b.addEventListener('click', () => {
     mats[0].map = COATS[b.dataset.coat]; mats[0].needsUpdate = true;
     document.querySelectorAll('.coats button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   }));
 
-  const ray = new THREE.Raycaster();
-  function poke(e) {
-    const r = stage.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObjects(RAG ? RAG.parts.map((p) => p.g) : [carl], true)[0];
-    if (hit) shove(hit.point, ray.ray.direction.clone(), hit.object);
+
+  /* ── THE PHYSICS GUN ── grab him anywhere and he hangs from that very spot: an invisible handle follows your
+     pointer (across the plane facing you, at the depth you grabbed him) on a strong spring-like joint. Let go and he
+     keeps whatever speed you gave him. A glowing beam shows the hold. */
+  let GRAB = null;
+  const beam = new THREE.Group();
+  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const beamGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x4fb8ff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const beamTip = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8fd6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.add(beamCore, beamGlow); scene.add(beam, beamTip); beam.visible = beamTip.visible = false;
+  async function grab(hit) {
+    if (!CANNON) { try { CANNON = await (loading = loading || import('/games/vendor/cannon-es.min.js')); } catch (e) { return; } }
+    if (!dragging || MODE === 'settle') return;
+    const C = CANNON;
+    if (!RAG) startRag(C);
+    const R = RAG;
+    const part = R.parts.find((x) => x.g === partOf(hit.object)) || R.byName.chest;
+    const at = new C.Vec3(hit.point.x, hit.point.y, hit.point.z);
+    const local = part.body.pointToLocalFrame(at);
+    const handle = new C.Body({ mass: 0, type: C.Body.KINEMATIC, position: at.clone(), collisionFilterGroup: 0, collisionFilterMask: 0 });
+    R.world.addBody(handle);
+    const joint = new C.PointToPointConstraint(part.body, local, handle, new C.Vec3(0, 0, 0), R.mass * G_SCALE * 10);
+    R.world.addConstraint(joint);
+    const facing = new THREE.Vector3(); camera.getWorldDirection(facing);
+    GRAB = { part, local, handle, joint, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(facing, hit.point.clone()) };
+    R.phase = 'down'; R.t = 0; R.still = 0; R_MAT.contact.friction = 0.65;
+    beam.visible = beamTip.visible = true;
   }
+  function release() {
+    const R = RAG;
+    if (R && GRAB) { R.world.removeConstraint(GRAB.joint); R.world.removeBody(GRAB.handle); R.t = 0; R.still = 0; }
+    GRAB = null; beam.visible = beamTip.visible = false;
+  }
+  const gTarget = new THREE.Vector3(), gNdc = new THREE.Vector2(), gA = new THREE.Vector3(), gB = new THREE.Vector3(), gUp = new THREE.Vector3(0, 1, 0);
+  function stepGrab(dt) {
+    if (!GRAB || !RAG) return;
+    const r = stage.getBoundingClientRect();
+    gNdc.set(((pointer.cx - r.left) / r.width) * 2 - 1, -((pointer.cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(gNdc, camera);
+    if (!ray.ray.intersectPlane(GRAB.plane, gTarget)) return;
+    gTarget.y = Math.max(1, gTarget.y);
+    const h = GRAB.handle, inv = 1 / Math.max(dt, 1 / 120);
+    // the handle chases the pointer with a speed (so a fling carries through), never a teleport
+    h.velocity.set(clamp((gTarget.x - h.position.x) * inv * 0.6, -900, 900), clamp((gTarget.y - h.position.y) * inv * 0.6, -900, 900), clamp((gTarget.z - h.position.z) * inv * 0.6, -900, 900));
+    RAG.t = 0; RAG.still = 0; RAG.phase = 'down';
+  }
+  function drawBeam() {
+    if (!GRAB || !RAG) return;
+    const w = GRAB.part.body.pointToWorldFrame(GRAB.local);
+    gB.set(w.x, w.y, w.z);
+    gA.set(9, -20, -45).applyMatrix4(camera.matrixWorld);   // from low in the view, as if held (far enough out to stay a beam)
+    const len = gA.distanceTo(gB);
+    beam.position.copy(gA).add(gB).multiplyScalar(0.5);
+    beam.quaternion.setFromUnitVectors(gUp, gB.clone().sub(gA).normalize());
+    beam.scale.set(1, len, 1);
+    beamTip.position.copy(gB);
+    beamTip.scale.setScalar(1 + Math.sin(performance.now() / 70) * 0.12);
+  }
+  const ray = new THREE.Raycaster();
 
   /* ── THE RAGDOLL ── each body part is a box (its own cubes' bounds), joined to the part it hangs from */
   const PARTS = ['hip', 'spine', 'chest', 'head', 'arm.r', 'lower.arm.r', 'hand.r', 'arm.l', 'lower.arm.l', 'hand.l', 'leg.l', 'lower.leg.l', 'foot.l', 'leg.r', 'lower.leg.r', 'foot.r', 'tiny_carl'];
   // how far each joint swings and twists (radians); knees bend back only, elbows forward only
-  const JOINT = { spine: [0.28, 0.1], chest: [0.28, 0.1], head: [0.55, 0.35], 'arm.r': [1.5, 0.4], 'arm.l': [1.5, 0.4], 'leg.l': [0.9, 0.15], 'leg.r': [0.9, 0.15],
+  const JOINT = { spine: [0.35, 0.12], chest: [0.35, 0.12], head: [0.55, 0.35], 'arm.r': [1.5, 0.4], 'arm.l': [1.5, 0.4], 'leg.l': [0.9, 0.15], 'leg.r': [0.9, 0.15],
     'lower.arm.r': [0.75, 0.12, -1], 'lower.arm.l': [0.75, 0.12, -1], 'lower.leg.l': [0.72, 0.1, 1], 'lower.leg.r': [0.72, 0.1, 1], tiny_carl: [0.45, 0.2],
     'hand.r': [0.75, 0.35], 'hand.l': [0.75, 0.35], 'foot.l': [0.5, 0.12], 'foot.r': [0.5, 0.12] };
   // every part collides with every other part (each has its own bit); the two parts a joint connects skip each other
   const BIT = {}; PARTS.forEach((n, i) => { BIT[n] = 2 << i; });
-  const G_SCALE = 320;   // gravity in model units (Carl is 64 tall, about 2 m)
+  const G_SCALE = 520;   // gravity in model units: heavy, like a Source ragdoll (GMod's 600 for a 72-unit player, scaled to Carl)
   let RAG = null, CANNON = null, loading = null, MODE = 'idle', GET = null;
   const R_MAT = {};
   const partOf = (o) => { for (let x = o; x; x = x.parent) if (x.userData.part) return x; return null; };
@@ -317,7 +382,7 @@
     const world = new C.World({ gravity: new C.Vec3(0, -G_SCALE, 0) });
     world.solver.iterations = 30;
     R_MAT.body = new C.Material('carl'); R_MAT.floor = new C.Material('floor');
-    R_MAT.contact = new C.ContactMaterial(R_MAT.body, R_MAT.floor, { friction: 0.35, restitution: 0.15 });   // slides and bounces as he tumbles
+    R_MAT.contact = new C.ContactMaterial(R_MAT.body, R_MAT.floor, { friction: 0.65, restitution: 0.04 });   // drops like a dead weight: barely a bounce, no skating
     world.addContactMaterial(R_MAT.contact);
     world.addContactMaterial(new C.ContactMaterial(R_MAT.body, R_MAT.body, { friction: 0.3, restitution: 0.05 }));
     const floor = new C.Body({ mass: 0, shape: new C.Plane(), collisionFilterGroup: 1, collisionFilterMask: 0x7fffffff, material: R_MAT.floor });
@@ -337,7 +402,7 @@
       const wp = g.getWorldPosition(new THREE.Vector3()), wq = g.getWorldQuaternion(new THREE.Quaternion());
       // weights kept close to each other (a feather-light hand on a heavy arm makes joints stretch and jitter)
       const body = new C.Body({ mass: clamp(size.x * size.y * size.z / 400, 0.35, 1.6), position: new C.Vec3(wp.x, wp.y, wp.z), quaternion: new C.Quaternion(wq.x, wq.y, wq.z, wq.w),
-        collisionFilterGroup: BIT[n], collisionFilterMask: 0x7fffffff & ~BIT[n], linearDamping: 0.01, angularDamping: 0.06, material: R_MAT.body });
+        collisionFilterGroup: BIT[n], collisionFilterMask: 0x7fffffff & ~BIT[n], linearDamping: 0.01, angularDamping: 0.04, material: R_MAT.body });
       body.addShape(new C.Box(new C.Vec3(Math.max(0.5, size.x * 0.42), Math.max(0.5, size.y * 0.42), Math.max(0.5, size.z * 0.42))), new C.Vec3(mid.x, mid.y, mid.z));
       world.addBody(body);
       worldBoxes[n] = wbox.expandByScalar(-1.2);
@@ -384,13 +449,13 @@
     const C = CANNON, fresh = !RAG;
     if (fresh) startRag(C);
     const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-    const push = new C.Vec3(flat.x * 330, 160 + Math.random() * 60, flat.z * 330);
+    const push = new C.Vec3(flat.x * 420, 200 + Math.random() * 80, flat.z * 420);
     // he's shoved as a whole, the part you hit most of all, and he tumbles
     if (fresh) RAG.parts.forEach((p) => { p.body.velocity.set(push.x * 0.55, push.y * 0.55, push.z * 0.55); });
     const p = RAG.parts.find((x) => x.g === partOf(obj)) || RAG.byName.chest;
     p.body.applyImpulse(push.scale(p.body.mass * 1.2), new C.Vec3(point.x, point.y, point.z));
     RAG.byName.chest.body.angularVelocity.vadd(new C.Vec3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8), RAG.byName.chest.body.angularVelocity);
-    RAG.t = 0; RAG.still = 0; RAG.phase = 'down'; R_MAT.contact.friction = 0.35;   // a shove while he's getting up: limp again
+    RAG.t = 0; RAG.still = 0; RAG.phase = 'down'; R_MAT.contact.friction = 0.65;   // a shove while he's getting up: limp again
   }
   function stepRag(dt, t) {
     const R = RAG;
@@ -412,7 +477,7 @@
         turnTo(groups['tiny_leg.' + s], Math.sin(t * 13 + i * 3) * 0.6, 0, 0);
       });
       R.still = fastest < 16 ? R.still + dt : 0;
-      if ((R.still > 0.6 && R.t > 1.2) || R.t > 6) { R.phase = 'recover'; R.rt = 0; R.up = 0; R_MAT.contact.friction = 0.9; }   // always a moment on the floor first
+      if ((R.still > 1.4 && R.t > 2) || R.t > 7) { R.phase = 'recover'; R.rt = 0; R.up = 0; R_MAT.contact.friction = 0.9; }   // always a moment on the floor first
     } else {
       // getting up: he looks about, his hands brace (fingers flat), Tiny Carl hangs on
       ['l', 'r'].forEach((s) => {
@@ -488,6 +553,7 @@
   // ever put a part's position back); his idle poses him from here
   function resetPose() { Object.keys(groups).forEach((n) => { const g = groups[n]; g.position.copy(g.userData.home); g.rotation.copy(g.userData.rest); }); }
   function abandon() {
+    release();
     const R = RAG;
     R.parts.slice().reverse().forEach((p) => { p.home.parent.add(p.g); p.g.position.copy(p.home.pos); p.g.quaternion.copy(p.home.quat); });
     if (isFinite(R.lastX)) carl.position.set(R.lastX, 0, R.lastZ);
@@ -544,7 +610,7 @@
     if (!dragging && now - lastMove > 2500 && !reduce && MODE === 'idle') spin += 0.0025;
     const y = yaw + spin;
     think(t, dt);
-    if (MODE === 'fly') stepRag(dt, t);
+    if (MODE === 'fly') { stepGrab(dt); stepRag(dt, t); }
     else if (MODE === 'settle') stepSettle(dt, t);
     else {
       const toCam = Math.atan2(camera.position.x - carl.position.x, camera.position.z - carl.position.z) - carl.rotation.y;
@@ -555,10 +621,12 @@
     stepFlaps(y, dt);
     // the camera keeps him in view wherever he ends up
     (groups.hip || carl).getWorldPosition(hipW);
-    aim.lerp(aimTo.set(hipW.x, clamp(hipW.y + 1, 18, 33), hipW.z), 1 - Math.exp(-dt * (MODE === 'fly' ? 7 : 3.5)));
+    aim.lerp(aimTo.set(hipW.x, clamp(hipW.y + 1, 18, GRAB ? 90 : 33), hipW.z), 1 - Math.exp(-dt * (MODE === 'fly' ? 7 : 3.5)));   // lifted up, the camera follows
     shadow.position.set(hipW.x, 0.05, hipW.z);
     camera.position.set(aim.x + Math.sin(y) * 150 * Math.cos(pitch), aim.y + 1 + Math.sin(pitch) * 150, aim.z + Math.cos(y) * 150 * Math.cos(pitch));
     camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    drawBeam();
     renderer.render(scene, camera);
   }
   window.CARL = { flaps: FLAPS, get mode() { return MODE + (RAG ? ':' + RAG.phase : ''); }, get fastest() { return RAG ? Math.max(...RAG.parts.map((p) => p.body.velocity.length())) : 0; }, groups, camera, carl, stage };   // for poking at from the console
@@ -568,5 +636,6 @@
     relax();
     document.getElementById('load').remove();
     resize(); requestAnimationFrame(frame);
+    setTimeout(() => { loading = loading || import('/games/vendor/cannon-es.min.js'); loading.then((m) => { CANNON = m; }, () => {}); }, 1500);
   }).catch(() => { document.getElementById('load').textContent = 'Carl is still in the box. Try reloading.'; });
 })();
