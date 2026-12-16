@@ -343,6 +343,7 @@
     });
     parts.forEach((p) => scene.attach(p.g));   // every part on its own now (the world transform is kept)
     world.defaultContactMaterial.friction = 0.7;   // feet that grip
+    world.addEventListener('preStep', capSpeeds);
     world.addEventListener('preStep', muscles);
     RAG = { C, world, parts, byName, t: 0, still: 0, phase: 'down', rt: 0, up: 0, mass: parts.reduce((a, p) => a + p.body.mass, 0),
       tmp: { qe: new C.Quaternion(), qt: new C.Quaternion(), inv: new C.Quaternion(), off: new C.Quaternion(), X: new C.Vec3(1, 0, 0), Y: new C.Vec3(0, 1, 0) } };
@@ -367,8 +368,8 @@
     R.t += dt;
     if (R.phase === 'recover') R.rt += dt;
     R.world.step(1 / 120, dt, 8);
-    // a safety net: if the physics ever runs away, he's simply back on his feet where he was
-    if (R.parts.some((p) => !isFinite(p.body.position.y) || p.body.velocity.length() > 2000)) { abandon(); return; }
+    // a safety net, only for physics that has truly broken (not a quick part moving fast): he's back on his feet
+    if (R.parts.some((p) => !isFinite(p.body.position.x + p.body.position.y + p.body.position.z) || Math.abs(p.body.position.y) > 20000)) { console.warn('[carl] physics broke; standing him back up'); abandon(); return; }
     R.parts.forEach((p) => { p.g.position.copy(p.body.position); p.g.quaternion.copy(p.body.quaternion); });
     const fastest = Math.max(...R.parts.map((p) => p.body.velocity.length()));
     R.lastX = R.byName.hip.body.position.x; R.lastZ = R.byName.hip.body.position.z;
@@ -382,7 +383,7 @@
         turnTo(groups['tiny_leg.' + s], Math.sin(t * 13 + i * 3) * 0.6, 0, 0);
       });
       R.still = fastest < 10 ? R.still + dt : 0;
-      if (R.still > 0.6 || R.t > 6) { R.phase = 'recover'; R.rt = 0; R.up = 0; }
+      if ((R.still > 0.6 && R.t > 1.2) || R.t > 6) { R.phase = 'recover'; R.rt = 0; R.up = 0; }   // always a moment on the floor first
     } else {
       // getting up: he looks about, his hands brace (fingers flat), Tiny Carl hangs on
       ['l', 'r'].forEach((s) => {
@@ -405,6 +406,14 @@
      upright, so he hauls himself up by whatever reaches the floor. A shove while he's at it and he goes limp again. */
   const CROUCH = { 'leg.l': 1.3, 'leg.r': 1.3, 'lower.leg.l': -1.9, 'lower.leg.r': -1.9, 'foot.l': 0.55, 'foot.r': 0.55, spine: -0.35, chest: -0.3,
     'arm.l': 1.0, 'arm.r': 1.0, 'lower.arm.l': 0.4, 'lower.arm.r': 0.4, 'hand.l': 0.3, 'hand.r': 0.3, head: 0.45 };
+  function capSpeeds() {
+    const R = RAG; if (!R) return;
+    R.parts.forEach((p) => {
+      const v = p.body.velocity, w = p.body.angularVelocity, sv = v.length(), sw = w.length();
+      if (sv > 900) v.scale(900 / sv, v);
+      if (sw > 60) w.scale(60 / sw, w);
+    });
+  }
   function muscles() {
     const R = RAG; if (!R || R.phase !== 'recover') return;
     const C = R.C, k = ease(clamp(R.rt / 1.1, 0, 1)), hip = R.byName.hip.body, chest = R.byName.chest.body;
@@ -513,7 +522,7 @@
     camera.lookAt(aim);
     renderer.render(scene, camera);
   }
-  window.CARL = { flaps: FLAPS, get mode() { return MODE + (RAG ? ':' + RAG.phase : ''); }, groups, camera, carl, stage };   // for poking at from the console
+  window.CARL = { flaps: FLAPS, get mode() { return MODE + (RAG ? ':' + RAG.phase : ''); }, get fastest() { return RAG ? Math.max(...RAG.parts.map((p) => p.body.velocity.length())) : 0; }, groups, camera, carl, stage };   // for poking at from the console
 
   fetch('carl.json').then((r) => r.json()).then((m) => {
     carl.add(build(m.tree, [0, 0, 0], m.res));
