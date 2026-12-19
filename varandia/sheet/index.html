@@ -160,6 +160,9 @@
     .rolltoast { position: fixed; left: 50%; bottom: 28px; z-index: 60; max-width: min(92vw, 640px); padding: 12px 20px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
     background: #f1e3c0; color: var(--ink); border: 1.6px solid var(--ink); border-radius: 3px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font: 20px/1.3 var(--hand); transition: opacity .25s, transform .25s; }
   .rolltoast.on { opacity: 1; transform: translate(-50%, 0); }
+  .socket { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 2px 2px; font-size: 16px; }
+  .socket select { font: inherit; background: transparent; border: 0; border-bottom: 1.4px solid var(--ink); }
+  .socket small { flex-basis: 100%; font-size: 14px; }
 </style>
 </head>
 <body class="tome">
@@ -466,7 +469,7 @@
   </div>
 </main>
 
-<script src="/varandia/tome.js?v=20261215f"></script>
+<script src="/varandia/tome.js?v=20261219b"></script>
 <script>
 (function () {
   var T = Tome, id = new URLSearchParams(location.search).get('id'), c = id && T.chars.get(id), D = null, S = null, dv = null;
@@ -811,7 +814,8 @@
       (picker || self ? '<div>' + picker + self + '</div>' : '') +
       '<div class="spelltext" style="max-height:420px;overflow-y:auto;padding-right:6px">' + para(sp.text) + '</div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ink" data-cast="' + sp.key + '" data-at="' + cc.at + '"' + (cc.stamina > c.sta ? ' disabled' : '') + '>Cast ' + T.esc(sp.name) + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : '') + ' (' + cc.stamina + ' Stamina)</button>' +
-      (spellNext && spellNext.key === sp.key ? '<button type="button" class="btn" data-spelldmg="1" style="border-color:var(--red);color:var(--red)">' + (spellNext.heal ? 'Roll healing' : 'Roll damage') + ' (' + T.esc(spellNext.expr + ' ' + spellNext.what) + ')</button>' : '') + '</div>';
+      (spellNext && spellNext.key === sp.key ? '<button type="button" class="btn" data-spelldmg="1" style="border-color:var(--red);color:var(--red)">' + (spellNext.heal ? 'Roll healing' : 'Roll damage') + ' (' + T.esc(spellNext.expr + ' ' + spellNext.what) + ')' + (spellNext.adv ? ' ×2, keep higher' : '') + '</button>' : '') +
+      (c.freeCast === sp.key && staffEl() ? '<p class="pencil" style="margin:0">Gem Staff: your next cast of this is free</p>' : '') + '</div>';
     var pick = T.$('#castAt'); if (pick) pick.onchange = function () { castAt[sp.key] = +pick.value; drawSpellCard(); };
     var me = T.$('#onSelf'); if (me) me.onchange = function () { onSelf = me.checked; };
   }
@@ -819,6 +823,10 @@
   function spellEffect() {
     var n = spellNext; if (!n) return;
     var dr = T.rollExpr(n.expr); if (!dr) return;
+    if (n.adv) {   // the Gem Staff: roll the damage twice, keep the higher
+      var d2 = T.rollExpr(n.expr), hi = d2.total > dr.total ? d2 : dr, lo = hi === dr ? d2 : dr;
+      dr = { total: hi.total, said: hi.said + ', kept over ' + lo.total + ' (Gem Staff)' };
+    }
     spellNext = null;
     if (n.heal) {
       var dvh = T.derive(c, D);
@@ -831,6 +839,14 @@
   }
   function cast(key, at) {
     var sp = S.byKey[key], cc = T.spellCost(sp, D, c, at || castAt[key]), blood = cc.blood;
+    var gemOn = !!staffEl() && staffEl() === spellEl(sp, cc), dealsDmg = !!(cc.dice && !cc.dice.heal);
+    var free = gemOn && c.freeCast === sp.key;   // the Gem Staff's second cast: no Stamina
+    if (free) cc = Object.assign({}, cc, { stamina: 0 });
+    var freeNote = function () {   // a spell with no damage, cast through the socketed gem, can go again for nothing
+      if (free) { delete c.freeCast; return ' (free second cast, Gem Staff)'; }
+      if (gemOn && !dealsDmg) { c.freeCast = sp.key; return ' (Gem Staff: cast it again free)'; }
+      return '';
+    };
     if (blood === 'X') {
       var x = parseInt(prompt('How much health do you spend on ' + sp.name + '?', '5'), 10);
       if (!(x > 0)) return;
@@ -843,8 +859,9 @@
       c.sta -= cc.stamina;
       var nd = cc.dice && T.rollExpr(cc.dice.expr), got = nd ? nd.total : 0, dvn = T.derive(c, D);
       if (nd && onSelf) { if (/stamina/i.test(cc.dice.what)) c.sta = Math.min(dvn.stamina, c.sta + got); else c.hp = Math.min(dvn.hp, c.hp + got); }
+      var fn0 = freeNote();
       drawVitals(); drawKnown(); drawSpellCard();
-      logLine(sp.name + ': ' + cc.stamina + ' Stamina' + (nd ? ', ' + (onSelf ? 'regains ' : 'restores ') + got + ' ' + cc.dice.what + ' (' + nd.said + ')' : ''),
+      logLine(sp.name + fn0 + ': ' + cc.stamina + ' Stamina' + (nd ? ', ' + (onSelf ? 'regains ' : 'restores ') + got + ' ' + cc.dice.what + ' (' + nd.said + ')' : ''),
         info('heal', sp.name, null, { total: got, what: cc.dice ? cc.dice.what : 'Health', dice: cc.dice ? cc.dice.expr : '' }));
       save(); return;
     }
@@ -870,7 +887,8 @@
     // it worked: roll its dice (damage, or what it restores), bigger when cast at a higher level
     var effect = '';
     // the spell's damage or healing is its own roll, from the button the cast leaves on the card
-    spellNext = ok && cc.dice ? { key: sp.key, name: sp.name, expr: cc.dice.expr, what: cc.dice.what, heal: !!cc.dice.heal } : null;
+    spellNext = ok && cc.dice ? { key: sp.key, name: sp.name, expr: cc.dice.expr, what: cc.dice.what, heal: !!cc.dice.heal, adv: gemOn && dealsDmg } : null;
+    var fn = ok || free ? freeNote() : '';
     if (spellNext) effect = (spellNext.heal ? 'roll its healing: ' : 'roll its damage: ') + cc.dice.expr + ' ' + cc.dice.what;
     if (sp.own) c.taint += 1;
     var surge = '', surgeInfo = null;
@@ -882,7 +900,7 @@
     c.hp = Math.max(0, c.hp - lost);
     drawVitals(); drawConds(); drawKnown(); drawSpellCard();
     var title = sp.name + (cc.at > sp.level ? ' (' + T.levelName(cc.at) + ')' : '');
-    logLine(lineFor(w.label + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : ''), r) + ' vs ' + cc.need + (ok ? ' — cast!' + (effect ? ' ' + effect : '') : ' — fizzled' + extra) + (blood ? ' (' + blood + ' blood)' : '') + surge,
+    logLine(lineFor(w.label + fn + (cc.at > sp.level ? ' at ' + T.levelName(cc.at) : ''), r) + ' vs ' + cc.need + (ok ? ' — cast!' + (effect ? ' ' + effect : '') : ' — fizzled' + extra) + (blood ? ' (' + blood + ' blood)' : '') + surge,
       info('spell', title, w, { element: cc.chaotic ? 'chaotic' : (sp.element || 'chaotic'), need: cc.need, ok: ok, fail: ok ? '' : extra.replace(/^[,:]\s*/, ''), blood: blood || 0, stamina: cc.stamina, damage: ok && !spellNext && sp.damage ? String(sp.damage) : '', effect: effect, surge: surgeInfo }));
   }
 
@@ -958,8 +976,13 @@
         '<button type="button" class="x en' + (on ? ' on' : '') + '" data-ench="' + i + '" aria-label="' + (rn ? 'Change the rune on ' : 'Enchant ') + T.esc(t) + '" title="' + (rn ? 'change the rune' : 'enchant') + '">✧</button>' +
         '<button type="button" class="x" data-rm="' + i + '" aria-label="Remove ' + T.esc(t) + '">×</button></li>';
     }).join('');
-    if (key === 'items') drawWeapons();
+    if (key === 'items') {
+      var hc = T.hasCrystal(c, D);   // the Magic Crystal coming or going changes every stat, Health and Stamina
+      if (hc !== lastCrystal) { var first = lastCrystal === null; lastCrystal = hc; if (!first) { drawSeven(); drawVitals(); } }
+      drawWeapons();
+    }
   }
+  var lastCrystal = null;
   var runeOpen = null;   // { k, i, el, plus } while the enchanting panel is open
   function openRune(k, i) {
     closeForge(); closeName();
@@ -1044,6 +1067,21 @@
     critNext['w' + wi] = false; drawWeapons();
     damagePost(shownName('items', wi), dmg, dtype, said, crit);
   }
+  // the Modular Gem Staff: one Elemental Gem in its socket boosts that element's spells
+  function hasStaff() { return c.items.some(function (t) { var g = X && X.find(t); return g && g.key === 'modular-gem-staff'; }); }
+  function gemsHeld() { return X ? X.all.filter(function (g) { return g.group === 'gem' && g.element && c.items.some(function (t) { var f = X.find(t); return f && f.key === g.key; }); }) : []; }
+  function staffEl() {   // the socketed gem's element, while both the staff and that gem are in the Satchel
+    if (!c.staffGem || !hasStaff()) return '';
+    return gemsHeld().some(function (g) { return g.element === c.staffGem; }) ? c.staffGem : '';
+  }
+  function spellEl(sp, cc) { return cc && cc.chaotic ? 'chaotic' : sp.element || 'chaotic'; }
+  function socketHTML() {
+    if (!hasStaff()) return '';
+    var gs = gemsHeld(), on = staffEl();
+    return '<div class="socket"><label><span class="sc faded">Gem Staff socket</span> <select id="gemSock">' + '<option value="">empty</option>' +
+      gs.map(function (g) { return '<option value="' + g.element + '"' + (g.element === on ? ' selected' : '') + '>' + T.esc(g.name) + '</option>'; }).join('') + '</select></label>' +
+      '<small class="faded">' + (on ? T.esc((elOf(on) || { name: on }).name) + ' spells: damage rolled twice, keep the higher; no damage, a second cast free' : gs.length ? 'socket a gem (takes an action)' : 'no Elemental Gem in your Satchel') + '</small></div>';
+  }
   function drawWeapons() {
     if (!X || !D) return;
     var ws = c.items.map(function (t, i) { var g = gearAt('items', i); return g && g.dice ? { w: g, i: i, r: runeAt('items', i) } : null; }).filter(Boolean);
@@ -1053,7 +1091,7 @@
       var crit = critNext['w' + x.i];
       return '<div class="wrow"><button type="button" data-attack="' + x.i + '"><span>' + T.esc(shownName('items', x.i)) + (e ? ' <span class="rn" style="--el:' + e.color + '">◈ ' + T.esc(e.name) + '</span>' : '') + '</span><span>' + T.sign(T.weaponBonus(c, D, w) + (w.plus || 0)) + ' to hit</span></button>' +
         '<button type="button" class="dmgb' + (crit ? ' crit' : '') + '" data-wdmg="' + x.i + '" title="Roll damage' + (crit ? ' (critical: dice doubled)' : '') + '">' + (crit ? '2×' : '') + T.esc(w.dice) + (w.plus ? '+' + w.plus : '') + '</button></div>';
-    }).join('');
+    }).join('') + socketHTML();
     var worn = (c.worn || []).map(function (w) { return w.name; });
     T.$('#defNote').textContent = worn.length ? 'wearing ' + worn.join(' & ') : '';
   }
@@ -1086,6 +1124,13 @@
     if (relabelOff) relabelOff();
     relabelOff = D.framework ? T.relabel(T.$('main'), D.labels) : null;
   }
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'gemSock') return;
+    c.staffGem = e.target.value || null; delete c.freeCast;
+    var g = X.all.filter(function (q) { return q.group === 'gem' && q.element === c.staffGem; })[0];
+    logLine(g ? 'Socketed the ' + g.name + ' into the Modular Gem Staff' : 'Took the gem out of the Modular Gem Staff', info('note', 'Gem Staff', null, { text: g ? 'Socketed the ' + g.name : 'Socket emptied' }));
+    drawWeapons(); drawSpellCard(); save();
+  });
   Promise.all([T.data(), T.spells(), T.items()]).then(function (res) {
     BASE = res; setRules();
     if (!Array.isArray(c.worn)) c.worn = [];
@@ -1400,6 +1445,7 @@
       });
     });
     T.$('#weapons').addEventListener('click', function (e) {
+      if (e.target.id === 'gemSock') return;
       var db = e.target.closest('[data-wdmg]');
       if (db) { weaponDamage(+db.dataset.wdmg); return; }
       var b = e.target.closest('[data-attack]'); if (!b) return;

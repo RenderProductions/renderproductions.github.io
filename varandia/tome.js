@@ -319,6 +319,7 @@
       out.stamina = c ? Math.max(1, (c.sta == null ? 0 : c.sta) - sp.staminaLeaves) : 'All but ' + sp.staminaLeaves;
     }
     if (sp.noRoll) { out.need = '—'; out.noRoll = true; out.chaotic = false; }   // always works: no d20 at all
+    if (c && Tome.hasCrystal(c, d)) { out.stamina = 0; delete out.leaves; out.crystal = true; }   // the Magic Crystal: magic costs nothing (blood still does)
     return out;
   };
   /** The highest level a spell can be cast at: the caster's own level (at least the spell's). */
@@ -517,13 +518,16 @@
   Tome.uses = function (d, what) { return (d.uses || VAR_USES)[what] || ''; };
 
   // ---------------------------------------------------------------- rules
+  /** The Magic Crystal: carried in the Satchel, it makes its bearer something close to a God (Varandia only). */
+  Tome.hasCrystal = function (c, d) { return !(d && d.framework) && (c.items || []).some(function (t) { return /^\s*magic crystal\b/i.test(String(t)); }); };
   Tome.stat = function (c, key, d) {
+    if (!key) return 0;
     var race = d && Tome.race(d, c.race);
-    return ((c.d6 && c.d6[key]) || 0) + ((c.pts && c.pts[key]) || 0) + ((race && race.mods[key]) || 0) + ((c.grow && c.grow[key]) || 0);
+    return ((c.d6 && c.d6[key]) || 0) + ((c.pts && c.pts[key]) || 0) + ((race && race.mods[key]) || 0) + ((c.grow && c.grow[key]) || 0) + (Tome.hasCrystal(c, d) ? 20 : 0);
   };
   Tome.derive = function (c, d) {
     var r = d.derived, s = function (k) { return Tome.stat(c, k, d); }, lv = Math.max(1, c.level || 1), h = Tome.half;
-    return {
+    var o = {
       defense: r.defense.base + h(s(r.defense.halfOf)) + (c.worn || []).reduce(function (n, w) { return n + (w.defense || 0); }, 0),
       hp: Math.max(1, r.hp.base + s(r.hp.plusStat) + (lv - 1) * (r.hp.perLevel + h(s(r.hp.perLevelHalfOf))) + lv * ((Tome.cls(d, c.cls) || {}).hpPerLevel || 0)),
       stamina: Math.max(0, r.stamina.base + s(r.stamina.stat) * r.stamina.statTimes + (lv - 1) * (r.stamina.perLevel + h(s(r.stamina.perLevelHalfOf)))),
@@ -531,6 +535,8 @@
       movement: Math.max(0, r.movement.baseFeet + r.movement.feetPerTwo * Math.floor(Math.max(0, s(r.movement.stat)) / 2)),
       attack: h(s(r.attack.halfOf))
     };
+    if (Tome.hasCrystal(c, d)) { o.hp = Math.floor(o.hp * 4.5); o.stamina = o.stamina * 3; o.crystal = true; }
+    return o;
   };
   // ---------------------------------------------------------------- Bestiary creatures on the GM screen
   var beastP = null;
