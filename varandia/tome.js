@@ -319,6 +319,7 @@
       out.stamina = c ? Math.max(1, (c.sta == null ? 0 : c.sta) - sp.staminaLeaves) : 'All but ' + sp.staminaLeaves;
     }
     if (sp.noRoll) { out.need = '—'; out.noRoll = true; out.chaotic = false; }   // always works: no d20 at all
+    if (c && Tome.hasCrystal(c, d)) { out.stamina = 0; delete out.leaves; out.crystal = true; }   // the Magic Crystal: magic costs nothing (blood still does)
     return out;
   };
   /** The highest level a spell can be cast at: the caster's own level (at least the spell's). */
