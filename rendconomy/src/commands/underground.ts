@@ -1,5 +1,7 @@
 // No Questions Asked: r!underground (Mr. Glaz), and his hijack of TODD's drop-ins on password nights.
-import { COLLECTIBLES, findItem } from '../shop/items';
+import { isLoot } from '../crates/crates';
+import { ownedLoot } from '../crates/unbox';
+import { COLLECTIBLES, anyItem, findItem } from '../shop/items';
 import { count } from '../shop/inventory';
 import { MUSEUM, MuseumError, sellToGlaz } from '../museum/museum';
 import { award, awardHere } from '../achievements/achievements';
@@ -299,18 +301,19 @@ export const underground: Command = {
       }
 
       // Mr. Glaz buys collectibles: 125% of collector value, one a night, held a week or more
-      const colId = target && !/^#?\d+$|^all$/i.test(target) ? findItem(`${target} ${extra}`.trim()) : null;
-      if (verb === 'pawn' || (verb === 'sell' && colId && COLLECTIBLES[colId])) {
-        if (!colId || !COLLECTIBLES[colId]) throw new GameError('ug.pawn', `\`${P}ug sell <collectible>\`. *"Rare things. I pay more than the museum."*`);
-        if (!count(ctx.db, g, ctx.user.id, colId)) throw new GameError('ug.pawn.none', `*"You don't have a ${COLLECTIBLES[colId]!.name}. Don't waste my time."*`);
+      const colId = target && !/^#?\d+$|^all$/i.test(target) ? (ownedLoot(ctx.db, g, ctx.user.id, `${target} ${extra}`.trim()) ?? findItem(`${target} ${extra}`.trim())) : null;
+      const glazBuys = (id: string | null): id is string => !!id && (!!COLLECTIBLES[id] || isLoot(id));
+      if (verb === 'pawn' || (verb === 'sell' && glazBuys(colId))) {
+        if (!glazBuys(colId)) throw new GameError('ug.pawn', `\`${P}ug sell <collectible>\`. *"Rare things. I pay more than the museum."*`);
+        if (!count(ctx.db, g, ctx.user.id, colId)) throw new GameError('ug.pawn.none', `*"You don't have a ${anyItem(colId)!.name}. Don't waste my time."*`);
         let paid = 0;
         try { paid = sellToGlaz(ctx.db, g, ctx.user.id, colId, n.night, ctx.now); }
         catch (e) {
-          if (e instanceof MuseumError && e.why === 'glaz.fresh') throw new GameError('ug.pawn.fresh', `*"Too fresh. Somebody's still looking for that."* He only buys collectibles you've had for a week${/^\d+$/.test(e.detail) ? `: this one ${discordTime(Number(e.detail))}` : ''}.`);
+          if (e instanceof MuseumError && e.why === 'glaz.fresh') throw new GameError('ug.pawn.fresh', `*"Too fresh. Somebody's still looking for that."* He only buys collectibles and crate loot you've had for a week${/^\d+$/.test(e.detail) ? `: this one ${discordTime(Number(e.detail))}` : ''}.`);
           if (e instanceof MuseumError && e.why === 'glaz.tonight') throw new GameError('ug.pawn.tonight', '*"One piece a night. I have a reputation."*');
           throw e;
         }
-        return shady(ctx, g, MUSEUM.glazHeat, [`He holds the ${COLLECTIBLES[colId]!.name} up to his one good eye for a long time. Then it's gone, into the robe. **+${format(paid)}** (${Math.round(MUSEUM.glazShare * 100)}% of collector value).`, '-# Whatever Mr. Glaz buys is never seen again.'], `${emojiOr('connector', '🎩')} Sold`);
+        return shady(ctx, g, MUSEUM.glazHeat, [`He holds the ${anyItem(colId)!.name} up to his one good eye for a long time. Then it's gone, into the robe. **+${format(paid)}** (${Math.round(MUSEUM.glazShare * 100)}% of ${isLoot(colId) ? 'its value' : 'collector value'}).`, '-# Whatever Mr. Glaz buys is never seen again.'], `${emojiOr('connector', '🎩')} Sold`);
       }
 
       if (verb === 'fence' || verb === 'sell') {

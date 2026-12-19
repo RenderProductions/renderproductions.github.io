@@ -378,7 +378,8 @@
     '💾': 'floppy', '🧮': 'col_abacus', '🍪': 'col_gingerbread', '💂': 'col_nutcracker', '🥳': 'col_partyhat', '🕯': 'col_candle1', '🏰': 'chess_fortress',
     '🐎': 'chess_cavalry', '◀': 'arrow_left', '▶': 'arrow_right', '↩': 'back', 'ℹ': 'info', '🥅': 'net', '📞': 'phone', '📵': 'phone_off', '🔕': 'bell_off',
     '🕊': 'dove', '📂': 'folder', '🐕': 'dog', '🐈': 'cat', '🐹': 'hamster', '🦜': 'parrot', '🦝': 'raccoon', '🐻‍❄': 'polarbear', '😺': 'catgirl', '🪨': 'petrock',
-    '🐾': 'paw', '💕': 'love', '🍖': 'petfood', '🎾': 'ball', '📺': 'tv', '🎭': 'backstage'
+    '🐾': 'paw', '💕': 'love', '🍖': 'petfood', '🎾': 'ball', '📺': 'tv', '🎭': 'backstage', '💓': 'heartbeat', '💔': 'broken_heart', '💘': 'cupid',
+    '💝': 'crate_lovestruck', '💌': 'love_letter', '🌹': 'rose', '🌸': 'blossom', '🍫': 'chocolate'
   };
   var PIX_RE = new RegExp('(' + Object.keys(PIX).sort(function (a, b) { return b.length - a.length; }).map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')️?', 'g');
   var PIX_SKIP = 'script,style,textarea,input,select,option,code,pre,svg,[data-noemoji],.emoji-grid,.rv-me,.rv-bell';

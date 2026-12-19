@@ -1,5 +1,6 @@
 // Connections pt. 2: the inbox (the site's bell), the achievement showcase, trade offers between players,
 // and odd jobs (quick tasks for a little pay, a few a day). All of these work in chat and from the site.
+import { ownedLoot } from '../crates/unbox';
 import { standingOf } from '../room/standing';
 import { errandProgress } from '../social/errands';
 import { emojiOr } from '../discord/emoji';
@@ -93,7 +94,8 @@ function parseSide(db: Ctx['db'], guildId: string, ownerId: string, text: string
     const m = raw.match(/^(\d+)\s*[x×]?\s+(.+)$/i);
     const qty = m ? Number(m[1]) : 1, name = (m ? m[2]! : raw).toLowerCase();
     const inv = items(db, guildId, ownerId);
-    const hit = inv.find((r) => r.item === name || itemName(r.item).toLowerCase() === name) ?? inv.find((r) => name.length >= 3 && itemName(r.item).toLowerCase().startsWith(name));
+    const loot = ownedLoot(db, guildId, ownerId, name);   // crates: Strange and Unusual items by name or number (No. 12)
+    const hit = (loot ? inv.find((r) => r.item === loot) : undefined) ?? inv.find((r) => r.item === name || itemName(r.item).toLowerCase() === name) ?? inv.find((r) => name.length >= 3 && itemName(r.item).toLowerCase().startsWith(name));
     if (!hit) throw new GameError('trade.item', `${who} ${who === 'You' ? "don't" : "doesn't"} have any "${raw}".`);
     if (out.item) throw new GameError('trade.items', 'One kind of item per side (plus Polygons if you like).');
     out.item = hit.item; out.qty = qty;

@@ -7,6 +7,7 @@
 //   💪 Muscle  a bit better odds, and a bigger haul
 // Success: the haul is split evenly. Failure: stakes are lost, and if TODD catches the crew, a fine too.
 // Hauls come out of the Bank of Render Vision, so robbing it really does hurt everyone.
+import { maybeDrop } from '../crates/unbox';
 import { petBuff } from '../social/pets';
 import { addMoment, compact } from '../core/moments';
 import { CREW, crewJob, sharedCrew } from '../social/crews';
@@ -110,6 +111,7 @@ export function runHeist(db: Db, g: string, target: Target, members: Member[], r
       }
     }
     for (const m of crew) db.setMeta(`heist.cd:${g}:${m.id}`, now + (outcome === 'caught' ? HEIST.caughtMs : HEIST.playerGapMs));
+    if (outcome === 'clean') for (const m of crew) maybeDrop(db, g, m.id, 'heist', now, true);   // crates: a clean job can turn one up
     const crewBonus = together ? crewJob(db, g, together, outcome === 'clean', haul, now) : 0;
     addMoment(outcome === 'clean' ? `🦹 A heist on ${T.label} just got away with ${compact(haul)}` : outcome === 'caught' ? '🚔 A heist crew just got caught red-handed' : '🚗 A heist crew just made a clean getaway (with nothing)', now);
     db.run('INSERT INTO heist_log (guild_id, target, crew, outcome, haul, at) VALUES (?, ?, ?, ?, ?, ?)', g, target, JSON.stringify(crew.map((m) => [m.id, m.role, m.name])), outcome, haul, now);

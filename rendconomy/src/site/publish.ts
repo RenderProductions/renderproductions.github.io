@@ -16,7 +16,8 @@ import { COLLECTIBLES } from '../shop/items';
 import { netWorth } from '../social/worth';
 import { activeEvent } from '../events/world';
 import { rankName } from '../work/jobs';
-import { BANNERS, FRAMES, PAINTS, PRESETS, getStyle, looksFor } from '../profile/styles';
+import { BANNERS, FRAMES, NAMES, PAINTS, PRESETS, effectShowing, getStyle, looksFor, wearable } from '../profile/styles';
+import { LOOT, ownsLook } from '../crates/crates';
 import { isStaff } from '../profile/staff';
 import { CO, LEVELS, change, employees, fairValue, listCompanies, levelOf, sharesHeld, treasury, newsOf } from '../companies/companies';
 
@@ -66,7 +67,7 @@ export function profilesSnapshot(db: Db, dir: Directory = {}) {
       job: p.job ? { ticker: p.job, rank: rankName(p.job, career?.rank ?? 0) } : null,
       shifts: db.get<{ s: number }>('SELECT COALESCE(SUM(shifts), 0) AS s FROM careers WHERE guild_id = ? AND user_id = ?', p.guild_id, p.user_id)!.s,
       bestHit: (db.get<{ b: number }>('SELECT COALESCE(MAX(biggest), 0) AS b FROM gambling WHERE guild_id = ? AND user_id = ?', p.guild_id, p.user_id)!.b) / 100,
-      collectibles: db.all<{ item: string }>("SELECT item FROM inventory WHERE guild_id = ? AND user_id = ? AND qty > 0 AND item LIKE 'col_%'", p.guild_id, p.user_id).map((r) => r.item).filter((id) => COLLECTIBLES[id])
+      collectibles: db.all<{ item: string }>("SELECT item FROM inventory WHERE guild_id = ? AND user_id = ? AND qty > 0 AND (item LIKE 'col\\_%' ESCAPE '\\' OR item LIKE 'cr\\_%' ESCAPE '\\')", p.guild_id, p.user_id).map((r) => r.item).filter((id) => COLLECTIBLES[id] || LOOT[id]?.kind === 'collectible')
     });
   }
   for (const r of db.all<{ user_id: string; id: string; unlocked_at: number }>('SELECT user_id, id, unlocked_at FROM achievements ORDER BY unlocked_at')) {
@@ -88,14 +89,18 @@ export function profilesSnapshot(db: Db, dir: Directory = {}) {
     if (wiki) (u as { wiki?: string }).wiki = wiki;
     // Their profile look, as checked names only (the site maps them to its own CSS)
     const st = getStyle(db, id), style: Record<string, string> = {};
-    if (st.theme && (PRESETS[st.theme] || PAINTS[st.theme])) style.theme = st.theme;
+    // crate looks only show while they still own the item (it can be traded away)
+    if (st.theme && (PRESETS[st.theme] || PAINTS[st.theme]) && wearable(db, id, 'paint', st.theme)) style.theme = st.theme;
     if (st.color && /^#[0-9a-f]{6}$/.test(st.color)) style.color = st.color;
-    if (st.banner && BANNERS[st.banner]) style.banner = st.banner;
-    if (st.frame && FRAMES[st.frame] && st.frame !== 'none' && (st.frame !== 'fire' || isStaff(db, id))) style.frame = st.frame;   // fire goes out when someone stops being staff
-    if (st.pin && COLLECTIBLES[st.pin]) style.pin = st.pin;
+    if (st.banner && BANNERS[st.banner] && wearable(db, id, 'banner', st.banner)) style.banner = st.banner;
+    if (st.frame && FRAMES[st.frame] && st.frame !== 'none' && (st.frame !== 'fire' || isStaff(db, id)) && wearable(db, id, 'frame', st.frame)) style.frame = st.frame;   // fire goes out when someone stops being staff
+    if (st.name && NAMES[st.name] && wearable(db, id, 'name', st.name)) style.name = st.name;
+    const fx = effectShowing(db, id, st);
+    if (fx) { style.fx = fx.effect; style.fxNo = String(fx.serial); }
+    if (st.pin && (COLLECTIBLES[st.pin] || (LOOT[st.pin]?.kind === 'collectible' && ownsLook(db, id, st.pin)))) style.pin = st.pin;
     if (Object.keys(style).length) (u as { style?: Record<string, string> }).style = style;
   }
-  const collectibles = Object.values(COLLECTIBLES).map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, desc: c.desc }));
+  const collectibles = [...Object.values(COLLECTIBLES), ...Object.values(LOOT).filter((l) => l.kind === 'collectible')].map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, desc: c.desc }));
   return { achievements, collectibles, players: rar.players, users };
 }
 

@@ -1,4 +1,5 @@
 // Farming commands: /farm, /plant, /water, /harvest, /sellcrops, /fertilize, /compost, /buyplot.
+import { maybeDrop } from '../crates/unbox';
 import { errandProgress } from '../social/errands';
 import { bigNumber } from '../discord/icons';
 import { cakeHere } from '../birthday/birthday';
@@ -144,6 +145,7 @@ function harvestPlots(ctx: Ctx, guildId: string, plots: Plot[], auto: boolean): 
   }
   if (muts >= 2) awardHere('lucky_harvest');
   if (count) sameDay(ctx.db, ctx.user.id, 'harvest', ctx.now);
+  if (count && !auto) maybeDrop(ctx.db, guildId, ctx.user.id, 'harvest', ctx.now);   // crates: one roll per harvest, not per plot
   return { lines, count, muts };
 }
 

@@ -9,8 +9,9 @@ import { GameError } from '../core/errors';
 import { balance, wallet } from '../core/ledger';
 import { format } from '../core/money';
 import { load as loadMarket } from '../market/market';
-import { BANNERS, FRAMES, PAINTS, PRESETS, getStyle, setStyle, styleColor } from '../profile/styles';
-import { COLLECTIBLES } from '../shop/items';
+import { BANNERS, FRAMES, NAMES, PAINTS, PRESETS, getStyle, setStyle, styleColor } from '../profile/styles';
+import { LOOT } from '../crates/crates';
+import { COLLECTIBLES, anyItem } from '../shop/items';
 import { count } from '../shop/inventory';
 import { netWorth } from '../social/worth';
 import { COMPANIES, rankName } from '../work/jobs';
@@ -26,22 +27,23 @@ const SITE = 'https://renderproductions.github.io/profile/';
 
 export const profile: Command = {
   name: 'profile', aliases: ['p', 'me', 'card'], description: 'Your profile (or another player\'s), and customizing it', system: 'social', guildOnly: true,
-  options: [{ name: 'action', type: 'string', description: '@player to view, or: color, theme, banner, frame, pin, reset, private on|off, payslips short|full' }],
+  options: [{ name: 'action', type: 'string', description: '@player to view, or: color, theme, banner, frame, name, effect, pin, reset, private on|off, payslips short|full' }],
   run(ctx, args) {
     const raw = String(args.action ?? '').trim();
     const [verb, ...rest] = raw.split(/\s+/);
     const v = (verb ?? '').toLowerCase();
-    if (['color', 'colour', 'theme', 'banner', 'frame', 'pin', 'reset'].includes(v)) {
+    if (['color', 'colour', 'theme', 'banner', 'frame', 'pin', 'reset', 'name', 'effect', 'unusual'].includes(v)) {
       const { guildId } = me(ctx);
       const value = rest.join(' ');
       if (v === 'pin' && value && value !== 'none') {
-        const id = Object.keys(COLLECTIBLES).find((c) => c === value || COLLECTIBLES[c]!.name.toLowerCase().includes(value.toLowerCase()));
+        const pinnable = [...Object.keys(COLLECTIBLES), ...Object.values(LOOT).filter((l) => l.kind === 'collectible').map((l) => l.id)];   // crate collectibles pin too
+        const id = pinnable.find((c) => c === value || anyItem(c)!.name.toLowerCase().includes(value.toLowerCase()));
         // looks follow a player everywhere, so a collectible from any server can be pinned
         const owns = id && (count(ctx.db, guildId, ctx.user.id, id) || ctx.db.get('SELECT 1 FROM inventory WHERE user_id = ? AND item = ? AND qty > 0', ctx.user.id, id));
         if (!owns) throw new GameError('profile.pin', 'Pin a collectible you own.');
         return { content: setStyle(ctx.db, ctx.user.id, 'pin', id, ctx.config.prefix), ephemeral: true };
       }
-      try { return { content: setStyle(ctx.db, ctx.user.id, v === 'colour' ? 'color' : v, value, ctx.config.prefix), ephemeral: true }; }
+      try { return { content: setStyle(ctx.db, ctx.user.id, v === 'colour' ? 'color' : v === 'unusual' ? 'effect' : v, value, ctx.config.prefix), ephemeral: true }; }
       catch (e) { throw new GameError('profile.style', (e as Error).message); }
     }
     if (v === 'private') {
@@ -60,7 +62,8 @@ export const profile: Command = {
     }
     if (v === 'looks' || v === 'styles') {
       return { content: [`**Themes:** ${Object.entries(PRESETS).map(([k, x]) => `${k} (${x.label})`).join(', ')}`, `**Paints:** ${Object.entries(PAINTS).map(([k, x]) => `${x.emoji} ${k}`).join(', ')}`,
-        `**Banners:** ${Object.keys(BANNERS).join(', ')}`, `**Frames:** ${Object.keys(FRAMES).join(', ')}`].join('\n'), ephemeral: true };
+        `**Banners:** ${Object.keys(BANNERS).join(', ')}`, `**Frames:** ${Object.keys(FRAMES).join(', ')}`, `**Name colors:** ${Object.entries(NAMES).map(([k, x]) => `${k} (${x.label})`).join(', ')}`,
+        `**Unusual effects:** \`${ctx.config.prefix}profile effect <No.>\` shows one of your Unusuals (it puts on what it's attached to too).`].join('\n'), ephemeral: true };
     }
     const guildId = guildOf(ctx);
     const target = /^<@!?(\d+)>$/.exec(raw)?.[1] ?? (/^\d{5,22}$/.test(raw) ? raw : ctx.user.id);
@@ -91,7 +94,7 @@ export const profile: Command = {
         (() => { const g = pinnedGoal(ctx.db, target); return g ? `🏆 **Next goal:** ${goalLine(g)}${g.need ? ` *${goalProgress(g)}*` : ''}` : target === ctx.user.id ? `🏆 **Next goal:** none pinned yet. \`${ctx.config.prefix}goal\` picks three.` : null; })(),
         (() => { const k = keyFor(ctx.db, guildId, target); return k ? `${emojiOr('key_city', '🔑')} **Key to the City:** ${k.title}` : null; })(),
         cols.length ? `**Collectibles:** ${cols.map((c) => COLLECTIBLES[c]!.emoji).join(' ')}` : null,
-        st.pin && COLLECTIBLES[st.pin] ? `**Pinned:** ${itemE(st.pin, COLLECTIBLES[st.pin]!.emoji)} ${COLLECTIBLES[st.pin]!.name}` : null,
+        st.pin && (COLLECTIBLES[st.pin] || LOOT[st.pin]) ? `**Pinned:** ${itemE(st.pin, anyItem(st.pin)!.emoji)} ${anyItem(st.pin)!.name}` : null,
         (() => { const t = trophyOf(ctx.db, guildId, target); return t ? `**On the wall:** ${itemE(`fish_${t.species}`, SPECIES[t.species]?.emoji ?? '🐟')} a ${fmtLb(t.lb)} ${SPECIES[t.species]?.name ?? 'fish'}` : null; })()
       ].filter(Boolean).join('\n'),
       footer: { text: target === ctx.user.id ? 'Customize your look on your profile page: open the title link' : 'View the full profile on the site' }

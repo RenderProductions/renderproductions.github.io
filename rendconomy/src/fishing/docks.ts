@@ -1,5 +1,6 @@
 // The Fishy Deep: Chuck Alfrey's bait and tackle at the docks, the Fishdex, server records, trophies, and the
 // Saturday fishing tournament.
+import { crateRodTier } from '../crates/crates';
 import { award } from '../achievements/achievements';
 import { economy } from '../config';
 import type { Db } from '../core/db';
@@ -72,11 +73,13 @@ export function chuckRank(db: Db, g: string, u: string): (typeof CHUCK_RANKS)[nu
 
 // ---------------------------------------------------------------- gear
 
+/** The best plain rod you own (-1: none). */
+export function plainRodTier(db: Db, g: string, u: string): number { let best = -1; for (const r of RODS) if (count(db, g, u, r.id) > 0) best = Math.max(best, r.tier); return best; }
 /** The best rod you own (-1: none). */
 export function rodTier(db: Db, g: string, u: string): number {
   let best = -1;
   for (const r of RODS) if (count(db, g, u, r.id) > 0) best = Math.max(best, r.tier);
-  return best;
+  return Math.max(best, crateRodTier(db, g, u));   // a Sweetheart rod from a crate fishes like its plain twin
 }
 export const bagMax = (db: Db, g: string, u: string): number => (count(db, g, u, 'cooler') > 0 ? FISHING.coolerMax : FISHING.bagMax);
 

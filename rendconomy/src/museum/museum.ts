@@ -2,7 +2,7 @@
 //  - Collector value: each collectible's price, worked out once a day from how many copies exist across every
 //    server. Rarer than the average collectible: worth more (up to 5x Marquez's price); more common: less
 //    (down to half). It counts toward net worth. Collectibles are never loan collateral.
-//  - Mr. Glaz buys collectibles at night for 125% of collector value: one a night, only ones you've held for
+//  - Mr. Glaz buys collectibles (and crate loot, at its fixed value) at night for 125% of collector value: one a night, only ones you've held for
 //    7 days, with Heat. What he buys is gone for good.
 //  - The museum: donate a collectible (gone for good) for 75% of its collector value and a plaque. Each kind on
 //    display gives the server +0.5% chat and shift pay; finished wings give bigger bonuses.
@@ -15,6 +15,7 @@ import { polygons, type Cents } from '../core/money';
 import { DAY, dayKey } from '../core/time';
 import { COLLECTIBLES, HOLIDAY_COLLECTIBLES, ROTATION, type Item } from '../shop/items';
 import { takeItem } from '../shop/inventory';
+import { isLoot, lootValue } from '../crates/crates';
 
 export const MUSEUM = {
   minMult: 0.5, maxMult: 5, minAverage: 5,
@@ -84,7 +85,7 @@ function computePrices(db: Db, now: number, day: string): Record<string, Price> 
     'SELECT item, cents FROM collector_prices p WHERE day = (SELECT MIN(day) FROM collector_prices q WHERE q.item = p.item AND q.day >= ?)', weekAgo).map((r) => [r.item, r.cents]));
   return Object.fromEntries(rows.map((r) => [r.item, { id: r.item, cents: r.cents, copies: r.copies, change: before[r.item] ? (r.cents - before[r.item]!) / before[r.item]! : 0 }]));
 }
-export const valueOf = (db: Db, id: string, now = Date.now()): Cents => prices(db, now)[id]?.cents ?? basePrice(COLLECTIBLES[id] ?? ({ price: MUSEUM.noPrice } as Item));
+export const valueOf = (db: Db, id: string, now = Date.now()): Cents => isLoot(id) ? lootValue(id) : prices(db, now)[id]?.cents ?? basePrice(COLLECTIBLES[id] ?? ({ price: MUSEUM.noPrice } as Item));
 
 /** A player's collectibles in a server, with what each is worth. */
 export function collectionOf(db: Db, g: string, u: string, now = Date.now()): { id: string; qty: number; each: Cents; change: number }[] {

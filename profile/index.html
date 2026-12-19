@@ -55,7 +55,7 @@
   .results .rs { font-size: 11.5px; color: var(--grey); }
 
   /* ---- the card ---- */
-  .profile { max-width: 100%; margin: 1.5rem 0 2.5rem; background: var(--panel); border: 1px solid var(--line-strong); overflow: hidden; }
+  .profile { position: relative; max-width: 100%; margin: 1.5rem 0 2.5rem; background: var(--panel); border: 1px solid var(--line-strong); overflow: hidden; }
   .profile-banner { height: 170px; background: radial-gradient(circle at 20% 30%, rgba(var(--accent-rgb), 0.28), transparent 60%), radial-gradient(circle at 85% 80%, rgba(var(--accent-rgb), 0.12), transparent 50%), linear-gradient(135deg, var(--panel-2), var(--bg)); }
   .p-hero { position: relative; display: flex; align-items: flex-end; gap: 1.25rem; padding: 0 1.75rem 1.25rem; margin-top: -64px; flex-wrap: wrap; }
   .profile-avatar { flex: none; overflow: hidden; color: transparent; width: 136px; height: 136px; border-radius: 50%; border: 6px solid var(--panel); outline: 2px solid var(--bright); outline-offset: -2px; background: var(--panel-2); object-fit: cover; box-shadow: 0 0 28px rgba(var(--accent-rgb), 0.35); }
@@ -157,6 +157,31 @@
   [data-theme="frost"]    { --accent-rgb: 159, 227, 255; --bright: #9fe3ff; --lime: #c9f1ff; --dim: #4f8fa8; --grey: #a3b8c4; --bg: #050b10; --panel: #0a141c; --panel-2: #0f1c27; }
   [data-theme="static"]   { --accent-rgb: 184, 196, 214; --bright: #b8c4d6; --lime: #d7deea; --dim: #5d6778; --grey: #9aa3b2; --bg: #07080a; --panel: #0e1014; --panel-2: #15181e; }
   [data-theme="goldrush"] { --accent-rgb: 255, 207, 51;  --bright: #ffcf33; --lime: #e6b82e; --dim: #a0801f; --grey: #b0a585; --bg: #0b0802; --panel: #151005; --panel-2: #1d1608; }
+  /* Crates: the Lovestruck Crate's paints */
+  [data-theme="candied"]  { --accent-rgb: 255, 166, 201; --bright: #ffa6c9; --lime: #a8f0d4; --dim: #b0607f; --grey: #c9aab8; --bg: #100810; --panel: #1a0d19; --panel-2: #241323; }
+  [data-theme="rosegold"] { --accent-rgb: 244, 182, 166; --bright: #f4b6a6; --lime: #e8c2a0; --dim: #a36e60; --grey: #c2a9a2; --bg: #0f0908; --panel: #1a100e; --panel-2: #241714; }
+  [data-theme="heartbroken"] { --accent-rgb: 214, 40, 63; --bright: #ff4a63; --lime: #d6283f; --dim: #7a1424; --grey: #a88c90; --bg: #0b0304; --panel: #160608; --panel-2: #200a0d; }
+  [data-theme="candied"] .profile-banner { background: radial-gradient(circle at 15% 40%, #fff 0 2px, transparent 3px) 0 0 / 46px 46px, linear-gradient(135deg, #ffc4dc 0%, #ffd9e8 40%, #b9f5df 100%); }
+  [data-theme="rosegold"] .profile-banner { background: linear-gradient(110deg, #5c3a33 15%, #f4b6a6 40%, #ffe3d8 50%, #f4b6a6 60%, #5c3a33 85%); background-size: 250% 100%; animation: shimmer 6s linear infinite; }
+  [data-theme="heartbroken"] .profile-banner { background: linear-gradient(115deg, transparent 49%, #0b0304 49% 51%, transparent 51%), linear-gradient(65deg, transparent 49.4%, #0b0304 49.4% 50.6%, transparent 50.6%) 0 0 / 100% 100%, radial-gradient(circle at 50% 120%, #ff4a63, #7a1424 55%, #200a0d 100%); }
+  .profile-banner.b-hearts { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><path d='M10 14c-2-4-8-3-8 1 0 4 8 9 8 9s8-5 8-9c0-4-6-5-8-1z' fill='%23ff69a0' fill-opacity='0.35'/><path d='M30 32c-1.4-2.8-5.6-2.1-5.6.7 0 2.8 5.6 6.3 5.6 6.3s5.6-3.5 5.6-6.3c0-2.8-4.2-3.5-5.6-.7z' fill='%23ffffff' fill-opacity='0.18'/></svg>"), radial-gradient(circle at 50% 120%, rgba(255, 105, 160, 0.35), transparent 70%), linear-gradient(135deg, #2a0c1c, var(--bg)); }
+  .profile.f-cupid { box-shadow: 0 0 0 1px #ff8fb8, 0 0 28px rgba(255, 105, 160, 0.45); animation: cupid 1.6s ease-in-out infinite; }
+  .profile.f-cupid::before, .profile.f-cupid::after { content: ''; position: absolute; top: 6px; z-index: 3; width: 34px; height: 22px; background: no-repeat center / contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 22'><path d='M2 20C6 8 18 2 32 4 26 8 22 12 20 20 16 14 10 14 2 20z' fill='%23fff4f8' stroke='%23ff8fb8' stroke-width='1.5'/></svg>"); pointer-events: none; }
+  .profile.f-cupid::before { left: 18px; transform: scaleX(-1); } .profile.f-cupid::after { right: 18px; }
+  @keyframes cupid { 0%, 100% { box-shadow: 0 0 0 1px #ff8fb8, 0 0 22px rgba(255, 105, 160, 0.35); } 15% { box-shadow: 0 0 0 1px #ffc4dc, 0 0 40px rgba(255, 105, 160, 0.7); } 30% { box-shadow: 0 0 0 1px #ff8fb8, 0 0 26px rgba(255, 105, 160, 0.45); } 45% { box-shadow: 0 0 0 1px #ffc4dc, 0 0 36px rgba(255, 105, 160, 0.6); } }
+  .profile-name.n-rosey { color: #ff8fb8; background: none; -webkit-background-clip: border-box; background-clip: border-box; text-shadow: 0 0 14px rgba(255, 143, 184, 0.55); animation: none; }
+  /* Unusual effects (crates): a layer of little things over the card. Placeholders until the final list is picked. */
+  .fx-layer { position: absolute; top: 0; left: 0; right: 0; height: 380px; overflow: hidden; pointer-events: none; border-radius: inherit; z-index: 2; }
+  .fx-layer i { position: absolute; font-style: normal; line-height: 1; will-change: transform, opacity; }
+  .fx-heartbeat i { bottom: -24px; filter: drop-shadow(0 0 6px rgba(255, 105, 160, 0.8)); animation: fx-rise var(--d) linear var(--w) infinite; }
+  .fx-petals i { top: -20px; animation: fx-fall var(--d) linear var(--w) infinite; }
+  .fx-arrows i { left: -80px; animation: fx-fly var(--d) linear var(--w) infinite; }
+  .profile.fx-on-heartbeat .profile-name { animation: fx-beat 1.2s ease-in-out infinite; }
+  @keyframes fx-rise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 10% { opacity: .95; } 50% { transform: translateY(-160px) scale(1.15); } 100% { transform: translateY(-330px) scale(.8); opacity: 0; } }
+  @keyframes fx-fall { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translate(60px, 340px) rotate(300deg); opacity: 0; } }
+  @keyframes fx-fly { 0% { transform: translate(0, 0) rotate(-12deg); opacity: 0; } 8% { opacity: 1; } 100% { transform: translate(1200px, -180px) rotate(-12deg); opacity: 0; } }
+  @keyframes fx-beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.04); } 24% { transform: scale(1); } 36% { transform: scale(1.03); } }
+  @media (prefers-reduced-motion: reduce) { .fx-layer, .profile.f-cupid { animation: none !important; } .fx-layer i { animation: none !important; opacity: .6; } .profile.fx-on-heartbeat .profile-name { animation: none; } }
   [data-theme="terminal"] .profile-name { text-shadow: 0 0 10px rgba(51, 255, 102, 0.6); }
   [data-theme="holo"] .profile-name { text-shadow: none; background: linear-gradient(90deg, #ff6ad5, #c774e8, #ad8cff, #8795e8, #94d0ff, #ff6ad5); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 6s linear infinite; }
   [data-theme="holo"] .profile-banner { background: linear-gradient(120deg, #ff6ad5, #c774e8, #ad8cff, #8795e8, #94d0ff, #ff6ad5); background-size: 400% 400%; animation: holo 10s ease infinite; }
@@ -672,7 +697,7 @@
   function byId(data, id) { if (!data._by) { data._by = {}; data.achievements.forEach(function (a) { data._by[a.id] = a; }); } return data._by[id]; }
 
   // A player's chosen look: a theme name, or their own color, plus a banner, a frame and a pinned collectible
-  var PRESETS = ['market', 'rrm', 'nach', 'blu', 'bnw', 'bstg', 'bot', 'games', 'notes', 'holo', 'terminal', 'sunset', 'void', 'goldrush', 'candycane', 'frost', 'static'];
+  var PRESETS = ['market', 'rrm', 'nach', 'blu', 'bnw', 'bstg', 'bot', 'games', 'notes', 'holo', 'terminal', 'sunset', 'void', 'goldrush', 'candycane', 'frost', 'static', 'candied', 'rosegold', 'heartbroken'];
   function mix(hex, into, amount) {
     var a = parseInt(hex.slice(1), 16), b = parseInt(into.slice(1), 16);
     var c = [16, 8, 0].map(function (s) { var x = (a >> s) & 255, y = (b >> s) & 255; return Math.round(y + (x - y) * amount); });
@@ -790,13 +815,33 @@
     fire = { cv: cv, size: size, raf: requestAnimationFrame(frame) };
   }
 
+  // Unusual effects (crates): little things drifting over the card. Names and looks are placeholders for now.
+  var svg = function (body, vb) { return 'url("data:image/svg+xml;utf8,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='" + vb + "'>" + body + '</svg>') + '")'; };
+  var FX = {
+    heartbeat: { art: svg("<path d='M12 21s-9-5.6-9-11.5C3 6 5.6 4 8.2 4c1.7 0 3 .9 3.8 2.2C12.8 4.9 14.1 4 15.8 4 18.4 4 21 6 21 9.5 21 15.4 12 21 12 21z' fill='#ff5c9a' stroke='#ffc4dc' stroke-width='1.2'/>", '0 0 24 24'), n: 10, d: [5, 8], size: [14, 26] },
+    petals: { art: svg("<path d='M12 2C17 6 18 13 12 22 6 13 7 6 12 2z' fill='#ffb7d0' stroke='#ff8fb8' stroke-width='1'/><path d='M12 5v14' stroke='#ff8fb8' stroke-width='.8'/>", '0 0 24 24'), n: 14, d: [7, 11], size: [12, 20] },
+    arrows: { art: svg("<path d='M2 12h40' stroke='#c98a4b' stroke-width='2.4'/><path d='M40 6l8 6-8 6z' fill='#d9dde6'/><path d='M2 12L-2 6h7l4 6-4 6h-7z' fill='#ff8fb8' transform='translate(4 0)'/><path d='M30 12c-1.4-2.6-5.2-1.9-5.2.6 0 2.4 5.2 5.4 5.2 5.4s5.2-3 5.2-5.4c0-2.5-3.8-3.2-5.2-.6z' fill='#ff5c9a'/>", '0 0 50 24'), n: 5, d: [3.5, 5.5], size: [56, 76], wide: true }
+  };
+  function startFx(card, id) {
+    var f = FX[id], layer = el('div', 'fx-layer fx-' + id); layer.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < f.n; i++) {
+      var g = el('i'), r = function (a, b) { return a + Math.random() * (b - a); }, w = Math.round(r(f.size[0], f.size[1]));
+      g.style.setProperty('--d', r(f.d[0], f.d[1]).toFixed(2) + 's'); g.style.setProperty('--w', (-r(0, f.d[1])).toFixed(2) + 's');
+      g.style.width = w + 'px'; g.style.height = Math.round(f.wide ? w * 0.48 : w) + 'px'; g.style.background = f.art + ' center / contain no-repeat';
+      if (id === 'arrows') g.style.top = r(10, 85).toFixed(1) + '%'; else g.style.left = r(2, 96).toFixed(1) + '%';
+      layer.appendChild(g);
+    }
+    card.appendChild(layer); card.classList.add('fx-on-' + id);
+  }
   function clearStyle() {
     var root = document.documentElement;
     root.setAttribute('data-theme', 'bot');
     ['--accent-rgb', '--bright', '--lime', '--dim', '--bg', '--panel', '--panel-2', '--grey'].forEach(function (k) { root.style.removeProperty(k); });
     var banner = document.querySelector('.profile-banner');
     banner.className = 'profile-banner';
-    $('card').classList.remove('f-glow', 'f-prism', 'f-fire');
+    $('card').classList.remove('f-glow', 'f-prism', 'f-fire', 'f-cupid', 'fx-on-heartbeat', 'fx-on-petals', 'fx-on-arrows');
+    $('p-name').classList.remove('n-rosey');
+    var fxl = $('card').querySelector('.fx-layer'); if (fxl) fxl.remove();
     stopFire();
     var pin = $('p-name').querySelector('.pin'); if (pin) pin.remove();
   }
@@ -816,6 +861,9 @@
     if (st.frame === 'glow') $('card').classList.add('f-glow');
     if (st.frame === 'prism') $('card').classList.add('f-prism');
     if (st.frame === 'fire') { $('card').classList.add('f-fire'); startFire($('card')); }
+    if (st.frame === 'cupid') $('card').classList.add('f-cupid');
+    if (st.name === 'rosey') $('p-name').classList.add('n-rosey');
+    if (st.fx && FX[st.fx]) startFx($('card'), st.fx);
     if (st.pin) {
       var c = (data.collectibles || []).filter(function (x) { return x.id === st.pin; })[0];
       if (c) { var pin = el('span', 'pin', c.emoji + ' ' + c.name); pin.title = c.desc; $('p-name').appendChild(pin); }
@@ -829,7 +877,10 @@
   var PAINT_LIST = [['holo', 'Holographic', 'linear-gradient(135deg,#ff6ad5,#ad8cff,#94d0ff)'], ['terminal', 'TODD Terminal', '#33ff66'], ['sunset', 'Sunset', 'linear-gradient(180deg,#ff7a59,#ff4f8b)'],
     ['void', 'Void', '#111'], ['goldrush', 'Gold Rush', 'linear-gradient(110deg,#3b2a00,#ffcf33,#fff2b0)'],
     ['candycane', 'Candy Cane', 'repeating-linear-gradient(135deg,#ff4d5e 0 6px,#fff4f4 6px 12px)'], ['frost', 'Frost', 'linear-gradient(180deg,#d9f4ff,#9fe3ff)'],
-    ['static', 'Static', 'repeating-linear-gradient(0deg,#5d6778 0 2px,#b8c4d6 2px 3px,#2a2f38 3px 5px)']];
+    ['static', 'Static', 'repeating-linear-gradient(0deg,#5d6778 0 2px,#b8c4d6 2px 3px,#2a2f38 3px 5px)'],
+    ['candied', 'Candied Hearts', 'linear-gradient(135deg,#ffc4dc,#b9f5df)', 'crate'], ['rosegold', 'Rose Gold', 'linear-gradient(110deg,#5c3a33,#f4b6a6,#ffe3d8)', 'crate'],
+    ['heartbroken', 'Heartbroken', 'radial-gradient(circle at 50% 110%,#ff4a63,#7a1424 60%,#200a0d)', 'crate']];
+  var CRATE_PAINTS = ['candied', 'rosegold', 'heartbroken'];
   var BANNER_LIST = [['gradient', 'Gradient'], ['scanlines', 'Scanlines'], ['honeycomb', 'Honeycomb'], ['grid', 'Grid'], ['stars', 'Stars'], ['crown', 'Crown']];
   function token() {
     try { var t = JSON.parse(localStorage.getItem('rv_token')); return t && t.until > Date.now() + 60000 ? t.t : null; } catch (e) { return null; }
@@ -859,8 +910,9 @@
     if (!ed.hidden) { ed.hidden = true; applyStyle(u.style || {}, data); return; }
     if (!token()) { try { sessionStorage.setItem('rv_edit', '1'); } catch (e) {} location.href = loginUrl(); return; }
     var looks = u.looks || { kit: false, paints: [], legendary: false };
+    var crate = looks.crate || { banners: [], frames: [], names: [], unusuals: [] };
     var cur = u.style || {};
-    var draft = { theme: cur.color ? null : (cur.theme || null), color: cur.color || null, banner: cur.banner || 'gradient', frame: cur.frame || 'none', pin: cur.pin || '', hidden: false };
+    var draft = { theme: cur.color ? null : (cur.theme || null), color: cur.color || null, banner: cur.banner || 'gradient', frame: cur.frame || 'none', pin: cur.pin || '', name: cur.name || '', fx: cur.fxNo || '', hidden: false };
     var owned = {};
     u.servers.forEach(function (s) { (s.collectibles || []).forEach(function (c) { owned[c] = true; }); });
     var cols = (data.collectibles || []).filter(function (c) { return owned[c.id]; });
@@ -872,7 +924,8 @@
       : 'Themes, colors, banners and frames need a Profile Customizer Kit from Marquez (r!shop profile). Pinning a collectible works without one.'));
     var grid = el('div', 'ed-grid'); ed.appendChild(grid);
     var group = function (title) { var g = el('div', 'ed-group'); g.appendChild(el('h3', null, title)); grid.appendChild(g); return g; };
-    var preview = function () { applyStyle({ theme: draft.color ? null : draft.theme, color: draft.color, banner: draft.banner, frame: draft.frame, pin: draft.pin }, data); refresh(); };
+    var fxOf = function (no) { return crate.unusuals.filter(function (x) { return String(x.serial) === String(no); })[0]; };
+    var preview = function () { var f = fxOf(draft.fx); applyStyle({ theme: draft.color ? null : draft.theme, color: draft.color, banner: draft.banner, frame: draft.frame, pin: draft.pin, name: draft.name, fx: f ? f.effect : null }, data); refresh(); };
     var refreshers = [];
     var refresh = function () { refreshers.forEach(function (f) { f(); }); };
 
@@ -880,13 +933,13 @@
     var tg = group('Theme');
     var sws = el('div', 'swatches'); tg.appendChild(sws);
     THEMES.concat(PAINT_LIST.map(function (p) { return [p[0], p[1], p[2], true]; })).forEach(function (t) {
-      var paint = !!t[3], locked = !looks.kit || (paint && looks.paints.indexOf(t[0]) < 0);
+      var paint = !!t[3], fromCrate = CRATE_PAINTS.indexOf(t[0]) >= 0, locked = fromCrate ? looks.paints.indexOf(t[0]) < 0 : (!looks.kit || (paint && looks.paints.indexOf(t[0]) < 0));
       var b = el('button', 'sw' + (paint ? ' paint' : '') + (locked ? ' locked' : '')); b.type = 'button';
       b.style.setProperty('--c', t[2]); b.style.background = t[2];
-      b.title = t[1] + (locked ? (t[0] === 'static' ? ' (try it on: earned by finding everything behind the curtain)' : paint && looks.kit ? ' (try it on: buy the paint from Marquez to keep it)' : ' (try it on: needs a Customizer Kit to keep)') : '');
+      b.title = t[1] + (locked ? (fromCrate ? ' (try it on: it comes from a crate)' : t[0] === 'static' ? ' (try it on: earned by finding everything behind the curtain)' : paint && looks.kit ? ' (try it on: buy the paint from Marquez to keep it)' : ' (try it on: needs a Customizer Kit to keep)') : '');
       b.setAttribute('aria-label', b.title);
       // locked looks can still be tried on: the card previews them, Save says how to get them
-      b.onclick = function () { draft.theme = t[0]; draft.color = null; draft.trying = locked ? t[1] : null; preview(); };
+      b.onclick = function () { draft.theme = t[0]; draft.color = null; draft.trying = locked ? t[1] : null; draft.tryingCrate = locked && fromCrate; preview(); };
       refreshers.push(function () { b.setAttribute('aria-pressed', String(!draft.color && (draft.theme || 'gold') === t[0])); });
       sws.appendChild(b);
     });
@@ -908,10 +961,18 @@
       return g;
     };
     var legendNote = function () { return 'For players with a legendary or mythic achievement'; };
-    opts('Banner', BANNER_LIST, 'banner', function (k) { return !looks.kit || (k === 'crown' && !looks.legendary); }, function (k) { return k === 'crown' && looks.kit ? legendNote() : 'Needs a Customizer Kit'; });
-    opts('Frame', [['none', 'None'], ['glow', 'Glow'], ['prism', 'Prism']].concat(looks.staff ? [['fire', '🔥 Fire']] : []), 'frame',
-      function (k) { return k === 'fire' ? !looks.staff : (!looks.kit || (k === 'glow' && !looks.legendary) || (k === 'prism' && !looks.mythic)); },
+    var crateNote = function () { return 'Comes from a crate'; };
+    opts('Banner', BANNER_LIST.concat(crate.banners.map(function (k) { return [k, k === 'hearts' ? 'Hearty Hearts' : k]; })), 'banner',
+      function (k) { return crate.banners.indexOf(k) >= 0 ? false : (!looks.kit || (k === 'crown' && !looks.legendary)); }, function (k) { return k === 'crown' && looks.kit ? legendNote() : 'Needs a Customizer Kit'; });
+    opts('Frame', [['none', 'None'], ['glow', 'Glow'], ['prism', 'Prism']].concat(crate.frames.map(function (k) { return [k, k === 'cupid' ? 'Cupid' : k]; })).concat(looks.staff ? [['fire', '🔥 Fire']] : []), 'frame',
+      function (k) { return crate.frames.indexOf(k) >= 0 ? false : k === 'fire' ? !looks.staff : (!looks.kit || (k === 'glow' && !looks.legendary) || (k === 'prism' && !looks.mythic)); },
       function (k) { return k === 'fire' ? 'For the bot\'s owners and admins' : k === 'prism' && looks.kit ? 'For players with a mythic achievement' : k === 'glow' && looks.kit ? legendNote() : 'Needs a Customizer Kit'; });
+    if (crate.names.length) opts('Name color', [['', 'Normal']].concat(crate.names.map(function (k) { return [k, k === 'rosey' ? 'Rosey Pink' : k]; })), 'name', function () { return false; }, crateNote);
+    if (crate.unusuals.length) {
+      // an Unusual puts on what it's attached to as well
+      var ug = opts('Unusual effect', [['', 'None']].concat(crate.unusuals.map(function (x) { return [String(x.serial), '★ ' + x.name + ' (No. ' + x.serial + ')']; })), 'fx', function () { return false; }, crateNote);
+      ug.querySelectorAll('button').forEach(function (b, i) { if (!i) return; var x = crate.unusuals[i - 1]; b.addEventListener('click', function () { var slot = x.kind === 'paint' ? 'theme' : x.kind; draft[slot] = x.look; if (slot === 'theme') draft.color = null; preview(); }); });
+    }
     var pg = opts('Pinned collectible', [['', 'None']].concat(cols.map(function (c) { return [c.id, c.emoji + ' ' + c.name]; })), 'pin', function () { return false; }, function () { return ''; });
     if (!cols.length) pg.appendChild(el('p', 'ed-note', 'Collectibles you own show up here. Marquez stocks a new one every week.'));
 
@@ -931,7 +992,7 @@
     ed.appendChild(bar);
 
     cancel.onclick = function () { ed.hidden = true; applyStyle(cur, data); };
-    reset.onclick = function () { draft = { theme: null, color: null, banner: 'gradient', frame: 'none', pin: '', hidden: draft.hidden, reset: true }; pick.value = '#ffe600'; preview(); };
+    reset.onclick = function () { draft = { theme: null, color: null, banner: 'gradient', frame: 'none', pin: '', name: '', fx: '', hidden: draft.hidden, reset: true }; pick.value = '#ffe600'; preview(); };
     save.onclick = function () {
       var lines = [];
       if (draft.reset) lines.push('profile reset');
@@ -940,8 +1001,10 @@
       if (draft.banner !== (cur.banner || 'gradient') && !(draft.reset && draft.banner === 'gradient')) lines.push('profile banner ' + draft.banner);
       if (draft.frame !== (cur.frame || 'none') && !(draft.reset && draft.frame === 'none')) lines.push('profile frame ' + draft.frame);
       if (draft.pin !== (cur.pin || '') && !(draft.reset && !draft.pin)) lines.push('profile pin ' + (draft.pin || 'none'));
+      if (draft.name !== (cur.name || '') && !(draft.reset && !draft.name)) lines.push('profile name ' + (draft.name || 'none'));
+      if (draft.fx !== (cur.fxNo || '') && !(draft.reset && !draft.fx)) lines.push('profile effect ' + (draft.fx || 'none'));
       if (draft.hidden) lines.push('profile private on');
-      if (draft.trying) { msg.className = 'ed-msg bad'; msg.textContent = 'You\'re trying on ' + draft.trying + '. ' + (draft.trying === 'Static' ? 'Static is earned: find everything behind the curtain.' : looks.kit ? 'Buy the paint from Marquez (/shop style) to keep it.' : 'A Customizer Kit from Marquez (/shop style) lets you keep a look.'); return; }
+      if (draft.trying) { msg.className = 'ed-msg bad'; msg.textContent = 'You\'re trying on ' + draft.trying + '. ' + (draft.tryingCrate ? 'It comes from a crate (r!crate).' : draft.trying === 'Static' ? 'Static is earned: find everything behind the curtain.' : looks.kit ? 'Buy the paint from Marquez (/shop style) to keep it.' : 'A Customizer Kit from Marquez (/shop style) lets you keep a look.'); return; }
       if (!lines.length) { msg.textContent = 'Nothing has changed.'; return; }
       if (!u.guild) { msg.className = 'ed-msg bad'; msg.textContent = 'Play once in Discord first, then try again.'; return; }
       save.disabled = reset.disabled = true; msg.className = 'ed-msg'; msg.textContent = 'Saving…';
@@ -951,7 +1014,7 @@
           var bad = answers.filter(function (a) { return !a.ok; }).map(function (a) { return a.text; });
           msg.className = 'ed-msg' + (bad.length ? ' bad' : '');
           msg.textContent = bad.length ? bad.join(' ').replace(/\*\*|`/g, '') : 'Saved. Discord shows it now; this page catches up within a few minutes.';
-          if (!bad.length) { cur = { theme: draft.color ? undefined : (draft.theme || undefined), color: draft.color || undefined, banner: draft.banner, frame: draft.frame, pin: draft.pin || undefined }; u.style = cur; delete draft.reset; }
+          if (!bad.length) { var f = fxOf(draft.fx); cur = { theme: draft.color ? undefined : (draft.theme || undefined), color: draft.color || undefined, banner: draft.banner, frame: draft.frame, pin: draft.pin || undefined, name: draft.name || undefined, fx: f ? f.effect : undefined, fxNo: draft.fx || undefined }; u.style = cur; delete draft.reset; }
         })
         .catch(function (e) {
           msg.className = 'ed-msg bad';

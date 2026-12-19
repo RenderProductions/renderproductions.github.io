@@ -51,7 +51,7 @@
   "casino": {
    "label": "Rend-Sino",
    "emoji": "🎰",
-   "count": 19
+   "count": 20
   },
   "reserve": {
    "label": "The Bank",
@@ -344,7 +344,7 @@
    "options": [
     {
      "name": "action",
-     "description": "@player to view, or: color, theme, banner, frame, pin, reset, private on|off, payslips short|full",
+     "description": "@player to view, or: color, theme, banner, frame, name, effect, pin, reset, private on|off, payslips short|full",
      "required": false
     }
    ]
@@ -589,6 +589,24 @@
     {
      "name": "quantity",
      "description": "How many (up to 25, or \"all\"), or for a Rush Order: the item to restock",
+     "required": false
+    }
+   ]
+  },
+  {
+   "name": "crate",
+   "aliases": [
+    "crates",
+    "unbox",
+    "keys"
+   ],
+   "description": "Your crates and keys: open a crate, buy keys from Marquez, see what's inside",
+   "section": "casino",
+   "slash": "/shop crate",
+   "options": [
+    {
+     "name": "action",
+     "description": "Blank for your crates, or: open [crate], key [how many], loot [crate], inspect <item>",
      "required": false
     }
    ]
@@ -7363,7 +7381,15 @@
   "🍖": "petfood",
   "🎾": "ball",
   "📺": "tv",
-  "🎭": "backstage"
+  "🎭": "backstage",
+  "💓": "heartbeat",
+  "💔": "broken_heart",
+  "💘": "cupid",
+  "💝": "crate_lovestruck",
+  "💌": "love_letter",
+  "🌹": "rose",
+  "🌸": "blossom",
+  "🍫": "chocolate"
  },
  "emojis": [
   "achievement",
@@ -7390,6 +7416,7 @@
   "birthday",
   "black_friday",
   "blackjack",
+  "blossom",
   "boat",
   "book",
   "boom",
@@ -7397,6 +7424,7 @@
   "bottle",
   "brain",
   "brick",
+  "broken_heart",
   "broker",
   "bug",
   "bus",
@@ -7458,6 +7486,7 @@
   "chess_fortress",
   "chess_gambit",
   "chip",
+  "chocolate",
   "city",
   "city_hall",
   "cjc",
@@ -7504,8 +7533,10 @@
   "cqh",
   "cqs",
   "crash",
+  "crate_lovestruck",
   "crow",
   "crystal_ball",
+  "cupid",
   "daily",
   "deal",
   "diamond",
@@ -7599,6 +7630,7 @@
   "handshake",
   "hardhat",
   "harvest",
+  "heartbeat",
   "heat",
   "heat_off",
   "heist",
@@ -7637,6 +7669,7 @@
   "lot_forsale",
   "lottery",
   "love",
+  "love_letter",
   "loyalty_card",
   "lure",
   "main_street",
@@ -7794,6 +7827,7 @@
   "rod_fiberglass",
   "rod_polygon",
   "rope",
+  "rose",
   "roulette",
   "rumor_mill",
   "rushorder",

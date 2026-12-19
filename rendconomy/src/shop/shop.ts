@@ -174,6 +174,7 @@ export function buy(db: Db, rng: Rng, guildId: string, userId: string, id: strin
   const it = anyItem(id);
   if (!it) throw new ShopError('unknown', 'Marquez does not stock that.');
   if (!it.ready) throw new ShopError('unavailable', `${it.name} is not on sale yet.`);
+  if (it.shelf === 'crate') throw new ShopError('unavailable', id === 'crate_key' ? 'Keys are behind the counter: `crate key`.' : `${it.name} comes out of a crate, not off a shelf.`);
   return db.tx(() => {
     if (it.shelf === 'party') {
       const p = partyOf(now);

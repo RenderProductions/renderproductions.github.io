@@ -1,5 +1,6 @@
 // The Fishy Deep: r!fish. Cast at one of six places, reel in the big ones, fill the Fishdex, chase records, mount
 // a trophy, enter the Saturday tournament, and shop at Chuck Alfrey's. See src/fishing/.
+import { countFish } from '../crates/unbox';
 import { petBuff } from '../social/pets';
 import { errandProgress } from '../social/errands';
 import { claimBounties } from '../city/powers';
@@ -22,7 +23,7 @@ import { hasPerk, perkLevel } from '../estate/estate';
 import { isEvent } from '../events/world';
 import { BOTTLES } from '../fishing/bottles';
 import {
-  CHUCK, TOURNEY, bagMax, buyGear, cantFish, dexOf, enter, logCatch, potOf, recordsOf, rodTier, standings, tourneyDay, trophyOf
+  CHUCK, TOURNEY, bagMax, plainRodTier, buyGear, cantFish, dexOf, enter, logCatch, potOf, recordsOf, rodTier, standings, tourneyDay, trophyOf
 } from '../fishing/docks';
 import {
   FISHING, NET, PLACES, RODS, SIZE_NAMES, SPECIES, addToBag, bagCount, bagOf, cast, dailyPrice, fmtLb, itemId, netHaul, netSize, partOfDay, rollWeight, speciesAt, takeFromBag,
@@ -205,6 +206,9 @@ function record(ctx: Ctx, g: string, id: string, lb: number, place: Place, using
   if (SPECIES[using] && f.size > SPECIES[using]!.size) awardHere('bigger_fish');
   if (using === 'carrot') awardHere('full_circle');
   if (id === 'fih') awardHere('fih_calling');
+  // crates: a Strange rod counts every fish it lands
+  const ranked = countFish(ctx.db, g, ctx.user.id, plainRodTier(ctx.db, g, ctx.user.id));
+  if (ranked) ctx.notes.push(ranked);
   // the mayor's bounties: a species, or finishing a Fishdex page
   const bounty = [...claimBounties(ctx.db, g, [ctx.user.id], 'fish', f.name, ctx.now),
     ...(log.placeDone ? claimBounties(ctx.db, g, [ctx.user.id], 'fishdex', PLACES[log.placeDone].name, ctx.now) : [])];

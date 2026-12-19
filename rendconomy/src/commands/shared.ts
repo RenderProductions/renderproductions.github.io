@@ -39,6 +39,7 @@ export const REASONS: Record<string, string> = {
   dividends: 'Dividends',
   achievement: 'Achievement reward',
   shop: "Marquez's shop",
+  'crate.key': 'Crate keys',
   'shop.mystery': 'Mystery box',
   'shop.floppy': "TODD's Floppy Disk",
   'achievement.restart': 'Fresh-start achievement payout',

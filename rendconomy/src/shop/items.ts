@@ -4,8 +4,9 @@ import { CROPS } from '../farming/farming';
 import { emojiOr } from '../discord/emoji';
 import { polygons, type Cents } from '../core/money';
 import type { Rng } from '../core/rng';
+import { CRATES, EFFECTS, LOOT, SERIES, fullName, parseUnique, seriesOf, lootValue } from '../crates/crates';
 
-export type Shelf = 'work' | 'market' | 'casino' | 'fun' | 'tackle' | 'garden' | 'style' | 'chess' | 'rare' | 'holiday' | 'party';
+export type Shelf = 'work' | 'market' | 'casino' | 'fun' | 'tackle' | 'garden' | 'style' | 'chess' | 'rare' | 'holiday' | 'party' | 'crate';
 
 export interface Item {
   id: string;
@@ -131,12 +132,29 @@ export const SHELVES: Record<Shelf, { label: string; emoji: string; icon: string
   chess: { label: 'Iso-Chess', emoji: '♟️', icon: 'shelf_chess' },
   rare: { label: 'Collectible', emoji: '🗃️', icon: 'shelf_rare' },
   holiday: { label: 'Holiday', emoji: '🎄', icon: 'holiday' },
-  party: { label: 'Party', emoji: '🎉', icon: 'birthday' }
+  party: { label: 'Party', emoji: '🎉', icon: 'birthday' },
+  crate: { label: 'Crates', emoji: '🔑', icon: 'crate_key' }
 };
 /** A shelf's pixel sign (the plain emoji stands in until it's uploaded, and in embed titles). */
 export const shelfE = (s: Shelf): string => emojiOr(SHELVES[s].icon, SHELVES[s].emoji);
 
-export const anyItem = (id: string): Item | undefined => ITEMS[id] ?? COLLECTIBLES[id] ?? PARTY_ITEMS[id];
+/** Crates, keys and crate loot, as items (never on a shelf: crates drop, keys come from `crate key`). */
+const CRATE_ITEMS: Record<string, Item> = Object.fromEntries([
+  item(CRATES.key, '🔑', 'Crate Key', 2490, 0, 'crate', 'Opens one crate, any series. Marquez sells them: `crate key`.'),
+  ...SERIES.map((s) => item(s.item, s.emoji, s.name, 0, 0, 'crate', `Series #${s.number}, from ${s.season}. Open it with a key: \`crate open\`.`)),
+  ...Object.values(LOOT).filter((l) => l.kind !== 'rod').map((l) => item(l.id, l.emoji, l.name, lootValue(l.id) / 100, 0, 'crate', `${l.desc} From a crate.`))
+].map((i) => [i.id, i]));
+/** One-of-a-kind crate loot (Strange rods, Unusuals): cx.<serial>.<base>[.<effect>]. */
+function uniqueItem(id: string): Item | undefined {
+  const u = parseUnique(id);
+  if (!u) return undefined;
+  const fx = u.effect ? EFFECTS[u.effect]! : null;
+  return { id, emoji: fx ? fx.emoji : u.base.emoji, name: fullName(null, id), price: lootValue(id), stock: 0, shelf: 'crate', ready: true,
+    desc: `${fx ? `★ Unusual effect: ${fx.name}. ` : ''}${u.base.desc} No. ${u.serial}.` };
+}
+export const crateItem = (id: string): Item | undefined => CRATE_ITEMS[id] ?? uniqueItem(id);
+export const anyItem = (id: string): Item | undefined => ITEMS[id] ?? COLLECTIBLES[id] ?? PARTY_ITEMS[id] ?? crateItem(id);
+export { seriesOf };
 export const isCollectible = (id: string): boolean => id.startsWith('col_');
 
 /** Words players type for an item: "rocket fuel", "floppy", "golden nacho"... */
@@ -147,7 +165,7 @@ export function findItem(text: string): string | null {
   const t = norm(raw);
   if (!t) return null;
   if (anyItem(t)) return t;
-  const all = { ...ITEMS, ...COLLECTIBLES, ...PARTY_ITEMS };
+  const all = { ...ITEMS, ...COLLECTIBLES, ...PARTY_ITEMS, ...CRATE_ITEMS };
   const paint = 'paint_' + t.replace(/\s*paint$/, '');
   if (all[paint]) return paint;
   return Object.keys(all).find((id) => norm(all[id]!.name) === t || norm(all[id]!.name).split(' ').includes(t))
